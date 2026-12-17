@@ -1,6 +1,7 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import type { LatLon } from '../geo.ts';
+import { tripRun } from '../live/feed-message.ts';
 import type { LiveFeed, LiveReading } from '../live/live-feed.ts';
 import type { Leg } from '../planner/itinerary.ts';
 import { type Option, type Plan, planJourneys, type When } from '../planner/plan.ts';
@@ -66,6 +67,7 @@ const rideLegOutput = z.object({
   route: z.string(),
   mode: ModeSchema,
   headsign: z.string(),
+  trip_id: z.string().describe('Identifies this trip on this date. For a bus, give it to live_buses to see where the bus is.'),
   from: stopOutput,
   to: stopOutput,
   status: z.enum(['predicted', 'scheduled']).describe('predicted: depart and arrive are OC Transpo’s live predictions. scheduled: they are timetable times.'),
@@ -155,8 +157,8 @@ export async function commuteAdvice(
     throw new ToolError('INVALID_INPUT', 'from and to are the same place.');
   }
 
-  const [live, roads] = await Promise.all([deps.live.read(), readRoadEvents(deps.traffic, input.language)]);
-  const trips = live.status === 'checked' ? live.trips : null;
+  const [live, roads] = await Promise.all([deps.live.trips(), readRoadEvents(deps.traffic, input.language)]);
+  const trips = live.status === 'checked' ? live.feed : null;
   const timetable = schedule.timetable();
   // The search reaches a day away from `time`, and the service day before that can still run after midnight.
   const dayOffsets = kind === 'depart_at' ? [-1, 0, 1] : [-2, -1, 0];
@@ -278,6 +280,7 @@ function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonl
     route: trip.route,
     mode: trip.mode,
     headsign: timetable.headsignAt(pattern.id, fromPosition) ?? trip.headsign,
+    trip_id: tripRun(leg.trip.date, trip.gtfs_id),
     from: stop(pattern.stops[fromPosition]!),
     to: stop(pattern.stops[toPosition]!),
     status: leg.trip.live ? 'predicted' : 'scheduled',

@@ -586,6 +586,15 @@ progress {
   background: var(--paper);
 }
 
+.bus-mark {
+  flex: none;
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  margin-inline: 0.1em;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
 .lot-mark {
   display: inline-grid;
   flex: none;
@@ -858,7 +867,7 @@ td + td code {
   margin: 0;
 }
 
-.layers p {
+.layers p:not(:empty) {
   padding-block: 2px 8px;
 }
 
@@ -895,7 +904,7 @@ td + td code {
     max-inline-size: calc(100% - 72px);
   }
 
-  .layers p {
+  .layers p:not(.bus-note) {
     display: none;
   }
 }

@@ -3,6 +3,7 @@
 import { clock, duration, minutesBetween } from '../ottawa-time.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName, inLanguage } from '../stop-name.ts';
+import type { Bus } from './inspector.tsx';
 import { LiveStatus } from './live-status.tsx';
 import { useCopy } from './locale.tsx';
 import { type Commute, metres, type Option } from './options.tsx';
@@ -14,7 +15,17 @@ export type OpenStop = (stop: { code: string; name: string; at: string | null })
 
 const DAY_MS = 24 * 60 * 60_000;
 
-export function Itinerary({ option, commute, destination, onOpenStop }: { option: Option; commute: Commute; destination: string; onOpenStop: OpenStop }) {
+type Props = {
+  option: Option;
+  commute: Commute;
+  destination: string;
+  /** Those running the rides of this option. */
+  buses: readonly Bus[];
+  onOpenStop: OpenStop;
+  onOpenBus: (bus: Bus) => void;
+};
+
+export function Itinerary({ option, commute, destination, buses, onOpenStop, onOpenBus }: Props) {
   const { language, copy } = useCopy();
   const rides = option.legs.filter((leg) => leg.kind === 'ride');
   const hasEvents = rides.some((ride) => ride.road_events.length > 0);
@@ -35,7 +46,7 @@ export function Itinerary({ option, commute, destination, onOpenStop }: { option
               </p>
             </li>
           ) : (
-            <RideLeg key={i} ride={leg} wait={wait} onOpenStop={onOpenStop} />
+            <RideLeg key={i} ride={leg} wait={wait} bus={buses.find((bus) => bus.trip_id === leg.trip_id)} onOpenStop={onOpenStop} onOpenBus={onOpenBus} />
           );
         })}
         {option.legs.at(-1)?.kind === 'walk' && (
@@ -59,7 +70,7 @@ export function Itinerary({ option, commute, destination, onOpenStop }: { option
   }
 }
 
-function RideLeg({ ride, wait, onOpenStop }: { ride: Ride; wait: number; onOpenStop: OpenStop }) {
+function RideLeg({ ride, wait, bus, onOpenStop, onOpenBus }: { ride: Ride; wait: number; bus: Bus | undefined } & Pick<Props, 'onOpenStop' | 'onOpenBus'>) {
   const { language, copy } = useCopy();
   const stopLine = (verb: string, stop: Ride['from'], at: string) => {
     const name = stopName(stop.name, language);
@@ -87,6 +98,11 @@ function RideLeg({ ride, wait, onOpenStop }: { ride: Ride; wait: number; onOpenS
           <RouteBadge ride={ride} /> <span>{copy.toward(inLanguage(ride.headsign, language))}</span>
         </p>
         <LiveStatus status={ride.status} scheduled={ride.scheduled_depart} expected={ride.depart} />
+        {bus && (
+          <button type="button" className="stop-link" onClick={() => onOpenBus(bus)}>
+            {bus.near_stop ? copy.busNear(stopName(bus.near_stop, language), clock(bus.seen_at, language)) : copy.busOnMap(clock(bus.seen_at, language))}
+          </button>
+        )}
         {stopLine(copy.getOn, ride.from, ride.depart)}
         {ride.road_events.length > 0 && (
           <ul className="leg-events">

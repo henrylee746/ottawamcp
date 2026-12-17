@@ -2,7 +2,7 @@
 
 # ottawamcp
 
-An MCP server that answers Ottawa transit and road questions from public data: OC Transpo's timetable (GTFS) and live predictions (GTFS-realtime), and the City of Ottawa traffic feeds. It runs locally over stdio. A web app in the same repository plans trips on a map with the same tools.
+An MCP server that answers Ottawa transit and road questions from public data: OC Transpo's timetable (GTFS) and live predictions and bus positions (GTFS-realtime), and the City of Ottawa traffic feeds. It runs locally over stdio. A web app in the same repository plans trips on a map with the same tools.
 
 ## Setup
 
@@ -23,13 +23,13 @@ Running stdio and web servers check OC Transpo once a day in the background (whe
 
 ### Live departures
 
-Live times and cancellations need a free OC Transpo API key. Sign up in the [developer portal](https://nextrip-public-api.developer.azure-api.net/), subscribe to the GTFS-RT product and copy its primary key. Put it in `packages/server/data/oc-transpo.env`, which git ignores:
+Live times, cancellations and bus positions need a free OC Transpo API key. Sign up in the [developer portal](https://nextrip-public-api.developer.azure-api.net/), subscribe to the GTFS-RT product and copy its primary key. Put it in `packages/server/data/oc-transpo.env`, which git ignores:
 
 ```sh
 OC_TRANSPO_API_KEY=your-key
 ```
 
-An `OC_TRANSPO_API_KEY` environment variable is used instead when there is one, which suits a hosted server. Restart running servers after a change. The key stays on the server: the web page never receives it. Each server fetches the feed at most twice a minute, only when someone asks. Without a key, or when OC Transpo does not answer, every answer uses timetable times and says so.
+An `OC_TRANSPO_API_KEY` environment variable is used instead when there is one, which suits a hosted server. Restart running servers after a change. The key stays on the server: the web page never receives it. Each server fetches each of the two feeds at most twice a minute, only when someone asks. Without a key, or when OC Transpo does not answer, every answer uses timetable times and says so.
 
 ## Connect a client
 
@@ -64,18 +64,19 @@ claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js
 | `find_stop` | Stops by 4-digit stop code or by name, ignoring case, accents and word order. One entry per stop code, with location and the routes that serve it. |
 | `next_departures` | Upcoming departures at a stop code across all its platforms, with route, headsign, live and scheduled time, minutes away and platform. Cancelled ones are marked. Optional `route` and `at`. |
 | `commute_advice` | Trips between two places, each a stop code or a point, with up to three transfers. Leave at a time (default now) or arrive by one. It uses live bus times and leaves cancelled trips out. Each option lists its walks and rides, and the City road events on the streets its buses use. English or French event text. |
+| `live_buses` | Where buses are right now, with the nearest stop, direction and the time each was seen. Ask by the `trip_id` that `next_departures` and `commute_advice` return, by route, or for the whole city. |
 | `road_events` | Active construction, special events and incidents, nearest first around a stop code or a point, or city-wide by priority. English or French. |
 | `park_and_ride` | Park & Ride lots with total capacity, accessible spaces and permit rules, nearest first around a stop code or a point. English or French. |
 
 ## Web app
 
 ```sh
-pnpm dev            # http://localhost:3000, for development
+pnpm dev            # http://localhost:3000, for development; picks up edits to the server and the web app
 ```
 
 For the production build, run `pnpm build` and then `pnpm start`. Both listen on localhost only. The first build downloads the Overpass font, and the map background comes from the internet.
 
-Choose a start and a destination by stop name, 4-digit stop number, street address or landmark, by clicking the map, or with your location. Leave now, leave at a time or arrive by one, always in Ottawa time. The trips share one time axis so you can compare them. The selected trip is drawn on the map with its walks, changes and the road events along its buses. Select a stop to see its departures, or a road event or Park & Ride lot to see what the City says about it. The page is in English at `/en` and French at `/fr`.
+Choose a start and a destination by stop name, 4-digit stop number, street address or landmark, by clicking the map, or with your location. Leave now, leave at a time or arrive by one, always in Ottawa time. The trips share one time axis so you can compare them. The selected trip is drawn on the map with its walks, changes and the road events along its buses. Select a stop to see its departures, or a road event or Park & Ride lot to see what the City says about it. When the bus you would take is already on the road, the map shows it and the trip details say which stop it is near. Check `Buses` to see every bus in the city. The page is in English at `/en` and French at `/fr`.
 
 - The address of the page holds the trip, so you can share or reload it. Your location is rounded to about 100 m before it is used or put there.
 - The page calls the MCP tools through an MCP client in the same process. "How this was answered" lists each call with its arguments.
@@ -83,7 +84,8 @@ Choose a start and a destination by stop name, 4-digit stop number, street addre
 
 ## Limits
 
-- OC Transpo's live feed covers buses for the next few hours. It has no O-Train predictions, so the O-Train always has timetable times. Extra buses that are not in the timetable are not shown, and neither are detours.
+- OC Transpo's live feed covers buses for the next few hours. It has no O-Train predictions, so the O-Train always has timetable times. Extra buses that are not in the timetable are missing from departures and trips, and so are detours.
+- Bus positions are usually 1 to 2 minutes old by the time you see them, because OC Transpo publishes them about once a minute and the page refreshes once a minute. Each position comes with the time the bus was there. A bus that has not reported for 5 minutes is left out, and a trip that has not started often has no bus yet. Extra buses that are not in the timetable do appear here.
 - Predictions are OC Transpo's own. After the last stop it predicts, a bus is assumed to stay as late as it was there. Before a trip is due to start, the feed often has it leaving several minutes early while the bus is still waiting, so a trip that has not started is never shown as early. A bus more than 2 hours late is not listed in `next_departures`.
 - Park & Ride shows total capacity only. The City feed has no live occupancy, so the server cannot tell you how many spaces are free.
 - `find_stop` and `next_departures` only know stops with a 4-digit stop code. Some stops in the feed have no code or a code in another format (such as `NO351`). `commute_advice` can still route through them.

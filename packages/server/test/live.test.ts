@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { createLiveFeed } from '../src/live/live-feed.ts';
 import { commuteAdvice, commuteAdviceInput, commuteAdviceOutput, commuteAdviceText } from '../src/tools/commute-advice.ts';
+import { liveBuses, liveBusesInput, liveBusesOutput, liveBusesText } from '../src/tools/live-buses.ts';
 import { nextDepartures, nextDeparturesInput, nextDeparturesOutput, nextDeparturesText } from '../src/tools/next-departures.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
-import { liveFeedBytes, unix, type Update } from './live-feed-bytes.ts';
-import { type Spot, tinyCity, type TinyCity } from './tiny-city.ts';
+import { liveFeedBytes, unix, vehicleFeedBytes, type Update } from './live-feed-bytes.ts';
+import { place, type Spot, tinyCity, type TinyCity } from './tiny-city.ts';
 
 const NOW = '07:55';
 const instant = (clock: string) => Temporal.Instant.fromEpochMilliseconds(unix(clock) * 1000);
@@ -13,7 +14,7 @@ const feed = (updates: readonly Update[], madeAt = NOW) => createLiveFeed('key',
 const far = (km: number): Spot => [km * 1000, 0];
 
 async function board(city: TinyCity, stop: string, updates: readonly Update[], input: Record<string, unknown> = {}, now = NOW) {
-  const live = await feed(updates).read();
+  const live = await feed(updates).trips();
   const result = nextDepartures({ schedule: city.schedule, live, now: instant(now) }, nextDeparturesInput.parse({ ...city.stop(stop), ...input }));
   return nextDeparturesOutput.parse(result);
 }
@@ -149,6 +150,61 @@ describe('commute_advice with live data', () => {
   });
 });
 
+describe('live_buses', () => {
+  const buses = [
+    { trip: 'trip0', route: '7', number: '4606', ...place([3010, 20]), bearing: 90, seen: '07:54' },
+    { trip: 'trip1', route: '7', number: '4607', ...place([1500, 0]), seen: '07:54' },
+    { trip: '-120', route: '9', number: '4608', ...place([0, 0]), seen: '07:54' },
+    { trip: 'trip2', route: '7', number: '4609', ...place([0, 0]), seen: '07:45' },
+  ];
+  const where = async (city: TinyCity, input: object) => {
+    const live = await createLiveFeed('key', async () => vehicleFeedBytes(NOW, buses), () => unix(NOW) * 1000).buses();
+    return liveBusesOutput.parse(liveBuses({ schedule: city.schedule, live }, liveBusesInput.parse(input)));
+  };
+
+  test('finds the bus of a departure and of a ride by their trip_id', async () => {
+    const city = await line();
+    const departure = (await board(city, 'C', [], { limit: 1 })).departures[0]!;
+    const result = await where(city, { trip_ids: [departure.trip_id] });
+    const { latitude, longitude } = place([3010, 20]);
+    const [bus] = result.buses;
+    assert.ok(bus && result.total === 1);
+    assert.ok(Math.abs(bus.latitude - latitude) < 2e-5 && Math.abs(bus.longitude - longitude) < 2e-5);
+    assert.deepEqual(
+      [bus.bus_number, bus.route, bus.headsign, bus.bearing, bus.near_stop, bus.seen_at],
+      ['4606', '7', '7 headsign', 90, 'B', '2027-03-09T07:54:00-05:00'],
+    );
+    assert.match(liveBusesText(result), /Route 7 to 7 headsign, bus 4606: near B .* at 07:54:00/);
+
+    const ride = (await advise(city, [], { from: city.stop('A'), to: city.stop('C'), limit: 1 })).options[0]?.legs[0];
+    assert.ok(ride?.kind === 'ride');
+    assert.deepEqual((await where(city, { trip_ids: [ride.trip_id] })).buses.map((found) => found.bus_number), ['4607']);
+  });
+
+  test('the same trip tomorrow has no bus yet', async () => {
+    const city = await line();
+    const tomorrow = (await board(city, 'C', [], { limit: 1, at: '2027-03-10T07:55' })).departures[0]!;
+    const result = await where(city, { trip_ids: [tomorrow.trip_id] });
+    assert.deepEqual([result.live_check.status, result.total], ['checked', 0]);
+    assert.match(liveBusesText(result), /No matching bus/);
+  });
+
+  test('lists a route or everything, with extra trips and without buses that stopped reporting', async () => {
+    const city = await line();
+    assert.deepEqual((await where(city, { route: '7' })).buses.map((bus) => [bus.bus_number, bus.near_stop]), [['4606', 'B'], ['4607', null]]);
+    const one = await where(city, { limit: 1 });
+    assert.deepEqual([one.total, one.buses.length], [3, 1]);
+    assert.match(liveBusesText(one), /2 more not shown/);
+    assert.deepEqual((await where(city, { route: '9' })).buses.map((bus) => bus.headsign), [null]);
+  });
+
+  test('says so when positions are not available', async () => {
+    const result = liveBuses({ schedule: (await line()).schedule, live: await createLiveFeed(undefined).buses() }, liveBusesInput.parse({}));
+    assert.deepEqual([result.live_check.status, result.buses], ['unavailable', []]);
+    assert.match(liveBusesText(result), /not available/);
+  });
+});
+
 describe('the live feed', () => {
   const quiet = (t: { mock: { method(object: object, name: string, run: () => void): unknown } }) => t.mock.method(console, 'error', () => {});
 
@@ -160,7 +216,7 @@ describe('the live feed', () => {
     const garbage = createLiveFeed('key', async () => Uint8Array.from([7, 7, 7]), clock);
     const old = createLiveFeed('key', async () => liveFeedBytes('07:40', [{ trip: 'trip0', cancelled: true }]), clock);
     for (const broken of [down, garbage, old, createLiveFeed(undefined)]) {
-      const live = await broken.read();
+      const live = await broken.trips();
       assert.equal(live.status, 'unavailable');
       assert.ok(!JSON.stringify(live).includes('secret'));
       const result = nextDepartures({ schedule: city.schedule, live, now: instant(NOW) }, nextDeparturesInput.parse({ ...city.stop('B'), limit: 1 }));
@@ -181,10 +237,10 @@ describe('the live feed', () => {
       },
       () => now,
     );
-    await Promise.all([live.read(), live.read(), live.read()]);
+    await Promise.all([live.trips(), live.trips(), live.trips()]);
     assert.equal(fetches, 1);
     now += 30_000;
-    await live.read();
+    await live.trips();
     assert.equal(fetches, 2);
   });
 });

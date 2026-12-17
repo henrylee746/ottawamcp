@@ -18,6 +18,7 @@ export { streetsDbPath } from './streets/streets-file.ts';
 export { commuteAdviceInput, commuteAdviceMeta, commuteAdviceOutput } from './tools/commute-advice.ts';
 export { findPlaceInput, findPlaceOutput } from './tools/find-place.ts';
 export { findStopInput, findStopOutput } from './tools/find-stop.ts';
+export { liveBusesInput, liveBusesOutput } from './tools/live-buses.ts';
 export { nextDeparturesInput, nextDeparturesOutput } from './tools/next-departures.ts';
 export { parkAndRideInput, parkAndRideOutput } from './tools/park-and-ride.ts';
 export { roadEventsInput, roadEventsOutput } from './tools/road-events.ts';

@@ -2,11 +2,11 @@
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationControl, Popup, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { CityEvent, Inspected, Lot } from './inspector.tsx';
+import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
-import { addOverlay, badgeImage, type Feature, middleOf, point, type Position, setFeatures } from './map-overlay.ts';
+import { addOverlay, badgeImage, busImage, type Feature, middleOf, point, type Position, setFeatures } from './map-overlay.ts';
 
 setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
 
@@ -15,6 +15,7 @@ const BLANK: StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'gro
 const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 /** How far from a symbol a click still counts as on it. */
 const CLICK_REACH = 12;
+const CLICKABLE = ['events', 'lots', 'bus-dots', 'buses', 'own-buses'];
 
 export type MapLeg = { readonly kind: 'walk' | 'ride'; readonly route: string; readonly colour: string; readonly path: readonly Position[] };
 
@@ -27,6 +28,9 @@ type Props = {
   events: readonly CityEvent[];
   onRoute: ReadonlySet<number>;
   lots: readonly Lot[];
+  /** The ones the shown trip rides and the one the rider is looking at, drawn larger. */
+  ownBuses: readonly Bus[];
+  otherBuses: readonly Bus[];
   inspected: Inspected | null;
   onInspect: (thing: Inspected) => void;
   onPick: (end: 'from' | 'to', latitude: number, longitude: number) => void;
@@ -34,7 +38,7 @@ type Props = {
 
 type Trouble = 'unsupported' | 'no-background' | null;
 
-export default function TripMap({ view, legs, from, to, events, onRoute, lots, inspected, onInspect, onPick }: Props) {
+export default function TripMap({ view, legs, from, to, events, onRoute, lots, ownBuses, otherBuses, inspected, onInspect, onPick }: Props) {
   const { copy } = useCopy();
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
@@ -42,11 +46,27 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, i
   const [picked, setPicked] = useState<{ popup: Popup; content: HTMLElement; latitude: number; longitude: number } | null>(null);
 
   const hasTrip = legs.length > 0;
+  const inspectedAt = useMemo((): Position | null => {
+    if (!inspected || inspected.kind === 'stop') return null;
+    const thing =
+      inspected.kind === 'event'
+        ? events.find(({ id }) => id === inspected.id)
+        : inspected.kind === 'lot'
+          ? lots.find(({ id }) => id === inspected.id)
+          : [...ownBuses, ...otherBuses].find(({ trip_id }) => trip_id === inspected.bus.trip_id);
+    return thing && thing.longitude !== null && thing.latitude !== null ? [thing.longitude, thing.latitude] : null;
+  }, [inspected, events, lots, ownBuses, otherBuses]);
 
   const onClick = useEffectEvent((clicked: MapLibre, x: number, y: number, longitude: number, latitude: number) => {
-    const [hit] = clicked.queryRenderedFeatures([[x - CLICK_REACH, y - CLICK_REACH], [x + CLICK_REACH, y + CLICK_REACH]], { layers: ['events', 'lots'] });
+    const [hit] = clicked.queryRenderedFeatures([[x - CLICK_REACH, y - CLICK_REACH], [x + CLICK_REACH, y + CLICK_REACH]], { layers: CLICKABLE });
     if (hit) {
-      onInspect({ kind: hit.layer.id === 'events' ? 'event' : 'lot', id: Number(hit.properties['id']) });
+      const { id } = hit.properties;
+      if (hit.source === 'events') onInspect({ kind: 'event', id: Number(id) });
+      else if (hit.source === 'lots') onInspect({ kind: 'lot', id: Number(id) });
+      else {
+        const bus = [...ownBuses, ...otherBuses].find(({ trip_id }) => trip_id === id);
+        if (bus) onInspect({ kind: 'bus', bus });
+      }
       return;
     }
     const content = document.createElement('div');
@@ -77,7 +97,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, i
       if (!styled || 'sourceId' in event) setTrouble('no-background');
     });
     created.on('click', ({ point: { x, y }, lngLat: { lng, lat } }) => onClick(created, x, y, lng, lat));
-    for (const layer of ['events', 'lots']) {
+    for (const layer of CLICKABLE) {
       created.on('mouseenter', layer, () => (created.getCanvas().style.cursor = 'pointer'));
       created.on('mouseleave', layer, () => (created.getCanvas().style.cursor = ''));
     }
@@ -119,27 +139,51 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, i
   }, [map, events, onRoute, hasTrip]);
 
   useEffect(() => {
+    if (!map) return;
+    const { fontFamily } = getComputedStyle(map.getContainer());
+    const draw = (bus: Bus, own: boolean) =>
+      point([bus.longitude, bus.latitude], { id: bus.trip_id, icon: busImage(map, bus.route, own, fontFamily), ...(bus.bearing !== null && { bearing: bus.bearing }) });
+    let current = true;
+    void document.fonts.load(`700 14px ${fontFamily}`).then(() => {
+      if (!current) return;
+      setFeatures(map, 'buses', otherBuses.map((bus) => draw(bus, false)));
+      setFeatures(map, 'own-buses', ownBuses.map((bus) => draw(bus, true)));
+    });
+    return () => {
+      current = false;
+    };
+  }, [map, ownBuses, otherBuses]);
+
+  useEffect(() => {
     if (map) setFeatures(map, 'lots', lots.map((lot) => point([lot.longitude, lot.latitude], { id: lot.id })));
   }, [map, lots]);
 
   useEffect(() => {
     if (!map) return;
-    const thing = inspected?.kind === 'event' ? events.find(({ id }) => id === inspected.id) : inspected?.kind === 'lot' ? lots.find(({ id }) => id === inspected.id) : null;
-    const position: Position | null = thing && thing.longitude !== null && thing.latitude !== null ? [thing.longitude, thing.latitude] : null;
-    setFeatures(map, 'inspected', position ? [point(position)] : []);
-    if (position && !map.getBounds().contains(position)) map.easeTo({ center: position });
-  }, [map, inspected, events, lots]);
+    setFeatures(map, 'inspected', inspectedAt ? [point(inspectedAt)] : []);
+  }, [map, inspectedAt]);
 
-  const show = useEffectEvent((shown: MapLibre) => {
-    const positions = [...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];
+  const show = useEffectEvent((shown: MapLibre, also: readonly Position[] = []) => {
+    const positions = [...also, ...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];
     if (positions.length === 0) return;
     const bounds = positions.reduce((all, position) => all.extend(position), new LngLatBounds());
-    const padding = shown.getContainer().clientWidth < 900 ? { top: 76, right: 64, bottom: 64, left: 32 } : { top: 152, right: 72, bottom: 64, left: 64 };
+    const padding = shown.getContainer().clientWidth < 900 ? { top: 122, right: 64, bottom: 64, left: 32 } : { top: 152, right: 72, bottom: 64, left: 64 };
     shown.fitBounds(bounds, { padding, maxZoom: 15 });
   });
   useEffect(() => {
     if (map) show(map);
   }, [map, view]);
+
+  // Not when the thing itself moves, so a bus does not pull the map back after the rider has looked elsewhere.
+  const bringIntoView = useEffectEvent((shown: MapLibre) => {
+    if (!inspectedAt || shown.getBounds().contains(inspectedAt)) return;
+    // How far the bus is from the trip is what the rider wants to see.
+    if (inspected?.kind === 'bus') show(shown, [inspectedAt]);
+    else shown.easeTo({ center: inspectedAt });
+  });
+  useEffect(() => {
+    if (map) bringIntoView(map);
+  }, [map, inspected]);
 
   const choose = (end: 'from' | 'to') => {
     if (!picked) return;

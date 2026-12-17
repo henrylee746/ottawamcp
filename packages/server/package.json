@@ -21,6 +21,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "build:gtfs": "node src/schedule/build-gtfs.ts",
     "build:streets": "node src/streets/build-streets.ts",
     "start": "node src/bin.ts",

@@ -1,5 +1,6 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
+import { tripRun } from '../live/feed-message.ts';
 import type { LiveReading } from '../live/live-feed.ts';
 import { predict } from '../live/predict.ts';
 import type { LiveTrips } from '../live/trip-updates.ts';
@@ -42,6 +43,7 @@ export const nextDeparturesOutput = z.object({
       scheduled_time: z.string().describe('Departure in the timetable. Later than this means the vehicle is late.'),
       minutes_away: z.number().int(),
       platform: z.string().nullable(),
+      trip_id: z.string().describe('Identifies this bus trip on this date. Give it to live_buses to see where the bus is.'),
     }),
   ),
 });
@@ -64,7 +66,7 @@ const SPARE = 30;
 const NO_LIMIT = 10_000;
 
 type Status = NextDeparturesResult['departures'][number]['status'];
-type Found = ScheduledDeparture & { readonly status: Status; readonly at: Temporal.Instant; readonly scheduled: Temporal.Instant };
+type Found = ScheduledDeparture & { readonly run: string; readonly status: Status; readonly at: Temporal.Instant; readonly scheduled: Temporal.Instant };
 
 export function nextDepartures(
   deps: { schedule: Schedule | null; live: LiveReading; now: Temporal.Instant },
@@ -85,7 +87,7 @@ export function nextDepartures(
   const { feedEnd } = schedule;
 
   // Yesterday's service day can still run after midnight (times past 24:00:00), so start there.
-  const trips = deps.live.status === 'checked' ? deps.live.trips : null;
+  const trips = deps.live.status === 'checked' ? deps.live.feed : null;
   let found: Found[] = [];
   const horizon = today.add({ days: SEARCH_DAYS_AHEAD });
   const lastDay = Temporal.PlainDate.compare(horizon, feedEnd) < 0 ? horizon : feedEnd;
@@ -130,6 +132,7 @@ export function nextDepartures(
       scheduled_time: isoTime(departure.scheduled, timezone),
       minutes_away: Math.floor(departure.at.since(reference).total('minutes')),
       platform: departure.platform,
+      trip_id: departure.run,
     })),
   };
 }
@@ -138,7 +141,8 @@ const running = (found: readonly Found[]) => found.filter(({ status }) => status
 
 function withLive(schedule: Schedule, departure: ScheduledDeparture, origin: Temporal.Instant, date: Temporal.PlainDate, trips: LiveTrips | null): Found {
   const scheduled = origin.add({ seconds: departure.secs });
-  const asScheduled = (status: Status): Found => ({ ...departure, status, at: scheduled, scheduled });
+  const run = tripRun(toGtfsDate(date), departure.trip.gtfsId);
+  const asScheduled = (status: Status): Found => ({ ...departure, run, status, at: scheduled, scheduled });
   const update = trips?.byDate.get(toGtfsDate(date))?.get(departure.trip.gtfsId);
   if (!trips || !update) return asScheduled('scheduled');
   if (update.kind === 'cancelled') return asScheduled('cancelled');
@@ -149,7 +153,7 @@ function withLive(schedule: Schedule, departure: ScheduledDeparture, origin: Tem
   if (!prediction) return asScheduled('scheduled');
   if (prediction.skipped.includes(departure.position)) return asScheduled('cancelled');
   const at = Temporal.Instant.fromEpochMilliseconds(prediction.depart[departure.position]! * 1000);
-  return { ...departure, status: 'predicted', at, scheduled };
+  return { ...departure, run, status: 'predicted', at, scheduled };
 }
 
 export function nextDeparturesText(result: NextDeparturesResult): string {

@@ -53,6 +53,8 @@ export type Schedule = {
   }): ScheduledDeparture[];
   /** Every call of a trip, in seconds after the start of its service day. */
   calls(trip: ScheduledTrip): Calls;
+  /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
+  headsign(gtfsId: string): string | null;
   /** The timetable for trip planning. Read from the database on first use, which takes a moment. */
   timetable(): Timetable;
   close(): void;
@@ -77,6 +79,7 @@ const DepartureRow = z.object({
   start: z.number().int(),
   position: z.number().int(),
 });
+const HeadsignRow = z.object({ headsign: z.string() });
 const CallRow = z.object({ sequence: z.number().int(), arrive: z.number().int(), depart: z.number().int() });
 
 const DEPARTURES_SQL = `
@@ -139,6 +142,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     JOIN timings tm ON tm.id = ts.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
     WHERE ts.timing = ? ORDER BY ts.seq
   `);
+  const headsignQuery = db.prepare('SELECT headsign FROM trips WHERE gtfs_id = ?');
   const timezone = metaValue('timezone');
   let timetable: Timetable | null = null;
 
@@ -169,6 +173,10 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
         arrive: rows.map((row) => start + row.arrive),
         depart: rows.map((row) => start + row.depart),
       };
+    },
+    headsign(gtfsId) {
+      const row = headsignQuery.get(gtfsId);
+      return row ? HeadsignRow.parse(row).headsign : null;
     },
     timetable: () => (timetable ??= readTimetable(db, timezone, streets())),
     close: () => db.close(),

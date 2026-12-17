@@ -10,6 +10,8 @@ This skill drives the two user interfaces of `ottawamcp` using [control-ottawamc
 - **Web trip planner.** Next.js production server driven in headless Chrome over CDP at `http://127.0.0.1:<port>`.
 - **Stdio MCP server.** Compiled server at `packages/server/dist/bin.js` driven through `@modelcontextprotocol/client`.
 
+It does not cover `pnpm dev`. After a change to `packages/web/src/tools/shared.ts` or the `dev` scripts, start `pnpm dev` in a separate worktree on another `PORT`, edit a file in `packages/server/src`, and check that the next answer has the edit without a restart.
+
 Both interfaces call the same MCP tools. Read [the feature map](./features/README.md) before driving a flow so you cover every required entry point and state.
 
 ## Launch

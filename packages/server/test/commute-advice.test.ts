@@ -81,6 +81,7 @@ describe('commute_advice trips', () => {
             route: '7',
             mode: 'bus',
             headsign: '7 headsign',
+            trip_id: '20270309:trip0',
             from: { stop_code: '1001', name: 'A', platform: null },
             to: { stop_code: '1002', name: 'B', platform: null },
             status: 'scheduled',

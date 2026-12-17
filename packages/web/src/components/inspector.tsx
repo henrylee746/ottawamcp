@@ -12,13 +12,15 @@ import { Problem } from './problem.tsx';
 import { RouteBadge } from './route-badge.tsx';
 
 export type CityEvent = ToolAnswer<'road_events'>['events'][number];
+export type Bus = ToolAnswer<'live_buses'>['buses'][number];
 export type Lot = ToolAnswer<'park_and_ride'>['lots'][number];
 
 /** The one thing the rider is looking at in place of the trips. */
 export type Inspected =
   | { readonly kind: 'stop'; readonly code: string; readonly name: string; readonly at: string | null }
   | { readonly kind: 'event'; readonly id: number }
-  | { readonly kind: 'lot'; readonly id: number };
+  | { readonly kind: 'lot'; readonly id: number }
+  | { readonly kind: 'bus'; readonly bus: Bus };
 
 type Place = { readonly latitude: number; readonly longitude: number };
 
@@ -135,6 +137,27 @@ export function EventDetails({ event, ...shared }: Shared & { event: CityEvent }
         {copy.onlyOneDirection}
         {event.latitude === null && ` ${copy.notOnMap}`}
       </p>
+    </Panel>
+  );
+}
+
+/** `bus` is as it was when chosen, and `now` is its latest position, if it still has one. */
+export function BusDetails({ bus, now, ...shared }: Shared & { bus: Bus; now: Bus | undefined }) {
+  const { language, copy } = useCopy();
+  return (
+    <Panel title={copy.bus(bus.route)} {...shared}>
+      <p>{bus.headsign ? copy.toward(inLanguage(bus.headsign, language)) : copy.extraTrip}</p>
+      <p>
+        {now ? (
+          <>
+            {now.near_stop && `${copy.busNearStop(stopName(now.near_stop, language))} `}
+            {copy.busSeen(clock(now.seen_at, language))}
+          </>
+        ) : (
+          copy.busGone
+        )}
+      </p>
+      <p className="quiet">{copy.busNumber(bus.bus_number)}</p>
     </Panel>
   );
 }

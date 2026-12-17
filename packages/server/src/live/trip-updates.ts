@@ -1,4 +1,5 @@
 import { readFields } from '../protobuf.ts';
+import { readFeed, readTripDescriptor, type TripDescriptor } from './feed-message.ts';
 
 /** Predicted times in Unix seconds. A feed often gives only one of them. */
 export type LiveCall = { readonly arrive: number | null; readonly depart: number | null; readonly skipped: boolean };
@@ -14,49 +15,32 @@ export type LiveTrips = {
   readonly byDate: ReadonlyMap<number, ReadonlyMap<string, LiveTrip>>;
 };
 
+const TRIP_UPDATE = 3;
 const TRIP_CANCELED = 3;
 const TRIP_DELETED = 7;
 const STOP_SKIPPED = 1;
 const STOP_NO_DATA = 2;
 
-/** Reads a GTFS-realtime TripUpdates feed. Field numbers are those of gtfs-realtime.proto. */
+/** Reads a GTFS-realtime TripUpdates feed. */
 export function readTripUpdates(feed: Uint8Array): LiveTrips {
-  let at = 0;
   const byDate = new Map<number, Map<string, LiveTrip>>();
-  readFields(feed, (field, _value, message) => {
-    if (!message) return;
-    if (field === 1) readFields(message, (kind, value) => void (kind === 3 && (at = value)));
-    if (field !== 2) return;
-    readFields(message, (kind, _v, update) => {
-      if (kind !== 3 || !update) return;
-      const { id, date, trip } = readTripUpdate(update);
-      if (id === '' || date === 0) return;
-      const trips = byDate.get(date);
-      if (trips) trips.set(id, trip);
-      else byDate.set(date, new Map([[id, trip]]));
+  const at = readFeed(feed, TRIP_UPDATE, (update) => {
+    let trip: TripDescriptor | null = null;
+    const calls = new Map<number, LiveCall>();
+    readFields(update, (field, _value, message) => {
+      if (field === 1 && message) trip = readTripDescriptor(message);
+      if (field === 2 && message) readCall(message, calls);
     });
+    if (trip) add(trip, calls);
   });
-  if (at === 0) throw new Error('the live feed has no timestamp');
   return { at, byDate };
-}
 
-function readTripUpdate(update: Uint8Array): { id: string; date: number; trip: LiveTrip } {
-  let id = '';
-  let date = 0;
-  let cancelled = false;
-  const calls = new Map<number, LiveCall>();
-  readFields(update, (field, _value, message) => {
-    if (!message) return;
-    if (field === 1) {
-      readFields(message, (kind, value, text) => {
-        if (kind === 1 && text) id = Buffer.from(text).toString('utf8');
-        if (kind === 3 && text) date = Number(Buffer.from(text).toString('utf8'));
-        if (kind === 4) cancelled = value === TRIP_CANCELED || value === TRIP_DELETED;
-      });
-    }
-    if (field === 2) readCall(message, calls);
-  });
-  return { id, date, trip: cancelled ? { kind: 'cancelled' } : { kind: 'running', calls } };
+  function add({ id, date, relationship }: TripDescriptor, calls: ReadonlyMap<number, LiveCall>) {
+    if (id === '' || date === 0) return;
+    const cancelled = relationship === TRIP_CANCELED || relationship === TRIP_DELETED;
+    const trips = byDate.get(date) ?? new Map<string, LiveTrip>();
+    byDate.set(date, trips.set(id, cancelled ? { kind: 'cancelled' } : { kind: 'running', calls }));
+  }
 }
 
 function readCall(message: Uint8Array, calls: Map<number, LiveCall>): void {

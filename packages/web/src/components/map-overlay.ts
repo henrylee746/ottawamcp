@@ -1,9 +1,12 @@
 import type { GeoJSONSource, Map as MapLibre } from 'maplibre-gl';
+import { BUS_BLUE } from '../route-colour.ts';
 
 /** The layers drawn over the base map. Everything that changes goes through `setFeatures`. */
 
 const INK = '#14263A';
 const ORANGE = '#F26B1D';
+/** Closer than this there is room for route numbers on all the buses in the city. */
+const BUS_NUMBERS_ZOOM = 12.5;
 const PIXEL_RATIO = 2;
 
 export type Position = [longitude: number, latitude: number];
@@ -13,7 +16,7 @@ export type Feature = {
   properties: Record<string, string | number | boolean>;
 };
 
-const SOURCES = ['legs', 'badges', 'stops', 'lots', 'events', 'inspected', 'ends'] as const;
+const SOURCES = ['legs', 'badges', 'stops', 'lots', 'events', 'buses', 'inspected', 'ends', 'own-buses'] as const;
 export type SourceName = (typeof SOURCES)[number];
 
 export function point(coordinates: Position, properties: Feature['properties'] = {}): Feature {
@@ -40,6 +43,8 @@ export function addOverlay(map: MapLibre) {
   });
   addImage(map, 'start', 22, (draw, size) => disc(draw, size, '#fff', INK, 5));
   addImage(map, 'end', 22, (draw, size) => disc(draw, size, INK, '#fff', 2.5));
+
+  addImage(map, 'bus-heading', 14, (draw, size) => arrow(draw, size, INK, '#fff'));
 
   for (const source of SOURCES) map.addSource(source, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
@@ -81,6 +86,14 @@ export function addOverlay(map: MapLibre) {
     layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['get', 'size'], 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 'rank'] },
   });
   map.addLayer({
+    id: 'bus-dots',
+    type: 'circle',
+    source: 'buses',
+    maxzoom: BUS_NUMBERS_ZOOM,
+    paint: { 'circle-radius': 4, 'circle-color': BUS_BLUE, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 },
+  });
+  addBuses(map, 'buses', 20, BUS_NUMBERS_ZOOM);
+  map.addLayer({
     id: 'inspected',
     type: 'circle',
     source: 'inspected',
@@ -88,6 +101,38 @@ export function addOverlay(map: MapLibre) {
   });
   map.addLayer({ id: 'ends', type: 'symbol', source: 'ends', layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true } });
   map.addLayer({ id: 'badges', type: 'symbol', source: 'badges', layout: { 'icon-image': ['get', 'icon'] } });
+  addBuses(map, 'own-buses', 23);
+}
+
+/** The layer that takes clicks has the name of its source. The arrow outside the disc points the way the bus is going. */
+function addBuses(map: MapLibre, source: 'buses' | 'own-buses', reach: number, minzoom = 0) {
+  map.addLayer({
+    id: `${source}-headings`,
+    type: 'symbol',
+    source,
+    minzoom,
+    filter: ['has', 'bearing'],
+    layout: {
+      'icon-image': 'bus-heading',
+      'icon-offset': [0, -reach],
+      'icon-rotate': ['get', 'bearing'],
+      'icon-rotation-alignment': 'map',
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
+  });
+  map.addLayer({ id: source, type: 'symbol', source, minzoom, layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
+}
+
+/** Draws a bus as a disc with its route number, and returns the image's name. Route badges are square, so the two differ. */
+export function busImage(map: MapLibre, route: string, own: boolean, fontFamily: string): string {
+  const name = `${own ? 'own ' : ''}bus ${route}`;
+  const size = own ? 34 : 28;
+  addImage(map, name, size, (draw) => {
+    disc(draw, size, BUS_BLUE, own ? INK : '#fff', own ? 3 : 1.5);
+    letter(draw, size, route, `700 ${own ? 14 : 12}px ${fontFamily}`);
+  });
+  return name;
 }
 
 /** Draws a route number the way the time ruler shows it, and returns the image's name. */
@@ -134,6 +179,20 @@ function diamond(draw: CanvasRenderingContext2D, size: number, fill: string, str
   draw.strokeStyle = stroke;
   draw.lineWidth = lineWidth;
   draw.stroke();
+}
+
+function arrow(draw: CanvasRenderingContext2D, size: number, fill: string, stroke: string) {
+  draw.beginPath();
+  draw.moveTo(size / 2, 1.5);
+  draw.lineTo(size - 1.5, size - 2);
+  draw.lineTo(1.5, size - 2);
+  draw.closePath();
+  draw.lineJoin = 'round';
+  draw.fillStyle = fill;
+  draw.strokeStyle = stroke;
+  draw.lineWidth = 1.5;
+  draw.stroke();
+  draw.fill();
 }
 
 function disc(draw: CanvasRenderingContext2D, size: number, fill: string, stroke: string, lineWidth: number) {

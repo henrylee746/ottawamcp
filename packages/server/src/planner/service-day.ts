@@ -22,7 +22,14 @@ export type ServiceDay = {
 };
 
 /** A trip on one day. `start` and `timing` are always the timetable's. `live` holds the expected times when they are known. */
-export type DayTrip = { readonly id: number; readonly start: number; readonly timing: Timing; readonly live: Prediction | null };
+export type DayTrip = {
+  readonly id: number;
+  /** Service date, as `toGtfsDate` writes it. */
+  readonly date: number;
+  readonly start: number;
+  readonly timing: Timing;
+  readonly live: Prediction | null;
+};
 export type Timing = { readonly pattern: number; readonly arrive: Int32Array; readonly depart: Int32Array };
 
 export function buildServiceDay(network: Network, trips: Iterable<DayTrip>): ServiceDay {

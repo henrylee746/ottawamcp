@@ -16,6 +16,7 @@ import {
 } from './tools/commute-advice.ts';
 import { findPlace, findPlaceDescription, findPlaceInput, findPlaceOutput, findPlaceText } from './tools/find-place.ts';
 import { findStop, findStopDescription, findStopInput, findStopOutput, findStopText } from './tools/find-stop.ts';
+import { liveBuses, liveBusesDescription, liveBusesInput, liveBusesOutput, liveBusesText } from './tools/live-buses.ts';
 import {
   nextDepartures,
   nextDeparturesDescription,
@@ -31,7 +32,7 @@ export type ServerOptions = {
   /** The file built by `pnpm build:streets`. Walks are estimated without it. */
   readonly streetsPath?: string | undefined;
   readonly traffic: TrafficFeeds;
-  /** OC Transpo's live predictions. All times are the timetable's without it. */
+  /** OC Transpo's live predictions and bus positions. All times are the timetable's without it. */
   readonly live?: LiveFeed | undefined;
   readonly places?: PlaceSearch | undefined;
 };
@@ -100,9 +101,20 @@ export function createServer({ dbPath, streetsPath, traffic, live = createLiveFe
     (input) =>
       answer(() =>
         store.withSchedule(async (schedule) =>
-          reply(nextDepartures({ schedule, live: await live.read(), now: Temporal.Now.instant() }, input), nextDeparturesText),
+          reply(nextDepartures({ schedule, live: await live.trips(), now: Temporal.Now.instant() }, input), nextDeparturesText),
         ),
       ),
+  );
+  server.registerTool(
+    'live_buses',
+    {
+      title: 'Live bus positions',
+      description: liveBusesDescription,
+      inputSchema: liveBusesInput,
+      outputSchema: liveBusesOutput,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    (input) => answer(() => store.withSchedule(async (schedule) => reply(liveBuses({ schedule, live: await live.buses() }, input), liveBusesText))),
   );
   server.registerTool(
     'road_events',
