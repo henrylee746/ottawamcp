@@ -4,6 +4,8 @@ import {
   commuteAdviceMeta,
   commuteAdviceOutput,
   createServer,
+  findPlaceInput,
+  findPlaceOutput,
   findStopInput,
   findStopOutput,
   nextDeparturesInput,
@@ -20,6 +22,7 @@ import * as z from 'zod/v4';
 
 /** The only tools a page may call, with the input each accepts. */
 export const ToolRequest = z.discriminatedUnion('tool', [
+  z.object({ tool: z.literal('find_place'), arguments: findPlaceInput }),
   z.object({ tool: z.literal('find_stop'), arguments: findStopInput }),
   z.object({ tool: z.literal('next_departures'), arguments: nextDeparturesInput }),
   z.object({ tool: z.literal('road_events'), arguments: roadEventsInput }),
@@ -31,6 +34,7 @@ export type ToolName = ToolRequest['tool'];
 export type ToolArguments<T extends ToolName> = Extract<z.input<typeof ToolRequest>, { tool: T }>['arguments'];
 
 const readAnswer = {
+  find_place: ({ structuredContent }: CallToolResult) => findPlaceOutput.parse(structuredContent),
   find_stop: ({ structuredContent }: CallToolResult) => findStopOutput.parse(structuredContent),
   next_departures: ({ structuredContent }: CallToolResult) => nextDeparturesOutput.parse(structuredContent),
   road_events: ({ structuredContent }: CallToolResult) => roadEventsOutput.parse(structuredContent),

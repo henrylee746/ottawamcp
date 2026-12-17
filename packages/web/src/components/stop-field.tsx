@@ -1,15 +1,24 @@
 'use client';
 
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import type { ToolAnswer } from '../tools/caller.ts';
-import { useTool } from '../tools/client.ts';
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  type FoundPlace,
+  type FoundStop,
+  groupSuggestions,
+  looksLikeAddress,
+  shouldSearchPlaces,
+  type Suggestion,
+} from '../place-search.ts';
 import { stopName } from '../stop-name.ts';
+import { useTool } from '../tools/client.ts';
 import { useCopy } from './locale.tsx';
 import { Problem } from './problem.tsx';
 
-export type FoundStop = ToolAnswer<'find_stop'>['stops'][number];
+export type PickedPlace = Suggestion;
+export type { FoundPlace, FoundStop };
 
-const DEBOUNCE_MS = 180;
+const STOP_DEBOUNCE_MS = 180;
+const PLACE_DEBOUNCE_MS = 320;
 const ROUTES_SHOWN = 6;
 
 type Props = {
@@ -17,7 +26,7 @@ type Props = {
   /** What the field shows while the rider is not typing. */
   value: string;
   action: ReactNode;
-  onPick: (stop: FoundStop) => void;
+  onPick: (picked: PickedPlace) => void;
   onClear: () => void;
 };
 
@@ -27,20 +36,41 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
   const field = useRef<HTMLDivElement>(null);
   /** What the rider has typed, or null when the field shows its value. */
   const [draft, setDraft] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
+  const [stopQuery, setStopQuery] = useState('');
+  const [placeQuery, setPlaceQuery] = useState('');
   const [active, setActive] = useState(-1);
   /** Enter was pressed before the results for the typed text arrived. */
   const [pickFirst, setPickFirst] = useState(false);
 
   const typed = draft?.trim() ?? '';
+  const wantsPlaces = shouldSearchPlaces(typed);
   useEffect(() => {
-    const timer = setTimeout(() => setQuery(typed), typed === '' ? 0 : DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [typed]);
+    const stopTimer = setTimeout(() => setStopQuery(typed), typed === '' ? 0 : STOP_DEBOUNCE_MS);
+    const placeTarget = wantsPlaces ? typed : '';
+    const placeTimer = setTimeout(() => setPlaceQuery(placeTarget), placeTarget === '' ? 0 : PLACE_DEBOUNCE_MS);
+    return () => {
+      clearTimeout(stopTimer);
+      clearTimeout(placeTimer);
+    };
+  }, [typed, wantsPlaces]);
 
-  const search = useTool('find_stop', typed !== '' && query !== '' ? { query, limit: 8 } : null);
-  const current = query === typed && search.status === 'ready';
-  const stops = search.status === 'ready' ? search.answer.stops : [];
+  const stopSearch = useTool('find_stop', typed !== '' && stopQuery === typed ? { query: stopQuery, limit: 5 } : null);
+  const placeSearch = useTool('find_place', wantsPlaces && placeQuery === typed ? { query: placeQuery, language, limit: 5 } : null);
+
+  const stopsSettled = stopQuery === typed && (stopSearch.status === 'ready' || stopSearch.status === 'failed');
+  const placesSettled = !wantsPlaces || (placeQuery === typed && (placeSearch.status === 'ready' || placeSearch.status === 'failed'));
+  const allSettled = stopsSettled && placesSettled;
+
+  const stops = useMemo(
+    () => (stopQuery === typed && stopSearch.status === 'ready' ? stopSearch.answer.stops : []),
+    [stopQuery, typed, stopSearch],
+  );
+  const places = useMemo(
+    () => (wantsPlaces && placeQuery === typed && placeSearch.status === 'ready' ? placeSearch.answer.places : []),
+    [wantsPlaces, placeQuery, typed, placeSearch],
+  );
+  const { groups, items } = useMemo(() => groupSuggestions(typed, stops, places), [typed, stops, places]);
+  const indexByItem = useMemo(() => new Map(items.map((item, i) => [item, i])), [items]);
   const open = typed !== '';
 
   function finish() {
@@ -48,14 +78,15 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
     setActive(-1);
     setPickFirst(false);
   }
-  function pick(stop: FoundStop) {
+  function pick(picked: PickedPlace) {
     finish();
-    onPick(stop);
+    onPick(picked);
   }
 
-  const first = stops[0];
+  const canAutoPick = looksLikeAddress(typed) ? allSettled : stops.length > 0 ? stopsSettled : allSettled;
+  const first = items[0];
   useEffect(() => {
-    if (!pickFirst || !current) return;
+    if (!pickFirst || !canAutoPick) return;
     if (first) pick(first);
     else setPickFirst(false);
   });
@@ -69,15 +100,15 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
     if (event.nativeEvent.isComposing || !open) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (stops.length === 0) return;
+      if (items.length === 0) return;
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      // One extra position, before the first stop, is the text itself.
-      setActive(((active + 1 + step + stops.length + 1) % (stops.length + 1)) - 1);
+      // One extra position, before the first result, is the text itself.
+      setActive(((active + 1 + step + items.length + 1) % (items.length + 1)) - 1);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const chosen = current ? stops[Math.max(active, 0)] : undefined;
+      const chosen = active >= 0 ? items[active] : canAutoPick ? items[0] : undefined;
       if (chosen) pick(chosen);
-      else setPickFirst(!current);
+      else setPickFirst(!canAutoPick);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       finish();
@@ -127,20 +158,56 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
       <div className="suggestions" hidden={!open} onMouseDown={(event) => event.preventDefault()}>
         <ul id={`${id}-list`} role="listbox" aria-label={label}>
           {open &&
-            stops.map((stop, i) => (
-              <li key={stop.stop_code} id={optionId(i)} role="option" aria-selected={i === active} onClick={() => pick(stop)}>
-                <span className="suggestion-name">{stopName(stop.name, language)}</span>
-                <span className="suggestion-code">{stop.stop_code}</span>
-                <span className="suggestion-routes">{routeSummary(stop, copy)}</span>
-              </li>
-            ))}
+            groups.flatMap((group) => [
+              <li key={group.kind} role="presentation" className="suggestion-group">
+                {group.kind === 'stops' ? copy.stopsGroup : copy.placesGroup}
+              </li>,
+              ...group.items.map((item) => {
+                const index = indexByItem.get(item) ?? -1;
+                if (item.kind === 'stop') {
+                  const { stop } = item;
+                  return (
+                    <li
+                      key={`stop-${stop.stop_code}`}
+                      id={optionId(index)}
+                      role="option"
+                      aria-selected={index === active}
+                      onClick={() => pick(item)}
+                    >
+                      <span className="suggestion-name">{stopName(stop.name, language)}</span>
+                      <span className="suggestion-code">{stop.stop_code}</span>
+                      <span className="suggestion-routes">{routeSummary(stop, copy)}</span>
+                    </li>
+                  );
+                }
+                const { place } = item;
+                return (
+                  <li
+                    key={`place-${index}-${place.latitude}-${place.longitude}`}
+                    id={optionId(index)}
+                    role="option"
+                    aria-selected={index === active}
+                    onClick={() => pick(item)}
+                  >
+                    <span className="suggestion-name">{place.name}</span>
+                    {place.address && <span className="suggestion-address">{place.address}</span>}
+                  </li>
+                );
+              }),
+            ])}
         </ul>
-        {open && search.status === 'loading' && <p>{copy.searching}</p>}
-        {open && current && stops.length === 0 && <p>{copy.noStops}</p>}
-        {open && search.status === 'failed' && <Problem error={search.error} retry={search.retry} />}
+        {open && !stopsSettled && items.length === 0 && <p>{copy.searching}</p>}
+        {open && stopsSettled && wantsPlaces && !placesSettled && <p className="quiet">{copy.searchingPlaces}</p>}
+        {open && allSettled && items.length === 0 && stopSearch.status !== 'failed' && <p>{copy.noStops}</p>}
+        {open && stopSearch.status === 'failed' && items.length === 0 && (
+          <Problem error={stopSearch.error} retry={stopSearch.retry} />
+        )}
+        {open && wantsPlaces && placeQuery === typed && placeSearch.status === 'failed' && (
+          <p className="quiet">{copy.placesUnavailable}</p>
+        )}
       </div>
       <p className="visually-hidden" role="status">
-        {open && current ? (stops.length === 0 ? copy.noStops : copy.stopsFound(stops.length)) : ''}
+        {open && allSettled ? (items.length === 0 ? copy.noStops : copy.resultsFound(items.length)) : ''}
       </p>
     </div>
   );

@@ -47,6 +47,7 @@ claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js
 
 | Tool | What it answers |
 | --- | --- |
+| `find_place` | Ottawa-Gatineau street addresses, landmarks, postal codes and neighbourhoods, returning `latitude` and `longitude` for `commute_advice`, `road_events` and `park_and_ride`. |
 | `find_stop` | Stops by 4-digit stop code or by name, ignoring case, accents and word order. One entry per stop code, with location and the routes that serve it. |
 | `next_departures` | Upcoming scheduled departures at a stop code across all its platforms, with route, headsign, time with the Ottawa offset, minutes away and platform. Optional `route` and `at`. |
 | `commute_advice` | Scheduled trips between two places, each a stop code or a point, with up to three transfers. Leave at a time (default now) or arrive by one. Each option lists its walks and rides, and the City road events on the streets its buses use. English or French event text. |
@@ -61,12 +62,11 @@ pnpm dev            # http://localhost:3000, for development
 
 For the production build, run `pnpm build` and then `pnpm start`. Both listen on localhost only. The first build downloads the Overpass font, and the map background comes from the internet.
 
-Choose a start and a destination by stop name or number, by clicking the map, or with your location. Leave now, leave at a time or arrive by one, always in Ottawa time. The trips share one time axis so you can compare them. The selected trip is drawn on the map with its walks, changes and the road events along its buses. Select a stop to see its departures, or a road event or Park & Ride lot to see what the City says about it. The page is in English at `/en` and French at `/fr`.
+Choose a start and a destination by stop name, 4-digit stop number, street address or landmark, by clicking the map, or with your location. Leave now, leave at a time or arrive by one, always in Ottawa time. The trips share one time axis so you can compare them. The selected trip is drawn on the map with its walks, changes and the road events along its buses. Select a stop to see its departures, or a road event or Park & Ride lot to see what the City says about it. The page is in English at `/en` and French at `/fr`.
 
 - The address of the page holds the trip, so you can share or reload it. Your location is rounded to about 100 m before it is used or put there.
 - The page calls the MCP tools through an MCP client in the same process. "How this was answered" lists each call with its arguments.
 - If the map cannot load, trip planning and the lists of road events and lots still work.
-- You cannot search for an address. Click the map instead.
 
 ## Limits
 
@@ -77,6 +77,7 @@ Choose a start and a destination by stop name or number, by clicking the map, or
 - `commute_advice` lists a road event when it is within 40 m of the path of a bus and scheduled during that ride. The event may affect only the other direction. The tool does not estimate delays, and it does not know about OC Transpo detours. For a trip on a later day, the City feed only shows the events published now.
 - Much road work is nightly, off-peak or on and off, but the City gives only its first and last dates. These events are marked `part_time`, from the wording of the event. The tools do not work out the exact hours.
 - Road events are what the City has published. Events without coordinates appear in city-wide results but not in searches around a location.
+- `find_place` queries Komoot's public Photon service over the internet using OpenStreetMap data. Coverage depends on OpenStreetMap address completeness, and if Photon is unreachable, stop search still works.
 
 ## Development
 
@@ -87,6 +88,6 @@ pnpm typecheck
 
 ## Data
 
-Map background: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+Map background: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Address search: [Photon](https://photon.komoot.io), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 Transit data: OC Transpo GTFS export, from OC Transpo, City of Ottawa. Road events and Park & Ride data: City of Ottawa traffic service (traffic.ottawa.ca). This project is not affiliated with OC Transpo or the City of Ottawa.
