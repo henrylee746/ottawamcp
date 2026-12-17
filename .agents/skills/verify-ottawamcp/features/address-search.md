@@ -23,7 +23,7 @@ Street address and place search lets a rider type an Ottawa or Gatineau street a
 Preconditions:
 
 - Run is healthy (`doctor --run <id>` reports `"healthy": true`).
-- Internet access to `https://photon.komoot.io/api` is available.
+- `packages/server/data/streets.sqlite` was built by `bun run build:streets`, so addresses and landmarks come from the local index. Queries it cannot match, such as `Colline du Parlement`, need internet access to `https://photon.komoot.io/api`.
 
 - **Open start page.** Go to `/en`. Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`.
 - **Search start address.** Type `110 Laurier Ave W` into the start field. Run `browser fill --role combobox --name "From (stop or address)" --value "110 Laurier Ave W" --run <id>` and `browser wait --role option --name "Ottawa City Hall" --run <id>`. The suggestion dropdown opens with `Addresses & places` above `Ottawa City Hall`.
@@ -41,6 +41,6 @@ Preconditions:
 - Address search only triggers when the typed text is at least 3 characters and is not a 4-digit stop code.
 - Address requests wait for a 320 ms debounce while stop requests use 180 ms. Always `browser wait --role option` before clicking or snapping.
 - Group headings are upper-cased by CSS, so `browser wait --text "Addresses & places"` never matches. Check them in an ARIA snapshot or by `--role option`.
-- Suggestion order comes from Photon and can change. Match an option by name instead of pressing `Enter` when the recipe needs a specific place.
+- Suggestion order comes from the local index, or from Photon when the index has no match, and can change when either is rebuilt. Match an option by name instead of pressing `Enter` when the recipe needs a specific place.
 - Multiple OSM entries can share a landmark name (for example `Carleton University` campus vs `Metcalfe Street`). Use `--index 0` or the full option text when matching.
 - Clicking a text input selects its contents on focus, and blurring without picking discards unsaved draft text. Keep the dropdown open until you click the option or press `Enter`.

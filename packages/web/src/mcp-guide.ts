@@ -369,13 +369,13 @@ const LIMITS: Readonly<Record<Language, readonly string[]>> = {
     'Uses public OC Transpo GTFS and GTFS-realtime feeds plus City of Ottawa traffic feeds. When no API key is configured or OC Transpo does not answer, times fall back to the timetable and say so. This project is not affiliated with OC Transpo or the City of Ottawa.',
     'OC Transpo’s public live feed covers buses only: O-Train times are always scheduled. Park & Ride data shows total capacity only, with no live count of free spaces.',
     'commute_advice matches road events within 40 m of a bus path during the scheduled ride. Events may affect one direction only, and the tools do not know OC Transpo detours.',
-    'find_place queries Komoot’s public Photon demo API (OpenStreetMap data), which carries no uptime guarantee and can throttle under heavy traffic. If Photon is unavailable, stop search and map coordinates still work.',
+    'find_place answers from a local OpenStreetMap index when the server has one, and otherwise asks Komoot’s public Photon demo API, which carries no uptime guarantee and can throttle under heavy traffic. If no place is found, stop search and map coordinates still work.',
   ],
   fr: [
     'Utilise les données publiques GTFS et GTFS-realtime d’OC Transpo ainsi que les flux de circulation de la Ville d’Ottawa. Sans clé d’API ou si OC Transpo ne répond pas, les heures reviennent à l’horaire et l’indiquent. Ce projet n’est pas affilié à OC Transpo ni à la Ville d’Ottawa.',
     'Le flux en temps réel public d’OC Transpo couvre seulement les autobus : l’O-Train reste toujours à l’horaire. Les Parcs-O-Bus indiquent la capacité totale, sans nombre de places libres en direct.',
     'commute_advice associe les perturbations routières situées à moins de 40 m du parcours d’autobus pendant le trajet. Une perturbation peut toucher une seule direction, et les détours d’OC Transpo ne sont pas connus.',
-    'find_place interroge l’API publique de démonstration Photon de Komoot (données OpenStreetMap), sans garantie de disponibilité et avec limitation possible sous forte charge. Si Photon ne répond pas, la recherche d’arrêts et les coordonnées fonctionnent toujours.',
+    'find_place répond à partir d’un index OpenStreetMap local quand le serveur en a un, et sinon interroge l’API publique de démonstration Photon de Komoot, sans garantie de disponibilité et avec limitation possible sous forte charge. Si aucun lieu n’est trouvé, la recherche d’arrêts et les coordonnées fonctionnent toujours.',
   ],
 };
 

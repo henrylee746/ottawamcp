@@ -12,14 +12,14 @@ Requires Node 26 or later and Bun.
 bun install
 bun run build          # compiles packages/server/dist and the web app
 bun run build:gtfs     # downloads the OC Transpo GTFS export and builds packages/server/data/gtfs.sqlite
-bun run build:streets  # optional: downloads OpenStreetMap streets and builds packages/server/data/streets.sqlite
+bun run build:streets  # optional: downloads OpenStreetMap and builds packages/server/data/streets.sqlite
 ```
 
 `bun run build:gtfs` checks OC Transpo's `ETag` and `Last-Modified` headers and skips rebuilding when the export has not changed; pass `bun run build:gtfs --force` to rebuild anyway, or `bun run build:gtfs --zip <path>` to import a zip you already have. On a recent laptop the import takes about 10 seconds and produces a database of about 30 MB. Set `OTTAWA_GTFS_DB` to keep the database somewhere else; the server reads the same variable, so in a client config put it under `env`.
 
 Running stdio and web servers check OC Transpo once a day in the background (when the database was built from the remote URL) and hot-reload replaced databases without a restart, keeping in-flight requests on the old database until they finish. Set `OTTAWA_GTFS_AUTO_REFRESH=0` in `env` to turn off the background check. For refreshes between stdio sessions, you can also run `bun run build:gtfs` from `cron` or `launchd`; a lock file next to the database prevents overlapping downloads with a running server. When a transit tool replies `OUTDATED_DATABASE` after you update this repository, rerun `bun run build:gtfs`. Without the database, the road and Park & Ride tools still work, and the transit tools reply with an error that names the import command.
 
-`bun run build:streets` makes `commute_advice` walk along real streets and paths. Without it, walks are estimated from straight-line distance. It downloads about 50 MB and writes a file of about 27 MB. Streets change slowly and nothing refreshes them in the background, so rerun it every few months and then restart the server. Pass `--pbf <path>` to use an OpenStreetMap extract you already have, or set `OTTAWA_STREETS_DB` to keep the file somewhere else.
+`bun run build:streets` makes `commute_advice` walk along real streets and paths, and gives `find_place` a local index of about 450,000 Ottawa-Gatineau addresses, landmarks and streets. Without it, walks are estimated from straight-line distance and every place search goes to Photon. It downloads about 50 MB, takes about 10 seconds, and writes a file of about 75 MB. Streets and addresses change slowly and nothing refreshes them in the background, so rerun it every few months and then restart the server. Pass `--pbf <path>` to use an OpenStreetMap extract you already have, or set `OTTAWA_STREETS_DB` to keep the file somewhere else.
 
 ### Live departures
 
@@ -94,7 +94,7 @@ Choose a start and a destination by stop name, 4-digit stop number, street addre
 - `commute_advice` lists a road event when it is within 40 m of the path of a bus and scheduled during that ride. The event may affect only the other direction. The tool does not estimate delays, and it does not know about OC Transpo detours. For a trip on a later day, the City feed only shows the events published now.
 - Much road work is nightly, off-peak or on and off, but the City gives only its first and last dates. These events are marked `part_time`, from the wording of the event. The tools do not work out the exact hours.
 - Road events are what the City has published. Events without coordinates appear in city-wide results but not in searches around a location.
-- Known tradeoff for `find_place`. Address search relies on Komoot's external public Photon API (`photon.komoot.io`), which Komoot runs as a demo service with no uptime or availability guarantee and throttling under heavy traffic. This keeps Ottawa-Gatineau search working with no API key. For higher-traffic deployments, swap `PlaceSearch` in `packages/server/src/places/geocoder.ts` to a self-hosted Photon instance or a hosted geocoder with an SLA. Coverage also depends on OpenStreetMap address completeness, and if Photon is unreachable, stop search and map clicks still work.
+- Known tradeoff for `find_place`. Address search answers from the local OpenStreetMap index that `bun run build:streets` writes, and asks Komoot's public Photon API (`photon.komoot.io`) only when that index is missing or has no match. Photon is a demo service with no uptime or availability guarantee and throttles under heavy traffic, so a deployment that must not depend on it should build the index. The index needs every word of a query to match a name or a street address, so postal codes, misspellings, and French names of English places still go to Photon. It returns names as OpenStreetMap maps them, whichever `language` was asked for. To replace that fallback with a self-hosted Photon instance or a hosted geocoder with an SLA, swap `PlaceSearch` in `packages/server/src/places/geocoder.ts`. Coverage depends on OpenStreetMap address completeness, and if no place is found, stop search and map clicks still work.
 
 ## Running it for others
 
@@ -114,6 +114,6 @@ bun run typecheck
 
 ## Data
 
-Map background: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Address search: [Photon](https://photon.komoot.io), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Walking routes: data from [OpenStreetMap](https://www.openstreetmap.org/copyright), extracted by [BBBike](https://download.bbbike.org/osm/).
+Map background: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Walking routes and address search: data from [OpenStreetMap](https://www.openstreetmap.org/copyright), extracted by [BBBike](https://download.bbbike.org/osm/). Address search fallback: [Photon](https://photon.komoot.io), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 Transit data: OC Transpo GTFS export and GTFS-realtime feed, from OC Transpo, City of Ottawa. Road events and Park & Ride data: City of Ottawa traffic service (traffic.ottawa.ca). This project is not affiliated with OC Transpo or the City of Ottawa.
