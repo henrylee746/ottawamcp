@@ -10,7 +10,6 @@ const BUS_WHITE = '#F4F6F8';
 const BUS_GREY = '#5B6673';
 const BUS_GLASS = '#A9B8C2';
 const BUS_BUMPER = '#2C3034';
-const BUS_TIRE = '#1A1D20';
 
 /** Closer than this there is room for route numbers on all the buses in the city. */
 const BUS_NUMBERS_ZOOM = 12.5;
@@ -213,16 +212,6 @@ function bus(draw: CanvasRenderingContext2D) {
     draw.roundRect(x, y, 2.7, 7, 0.4);
     draw.fill();
   };
-  const tire = (x: number, y: number) => {
-    draw.beginPath();
-    draw.ellipse(x, y, 4.5, 8, 0, 0, Math.PI * 2);
-    draw.fillStyle = BUS_TIRE;
-    draw.fill();
-  };
-  tire(6, 24);
-  tire(34, 24);
-  tire(6, 58);
-  tire(34, 58);
   body();
   draw.fillStyle = BUS_WHITE;
   draw.fill();
