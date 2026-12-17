@@ -1,0 +1,68 @@
+{
+ "meta": {
+  "version": "v0"
+ },
+ "park_and_rides": [
+  {
+   "notes": "Permits are required to park in this lot on weekdays before 11 am.",
+   "externalLink": "https://www.octranspo.com/en/our-services/park-ride/#PR-Baseline",
+   "latitude": 45.3462028503418,
+   "permits_required": true,
+   "capacity": 261,
+   "externalLink_fr": "https://www.octranspo.com/fr/nos-services/parcs-o-bus/#PR-Baselin",
+   "location_details": "Baseline Park & Ride is located on Woodroffe Ave. at Baseline Rd., directly across from Algonquin College.",
+   "accessible_capacity": 7,
+   "name": "Baseline",
+   "id": 3,
+   "location_details_fr": "Le parc-o-bus Baseline se situe à l’angle de l’avenue Woodroffe et du chemin Baseline, en face du Collège Algonquin.",
+   "free_parking_available": true,
+   "longitude": -75.75978088378906,
+   "permits_available": true
+  },
+  {
+   "externalLink": "https://www.octranspo.com/en/our-services/park-ride/#PR-TerryFox",
+   "latitude": 45.308353424072266,
+   "permits_required": false,
+   "capacity": 537,
+   "externalLink_fr": "https://www.octranspo.com/fr/nos-services/parcs-o-bus/#PR-TerryFox",
+   "location_details": "Terry Fox Park & Ride is located beside the Kanata City Walk Centrum Shopping Centre off of Highway 417.",
+   "accessible_capacity": 16,
+   "name": "Terry Fox",
+   "id": 6,
+   "location_details_fr": "Le parc-o-bus Terry Fox se situe à côté du centre commercial Kanata Centrum, près de l’autoroute 417.",
+   "free_parking_available": true,
+   "longitude": -75.90957641601562,
+   "permits_available": false
+  },
+  {
+   "externalLink": "https://www.octranspo.com/en/our-services/park-ride/#PR-Fallowfield",
+   "latitude": 45.2986946105957,
+   "permits_required": false,
+   "capacity": 1709,
+   "externalLink_fr": "https://www.octranspo.com/fr/nos-services/parcs-o-bus/#PR-Fallowfield",
+   "location_details": "Fallowfield Park & Ride is located at 100 Via Park Place.",
+   "accessible_capacity": 28,
+   "name": "Fallowfield",
+   "id": 7,
+   "location_details_fr": "Le parc-o-bus Fallowfield se situe au 100, place Via Park.",
+   "free_parking_available": true,
+   "longitude": -75.73478698730469,
+   "permits_available": true
+  },
+  {
+   "externalLink": "https://www.octranspo.com/en/our-services/park-ride/#PR-Strandherd",
+   "latitude": 45.2735481262207,
+   "permits_required": false,
+   "capacity": 408,
+   "externalLink_fr": "https://www.octranspo.com/fr/nos-services/parcs-o-bus/#PR-Strandherd",
+   "location_details": "Strandherd Park & Ride is located at 3680 Strandherd Dr.",
+   "accessible_capacity": 0,
+   "name": "Strandherd",
+   "id": 8,
+   "location_details_fr": "Le parc-o-bus Strandherd se situe au 3680, promenade Strandherd.",
+   "free_parking_available": true,
+   "longitude": -75.74497985839844,
+   "permits_available": false
+  }
+ ]
+}

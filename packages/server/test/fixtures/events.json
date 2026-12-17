@@ -1,0 +1,150 @@
+{
+ "meta": {
+  "version": "v0"
+ },
+ "events": [
+  {
+   "generation_source": "CITY",
+   "created": "2026-03-13 15:25:00",
+   "eventGroupAffected": "29",
+   "cause": "construction.",
+   "mainStreet": "Clare",
+   "eventType": "CONSTRUCTION",
+   "priority": "MEDIUM",
+   "message": "Clare eastbound closed between Churchill and Kirkwood due to construction until December 18th 7:00pm. Follow the signed detour.",
+   "schedule": [
+    {
+     "startDateTime": "2026-03-23T06:00",
+     "endDateTime": "2026-12-18T19:00"
+    }
+   ],
+   "lanes": "closed",
+   "crossStreet1": "Churchill",
+   "id": 26267,
+   "crossStreet2": "Kirkwood",
+   "updated": "2026-11-26 12:21:00",
+   "headline": "Clare E/B between Churchill and Kirkwood",
+   "geodata": {
+    "coordinates": "[-75.750756, 45.387277]",
+    "type": "POINT"
+   },
+   "status": "ACTIVE"
+  },
+  {
+   "generation_source": "CITY",
+   "created": "2026-09-03 18:19:00",
+   "eventGroupAffected": "31",
+   "cause": "construction.",
+   "mainStreet": "Bank",
+   "eventType": "CONSTRUCTION",
+   "priority": "HIGH",
+   "message": "Bank - periodic lane reductions in each direction between Leitrim and Blais/Miikana due to construction. Flagpersons present. Until December 31.",
+   "schedule": [
+    {
+     "startDateTime": "2026-09-03T18:20",
+     "endDateTime": "2026-12-31T21:00"
+    }
+   ],
+   "lanes": "periodic lane reductions in each direction",
+   "crossStreet1": "Leitrim",
+   "id": 28695,
+   "crossStreet2": "Blais/Miikana",
+   "updated": "2026-09-04 09:41:00",
+   "headline": "Bank - between Leitrim and Blais/Miikana",
+   "geodata": {
+    "coordinates": "[-75.599678, 45.330883]",
+    "type": "POINT"
+   },
+   "status": "ACTIVE"
+  },
+  {
+   "generation_source": "CITY",
+   "created": "2026-12-15 06:50:00",
+   "eventGroupAffected": "7",
+   "cause": "flooding.",
+   "mainStreet": "RAY WILSON",
+   "eventType": "INCIDENT",
+   "priority": "LOW",
+   "message": "RAY WILSON closed between YORKS CORNERS and GREGOIRE due to flooding. Access for local traffic maintained.",
+   "lanes": "closed",
+   "crossStreet1": "YORKS CORNERS",
+   "id": 30520,
+   "crossStreet2": "GREGOIRE",
+   "updated": "2026-12-15 06:50:00",
+   "headline": "RAY WILSON between YORKS CORNERS and GREGOIRE",
+   "geodata": {
+    "coordinates": "[-75.419884, 45.237376]",
+    "type": "POINT"
+   },
+   "status": "ACTIVE"
+  },
+  {
+   "id": 900001,
+   "eventType": "CONSTRUCTION",
+   "status": "ACTIVE",
+   "priority": "LOW",
+   "headline": "Rideau at Sussex",
+   "message": "Rideau lane reduction at Sussex.",
+   "created": "2026-12-01 08:00:00",
+   "updated": "2026-12-10 09:30:00",
+   "geodata": {
+    "type": "POINT",
+    "coordinates": "[-75.6925, 45.4268]"
+   }
+  },
+  {
+   "id": 900002,
+   "eventType": "CONSTRUCTION",
+   "status": "ACTIVE",
+   "priority": "MEDIUM",
+   "headline": "Line event near Rideau",
+   "message": "Closure along a segment.",
+   "created": "2026-12-01 08:00:00",
+   "updated": "2026-12-09 09:30:00",
+   "geodata": {
+    "type": "LINESTRING",
+    "coordinates": "[[-75.80, 45.40], [-75.6950, 45.4240]]"
+   }
+  },
+  {
+   "id": 900003,
+   "eventType": "INCIDENT",
+   "status": "CLOSED",
+   "priority": "HIGH",
+   "headline": "Old collision",
+   "message": "Cleared.",
+   "created": "2026-12-01 08:00:00",
+   "updated": "2026-12-01 09:30:00",
+   "geodata": {
+    "type": "POINT",
+    "coordinates": "[-75.6916, 45.4263]"
+   }
+  },
+  {
+   "id": 900004,
+   "eventType": "INCIDENT",
+   "status": "ACTIVE",
+   "message": "Missing its headline.",
+   "created": "2026-12-01 08:00:00",
+   "updated": "2026-12-01 09:30:00",
+   "geodata": {
+    "type": "POINT",
+    "coordinates": "[-75.69, 45.42]"
+   }
+  },
+  {
+   "id": 900005,
+   "eventType": "CONSTRUCTION",
+   "status": "ACTIVE",
+   "priority": "MEDIUM",
+   "headline": "ST-LAURENT S/B between SMYTH and BOURASSA",
+   "message": "Bus lane closure, no location published.",
+   "created": "2026-09-17 10:50:00",
+   "updated": "2026-10-02 06:56:00",
+   "geodata": {
+    "coordinates": null,
+    "type": "POINT"
+   }
+  }
+ ]
+}
