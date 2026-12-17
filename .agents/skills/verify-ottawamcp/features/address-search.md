@@ -1,0 +1,43 @@
+# Street address and place search
+
+Street address and place search lets a rider type an Ottawa or Gatineau street address, landmark, postal code, or neighbourhood into `From (stop or address)` or `To (stop or address)`, pick a resolved place, plan a trip to or from it, and share or reload the named URL.
+
+## Sub-features
+
+- `address-candidates` displays grouped `Addresses & places` and `Stops & stations` suggestions after typing.
+- `address-ordering` puts `Addresses & places` first when typing a street number or postal code, and `Stops & stations` first for place names or stop names.
+- `address-trip` plans transit options between two geocoded places, naming the destination in walking instructions.
+- `address-url` persists `from_name` and `to_name` query parameters across reloads.
+- `address-tool-log` records `find_place` and `commute_advice` calls in `How this was answered`.
+- `address-mcp-fr` resolves French place queries over stdio `find_place`.
+
+## How to get to it (user POV)
+
+- Type a street address (such as `110 Laurier Ave W`) or landmark (`Carleton University`) in `From (stop or address)` or `To (stop or address)`.
+- Press `ArrowDown` and `Enter`, or click a suggestion under `Addresses & places`.
+- Open a shared URL containing `from=lat,lon&from_name=...`.
+- Call `find_place` from an MCP stdio client.
+
+## Driving it with control-ottawamcp
+
+Preconditions:
+
+- Run is healthy (`doctor --run <id>` reports `"healthy": true`).
+- Internet access to `https://photon.komoot.io/api` is available.
+
+- **Open start page.** Go to `/en`. Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`.
+- **Search start address.** Type `110 Laurier Ave W` into the start field. Run `browser fill --role combobox --name "From (stop or address)" --value "110 Laurier Ave W" --run <id>` and `browser wait --role option --name "Ottawa City Hall" --run <id>`. The suggestion dropdown opens with `Addresses & places` above `Ottawa City Hall`.
+- **Capture dropdown state.** Capture the open suggestion list before selecting. Run `browser snapshot --aria --path address-search/dropdown.aria.txt --run <id>`.
+- **Pick start address.** Click the city hall suggestion. Run `browser click --role option --name "Ottawa City Hall" --run <id>`. `From (stop or address)` displays `Ottawa City Hall, 110 Laurier Avenue West`.
+- **Search and pick destination.** Type `Carleton University` into the destination field and pick the main campus entry. Run `browser fill --role combobox --name "To (stop or address)" --value "Carleton University" --run <id>`, `browser wait --role option --name "Carleton University" --run <id>`, and `browser click --role option --name "Carleton University" --index 0 --run <id>`. Wait for results with `browser wait --text "Trip in detail" --run <id>`.
+- **Verify URL and tool log.** Check the URL and expand `How this was answered`. Run `browser url --run <id>`, `browser click --role button --name "How this was answered" --run <id>`, and `browser wait --text "find_place" --run <id>`. The URL contains `from_name=` and `to_name=`, and the table lists `find_place` and `commute_advice`.
+- **Capture planned trip proof.** Run `browser snapshot --aria --path address-search/planned.aria.txt --run <id>` and `browser screenshot --path address-search/planned.png --run <id>`.
+- **Reload shared URL.** Navigate to the exact URL printed above (`browser goto <url> --run <id>`) and `browser wait --text "Trip in detail" --run <id>`. Confirm `Ottawa City Hall, 110 Laurier Avenue West` and `Carleton University, 1125 Colonel By Drive` remain populated in the fields.
+- **Verify stdio MCP.** Call `find_place` in French over stdio. Run `mcp list --run <id>` and `mcp call find_place '{"query":"Colline du Parlement","language":"fr"}' --run <id> --out address-search/mcp-fr.json`. Output contains `Colline du Parlement` with Ottawa coordinates and `isError: false`.
+
+## Gotchas
+
+- Address search only triggers when the typed text is at least 3 characters and is not a 4-digit stop code.
+- Address requests wait for a 320 ms debounce while stop requests use 180 ms. Always `browser wait --role option` before clicking or snapping.
+- Multiple OSM entries can share a landmark name (for example `Carleton University` campus vs `Metcalfe Street`). Use `--index 0` or the full option text when matching.
+- Clicking a text input selects its contents on focus, and blurring without picking discards unsaved draft text. Keep the dropdown open until you click the option or press `Enter`.
