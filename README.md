@@ -94,7 +94,7 @@ Choose a start and a destination by stop name, 4-digit stop number, street addre
 - `commute_advice` lists a road event when it is within 40 m of the path of a bus and scheduled during that ride. The event may affect only the other direction. The tool does not estimate delays, and it does not know about OC Transpo detours. For a trip on a later day, the City feed only shows the events published now.
 - Much road work is nightly, off-peak or on and off, but the City gives only its first and last dates. These events are marked `part_time`, from the wording of the event. The tools do not work out the exact hours.
 - Road events are what the City has published. Events without coordinates appear in city-wide results but not in searches around a location.
-- `find_place` queries Komoot's public Photon service over the internet using OpenStreetMap data. Coverage depends on OpenStreetMap address completeness, and if Photon is unreachable, stop search still works.
+- Known tradeoff for `find_place`. Address search relies on Komoot's external public Photon API (`photon.komoot.io`), which Komoot runs as a demo service with no uptime or availability guarantee and throttling under heavy traffic. This keeps Ottawa-Gatineau search working with no API key. For higher-traffic deployments, swap `PlaceSearch` in `packages/server/src/places/geocoder.ts` to a self-hosted Photon instance or a hosted geocoder with an SLA. Coverage also depends on OpenStreetMap address completeness, and if Photon is unreachable, stop search and map clicks still work.
 
 ## Development
 
