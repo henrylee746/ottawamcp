@@ -4,6 +4,8 @@ import type { ToolFailure } from './tools/caller.ts';
 const en = {
   title: 'Plan an Ottawa trip',
   description: 'Plan an OC Transpo trip and see it on a map with the road events along the way.',
+  headerNav: 'Site links',
+  useWithAi: 'Use with AI',
   otherLanguage: 'Français',
 
   from: 'From (stop or address)',
@@ -133,6 +135,7 @@ const en = {
 
   howAnswered: 'How this was answered',
   howAnsweredIntro: 'This page called these tools of the ottawamcp server, newest first. Claude can call the same ones.',
+  connectAiTools: 'Connect Claude or other AI tools',
   tool: 'Tool',
   arguments: 'Arguments',
   milliseconds: 'ms',
@@ -163,6 +166,8 @@ export type Copy = typeof en;
 const fr: Copy = {
   title: 'Planifier un trajet à Ottawa',
   description: 'Planifiez un trajet d’OC Transpo et voyez-le sur une carte avec les perturbations routières en chemin.',
+  headerNav: 'Liens du site',
+  useWithAi: 'Utiliser avec l’IA',
   otherLanguage: 'English',
 
   from: 'Départ (arrêt ou adresse)',
@@ -292,6 +297,7 @@ const fr: Copy = {
 
   howAnswered: 'D’où viennent ces réponses',
   howAnsweredIntro: 'Cette page a appelé ces outils du serveur ottawamcp, du plus récent au plus ancien. Claude peut appeler les mêmes.',
+  connectAiTools: 'Connecter Claude ou d’autres outils d’IA',
   tool: 'Outil',
   arguments: 'Arguments',
   milliseconds: 'ms',

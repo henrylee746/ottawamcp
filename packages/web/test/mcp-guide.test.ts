@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { buildMcpGuide, resolveMcpEndpoint } from '../src/mcp-guide.ts';
+
+function headersFrom(entries: Record<string, string>): { get(name: string): string | null } {
+  const normalized = new Map(Object.entries(entries).map(([k, v]) => [k.toLowerCase(), v]));
+  return {
+    get(name: string) {
+      return normalized.get(name.toLowerCase()) ?? null;
+    },
+  };
+}
+
+describe('resolveMcpEndpoint', () => {
+  test('defaults to http://localhost:3000/mcp when headers are missing', () => {
+    assert.deepEqual(resolveMcpEndpoint(headersFrom({})), {
+      url: 'http://localhost:3000/mcp',
+      isLocalhost: true,
+    });
+  });
+
+  test('uses x-forwarded-proto and x-forwarded-host for hosted deployments', () => {
+    assert.deepEqual(
+      resolveMcpEndpoint(
+        headersFrom({
+          'x-forwarded-proto': 'https',
+          'x-forwarded-host': 'ottawa.example.com',
+          host: '127.0.0.1:3000',
+        }),
+      ),
+      {
+        url: 'https://ottawa.example.com/mcp',
+        isLocalhost: false,
+      },
+    );
+  });
+
+  test('parses comma-separated forwarded headers, whitespace, and trailing slashes', () => {
+    assert.deepEqual(
+      resolveMcpEndpoint(
+        headersFrom({
+          'x-forwarded-proto': ' HTTPS , http ',
+          'x-forwarded-host': ' transit.ottawa.dev/ , internal:3000 ',
+        }),
+      ),
+      {
+        url: 'https://transit.ottawa.dev/mcp',
+        isLocalhost: false,
+      },
+    );
+  });
+
+  test('falls back to host header when x-forwarded-host is absent or empty', () => {
+    assert.deepEqual(
+      resolveMcpEndpoint(
+        headersFrom({
+          'x-forwarded-proto': 'https',
+          'x-forwarded-host': '   ',
+          host: 'transit.local:8443/',
+        }),
+      ),
+      {
+        url: 'https://transit.local:8443/mcp',
+        isLocalhost: false,
+      },
+    );
+  });
+
+  test('detects localhost variants including ports and IPv6 loopback', () => {
+    for (const [host, expectedHost] of [
+      ['localhost:3000', 'localhost:3000'],
+      ['LOCALHOST', 'LOCALHOST'],
+      ['127.0.0.1:41234', '127.0.0.1:41234'],
+      ['[::1]:3000', '[::1]:3000'],
+      ['::1', '[::1]'],
+    ] as const) {
+      assert.deepEqual(resolveMcpEndpoint(headersFrom({ host })), {
+        url: `http://${expectedHost}/mcp`,
+        isLocalhost: true,
+      });
+    }
+  });
+
+  test('rejects invalid protocols and malformed host headers', () => {
+    assert.deepEqual(
+      resolveMcpEndpoint(
+        headersFrom({
+          'x-forwarded-proto': 'javascript',
+          'x-forwarded-host': 'evil.example/path?x=1',
+          host: 'localhost:4567',
+        }),
+      ),
+      {
+        url: 'http://localhost:4567/mcp',
+        isLocalhost: true,
+      },
+    );
+
+    assert.deepEqual(
+      resolveMcpEndpoint(
+        headersFrom({
+          'x-forwarded-proto': 'ftp',
+          host: 'bad host name',
+        }),
+      ),
+      {
+        url: 'http://localhost:3000/mcp',
+        isLocalhost: true,
+      },
+    );
+  });
+});
+
+describe('buildMcpGuide', () => {
+  const EXPECTED_TOOLS = [
+    'find_place',
+    'find_stop',
+    'next_departures',
+    'commute_advice',
+    'live_buses',
+    'road_events',
+    'park_and_ride',
+  ];
+  const EXPECTED_CLIENTS = ['claude', 'claude-code', 'other-http', 'local-stdio'];
+
+  test('returns complete bilingual guide with all 4 clients, 4 prompts, and 7 tools', () => {
+    const hosted = { url: 'https://ottawa.example.com/mcp', isLocalhost: false };
+    const en = buildMcpGuide('en', hosted);
+    const fr = buildMcpGuide('fr', hosted);
+
+    assert.notEqual(en.title, fr.title);
+    assert.notEqual(en.endpointIntro, fr.endpointIntro);
+    assert.equal(en.endpointLocalNote, undefined);
+    assert.equal(fr.endpointLocalNote, undefined);
+
+    for (const guide of [en, fr]) {
+      assert.deepEqual(
+        guide.clients.map((client) => client.id),
+        EXPECTED_CLIENTS,
+      );
+      assert.deepEqual(
+        guide.tools.map((tool) => tool.name),
+        EXPECTED_TOOLS,
+      );
+      assert.equal(guide.prompts.length, 4);
+
+      for (const client of guide.clients) {
+        assert.ok(client.label.length > 0);
+        assert.ok(client.summary.length > 0);
+        assert.ok(client.steps.length >= 2);
+        assert.ok(client.snippet && client.snippet.code.length > 0);
+        if (client.transport === 'http') {
+          assert.ok(client.snippet.code.includes(hosted.url), `${client.id} snippet should include endpoint URL`);
+        } else {
+          assert.ok(client.snippet.code.includes('packages/server/dist/bin.js'));
+          assert.ok(client.secondarySnippet?.code.includes('claude mcp add ottawa -- node'));
+        }
+      }
+
+      const claudeSteps = guide.clients.find((c) => c.id === 'claude')?.steps.join(' ') ?? '';
+      assert.ok(claudeSteps.includes(hosted.url));
+
+      for (const prompt of guide.prompts) {
+        assert.ok(prompt.title.length > 0);
+        assert.ok(prompt.prompt.length > 0);
+        assert.ok(prompt.tools.length >= 1);
+        for (const toolName of prompt.tools) {
+          assert.ok(EXPECTED_TOOLS.includes(toolName), `Unknown tool ${toolName}`);
+        }
+      }
+
+      for (const tool of guide.tools) {
+        assert.ok(tool.summary.length > 0);
+      }
+
+      assert.ok(guide.limits.length >= 4);
+    }
+  });
+
+  test('includes localhost note only when endpoint is localhost', () => {
+    const local = { url: 'http://localhost:3000/mcp', isLocalhost: true };
+    const enLocal = buildMcpGuide('en', local);
+    const frLocal = buildMcpGuide('fr', local);
+
+    assert.ok(enLocal.endpointLocalNote?.includes('claude.ai'));
+    assert.ok(enLocal.endpointLocalNote?.includes(local.url));
+    assert.ok(frLocal.endpointLocalNote?.includes('claude.ai'));
+    assert.ok(frLocal.endpointLocalNote?.includes(local.url));
+  });
+});

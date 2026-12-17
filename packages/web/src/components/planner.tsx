@@ -154,9 +154,14 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
       <main className="panel">
         <header>
           <h1>{copy.title}</h1>
-          <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(trip)}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
-            {copy.otherLanguage}
-          </Link>
+          <nav className="header-links" aria-label={copy.headerNav}>
+            <Link className="language" href={`/${language}/mcp`}>
+              {copy.useWithAi}
+            </Link>
+            <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(trip)}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
+              {copy.otherLanguage}
+            </Link>
+          </nav>
         </header>
         {databaseProblem && <Problem error={databaseProblem} />}
         <form className="trip-form" onSubmit={(event) => event.preventDefault()}>

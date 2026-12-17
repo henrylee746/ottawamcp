@@ -1,0 +1,460 @@
+import type { Language } from './language.ts';
+
+export type McpEndpoint = {
+  readonly url: string;
+  readonly isLocalhost: boolean;
+};
+
+export type ClientId = 'claude' | 'claude-code' | 'other-http' | 'local-stdio';
+
+export type CodeSnippet = {
+  readonly label: string;
+  readonly code: string;
+};
+
+export type ClientSetup = {
+  readonly id: ClientId;
+  readonly label: string;
+  readonly transport: 'http' | 'stdio';
+  readonly summary: string;
+  readonly steps: readonly string[];
+  readonly snippet?: CodeSnippet;
+  readonly secondarySnippet?: CodeSnippet;
+};
+
+export type ExamplePrompt = {
+  readonly id: string;
+  readonly title: string;
+  readonly prompt: string;
+  readonly tools: readonly string[];
+};
+
+export type ToolDoc = {
+  readonly name: string;
+  readonly summary: string;
+};
+
+export type McpGuideContent = {
+  readonly title: string;
+  readonly description: string;
+  readonly intro: string;
+  readonly navLabel: string;
+  readonly backToPlanner: string;
+  readonly otherLanguage: string;
+  readonly copy: string;
+  readonly copied: string;
+  readonly copyFailed: string;
+  readonly copiedStatus: string;
+  readonly endpointHeading: string;
+  readonly endpointLabel: string;
+  readonly endpointIntro: string;
+  readonly endpointLocalNote?: string;
+  readonly clientsHeading: string;
+  readonly clientsTablistLabel: string;
+  readonly transportLabels: Readonly<Record<ClientSetup['transport'], string>>;
+  readonly clients: readonly ClientSetup[];
+  readonly promptsHeading: string;
+  readonly promptsIntro: string;
+  readonly promptToolsLabel: string;
+  readonly prompts: readonly ExamplePrompt[];
+  readonly toolsHeading: string;
+  readonly toolColumn: string;
+  readonly toolSummaryColumn: string;
+  readonly tools: readonly ToolDoc[];
+  readonly limitsHeading: string;
+  readonly limits: readonly string[];
+};
+
+const DEFAULT_HOST = 'localhost:3000';
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+function firstToken(value: string | null): string {
+  return (value?.split(',')[0] ?? '').trim().replace(/\/+$/, '');
+}
+
+function parseProtocol(raw: string): 'http' | 'https' {
+  const lower = raw.toLowerCase();
+  return lower === 'https' || lower === 'http' ? lower : 'http';
+}
+
+function parseHost(raw: string, proto: 'http' | 'https'): { host: string; hostname: string } | null {
+  if (!raw) return null;
+  const candidate = raw === '::1' ? '[::1]' : raw;
+  if (/[\s/?#@]/.test(candidate) || /:\s*$/.test(candidate)) return null;
+  try {
+    const parsed = new URL(`${proto}://${candidate}`);
+    if (
+      parsed.hostname === '' ||
+      parsed.pathname !== '/' ||
+      parsed.search !== '' ||
+      parsed.hash !== '' ||
+      parsed.username !== '' ||
+      parsed.password !== ''
+    ) {
+      return null;
+    }
+    return { host: candidate, hostname: parsed.hostname.toLowerCase() };
+  } catch {
+    return null;
+  }
+}
+
+export function resolveMcpEndpoint(headers: { get(name: string): string | null }): McpEndpoint {
+  const proto = parseProtocol(firstToken(headers.get('x-forwarded-proto')));
+  const resolved =
+    parseHost(firstToken(headers.get('x-forwarded-host')), proto) ??
+    parseHost(firstToken(headers.get('host')), proto) ??
+    { host: DEFAULT_HOST, hostname: 'localhost' };
+
+  return {
+    url: `${proto}://${resolved.host}/mcp`,
+    isLocalhost: LOCAL_HOSTNAMES.has(resolved.hostname),
+  };
+}
+
+function buildClients(language: Language, url: string): readonly ClientSetup[] {
+  if (language === 'fr') {
+    return [
+      {
+        id: 'claude',
+        label: 'Claude',
+        transport: 'http',
+        summary: 'Connectez Claude sur le Web, sur ordinateur ou sur mobile avec un connecteur personnalisé.',
+        steps: [
+          'Ouvrez Claude et allez dans Paramètres -> Connecteurs.',
+          'Choisissez Ajouter un connecteur personnalisé et nommez-le ottawa.',
+          `Collez ${url} comme adresse du serveur MCP distant et enregistrez.`,
+        ],
+        snippet: { label: 'Adresse du serveur', code: url },
+      },
+      {
+        id: 'claude-code',
+        label: 'Claude Code',
+        transport: 'http',
+        summary: 'Enregistrez le serveur HTTP depuis votre terminal en une seule commande.',
+        steps: [
+          'Exécutez cette commande dans votre terminal :',
+          'Exécutez claude mcp list dans Claude Code pour vérifier que ottawa est connecté.',
+        ],
+        snippet: { label: 'Terminal', code: `claude mcp add --transport http ottawa ${url}` },
+      },
+      {
+        id: 'other-http',
+        label: 'Cursor et autres applis',
+        transport: 'http',
+        summary: 'Ajoutez un serveur HTTP Streamable dans Cursor ou tout client MCP qui prend en charge les adresses distantes.',
+        steps: [
+          'Ouvrez la configuration MCP de votre client (pour Cursor, ~/.cursor/mcp.json ou .cursor/mcp.json dans votre projet).',
+          'Ajoutez l’entrée ottawa sous mcpServers et enregistrez.',
+          'Rechargez ou reconnectez les serveurs MCP dans votre client si les outils n’apparaissent pas tout de suite.',
+        ],
+        snippet: {
+          label: 'Configuration MCP (JSON)',
+          code: `{\n  "mcpServers": {\n    "ottawa": {\n      "url": "${url}"\n    }\n  }\n}`,
+        },
+      },
+      {
+        id: 'local-stdio',
+        label: 'Exécuter en local (stdio)',
+        transport: 'stdio',
+        summary: 'Exécutez ottawamcp sur votre ordinateur pour planifier avec un horaire local ou une configuration stdio.',
+        steps: [
+          'Clonez ottawamcp (Node 26+ et pnpm requis), puis exécutez pnpm install, pnpm build et pnpm build:gtfs.',
+          'Remplacez /path/to/ottawamcp ci-dessous par le chemin absolu de votre dépôt.',
+          'Ajoutez l’entrée dans Claude Desktop (claude_desktop_config.json) ou enregistrez-la dans Claude Code.',
+        ],
+        snippet: {
+          label: 'claude_desktop_config.json',
+          code: '{\n  "mcpServers": {\n    "ottawa": {\n      "command": "node",\n      "args": ["/path/to/ottawamcp/packages/server/dist/bin.js"]\n    }\n  }\n}',
+        },
+        secondarySnippet: {
+          label: 'Claude Code (stdio)',
+          code: 'claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js',
+        },
+      },
+    ];
+  }
+
+  return [
+    {
+      id: 'claude',
+      label: 'Claude',
+      transport: 'http',
+      summary: 'Connect from Claude on the web, desktop, or mobile using a custom connector.',
+      steps: [
+        'Open Claude and go to Settings -> Connectors.',
+        'Choose Add custom connector and name it ottawa.',
+        `Paste ${url} as the remote MCP server URL and save.`,
+      ],
+      snippet: { label: 'Server URL', code: url },
+    },
+    {
+      id: 'claude-code',
+      label: 'Claude Code',
+      transport: 'http',
+      summary: 'Register the HTTP server from your terminal with one command.',
+      steps: [
+        'Run this command in your terminal:',
+        'Run claude mcp list in Claude Code to confirm ottawa is connected.',
+      ],
+      snippet: { label: 'Terminal', code: `claude mcp add --transport http ottawa ${url}` },
+    },
+    {
+      id: 'other-http',
+      label: 'Cursor & other apps',
+      transport: 'http',
+      summary: 'Add a Streamable HTTP server entry in Cursor or any MCP client that supports remote URLs.',
+      steps: [
+        'Open your client MCP config (for Cursor, ~/.cursor/mcp.json or .cursor/mcp.json in your project).',
+        'Add the ottawa server entry under mcpServers and save.',
+        'Reload or reconnect MCP servers in your client if tools do not appear right away.',
+      ],
+      snippet: {
+        label: 'MCP configuration (JSON)',
+        code: `{\n  "mcpServers": {\n    "ottawa": {\n      "url": "${url}"\n    }\n  }\n}`,
+      },
+    },
+    {
+      id: 'local-stdio',
+      label: 'Run locally (stdio)',
+      transport: 'stdio',
+      summary: 'Run ottawamcp on your own machine when you want a local timetable database or stdio config.',
+      steps: [
+        'Clone ottawamcp (requires Node 26+ and pnpm), then run pnpm install, pnpm build, and pnpm build:gtfs.',
+        'Replace /path/to/ottawamcp below with the absolute path to your checkout.',
+        'Add the entry to Claude Desktop (claude_desktop_config.json) or register it in Claude Code.',
+      ],
+      snippet: {
+        label: 'claude_desktop_config.json',
+        code: '{\n  "mcpServers": {\n    "ottawa": {\n      "command": "node",\n      "args": ["/path/to/ottawamcp/packages/server/dist/bin.js"]\n    }\n  }\n}',
+      },
+      secondarySnippet: {
+        label: 'Claude Code (stdio)',
+        code: 'claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js',
+      },
+    },
+  ];
+}
+
+const PROMPTS: Readonly<Record<Language, readonly ExamplePrompt[]>> = {
+  en: [
+    {
+      id: 'commute-construction',
+      title: 'Commute with road work check',
+      prompt:
+        'How do I get from 110 Laurier Ave W to Carleton University by 9:00 AM tomorrow, and is any road construction on the bus route?',
+      tools: ['find_place', 'commute_advice', 'road_events'],
+    },
+    {
+      id: 'next-departures',
+      title: 'Live departures at a stop',
+      prompt: 'What are the next live bus departures from Tunney’s Pasture station right now?',
+      tools: ['find_stop', 'next_departures'],
+    },
+    {
+      id: 'live-buses',
+      title: 'Track buses on a route',
+      prompt: 'Where are Route 7 buses right now, and which stop is each one closest to?',
+      tools: ['live_buses'],
+    },
+    {
+      id: 'park-and-ride',
+      title: 'Park & Ride into downtown',
+      prompt:
+        'Which Park & Ride lots are near Barrhaven, do they require a permit, and how long is the transit trip to Rideau Centre?',
+      tools: ['park_and_ride', 'commute_advice'],
+    },
+  ],
+  fr: [
+    {
+      id: 'commute-construction',
+      title: 'Trajet et travaux routiers',
+      prompt:
+        'Comment aller du 110, avenue Laurier Ouest à l’Université Carleton pour arriver avant 9 h demain, et y a-t-il des travaux routiers sur le parcours d’autobus ?',
+      tools: ['find_place', 'commute_advice', 'road_events'],
+    },
+    {
+      id: 'next-departures',
+      title: 'Prochains départs en temps réel',
+      prompt: 'Quels sont les prochains départs d’autobus en temps réel à la station Tunney’s Pasture maintenant ?',
+      tools: ['find_stop', 'next_departures'],
+    },
+    {
+      id: 'live-buses',
+      title: 'Suivre les autobus d’un circuit',
+      prompt: 'Où se trouvent les autobus du circuit 7 en ce moment, et près de quel arrêt chacun passe-t-il ?',
+      tools: ['live_buses'],
+    },
+    {
+      id: 'park-and-ride',
+      title: 'Parc-O-Bus vers le centre-ville',
+      prompt:
+        'Quels Parcs-O-Bus se trouvent près de Barrhaven, exigent-ils un permis et combien de temps dure le trajet vers le Centre Rideau ?',
+      tools: ['park_and_ride', 'commute_advice'],
+    },
+  ],
+};
+
+const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
+  en: [
+    {
+      name: 'find_place',
+      summary:
+        'Ottawa-Gatineau street addresses, landmarks, postal codes, and neighbourhoods, returning coordinates for commute_advice, road_events, and park_and_ride.',
+    },
+    {
+      name: 'find_stop',
+      summary: 'Stops by 4-digit stop code or name, ignoring case, accents, and word order, with location and serving routes.',
+    },
+    {
+      name: 'next_departures',
+      summary:
+        'Upcoming departures at a stop across all platforms, with route, headsign, live and scheduled time, minutes away, platform, and cancellations.',
+    },
+    {
+      name: 'commute_advice',
+      summary:
+        'Transit trips between two stop codes or points (up to 3 transfers), leaving at or arriving by a time, using live bus times and listing road events along each bus leg.',
+    },
+    {
+      name: 'live_buses',
+      summary: 'Current bus positions with nearest stop, direction, and report time, filtered by trip_id, route, or city-wide.',
+    },
+    {
+      name: 'road_events',
+      summary: 'Active construction, special events, and incidents nearest a stop or point, or city-wide by priority, in English or French.',
+    },
+    {
+      name: 'park_and_ride',
+      summary: 'Park & Ride lots with total spaces, accessible spaces, and permit rules, nearest a stop or point, in English or French.',
+    },
+  ],
+  fr: [
+    {
+      name: 'find_place',
+      summary:
+        'Adresses, lieux d’intérêt, codes postaux et quartiers d’Ottawa-Gatineau, avec coordonnées pour commute_advice, road_events et park_and_ride.',
+    },
+    {
+      name: 'find_stop',
+      summary: 'Arrêts par code à 4 chiffres ou par nom (sans égard à la casse, aux accents ni à l’ordre des mots), avec emplacement et circuits.',
+    },
+    {
+      name: 'next_departures',
+      summary:
+        'Prochains départs à un arrêt sur tous ses quais, avec circuit, destination, heure prévue et en temps réel, minutes restantes, quai et annulations.',
+    },
+    {
+      name: 'commute_advice',
+      summary:
+        'Trajets entre deux arrêts ou points (jusqu’à 3 correspondances), départ à ou arrivée avant une heure, avec prévisions d’autobus et perturbations routières sur le parcours.',
+    },
+    {
+      name: 'live_buses',
+      summary: 'Positions actuelles des autobus avec arrêt le plus proche, direction et heure du relevé, par trip_id, par circuit ou dans toute la ville.',
+    },
+    {
+      name: 'road_events',
+      summary: 'Travaux, événements spéciaux et incidents en cours, près d’un arrêt ou d’un point, ou à l’échelle de la ville, en français ou en anglais.',
+    },
+    {
+      name: 'park_and_ride',
+      summary: 'Parcs-O-Bus avec places totales, places accessibles et règles de permis, près d’un arrêt ou d’un point, en français ou en anglais.',
+    },
+  ],
+};
+
+const LIMITS: Readonly<Record<Language, readonly string[]>> = {
+  en: [
+    'Uses public OC Transpo GTFS and GTFS-realtime feeds plus City of Ottawa traffic feeds. When no API key is configured or OC Transpo does not answer, times fall back to the timetable and say so. This project is not affiliated with OC Transpo or the City of Ottawa.',
+    'OC Transpo’s public live feed covers buses only: O-Train times are always scheduled. Park & Ride data shows total capacity only, with no live count of free spaces.',
+    'commute_advice matches road events within 40 m of a bus path during the scheduled ride. Events may affect one direction only, and the tools do not know OC Transpo detours.',
+    'find_place queries Komoot’s public Photon demo API (OpenStreetMap data), which carries no uptime guarantee and can throttle under heavy traffic. If Photon is unavailable, stop search and map coordinates still work.',
+  ],
+  fr: [
+    'Utilise les données publiques GTFS et GTFS-realtime d’OC Transpo ainsi que les flux de circulation de la Ville d’Ottawa. Sans clé d’API ou si OC Transpo ne répond pas, les heures reviennent à l’horaire et l’indiquent. Ce projet n’est pas affilié à OC Transpo ni à la Ville d’Ottawa.',
+    'Le flux en temps réel public d’OC Transpo couvre seulement les autobus : l’O-Train reste toujours à l’horaire. Les Parcs-O-Bus indiquent la capacité totale, sans nombre de places libres en direct.',
+    'commute_advice associe les perturbations routières situées à moins de 40 m du parcours d’autobus pendant le trajet. Une perturbation peut toucher une seule direction, et les détours d’OC Transpo ne sont pas connus.',
+    'find_place interroge l’API publique de démonstration Photon de Komoot (données OpenStreetMap), sans garantie de disponibilité et avec limitation possible sous forte charge. Si Photon ne répond pas, la recherche d’arrêts et les coordonnées fonctionnent toujours.',
+  ],
+};
+
+export function buildMcpGuide(language: Language, endpoint: McpEndpoint): McpGuideContent {
+  if (language === 'fr') {
+    return {
+      title: 'Utiliser ottawamcp avec l’IA',
+      description: 'Connectez Claude, Claude Code, Cursor ou d’autres clients MCP aux données de transport et de circulation d’Ottawa.',
+      intro:
+        'Connectez votre assistant d’IA au serveur MCP ottawamcp pour poser des questions sur les autobus d’OC Transpo, l’O-Train, les départs en temps réel, les travaux routiers et les Parcs-O-Bus.',
+      navLabel: 'Navigation du guide',
+      backToPlanner: 'Retour au planificateur',
+      otherLanguage: 'English',
+      copy: 'Copier',
+      copied: 'Copié',
+      copyFailed: 'Sélectionnez le texte',
+      copiedStatus: 'Copié dans le presse-papiers',
+      endpointHeading: 'Adresse du serveur',
+      endpointLabel: 'Adresse du point de terminaison MCP',
+      endpointIntro: endpoint.isLocalhost
+        ? `Votre serveur local répond à l’adresse ${endpoint.url} en HTTP Streamable, ou vous pouvez lancer le binaire stdio directement.`
+        : `Connectez-vous directement à ${endpoint.url} en HTTP Streamable. Rien à installer ni à configurer en local.`,
+      ...(endpoint.isLocalhost
+        ? {
+            endpointLocalNote: `Les applications Web distantes comme claude.ai exigent une adresse HTTPS publique et ne peuvent pas joindre ${endpoint.url}. Les outils locaux sur cet ordinateur peuvent utiliser ${endpoint.url} ou le transport stdio.`,
+          }
+        : {}),
+      clientsHeading: 'Connecter votre outil d’IA',
+      clientsTablistLabel: 'Clients d’IA',
+      transportLabels: { http: 'HTTP Streamable', stdio: 'stdio local' },
+      clients: buildClients('fr', endpoint.url),
+      promptsHeading: 'Exemples de questions',
+      promptsIntro: 'Essayez de poser des questions comme celles-ci à votre assistant :',
+      promptToolsLabel: 'Outils utilisés',
+      prompts: PROMPTS.fr,
+      toolsHeading: 'Outils disponibles',
+      toolColumn: 'Outil',
+      toolSummaryColumn: 'Ce qu’il fournit',
+      tools: TOOLS.fr,
+      limitsHeading: 'Bon à savoir',
+      limits: LIMITS.fr,
+    };
+  }
+
+  return {
+    title: 'Use ottawamcp with AI tools',
+    description: 'Connect Claude, Claude Code, Cursor, or other MCP clients to Ottawa transit and road data.',
+    intro:
+      'Connect your AI assistant to the ottawamcp MCP server to ask about OC Transpo buses, O-Train schedules, live departures, road construction, and Park & Ride lots.',
+    navLabel: 'Guide navigation',
+    backToPlanner: 'Back to trip planner',
+    otherLanguage: 'Français',
+    copy: 'Copy',
+    copied: 'Copied',
+    copyFailed: 'Select text to copy',
+    copiedStatus: 'Copied to clipboard',
+    endpointHeading: 'Server address',
+    endpointLabel: 'MCP endpoint URL',
+    endpointIntro: endpoint.isLocalhost
+      ? `Your local server listens at ${endpoint.url} over Streamable HTTP, or you can run the stdio binary directly.`
+      : `Connect directly to ${endpoint.url} over Streamable HTTP. Nothing to install or configure locally.`,
+    ...(endpoint.isLocalhost
+      ? {
+          endpointLocalNote: `Remote web AI apps like claude.ai require a public HTTPS URL and cannot reach ${endpoint.url}. Local tools on this machine can connect to ${endpoint.url}, or run ottawamcp over stdio.`,
+        }
+      : {}),
+    clientsHeading: 'Connect your AI tool',
+    clientsTablistLabel: 'AI clients',
+    transportLabels: { http: 'Streamable HTTP', stdio: 'Local stdio' },
+    clients: buildClients('en', endpoint.url),
+    promptsHeading: 'What to ask',
+    promptsIntro: 'Try asking your AI assistant questions like these:',
+    promptToolsLabel: 'Tools used',
+    prompts: PROMPTS.en,
+    toolsHeading: 'Available tools',
+    toolColumn: 'Tool',
+    toolSummaryColumn: 'What it answers',
+    tools: TOOLS.en,
+    limitsHeading: 'Good to know',
+    limits: LIMITS.en,
+  };
+}
