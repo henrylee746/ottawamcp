@@ -368,7 +368,8 @@ function mapLegs(commute: Commute, selected: number): MapLeg[] {
   if (!option || !paths) return [];
   const legs = option.legs.map((leg, i): MapLeg => {
     const path = withoutSpurs(decodePolyline(paths[i] ?? '')).map(({ lat, lon }): [number, number] => [lon, lat]);
-    return leg.kind === 'walk' ? { kind: 'walk', route: '', colour: '', path } : { kind: 'ride', route: leg.route, colour: routeColour(leg), path };
+    const route = leg.kind === 'ride' && leg.agency === 'sto' ? `STO ${leg.route}` : leg.kind === 'ride' ? leg.route : '';
+    return leg.kind === 'walk' ? { kind: 'walk', route: '', colour: '', path } : { kind: 'ride', route, colour: routeColour(leg), path };
   });
   const lot = option.park_and_ride;
   if (!lot) return legs;
