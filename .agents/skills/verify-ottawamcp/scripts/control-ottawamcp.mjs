@@ -399,6 +399,20 @@ async function cmdDoctor(argv) {
   if (!healthy) process.exitCode = 1;
 }
 
+async function applyViewportOverride(cdp, viewport) {
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: viewport.width,
+    height: viewport.height,
+    deviceScaleFactor: 1,
+    mobile: Boolean(viewport.mobile),
+  });
+  // Wait two frames so CSS media queries and MapLibre ResizeObserver settle before measuring or screenshotting.
+  await cdp.send('Runtime.evaluate', {
+    expression: 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))',
+    awaitPromise: true,
+  });
+}
+
 async function connectCdp(state) {
   const list = await (await fetch(`http://127.0.0.1:${state.cdpPort}/json/list`)).json();
   const target = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
@@ -429,6 +443,9 @@ async function connectCdp(state) {
   await send('DOM.enable');
   await send('Runtime.enable');
   await send('Accessibility.enable');
+  if (state.viewport && Number.isInteger(state.viewport.width) && Number.isInteger(state.viewport.height)) {
+    await applyViewportOverride({ send }, state.viewport);
+  }
   return { send, close: () => ws.close() };
 }
 
@@ -598,7 +615,7 @@ async function cmdBrowser(argv) {
   });
 
   const runId = sanitizeRunId(values.run ?? process.env['OTTAWA_VERIFY_RUN']);
-  const { state } = readState(runId);
+  const { statePath, state } = readState(runId);
   const cdp = await connectCdp(state);
   try {
     switch (action) {
@@ -626,13 +643,11 @@ async function cmdBrowser(argv) {
         if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
           throw new Error('Usage: browser viewport <width> <height>');
         }
-        await cdp.send('Emulation.setDeviceMetricsOverride', {
-          width,
-          height,
-          deviceScaleFactor: 1,
-          mobile: width < 900,
-        });
-        console.log(JSON.stringify({ width, height, mobile: width < 900 }));
+        const viewport = { width, height, mobile: width < 900 };
+        await applyViewportOverride(cdp, viewport);
+        state.viewport = viewport;
+        writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`);
+        console.log(JSON.stringify(viewport));
         return;
       }
       case 'click': {
