@@ -44,4 +44,5 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 - [Stop departures inspector](./stop-departures.md) covers inspecting stops from itinerary links, single-stop links, and setting trip ends from the departure board.
 - [City road events, Park & Ride, and bilingual UI](./city-feeds-and-bilingual.md) covers map layer toggles, live buses, event and lot inspection, footer tool logs, and `/fr` switching.
 - [Use with AI / MCP setup guide](./mcp-guide.md) covers `/en/mcp` and `/fr/mcp`, planner links, client setup tabs, copy buttons, bilingual toggle, and mobile layout.
+- [Hosted site and MCP over HTTP](./hosting.md) covers `/mcp` over Streamable HTTP, the per-visitor request limit, visitor error wording, and data credits.
 - [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all seven tools over stdio, and `NO_DATABASE` vs missing-file behavior.
