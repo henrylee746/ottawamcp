@@ -150,6 +150,7 @@ const en = {
     UPSTREAM_UNAVAILABLE: 'The City traffic or address service did not answer.',
     INTERNAL: 'Something failed on the server. Its log has the details.',
     NETWORK: 'The app did not answer. Check that it is still running.',
+    RATE_LIMITED: 'Too many requests from this connection. Wait a minute, then try again.',
   } satisfies Record<ToolFailure['code'], string>,
   feedRange: (start: string, end: string) => `The loaded timetable covers ${start} to ${end}. Pick a date in that range.`,
   mapControls: {
@@ -312,6 +313,7 @@ const fr: Copy = {
     UPSTREAM_UNAVAILABLE: 'Le service de circulation ou d’adresse n’a pas répondu.',
     INTERNAL: 'Une erreur s’est produite sur le serveur. Son journal donne les détails.',
     NETWORK: 'L’application n’a pas répondu. Vérifiez qu’elle est toujours en marche.',
+    RATE_LIMITED: 'Trop de demandes depuis cette connexion. Attendez une minute, puis réessayez.',
   },
   feedRange: (start, end) => `L’horaire chargé couvre du ${start} au ${end}. Choisissez une date dans cette période.`,
   mapControls: {
