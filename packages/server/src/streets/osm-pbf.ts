@@ -1,7 +1,7 @@
 import { inflateSync } from 'node:zlib';
 import { readFields, signedDeltas, unsignedList } from '../protobuf.ts';
 
-/** The parts of the OpenStreetMap PBF format needed to read ways and where their nodes are. */
+/** The parts of the OpenStreetMap PBF format needed to read ways and tagged nodes. */
 
 export type OsmWay = { readonly tags: ReadonlyMap<string, string>; readonly nodes: readonly number[] };
 
@@ -61,14 +61,21 @@ function readStrings(table: Uint8Array): string[] {
   return strings;
 }
 
-/** Calls `visit` with the id and degrees of every node. Reads only the dense form, which all current extracts use. */
-export function readNodes(file: Uint8Array, visit: (id: number, lat: number, lon: number) => void): void {
+const NO_TAGS: ReadonlyMap<string, string> = new Map();
+
+/** Calls `visit` with the id, degrees and tags of every node. Reads only the dense form, which all current extracts use. */
+export function readNodes(
+  file: Uint8Array,
+  visit: (id: number, lat: number, lon: number, tags: ReadonlyMap<string, string>) => void,
+): void {
   for (const block of dataBlocks(file)) {
+    let strings: string[] = [];
     let granularity = 100;
     let latOffset = 0;
     let lonOffset = 0;
     const dense: Uint8Array[] = [];
     readFields(block, (field, value, nested) => {
+      if (field === 1 && nested) strings = readStrings(nested);
       if (field === 2 && nested) readFields(nested, (kind, _v, nodes) => void (kind === 2 && nodes && dense.push(nodes)));
       if (field === 17) granularity = value;
       if (field === 19) latOffset = value;
@@ -78,17 +85,28 @@ export function readNodes(file: Uint8Array, visit: (id: number, lat: number, lon
       let ids: Uint8Array = new Uint8Array();
       let lats: Uint8Array = new Uint8Array();
       let lons: Uint8Array = new Uint8Array();
+      let keysVals: number[] = [];
       readFields(nodes, (field, _value, nested) => {
         if (field === 1 && nested) ids = nested;
         if (field === 8 && nested) lats = nested;
         if (field === 9 && nested) lons = nested;
+        if (field === 10 && nested) keysVals = unsignedList(nested);
       });
       const latitudes = signedDeltas(lats);
       const longitudes = signedDeltas(lons);
+      // Each node's tags are key and value string indexes, ended by a 0. A block of untagged nodes may leave them out.
+      let at = 0;
       for (const id of signedDeltas(ids)) {
         const lat = (latOffset + granularity * latitudes.next().value!) / 1e9;
         const lon = (lonOffset + granularity * longitudes.next().value!) / 1e9;
-        visit(id, lat, lon);
+        let tags = NO_TAGS;
+        if (keysVals[at]) {
+          const found = new Map<string, string>();
+          for (; keysVals[at]; at += 2) found.set(strings[keysVals[at]!]!, strings[keysVals[at + 1]!]!);
+          tags = found;
+        }
+        at++;
+        visit(id, lat, lon, tags);
       }
     }
   }

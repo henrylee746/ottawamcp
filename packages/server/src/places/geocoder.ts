@@ -8,7 +8,7 @@ export const OTTAWA_BBOX = { minLon: -76.36, minLat: 44.96, maxLon: -75.24, maxL
 
 const CACHE_TTL_MS = 5 * 60_000;
 const MAX_CACHE_ENTRIES = 100;
-const NOISY_OSM_VALUES = new Set([
+export const NOISY_OSM_VALUES = new Set([
   'bus_stop',
   'platform',
   'stop_position',
@@ -67,11 +67,11 @@ const RawFeature = z.object({
 
 const RawPhotonResponse = z.object({ features: z.array(z.unknown()) });
 
-function normalizeText(text: string): string {
+export function normalizeText(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-function insideOttawaBbox(lat: number, lon: number): boolean {
+export function insideOttawaBbox(lat: number, lon: number): boolean {
   return (
     lon >= OTTAWA_BBOX.minLon &&
     lon <= OTTAWA_BBOX.maxLon &&
@@ -80,7 +80,7 @@ function insideOttawaBbox(lat: number, lon: number): boolean {
   );
 }
 
-function roundCoord(value: number): number {
+export function roundCoord(value: number): number {
   return Number(value.toFixed(5));
 }
 

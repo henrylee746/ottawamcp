@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { ToolError, toolErrorText } from './errors.ts';
 import { createPhotonPlaceSearch, type PlaceSearch } from './places/geocoder.ts';
+import { createLocalPlaceSearch } from './places/place-index.ts';
 import { createLiveFeed, type LiveFeed } from './live/live-feed.ts';
 import { openSchedule, type Schedule } from './schedule/schedule.ts';
 import { createScheduleStore } from './schedule/store.ts';
@@ -29,7 +30,7 @@ import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, r
 
 export type ServerOptions = {
   readonly dbPath: string;
-  /** The file built by `pnpm build:streets`. Walks are estimated without it. */
+  /** The file built by `pnpm build:streets`. Walks are estimated and every place search goes to Photon without it. */
   readonly streetsPath?: string | undefined;
   readonly traffic: TrafficFeeds;
   /** OC Transpo's live predictions and bus positions. All times are the timetable's without it. */
@@ -56,7 +57,13 @@ async function answer<T>(run: () => T | Promise<T>) {
 export type ServerFactory = () => McpServer;
 
 /** Makes an MCP server per connection or request. All of them share one open timetable and streets file. */
-export function createServerFactory({ dbPath, streetsPath, traffic, live = createLiveFeed(undefined), places = createPhotonPlaceSearch() }: ServerOptions): ServerFactory {
+export function createServerFactory({
+  dbPath,
+  streetsPath,
+  traffic,
+  live = createLiveFeed(undefined),
+  places = streetsPath === undefined ? createPhotonPlaceSearch() : createLocalPlaceSearch(streetsPath, createPhotonPlaceSearch()),
+}: ServerOptions): ServerFactory {
   let streets: Streets | null = null;
   const readStreets = () => (streets ??= streetsPath === undefined ? null : openStreets(streetsPath));
   const store = createScheduleStore(dbPath, (path) => openSchedule(path, readStreets));
