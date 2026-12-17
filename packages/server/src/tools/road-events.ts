@@ -1,7 +1,7 @@
 import * as z from 'zod/v4';
 import { distanceMeters, type LatLon } from '../geo.ts';
 import type { Schedule } from '../schedule/schedule.ts';
-import { EventTypeSchema, PrioritySchema, type RoadEvent } from '../traffic/events.ts';
+import { EventTypeSchema, PrioritySchema, type RoadEvent, scheduledDuring } from '../traffic/events.ts';
 import type { TrafficFeeds } from '../traffic/feeds.ts';
 import { originOutput, originPoint, placeInput, resolveOrigin } from './place.ts';
 
@@ -59,15 +59,6 @@ export const roadEventsDescription =
 
 const PRIORITY_RANK = { HIGH: 0, MEDIUM: 1, LOW: 2, UNKNOWN: 3 } as const;
 
-function inEffect(schedule: RoadEvent['schedule'], now: Temporal.Instant): boolean | null {
-  if (schedule.length === 0) return null;
-  return schedule.some(
-    ({ start, end }) =>
-      Temporal.Instant.compare(Temporal.Instant.from(start), now) <= 0 &&
-      (end === null || Temporal.Instant.compare(now, Temporal.Instant.from(end)) <= 0),
-  );
-}
-
 type Located = { event: RoadEvent; point: LatLon | null; distance: number | null };
 
 function locate(event: RoadEvent, from: LatLon | null): Located {
@@ -112,7 +103,7 @@ export async function roadEvents(
       cross_streets: [...event.crossStreets],
       lanes: event.lanes,
       schedule: event.schedule.map((entry) => ({ ...entry })),
-      in_effect_now: inEffect(event.schedule, deps.now),
+      in_effect_now: scheduledDuring(event.schedule, deps.now, deps.now),
       latitude: point?.lat ?? null,
       longitude: point?.lon ?? null,
       distance_m: distance === null ? null : Math.round(distance),

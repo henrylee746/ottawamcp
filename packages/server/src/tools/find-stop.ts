@@ -29,8 +29,8 @@ export type FindStopResult = z.infer<typeof findStopOutput>;
 export const findStopDescription =
   'Find OC Transpo stops by 4-digit stop code or by name. Returns one entry per rider-facing stop code ' +
   '(a station with several platforms is one entry) with its name, coordinates and the routes scheduled to serve it. ' +
-  'Name matching ignores case, accents and word order. Use this first to get the stop_code that next_departures, ' +
-  'road_events and park_and_ride accept. Does not know about live vehicle positions or detours.';
+  'Name matching ignores case, accents and word order. Use this first to get the stop_code that commute_advice, ' +
+  'next_departures, road_events and park_and_ride accept. Does not know about live vehicle positions or detours.';
 
 /** Lowercase, accent-free words. Apostrophes are dropped so "Tunney's" and "tunneys" match. */
 function words(text: string): string[] {

@@ -21,7 +21,7 @@ after(() => client.close());
 
 test('the stdio server lists its tools and answers find_stop', async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['find_stop', 'next_departures', 'park_and_ride', 'road_events']);
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['commute_advice', 'find_stop', 'next_departures', 'park_and_ride', 'road_events']);
 
   const result = await client.callTool({ name: 'find_stop', arguments: { query: 'rideau bank' } });
   assert.notEqual(result.isError, true);

@@ -97,3 +97,11 @@ export function parseRoadEvents(json: unknown): RoadEventFeed {
   }
   return { events, skipped: feed.events.length - events.length };
 }
+
+/** Whether any scheduled window overlaps [from, to], or null when the City published no schedule. */
+export function scheduledDuring(schedule: RoadEvent['schedule'], from: Temporal.Instant, to: Temporal.Instant): boolean | null {
+  if (schedule.length === 0) return null;
+  return schedule.some(
+    ({ start, end }) => Temporal.Instant.compare(start, to) <= 0 && (end === null || Temporal.Instant.compare(from, end) <= 0),
+  );
+}

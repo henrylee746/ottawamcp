@@ -6,9 +6,9 @@ import { StopCodeSchema } from '../schedule/stop-code.ts';
 import { requireSchedule } from './require-schedule.ts';
 
 export const placeInput = {
-  stop_code: StopCodeSchema.optional().describe('Search around this 4-digit OC Transpo stop code (from find_stop).'),
-  latitude: z.number().min(-90).max(90).optional().describe('Search around this point. Requires longitude.'),
-  longitude: z.number().min(-180).max(180).optional().describe('Search around this point. Requires latitude.'),
+  stop_code: StopCodeSchema.optional().describe('A 4-digit OC Transpo stop code (from find_stop).'),
+  latitude: z.number().min(-90).max(90).optional().describe('Latitude in degrees. Requires longitude.'),
+  longitude: z.number().min(-180).max(180).optional().describe('Longitude in degrees. Requires latitude.'),
 };
 
 export const originOutput = z

@@ -2,6 +2,13 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { ToolError } from './errors.ts';
 import { openSchedule, type Schedule } from './schedule/schedule.ts';
 import type { TrafficFeeds } from './traffic/feeds.ts';
+import {
+  commuteAdvice,
+  commuteAdviceDescription,
+  commuteAdviceInput,
+  commuteAdviceOutput,
+  commuteAdviceText,
+} from './tools/commute-advice.ts';
 import { findStop, findStopDescription, findStopInput, findStopOutput, findStopText } from './tools/find-stop.ts';
 import {
   nextDepartures,
@@ -80,6 +87,17 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     (input) => answer(() => parkAndRide({ schedule: scheduleFor(input), traffic }, input), parkAndRideText),
+  );
+  server.registerTool(
+    'commute_advice',
+    {
+      title: 'Plan a transit trip',
+      description: commuteAdviceDescription,
+      inputSchema: commuteAdviceInput,
+      outputSchema: commuteAdviceOutput,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    (input) => answer(() => commuteAdvice({ schedule: schedule(), traffic, now: Temporal.Now.instant() }, input), commuteAdviceText),
   );
   return server;
 }
