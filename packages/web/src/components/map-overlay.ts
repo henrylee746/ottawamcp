@@ -5,6 +5,13 @@ import { BUS_BLUE } from '../route-colour.ts';
 
 const INK = '#14263A';
 const ORANGE = '#F26B1D';
+const BUS_RED = '#E31C23';
+const BUS_WHITE = '#F4F6F8';
+const BUS_GREY = '#5B6673';
+const BUS_GLASS = '#A9B8C2';
+const BUS_BUMPER = '#2C3034';
+const BUS_TIRE = '#1A1D20';
+
 /** Closer than this there is room for route numbers on all the buses in the city. */
 const BUS_NUMBERS_ZOOM = 12.5;
 const PIXEL_RATIO = 2;
@@ -43,10 +50,16 @@ export function addOverlay(map: MapLibre) {
   });
   addImage(map, 'start', 22, (draw, size) => disc(draw, size, '#fff', INK, 5));
   addImage(map, 'end', 22, (draw, size) => disc(draw, size, INK, '#fff', 2.5));
-
-  void map.loadImage('/bus.png').then(({ data }) => {
-    if (!map.hasImage('bus-body')) map.addImage('bus-body', data, { pixelRatio: 3 });
-  });
+  addImage(
+    map,
+    'bus-body',
+    28,
+    (draw) => {
+      draw.scale(28 / 40, 56 / 80);
+      bus(draw);
+    },
+    56,
+  );
 
   for (const source of SOURCES) map.addSource(source, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
@@ -186,6 +199,86 @@ function diamond(draw: CanvasRenderingContext2D, size: number, fill: string, str
   draw.fill();
   draw.strokeStyle = stroke;
   draw.lineWidth = lineWidth;
+  draw.stroke();
+}
+
+/** Top-down OC Transpo bus in a 40x80 space, nose pointing up. */
+function bus(draw: CanvasRenderingContext2D) {
+  const body = () => {
+    draw.beginPath();
+    draw.roundRect(7, 4, 26, 72, 9);
+  };
+  const pane = (x: number, y: number) => {
+    draw.beginPath();
+    draw.roundRect(x, y, 2.7, 7, 0.4);
+    draw.fill();
+  };
+  const tire = (x: number, y: number) => {
+    draw.beginPath();
+    draw.ellipse(x, y, 4.5, 8, 0, 0, Math.PI * 2);
+    draw.fillStyle = BUS_TIRE;
+    draw.fill();
+  };
+  tire(6, 24);
+  tire(34, 24);
+  tire(6, 58);
+  tire(34, 58);
+  body();
+  draw.fillStyle = BUS_WHITE;
+  draw.fill();
+  draw.save();
+  body();
+  draw.clip();
+  draw.fillStyle = BUS_RED;
+  draw.beginPath();
+  draw.moveTo(7, 22);
+  draw.lineTo(7, 13);
+  draw.arcTo(7, 4, 20, 4, 9);
+  draw.arcTo(33, 4, 33, 13, 9);
+  draw.lineTo(33, 22);
+  draw.closePath();
+  draw.fill();
+  draw.beginPath();
+  draw.roundRect(11, 8, 18, 12, 3.5);
+  draw.fillStyle = BUS_GLASS;
+  draw.fill();
+  draw.strokeStyle = INK;
+  draw.lineWidth = 1.2;
+  draw.stroke();
+  draw.beginPath();
+  draw.roundRect(7, 64, 26, 12, 6);
+  draw.fillStyle = BUS_RED;
+  draw.fill();
+  draw.beginPath();
+  draw.roundRect(11, 70, 18, 4, 1);
+  draw.fillStyle = BUS_BUMPER;
+  draw.fill();
+  draw.fillStyle = BUS_GREY;
+  draw.beginPath();
+  draw.roundRect(11, 26, 3.5, 34, 1);
+  draw.fill();
+  draw.beginPath();
+  draw.roundRect(25.5, 26, 3.5, 34, 1);
+  draw.fill();
+  draw.fillStyle = BUS_GLASS;
+  for (const y of [30, 40, 50]) {
+    pane(11.4, y);
+    pane(25.9, y);
+  }
+  draw.fillStyle = BUS_RED;
+  draw.beginPath();
+  draw.moveTo(20, 62);
+  draw.lineTo(23.2, 59.8);
+  draw.lineTo(26.4, 62);
+  draw.lineTo(25.2, 65.2);
+  draw.lineTo(23.2, 64.1);
+  draw.lineTo(21.2, 65.2);
+  draw.closePath();
+  draw.fill();
+  draw.restore();
+  body();
+  draw.strokeStyle = INK;
+  draw.lineWidth = 2.2;
   draw.stroke();
 }
 
