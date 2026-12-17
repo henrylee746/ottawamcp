@@ -29,7 +29,7 @@ import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, r
 
 export type ServerOptions = {
   readonly dbPath: string;
-  /** The file built by `pnpm build:streets`. Walks are estimated without it. */
+  /** The file built by `bun run build:streets`. Walks are estimated without it. */
   readonly streetsPath?: string | undefined;
   readonly traffic: TrafficFeeds;
   /** OC Transpo's live predictions and bus positions. All times are the timetable's without it. */

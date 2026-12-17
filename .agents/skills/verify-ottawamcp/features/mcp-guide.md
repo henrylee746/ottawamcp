@@ -21,7 +21,7 @@ The MCP setup guide at `/en/mcp` and `/fr/mcp` shows riders and developers how t
 
 Preconditions:
 
-- Workspace built (`pnpm build`) and run is healthy (`doctor --run <id>` reports `"healthy": true`). Any database mode (`--fixture`, `--no-db`, or default) works.
+- Workspace built (`bun run build`) and run is healthy (`doctor --run <id>` reports `"healthy": true`). Any database mode (`--fixture`, `--no-db`, or default) works.
 
 - **Open guide from planner.** Go to `/en` and follow the header link. Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`, `browser click --role link --name "Use with AI" --run <id>`, and `browser wait --url "/en/mcp" --text "Use ottawamcp with AI tools" --run <id>`. The heading `Use ottawamcp with AI tools` and the default `Claude` tab panel render.
 - **Open guide from tool log.** Return to `/en` (`browser goto /en --run <id>`), expand `How this was answered` (`browser click --role button --name "How this was answered" --run <id>`), click `Connect Claude or other AI tools` (`browser click --role link --name "Connect Claude or other AI tools" --run <id>`), and `browser wait --url "/en/mcp" --run <id>`.

@@ -34,19 +34,19 @@ export function writeStreetGraph(path: string, graph: StreetGraph): void {
   }
 }
 
-/** Reads the file built by `pnpm build:streets`, or returns null when there is none this version can read. */
+/** Reads the file built by `bun run build:streets`, or returns null when there is none this version can read. */
 export function openStreets(path: string): Streets | null {
   if (!existsSync(path)) return null;
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     if (db.prepare('PRAGMA user_version').get()?.['user_version'] !== FORMAT_VERSION) {
-      console.error(`${path} was built by another version of ottawamcp, so walks are estimated. Rebuild it with pnpm build:streets.`);
+      console.error(`${path} was built by another version of ottawamcp, so walks are estimated. Rebuild it with bun run build:streets.`);
       return null;
     }
     const query = db.prepare('SELECT data FROM arrays WHERE name = ?');
     const bytes = (name: keyof StreetGraph): ArrayBuffer => {
       const data = query.get(name)?.['data'];
-      if (!(data instanceof Uint8Array)) throw new Error(`${path} has no ${name}; rebuild it with pnpm build:streets`);
+      if (!(data instanceof Uint8Array)) throw new Error(`${path} has no ${name}; rebuild it with bun run build:streets`);
       return new Uint8Array(data).buffer;
     };
     return createStreets({

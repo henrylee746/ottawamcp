@@ -6,20 +6,20 @@ An MCP server that answers Ottawa transit and road questions from public data: O
 
 ## Setup
 
-Requires Node 26 or later and pnpm.
+Requires Node 26 or later and Bun.
 
 ```sh
-pnpm install
-pnpm build          # compiles packages/server/dist and the web app
-pnpm build:gtfs     # downloads the OC Transpo GTFS export and builds packages/server/data/gtfs.sqlite
-pnpm build:streets  # optional: downloads OpenStreetMap streets and builds packages/server/data/streets.sqlite
+bun install
+bun run build          # compiles packages/server/dist and the web app
+bun run build:gtfs     # downloads the OC Transpo GTFS export and builds packages/server/data/gtfs.sqlite
+bun run build:streets  # optional: downloads OpenStreetMap streets and builds packages/server/data/streets.sqlite
 ```
 
-`pnpm build:gtfs` checks OC Transpo's `ETag` and `Last-Modified` headers and skips rebuilding when the export has not changed; pass `pnpm build:gtfs --force` to rebuild anyway, or `pnpm build:gtfs --zip <path>` to import a zip you already have. On a recent laptop the import takes about 10 seconds and produces a database of about 30 MB. Set `OTTAWA_GTFS_DB` to keep the database somewhere else; the server reads the same variable, so in a client config put it under `env`.
+`bun run build:gtfs` checks OC Transpo's `ETag` and `Last-Modified` headers and skips rebuilding when the export has not changed; pass `bun run build:gtfs --force` to rebuild anyway, or `bun run build:gtfs --zip <path>` to import a zip you already have. On a recent laptop the import takes about 10 seconds and produces a database of about 30 MB. Set `OTTAWA_GTFS_DB` to keep the database somewhere else; the server reads the same variable, so in a client config put it under `env`.
 
-Running stdio and web servers check OC Transpo once a day in the background (when the database was built from the remote URL) and hot-reload replaced databases without a restart, keeping in-flight requests on the old database until they finish. Set `OTTAWA_GTFS_AUTO_REFRESH=0` in `env` to turn off the background check. For refreshes between stdio sessions, you can also run `pnpm build:gtfs` from `cron` or `launchd`; a lock file next to the database prevents overlapping downloads with a running server. When a transit tool replies `OUTDATED_DATABASE` after you update this repository, rerun `pnpm build:gtfs`. Without the database, the road and Park & Ride tools still work, and the transit tools reply with an error that names the import command.
+Running stdio and web servers check OC Transpo once a day in the background (when the database was built from the remote URL) and hot-reload replaced databases without a restart, keeping in-flight requests on the old database until they finish. Set `OTTAWA_GTFS_AUTO_REFRESH=0` in `env` to turn off the background check. For refreshes between stdio sessions, you can also run `bun run build:gtfs` from `cron` or `launchd`; a lock file next to the database prevents overlapping downloads with a running server. When a transit tool replies `OUTDATED_DATABASE` after you update this repository, rerun `bun run build:gtfs`. Without the database, the road and Park & Ride tools still work, and the transit tools reply with an error that names the import command.
 
-`pnpm build:streets` makes `commute_advice` walk along real streets and paths. Without it, walks are estimated from straight-line distance. It downloads about 50 MB and writes a file of about 27 MB. Streets change slowly and nothing refreshes them in the background, so rerun it every few months and then restart the server. Pass `--pbf <path>` to use an OpenStreetMap extract you already have, or set `OTTAWA_STREETS_DB` to keep the file somewhere else.
+`bun run build:streets` makes `commute_advice` walk along real streets and paths. Without it, walks are estimated from straight-line distance. It downloads about 50 MB and writes a file of about 27 MB. Streets change slowly and nothing refreshes them in the background, so rerun it every few months and then restart the server. Pass `--pbf <path>` to use an OpenStreetMap extract you already have, or set `OTTAWA_STREETS_DB` to keep the file somewhere else.
 
 ### Live departures
 
@@ -71,10 +71,10 @@ claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js
 ## Web app
 
 ```sh
-pnpm dev            # http://localhost:3000, for development; picks up edits to the server and the web app
+bun run dev            # http://localhost:3000, for development; picks up edits to the server and the web app
 ```
 
-For the production build, run `pnpm build` and then `pnpm start`. Both listen on localhost only. The first build downloads the Overpass font, and the map background comes from the internet.
+For the production build, run `bun run build` and then `bun run start`. Both listen on localhost only. The first build downloads the Overpass font, and the map background comes from the internet.
 
 Choose a start and a destination by stop name, 4-digit stop number, street address or landmark, by clicking the map, or with your location. Leave now, leave at a time or arrive by one, always in Ottawa time. The trips share one time axis so you can compare them. The selected trip is drawn on the map with its walks, changes and the road events along its buses. Select a stop to see its departures, or a road event or Park & Ride lot to see what the City says about it. When the bus you would take is already on the road, the map shows it and the trip details say which stop it is near. Check `Buses` to see every bus in the city. The page is in English at `/en` and French at `/fr`.
 
@@ -99,8 +99,8 @@ Choose a start and a destination by stop name, 4-digit stop number, street addre
 ## Development
 
 ```sh
-pnpm test        # node:test, no network
-pnpm typecheck
+bun run test        # node:test, no network
+bun run typecheck
 ```
 
 ## Data

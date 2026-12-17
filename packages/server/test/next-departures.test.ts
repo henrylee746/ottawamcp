@@ -138,7 +138,7 @@ describe('next_departures', () => {
   test('without a schedule database, names the command that builds it', () => {
     assert.throws(
       () => nextDepartures({ schedule: null, live: NO_LIVE, now: NOW }, nextDeparturesInput.parse({ stop_code: '3009' })),
-      (error) => error instanceof ToolError && error.code === 'NO_DATABASE' && error.message.includes('pnpm build:gtfs'),
+      (error) => error instanceof ToolError && error.code === 'NO_DATABASE' && error.message.includes('bun run build:gtfs'),
     );
   });
 });

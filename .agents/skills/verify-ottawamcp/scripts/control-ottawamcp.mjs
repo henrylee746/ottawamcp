@@ -153,7 +153,7 @@ function isForeignDir(runDir, statePath) {
 
 function ensureBuilt() {
   if (!existsSync(SERVER_BIN) || !existsSync(WEB_BUILD_ID)) {
-    throw new Error('Built artifacts are missing. Run `pnpm build` in the repository root first.');
+    throw new Error('Built artifacts are missing. Run `bun run build` in the repository root first.');
   }
 }
 

@@ -105,7 +105,7 @@ function fromGtfsDate(value: string): Temporal.PlainDate {
 }
 
 /**
- * Opens the database built by `pnpm build:gtfs`, or returns null when it does not exist. Throws when its format is old.
+ * Opens the database built by `bun run build:gtfs`, or returns null when it does not exist. Throws when its format is old.
  * `streets` is asked for when the first trip is planned. Without streets, walks are estimated.
  */
 export function openSchedule(path: string, streets: () => Streets | null = () => null): Schedule | null {
@@ -115,7 +115,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     db.close();
     throw new ToolError(
       'OUTDATED_DATABASE',
-      `The schedule database at ${path} was built by another version of ottawamcp. Rebuild with \`pnpm build:gtfs\`, then retry.`,
+      `The schedule database at ${path} was built by another version of ottawamcp. Rebuild with \`bun run build:gtfs\`, then retry.`,
     );
   }
   const meta = new Map(db.prepare('SELECT key, value FROM meta').all().map((row) => {
@@ -124,7 +124,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   }));
   const metaValue = (key: string): string => {
     const value = meta.get(key);
-    if (value === undefined) throw new Error(`Schedule database ${path} has no ${key}; rebuild it with pnpm build:gtfs`);
+    if (value === undefined) throw new Error(`Schedule database ${path} has no ${key}; rebuild it with bun run build:gtfs`);
     return value;
   };
 

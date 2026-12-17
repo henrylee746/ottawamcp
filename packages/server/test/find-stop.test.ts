@@ -50,7 +50,7 @@ describe('find_stop', () => {
   test('without a schedule database, names the command that builds it', () => {
     assert.throws(
       () => findStop({ schedule: null }, findStopInput.parse({ query: 'Rideau' })),
-      (error) => error instanceof ToolError && error.code === 'NO_DATABASE' && error.message.includes('pnpm build:gtfs'),
+      (error) => error instanceof ToolError && error.code === 'NO_DATABASE' && error.message.includes('bun run build:gtfs'),
     );
   });
 });

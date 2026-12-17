@@ -22,7 +22,7 @@ export function requireFeedDate(schedule: Schedule, time: Temporal.Instant): Tem
     throw new ToolError(
       'OUT_OF_FEED_RANGE',
       `The loaded timetable covers ${feedStart} to ${feedEnd}; ${date} is outside it. ` +
-        'Pick a time in that range, or rebuild with `pnpm build:gtfs` for a newer timetable.',
+        'Pick a time in that range, or rebuild with `bun run build:gtfs` for a newer timetable.',
     );
   }
   return date;

@@ -159,7 +159,7 @@ function buildClients(language: Language, url: string): readonly ClientSetup[] {
         transport: 'stdio',
         summary: 'Exécutez ottawamcp sur votre ordinateur pour planifier avec un horaire local ou une configuration stdio.',
         steps: [
-          'Clonez ottawamcp (Node 26+ et pnpm requis), puis exécutez pnpm install, pnpm build et pnpm build:gtfs.',
+          'Clonez ottawamcp (Node 26+ et Bun requis), puis exécutez bun install, bun run build et bun run build:gtfs.',
           'Remplacez /path/to/ottawamcp ci-dessous par le chemin absolu de votre dépôt.',
           'Ajoutez l’entrée dans Claude Desktop (claude_desktop_config.json) ou enregistrez-la dans Claude Code.',
         ],
@@ -220,7 +220,7 @@ function buildClients(language: Language, url: string): readonly ClientSetup[] {
       transport: 'stdio',
       summary: 'Run ottawamcp on your own machine when you want a local timetable database or stdio config.',
       steps: [
-        'Clone ottawamcp (requires Node 26+ and pnpm), then run pnpm install, pnpm build, and pnpm build:gtfs.',
+        'Clone ottawamcp (requires Node 26+ and Bun), then run bun install, bun run build, and bun run build:gtfs.',
         'Replace /path/to/ottawamcp below with the absolute path to your checkout.',
         'Add the entry to Claude Desktop (claude_desktop_config.json) or register it in Claude Code.',
       ],

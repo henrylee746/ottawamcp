@@ -4,7 +4,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 ## Baseline preconditions
 
-- Build the workspace with `pnpm build`.
+- Build the workspace with `bun run build`.
 - Launch an isolated run at `http://127.0.0.1:<port>` with `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs launch --run <id>`.
 - Unless a feature requires `--fixture` or `--no-db`, use the default copied `packages/server/data/gtfs.sqlite` database.
 - Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs doctor --run <id>` and confirm `"healthy": true` before driving.

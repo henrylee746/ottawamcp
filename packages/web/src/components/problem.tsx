@@ -4,7 +4,7 @@ import { day } from '../ottawa-time.ts';
 import type { ToolFailure } from '../tools/caller.ts';
 import { useCopy } from './locale.tsx';
 
-const IMPORT_COMMAND = 'pnpm build:gtfs';
+const IMPORT_COMMAND = 'bun run build:gtfs';
 
 /** Says what went wrong with a tool call and what to do about it. */
 export function Problem({ error, retry }: { error: ToolFailure; retry?: () => void }) {

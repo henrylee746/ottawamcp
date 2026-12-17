@@ -44,6 +44,6 @@ test('a database built by an older version asks for a rebuild instead of failing
 
   assert.throws(
     () => openSchedule(dbPath),
-    (error) => error instanceof ToolError && error.code === 'OUTDATED_DATABASE' && error.message.includes('pnpm build:gtfs'),
+    (error) => error instanceof ToolError && error.code === 'OUTDATED_DATABASE' && error.message.includes('bun run build:gtfs'),
   );
 });

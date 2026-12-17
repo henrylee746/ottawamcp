@@ -28,5 +28,5 @@ serveStdio(createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, 
 console.error(
   existsSync(dbPath)
     ? `ottawamcp on stdio, schedule database ${dbPath}`
-    : `ottawamcp on stdio. No schedule database at ${dbPath}: transit tools will ask you to run \`pnpm build:gtfs\`.`,
+    : `ottawamcp on stdio. No schedule database at ${dbPath}: transit tools will ask you to run \`bun run build:gtfs\`.`,
 );
