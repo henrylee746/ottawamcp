@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { ToolError, toolErrorText } from './errors.ts';
-import { openSchedule, type Schedule } from './schedule/schedule.ts';
+import { type Schedule } from './schedule/schedule.ts';
+import { createScheduleStore } from './schedule/store.ts';
 import type { TrafficFeeds } from './traffic/feeds.ts';
 import {
   commuteAdvice,
@@ -41,13 +42,18 @@ async function answer<T>(run: () => T | Promise<T>) {
 }
 
 export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
-  // Opened on first use and retried while missing, so `pnpm build:gtfs` takes effect without a restart.
-  let opened: Schedule | null = null;
-  const schedule = () => (opened ??= openSchedule(dbPath));
+  const store = createScheduleStore(dbPath);
   // The City tools need the timetable only to look up a stop code, so a point search survives a missing or old database.
-  const scheduleFor = (input: { stop_code?: string | undefined }) => (input.stop_code === undefined ? null : schedule());
+  const withScheduleFor = <T>(input: { stop_code?: string | undefined }, run: (schedule: Schedule | null) => Promise<T>) =>
+    input.stop_code === undefined ? run(null) : store.withSchedule(run);
 
   const server = new McpServer({ name: 'ottawamcp', version: '0.1.0' });
+  const prevOnClose = server.server.onclose;
+  server.server.onclose = () => {
+    store.close();
+    prevOnClose?.();
+  };
+
   server.registerTool(
     'find_stop',
     {
@@ -57,7 +63,7 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       outputSchema: findStopOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    (input) => answer(() => reply(findStop({ schedule: schedule() }, input), findStopText)),
+    (input) => answer(() => store.withSchedule((schedule) => reply(findStop({ schedule }, input), findStopText))),
   );
   server.registerTool(
     'next_departures',
@@ -69,7 +75,11 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     (input) =>
-      answer(() => reply(nextDepartures({ schedule: schedule(), now: Temporal.Now.instant() }, input), nextDeparturesText)),
+      answer(() =>
+        store.withSchedule((schedule) =>
+          reply(nextDepartures({ schedule, now: Temporal.Now.instant() }, input), nextDeparturesText),
+        ),
+      ),
   );
   server.registerTool(
     'road_events',
@@ -81,8 +91,10 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     (input) =>
-      answer(async () =>
-        reply(await roadEvents({ schedule: scheduleFor(input), traffic, now: Temporal.Now.instant() }, input), roadEventsText),
+      answer(() =>
+        withScheduleFor(input, async (schedule) =>
+          reply(await roadEvents({ schedule, traffic, now: Temporal.Now.instant() }, input), roadEventsText),
+        ),
       ),
   );
   server.registerTool(
@@ -94,7 +106,8 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       outputSchema: parkAndRideOutput,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    (input) => answer(async () => reply(await parkAndRide({ schedule: scheduleFor(input), traffic }, input), parkAndRideText)),
+    (input) =>
+      answer(() => withScheduleFor(input, async (schedule) => reply(await parkAndRide({ schedule, traffic }, input), parkAndRideText))),
   );
   server.registerTool(
     'commute_advice',
@@ -106,10 +119,12 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     (input) =>
-      answer(async () => {
-        const { result, meta } = await commuteAdvice({ schedule: schedule(), traffic, now: Temporal.Now.instant() }, input);
-        return { ...reply(result, commuteAdviceText), _meta: meta };
-      }),
+      answer(() =>
+        store.withSchedule(async (schedule) => {
+          const { result, meta } = await commuteAdvice({ schedule, traffic, now: Temporal.Now.instant() }, input);
+          return { ...reply(result, commuteAdviceText), _meta: meta };
+        }),
+      ),
   );
   return server;
 }

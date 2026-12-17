@@ -14,7 +14,9 @@ function formatSummary(dbPath: string, summary: ImportSummary, seconds: string):
 }
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { zip: { type: 'string' }, force: { type: 'boolean' } } });
+  const rawArgs = process.argv.slice(2);
+  const args = rawArgs[0] === '--' ? rawArgs.slice(1) : rawArgs;
+  const { values } = parseArgs({ args, options: { zip: { type: 'string' }, force: { type: 'boolean' } } });
   const dbPath = gtfsDbPath();
   mkdirSync(dirname(dbPath), { recursive: true });
 
