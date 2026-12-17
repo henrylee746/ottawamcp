@@ -5,7 +5,7 @@ import { ocTranspoApiKey } from './live/api-key.ts';
 import { createLiveFeed } from './live/live-feed.ts';
 import { gtfsDbPath } from './schedule/db-path.ts';
 import { type RefreshEvent, startGtfsRefresh } from './schedule/refresh.ts';
-import { createServer } from './server.ts';
+import { createServerFactory } from './server.ts';
 import { streetsDbPath } from './streets/streets-file.ts';
 import { createTrafficFeeds, fetchJson } from './traffic/feeds.ts';
 
@@ -24,7 +24,7 @@ const live = createLiveFeed(ocTranspoApiKey());
 if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
   startGtfsRefresh({ dbPath, onEvent: logRefresh });
 }
-serveStdio(() => createServer({ dbPath, streetsPath: streetsDbPath(), traffic, live }));
+serveStdio(createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live }));
 console.error(
   existsSync(dbPath)
     ? `ottawamcp on stdio, schedule database ${dbPath}`

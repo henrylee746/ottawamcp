@@ -1,4 +1,4 @@
-import { createLiveFeed, createTrafficFeeds, fetchJson, gtfsDbPath, ocTranspoApiKey, type RefreshEvent, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
+import { createLiveFeed, createServerFactory, createTrafficFeeds, fetchJson, gtfsDbPath, ocTranspoApiKey, type RefreshEvent, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
 import { connectTools, type ToolCaller } from './caller.ts';
 
 type SharedServer = { readonly tools: Promise<ToolCaller>; stop(): void };
@@ -30,11 +30,12 @@ export function sharedTools(): Promise<ToolCaller> {
 function startServer(): SharedServer {
   const dbPath = gtfsDbPath();
   const refresh = process.env['OTTAWA_GTFS_AUTO_REFRESH'] === '0' ? null : startGtfsRefresh({ dbPath, onEvent: logRefresh });
-  const tools = connectTools({
+  const createServer = createServerFactory({
     dbPath,
     streetsPath: streetsDbPath(),
     traffic: createTrafficFeeds(fetchJson),
     live: createLiveFeed(ocTranspoApiKey()),
   });
+  const tools = connectTools(createServer);
   return { tools, stop: () => refresh?.stop() };
 }

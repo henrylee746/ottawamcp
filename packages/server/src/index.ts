@@ -13,7 +13,7 @@ export {
   refreshGtfs,
   startGtfsRefresh,
 } from './schedule/refresh.ts';
-export { createServer, type ServerOptions } from './server.ts';
+export { createServerFactory, type ServerFactory, type ServerOptions } from './server.ts';
 export { streetsDbPath } from './streets/streets-file.ts';
 export { commuteAdviceInput, commuteAdviceMeta, commuteAdviceOutput } from './tools/commute-advice.ts';
 export { findPlaceInput, findPlaceOutput } from './tools/find-place.ts';

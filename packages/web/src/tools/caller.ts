@@ -3,7 +3,6 @@ import {
   commuteAdviceInput,
   commuteAdviceMeta,
   commuteAdviceOutput,
-  createServer,
   findPlaceInput,
   findPlaceOutput,
   findStopInput,
@@ -17,7 +16,7 @@ import {
   parseToolErrorText,
   roadEventsInput,
   roadEventsOutput,
-  type ServerOptions,
+  type ServerFactory,
   type ToolErrorCode,
 } from '@ottawamcp/server';
 import * as z from 'zod/v4';
@@ -57,11 +56,11 @@ export type ToolReply<T extends ToolName = ToolName> =
 
 export type ToolCaller = (request: ToolRequest) => Promise<ToolReply>;
 
-/** Starts the MCP server in this process and returns a way to call its tools as an MCP client. */
-export async function connectTools(options: ServerOptions): Promise<ToolCaller> {
+/** Starts an MCP server from `createServer` in this process and returns a way to call its tools as an MCP client. */
+export async function connectTools(createServer: ServerFactory): Promise<ToolCaller> {
   const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'ottawamcp-web', version: '0.1.0' });
-  await createServer(options).connect(serverEnd);
+  await createServer().connect(serverEnd);
   await client.connect(clientEnd);
 
   return async ({ tool, arguments: input }) => {

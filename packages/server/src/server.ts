@@ -52,7 +52,11 @@ async function answer<T>(run: () => T | Promise<T>) {
   }
 }
 
-export function createServer({ dbPath, streetsPath, traffic, live = createLiveFeed(undefined), places = createPhotonPlaceSearch() }: ServerOptions): McpServer {
+/** Makes a fresh MCP server on each call. */
+export type ServerFactory = () => McpServer;
+
+/** Makes an MCP server per connection or request. All of them share one open timetable and streets file. */
+export function createServerFactory({ dbPath, streetsPath, traffic, live = createLiveFeed(undefined), places = createPhotonPlaceSearch() }: ServerOptions): ServerFactory {
   let streets: Streets | null = null;
   const readStreets = () => (streets ??= streetsPath === undefined ? null : openStreets(streetsPath));
   const store = createScheduleStore(dbPath, (path) => openSchedule(path, readStreets));
@@ -60,106 +64,102 @@ export function createServer({ dbPath, streetsPath, traffic, live = createLiveFe
   const withScheduleFor = <T>(input: { stop_code?: string | undefined }, run: (schedule: Schedule | null) => Promise<T>) =>
     input.stop_code === undefined ? run(null) : store.withSchedule(run);
 
-  const server = new McpServer({ name: 'ottawamcp', version: '0.1.0' });
-  const prevOnClose = server.server.onclose;
-  server.server.onclose = () => {
-    store.close();
-    prevOnClose?.();
+  return () => {
+    const server = new McpServer({ name: 'ottawamcp', version: '0.1.0' });
+    server.registerTool(
+      'find_place',
+      {
+        title: 'Find Ottawa address or place',
+        description: findPlaceDescription,
+        inputSchema: findPlaceInput,
+        outputSchema: findPlaceOutput,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      (input) => answer(async () => reply(await findPlace({ places }, input), findPlaceText)),
+    );
+    server.registerTool(
+      'find_stop',
+      {
+        title: 'Find OC Transpo stop',
+        description: findStopDescription,
+        inputSchema: findStopInput,
+        outputSchema: findStopOutput,
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      (input) => answer(() => store.withSchedule((schedule) => reply(findStop({ schedule }, input), findStopText))),
+    );
+    server.registerTool(
+      'next_departures',
+      {
+        title: 'Next departures',
+        description: nextDeparturesDescription,
+        inputSchema: nextDeparturesInput,
+        outputSchema: nextDeparturesOutput,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      (input) =>
+        answer(() =>
+          store.withSchedule(async (schedule) =>
+            reply(nextDepartures({ schedule, live: await live.trips(), now: Temporal.Now.instant() }, input), nextDeparturesText),
+          ),
+        ),
+    );
+    server.registerTool(
+      'live_buses',
+      {
+        title: 'Live bus positions',
+        description: liveBusesDescription,
+        inputSchema: liveBusesInput,
+        outputSchema: liveBusesOutput,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      (input) => answer(() => store.withSchedule(async (schedule) => reply(liveBuses({ schedule, live: await live.buses() }, input), liveBusesText))),
+    );
+    server.registerTool(
+      'road_events',
+      {
+        title: 'Ottawa road events',
+        description: roadEventsDescription,
+        inputSchema: roadEventsInput,
+        outputSchema: roadEventsOutput,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      (input) =>
+        answer(() =>
+          withScheduleFor(input, async (schedule) =>
+            reply(await roadEvents({ schedule, traffic, now: Temporal.Now.instant() }, input), roadEventsText),
+          ),
+        ),
+    );
+    server.registerTool(
+      'park_and_ride',
+      {
+        title: 'Park & Ride lots',
+        description: parkAndRideDescription,
+        inputSchema: parkAndRideInput,
+        outputSchema: parkAndRideOutput,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      (input) =>
+        answer(() => withScheduleFor(input, async (schedule) => reply(await parkAndRide({ schedule, traffic }, input), parkAndRideText))),
+    );
+    server.registerTool(
+      'commute_advice',
+      {
+        title: 'Plan a transit trip',
+        description: commuteAdviceDescription,
+        inputSchema: commuteAdviceInput,
+        outputSchema: commuteAdviceOutput,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      (input) =>
+        answer(() =>
+          store.withSchedule(async (schedule) => {
+            const { result, meta } = await commuteAdvice({ schedule, live, traffic, now: Temporal.Now.instant() }, input);
+            return { ...reply(result, commuteAdviceText), _meta: meta };
+          }),
+        ),
+    );
+    return server;
   };
-
-  server.registerTool(
-    'find_place',
-    {
-      title: 'Find Ottawa address or place',
-      description: findPlaceDescription,
-      inputSchema: findPlaceInput,
-      outputSchema: findPlaceOutput,
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    },
-    (input) => answer(async () => reply(await findPlace({ places }, input), findPlaceText)),
-  );
-  server.registerTool(
-    'find_stop',
-    {
-      title: 'Find OC Transpo stop',
-      description: findStopDescription,
-      inputSchema: findStopInput,
-      outputSchema: findStopOutput,
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
-    (input) => answer(() => store.withSchedule((schedule) => reply(findStop({ schedule }, input), findStopText))),
-  );
-  server.registerTool(
-    'next_departures',
-    {
-      title: 'Next departures',
-      description: nextDeparturesDescription,
-      inputSchema: nextDeparturesInput,
-      outputSchema: nextDeparturesOutput,
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    },
-    (input) =>
-      answer(() =>
-        store.withSchedule(async (schedule) =>
-          reply(nextDepartures({ schedule, live: await live.trips(), now: Temporal.Now.instant() }, input), nextDeparturesText),
-        ),
-      ),
-  );
-  server.registerTool(
-    'live_buses',
-    {
-      title: 'Live bus positions',
-      description: liveBusesDescription,
-      inputSchema: liveBusesInput,
-      outputSchema: liveBusesOutput,
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    },
-    (input) => answer(() => store.withSchedule(async (schedule) => reply(liveBuses({ schedule, live: await live.buses() }, input), liveBusesText))),
-  );
-  server.registerTool(
-    'road_events',
-    {
-      title: 'Ottawa road events',
-      description: roadEventsDescription,
-      inputSchema: roadEventsInput,
-      outputSchema: roadEventsOutput,
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    },
-    (input) =>
-      answer(() =>
-        withScheduleFor(input, async (schedule) =>
-          reply(await roadEvents({ schedule, traffic, now: Temporal.Now.instant() }, input), roadEventsText),
-        ),
-      ),
-  );
-  server.registerTool(
-    'park_and_ride',
-    {
-      title: 'Park & Ride lots',
-      description: parkAndRideDescription,
-      inputSchema: parkAndRideInput,
-      outputSchema: parkAndRideOutput,
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    },
-    (input) =>
-      answer(() => withScheduleFor(input, async (schedule) => reply(await parkAndRide({ schedule, traffic }, input), parkAndRideText))),
-  );
-  server.registerTool(
-    'commute_advice',
-    {
-      title: 'Plan a transit trip',
-      description: commuteAdviceDescription,
-      inputSchema: commuteAdviceInput,
-      outputSchema: commuteAdviceOutput,
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    },
-    (input) =>
-      answer(() =>
-        store.withSchedule(async (schedule) => {
-          const { result, meta } = await commuteAdvice({ schedule, live, traffic, now: Temporal.Now.instant() }, input);
-          return { ...reply(result, commuteAdviceText), _meta: meta };
-        }),
-      ),
-  );
-  return server;
 }

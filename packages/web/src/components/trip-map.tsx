@@ -15,7 +15,7 @@ const BLANK: StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'gro
 const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 /** How far from a symbol a click still counts as on it. */
 const CLICK_REACH = 12;
-const CLICKABLE = ['events', 'lots', 'bus-dots', 'buses', 'own-buses'];
+const CLICKABLE = ['events', 'lots', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
 
 export type MapLeg = { readonly kind: 'walk' | 'ride'; readonly route: string; readonly colour: string; readonly path: readonly Position[] };
 
@@ -142,7 +142,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     if (!map) return;
     const { fontFamily } = getComputedStyle(map.getContainer());
     const draw = (bus: Bus, own: boolean) =>
-      point([bus.longitude, bus.latitude], { id: bus.trip_id, icon: busImage(map, bus.route, own, fontFamily), ...(bus.bearing !== null && { bearing: bus.bearing }) });
+      point([bus.longitude, bus.latitude], { id: bus.trip_id, icon: busImage(map, bus.route, own, fontFamily), scale: own ? 1.1 : 0.85, ...(bus.bearing !== null && { bearing: bus.bearing }) });
     let current = true;
     void document.fonts.load(`700 14px ${fontFamily}`).then(() => {
       if (!current) return;
