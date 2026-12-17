@@ -1,0 +1,171 @@
+'use client';
+
+import { type ReactNode, useEffect, useRef } from 'react';
+import { clock, dateAndClock, sameDay } from '../ottawa-time.ts';
+import { inLanguage, stopName } from '../stop-name.ts';
+import type { ToolAnswer } from '../tools/caller.ts';
+import { useTool } from '../tools/client.ts';
+import { useCopy } from './locale.tsx';
+import { Problem } from './problem.tsx';
+import { RouteBadge } from './route-badge.tsx';
+
+export type CityEvent = ToolAnswer<'road_events'>['events'][number];
+export type Lot = ToolAnswer<'park_and_ride'>['lots'][number];
+
+/** The one thing the rider is looking at in place of the trips. */
+export type Inspected =
+  | { readonly kind: 'stop'; readonly code: string; readonly name: string; readonly at: string | null }
+  | { readonly kind: 'event'; readonly id: number }
+  | { readonly kind: 'lot'; readonly id: number };
+
+type Place = { readonly latitude: number; readonly longitude: number };
+
+function Panel({ title, backLabel, onClose, children }: { title: string; backLabel: string; onClose: (() => void) | null; children: ReactNode }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const opened = onClose !== null;
+  useEffect(() => {
+    if (opened) heading.current?.focus();
+  }, [opened, title]);
+  return (
+    <section className="inspector">
+      {onClose && (
+        <button type="button" onClick={onClose}>
+          {backLabel}
+        </button>
+      )}
+      <h2 ref={heading} tabIndex={-1}>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+type Shared = { backLabel: string; onClose: (() => void) | null };
+
+export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop: Extract<Inspected, { kind: 'stop' }>; onStart: (() => void) | null; onEnd: (() => void) | null }) {
+  const { language, copy } = useCopy();
+  const board = useTool('next_departures', { stop_code: stop.code, limit: 10, ...(stop.at && { at: stop.at }) });
+  return (
+    <Panel title={stopName(stop.name, language)} {...shared}>
+      <p className="quiet">{copy.stopNumber(stop.code)}</p>
+      <div className="buttons">
+        {onStart && (
+          <button type="button" onClick={onStart}>
+            {copy.startHere}
+          </button>
+        )}
+        {onEnd && (
+          <button type="button" onClick={onEnd}>
+            {copy.goHere}
+          </button>
+        )}
+      </div>
+      <h3>{copy.departures}</h3>
+      {board.status === 'loading' && <Loading label={copy.loadingDepartures} />}
+      {board.status === 'failed' && <Problem error={board.error} retry={board.retry} />}
+      {board.status === 'ready' && (
+        <>
+          <p className="quiet">{copy.departuresFrom(clock(board.answer.reference_time, language))}</p>
+          {board.answer.departures.length === 0 && <p>{copy.noDepartures}</p>}
+          <ul className="departures">
+            {board.answer.departures.map((departure, i) => (
+              <li key={i}>
+                <time dateTime={departure.departure_time}>
+                  {sameDay(departure.departure_time, board.answer.reference_time)
+                    ? clock(departure.departure_time, language)
+                    : dateAndClock(departure.departure_time, language)}
+                </time>
+                <RouteBadge ride={departure} />
+                <span>
+                  {inLanguage(departure.headsign, language)}
+                  {departure.platform && <span className="quiet">, {copy.platform(departure.platform)}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+export function EventDetails({ event, ...shared }: Shared & { event: CityEvent }) {
+  const { language, copy } = useCopy();
+  const when = (time: string) => dateAndClock(time, language);
+  return (
+    <Panel title={event.headline} {...shared}>
+      <p>
+        <span className={event.in_effect_now === false ? 'diamond diamond-outlined' : 'diamond'} aria-hidden="true" /> {copy.eventTypes[event.type]}
+        {event.in_effect_now !== null && `, ${(event.in_effect_now ? copy.inEffect : copy.notInEffect).toLocaleLowerCase(language)}`}
+      </p>
+      <p>{event.message}</p>
+      <dl>
+        {event.lanes && (
+          <div>
+            <dt>{copy.lanes}</dt>
+            <dd>{event.lanes}</dd>
+          </div>
+        )}
+        <div>
+          <dt>{copy.period}</dt>
+          {event.schedule.length === 0 && <dd>{copy.noSchedule}</dd>}
+          {event.schedule.map(({ start, end }) => (
+            <dd key={start}>{end ? copy.fromTo(when(start), when(end)) : copy.fromOn(when(start))}</dd>
+          ))}
+        </div>
+        <div>
+          <dt>{copy.updated}</dt>
+          <dd>{when(event.updated)}</dd>
+        </div>
+      </dl>
+      <p className="note">
+        {copy.onlyOneDirection}
+        {event.latitude === null && ` ${copy.notOnMap}`}
+      </p>
+    </Panel>
+  );
+}
+
+export function LotDetails({ lot, onStart, onEnd, ...shared }: Shared & { lot: Lot; onStart: (place: Place) => void; onEnd: (place: Place) => void }) {
+  const { copy } = useCopy();
+  return (
+    <Panel title={lot.name} {...shared}>
+      <p className="quiet">{copy.parkAndRide}</p>
+      <div className="buttons">
+        <button type="button" onClick={() => onStart(lot)}>
+          {copy.startHere}
+        </button>
+        <button type="button" onClick={() => onEnd(lot)}>
+          {copy.goHere}
+        </button>
+      </div>
+      {lot.details && <p>{lot.details}</p>}
+      <dl>
+        <div>
+          <dt>{copy.spaces}</dt>
+          <dd>{lot.capacity ?? copy.unknown}</dd>
+        </div>
+        <div>
+          <dt>{copy.accessibleSpaces}</dt>
+          <dd>{lot.accessible_capacity ?? copy.unknown}</dd>
+        </div>
+      </dl>
+      <p className="note">{copy.freeSpacesUnknown}</p>
+      {lot.notes ? <p>{lot.notes}</p> : lot.permits_required && <p>{copy.permitRequired}</p>}
+      {lot.link && /^https:\/\//i.test(lot.link) && (
+        <p>
+          <a href={lot.link}>{copy.lotPage}</a>
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+export function Loading({ label }: { label: string }) {
+  return (
+    <p className="loading">
+      {label} <progress aria-label={label} />
+    </p>
+  );
+}

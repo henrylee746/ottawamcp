@@ -1,0 +1,167 @@
+'use client';
+
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationControl, Popup, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { CityEvent, Inspected, Lot } from './inspector.tsx';
+import { useCopy } from './locale.tsx';
+import { addOverlay, badgeImage, type Feature, middleOf, point, type Position, setFeatures } from './map-overlay.ts';
+
+setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
+
+const STYLE = 'https://tiles.openfreemap.org/styles/positron';
+const BLANK: StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#E4EAEF' } }] };
+const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
+/** How far from a symbol a click still counts as on it. */
+const CLICK_REACH = 12;
+
+export type MapLeg = { readonly kind: 'walk' | 'ride'; readonly route: string; readonly colour: string; readonly path: readonly Position[] };
+
+type Props = {
+  /** Changes when the map should move to show the trip or its ends. */
+  view: string;
+  legs: readonly MapLeg[];
+  from: Position | null;
+  to: Position | null;
+  events: readonly CityEvent[];
+  onRoute: ReadonlySet<number>;
+  lots: readonly Lot[];
+  inspected: Inspected | null;
+  onInspect: (thing: Inspected) => void;
+  onPick: (end: 'from' | 'to', latitude: number, longitude: number) => void;
+};
+
+type Trouble = 'unsupported' | 'no-background' | null;
+
+export default function TripMap({ view, legs, from, to, events, onRoute, lots, inspected, onInspect, onPick }: Props) {
+  const { copy } = useCopy();
+  const container = useRef<HTMLDivElement>(null);
+  const [map, setMap] = useState<MapLibre | null>(null);
+  const [trouble, setTrouble] = useState<Trouble>(null);
+  const [picked, setPicked] = useState<{ popup: Popup; content: HTMLElement; latitude: number; longitude: number } | null>(null);
+
+  const hasTrip = legs.length > 0;
+
+  const onClick = useEffectEvent((clicked: MapLibre, x: number, y: number, longitude: number, latitude: number) => {
+    const [hit] = clicked.queryRenderedFeatures([[x - CLICK_REACH, y - CLICK_REACH], [x + CLICK_REACH, y + CLICK_REACH]], { layers: ['events', 'lots'] });
+    if (hit) {
+      onInspect({ kind: hit.layer.id === 'events' ? 'event' : 'lot', id: Number(hit.properties['id']) });
+      return;
+    }
+    const content = document.createElement('div');
+    const popup = new Popup({ maxWidth: '280px', closeButton: false }).setLngLat([longitude, latitude]).setDOMContent(content).addTo(clicked);
+    popup.on('close', () => setPicked((last) => (last?.popup === popup ? null : last)));
+    setPicked({ popup, content, latitude, longitude });
+  });
+
+  useEffect(() => {
+    let created: MapLibre;
+    try {
+      created = new MapLibre({ container: container.current!, style: STYLE, ...OTTAWA, locale: copy.mapControls, dragRotate: false, pitchWithRotate: false });
+    } catch (error) {
+      if (!(error instanceof GPUInitializationError)) throw error;
+      setTrouble('unsupported');
+      return;
+    }
+    created.touchZoomRotate.disableRotation();
+    created.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    let styled = false;
+    created.on('style.load', () => {
+      styled = true;
+      addOverlay(created);
+      setMap(created);
+    });
+    created.on('error', (event) => {
+      if (!styled) created.setStyle(BLANK, { diff: false });
+      if (!styled || 'sourceId' in event) setTrouble('no-background');
+    });
+    created.on('click', ({ point: { x, y }, lngLat: { lng, lat } }) => onClick(created, x, y, lng, lat));
+    for (const layer of ['events', 'lots']) {
+      created.on('mouseenter', layer, () => (created.getCanvas().style.cursor = 'pointer'));
+      created.on('mouseleave', layer, () => (created.getCanvas().style.cursor = ''));
+    }
+    return () => {
+      created.remove();
+      setMap(null);
+    };
+  }, [copy]);
+
+  useEffect(() => {
+    if (!map) return;
+    const { fontFamily } = getComputedStyle(map.getContainer());
+    let current = true;
+    void document.fonts.load(`700 14px ${fontFamily}`).then(() => {
+      if (!current) return;
+      setFeatures(map, 'badges', legs.filter((leg) => leg.kind === 'ride').map((leg) => point(middleOf(leg.path), { icon: badgeImage(map, leg.route, leg.colour, fontFamily) })));
+    });
+    setFeatures(map, 'legs', legs.map(({ kind, colour, path }): Feature => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: [...path] }, properties: { kind, colour } })));
+    setFeatures(map, 'stops', legs.filter((leg) => leg.kind === 'ride').flatMap(({ path }) => [point(path[0]!), point(path.at(-1)!)]));
+    return () => {
+      current = false;
+    };
+  }, [map, legs]);
+
+  useEffect(() => {
+    if (!map) return;
+    setFeatures(map, 'ends', [...(from ? [point(from, { icon: 'start' })] : []), ...(to ? [point(to, { icon: 'end' })] : [])]);
+  }, [map, from, to]);
+
+  useEffect(() => {
+    if (!map) return;
+    const placed = events.flatMap((event) => {
+      if (event.latitude === null || event.longitude === null) return [];
+      const icon = onRoute.has(event.id) ? 'event-on-route' : event.in_effect_now === false ? 'event-outlined' : 'event';
+      const size = hasTrip && icon !== 'event-on-route' ? 0.7 : 1;
+      return [point([event.longitude, event.latitude], { id: event.id, icon, size, rank: icon === 'event-on-route' ? 2 : icon === 'event' ? 1 : 0 })];
+    });
+    setFeatures(map, 'events', placed);
+  }, [map, events, onRoute, hasTrip]);
+
+  useEffect(() => {
+    if (map) setFeatures(map, 'lots', lots.map((lot) => point([lot.longitude, lot.latitude], { id: lot.id })));
+  }, [map, lots]);
+
+  useEffect(() => {
+    if (!map) return;
+    const thing = inspected?.kind === 'event' ? events.find(({ id }) => id === inspected.id) : inspected?.kind === 'lot' ? lots.find(({ id }) => id === inspected.id) : null;
+    const position: Position | null = thing && thing.longitude !== null && thing.latitude !== null ? [thing.longitude, thing.latitude] : null;
+    setFeatures(map, 'inspected', position ? [point(position)] : []);
+    if (position && !map.getBounds().contains(position)) map.easeTo({ center: position });
+  }, [map, inspected, events, lots]);
+
+  const show = useEffectEvent((shown: MapLibre) => {
+    const positions = [...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];
+    if (positions.length === 0) return;
+    const bounds = positions.reduce((all, position) => all.extend(position), new LngLatBounds());
+    const padding = shown.getContainer().clientWidth < 900 ? { top: 76, right: 64, bottom: 64, left: 32 } : { top: 152, right: 72, bottom: 64, left: 64 };
+    shown.fitBounds(bounds, { padding, maxZoom: 15 });
+  });
+  useEffect(() => {
+    if (map) show(map);
+  }, [map, view]);
+
+  const choose = (end: 'from' | 'to') => {
+    if (!picked) return;
+    picked.popup.remove();
+    onPick(end, picked.latitude, picked.longitude);
+  };
+  return (
+    <>
+      <div className="map" ref={container} />
+      {trouble && <p className="map-trouble" data-trouble={trouble}>{trouble === 'unsupported' ? copy.mapUnsupported : copy.mapBackgroundFailed}</p>}
+      {picked &&
+        createPortal(
+          <div className="buttons">
+            <button type="button" onClick={() => choose('from')}>
+              {copy.startHere}
+            </button>
+            <button type="button" onClick={() => choose('to')}>
+              {copy.goHere}
+            </button>
+          </div>,
+          picked.content,
+        )}
+    </>
+  );
+}
