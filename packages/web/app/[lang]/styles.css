@@ -867,7 +867,7 @@ td + td code {
   margin: 0;
 }
 
-.layers p {
+.layers p:not(:empty) {
   padding-block: 2px 8px;
 }
 

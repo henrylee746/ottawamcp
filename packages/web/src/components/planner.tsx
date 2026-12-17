@@ -216,13 +216,11 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             <input type="checkbox" checked={layers.buses} onChange={() => setLayers({ ...layers, buses: !layers.buses })} />
             <span className="bus-mark" aria-hidden="true" /> {copy.buses}
           </label>
-          {layers.buses && cityBuses.status !== 'loading' && (
-            <p className="bus-note" role="status">
-              {cityBuses.status === 'ready' && cityBuses.answer.live_check.status === 'checked'
-                ? copy.busesSeen(clock(cityBuses.answer.live_check.as_of, language))
-                : copy.busesUnavailable}
-            </p>
-          )}
+          <p className="bus-note" role="status">
+            {cityBuses.status === 'failed' && copy.errors[cityBuses.error.code]}
+            {cityBuses.status === 'ready' &&
+              (cityBuses.answer.live_check.status === 'checked' ? copy.busesSeen(clock(cityBuses.answer.live_check.as_of, language)) : copy.busesUnavailable)}
+          </p>
           {layers.events && allEvents.some((event) => event.timing === 'not_in_effect') && (
             <p>
               <span className="diamond diamond-outlined" aria-hidden="true" /> {copy.outlined}

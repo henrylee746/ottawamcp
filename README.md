@@ -71,7 +71,7 @@ claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js
 ## Web app
 
 ```sh
-pnpm dev            # http://localhost:3000, for development
+pnpm dev            # http://localhost:3000, for development; picks up edits to the server and the web app
 ```
 
 For the production build, run `pnpm build` and then `pnpm start`. Both listen on localhost only. The first build downloads the Overpass font, and the map background comes from the internet.

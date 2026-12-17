@@ -1,9 +1,17 @@
 import { createLiveFeed, createTrafficFeeds, fetchJson, gtfsDbPath, ocTranspoApiKey, type RefreshEvent, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
 import { connectTools, type ToolCaller } from './caller.ts';
 
-// On globalThis because Next.js evaluates modules again after an edit in development.
+type SharedServer = { readonly tools: Promise<ToolCaller>; stop(): void };
+
+// On globalThis because Next.js loads this module separately for the page and for the tool route.
 declare global {
-  var ottawaTools: Promise<ToolCaller> | undefined;
+  var ottawaServer: SharedServer | undefined;
+}
+
+// In development Next.js runs this module again after an edit to the server, whose old copy would not have the edit.
+if (process.env.NODE_ENV === 'development') {
+  globalThis.ottawaServer?.stop();
+  globalThis.ottawaServer = undefined;
 }
 
 function logRefresh(event: RefreshEvent): void {
@@ -16,17 +24,17 @@ function logRefresh(event: RefreshEvent): void {
 }
 
 export function sharedTools(): Promise<ToolCaller> {
-  if (!globalThis.ottawaTools) {
-    const dbPath = gtfsDbPath();
-    if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
-      startGtfsRefresh({ dbPath, onEvent: logRefresh });
-    }
-    globalThis.ottawaTools = connectTools({
-      dbPath,
-      streetsPath: streetsDbPath(),
-      traffic: createTrafficFeeds(fetchJson),
-      live: createLiveFeed(ocTranspoApiKey()),
-    });
-  }
-  return globalThis.ottawaTools;
+  return (globalThis.ottawaServer ??= startServer()).tools;
+}
+
+function startServer(): SharedServer {
+  const dbPath = gtfsDbPath();
+  const refresh = process.env['OTTAWA_GTFS_AUTO_REFRESH'] === '0' ? null : startGtfsRefresh({ dbPath, onEvent: logRefresh });
+  const tools = connectTools({
+    dbPath,
+    streetsPath: streetsDbPath(),
+    traffic: createTrafficFeeds(fetchJson),
+    live: createLiveFeed(ocTranspoApiKey()),
+  });
+  return { tools, stop: () => refresh?.stop() };
 }
