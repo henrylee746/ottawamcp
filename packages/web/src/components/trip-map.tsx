@@ -167,7 +167,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     const positions = [...also, ...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];
     if (positions.length === 0) return;
     const bounds = positions.reduce((all, position) => all.extend(position), new LngLatBounds());
-    const padding = shown.getContainer().clientWidth < 900 ? { top: 76, right: 64, bottom: 64, left: 32 } : { top: 152, right: 72, bottom: 64, left: 64 };
+    const padding = shown.getContainer().clientWidth < 900 ? { top: 122, right: 64, bottom: 64, left: 32 } : { top: 152, right: 72, bottom: 64, left: 64 };
     shown.fitBounds(bounds, { padding, maxZoom: 15 });
   });
   useEffect(() => {
