@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { before, describe, test } from 'node:test';
-import { createPhotonPlaceSearch, createTrafficFeeds } from '@ottawamcp/server';
+import { createPhotonPlaceSearch, createServerFactory, createTrafficFeeds } from '@ottawamcp/server';
 import { connectTools, type ToolCaller } from '../src/tools/caller.ts';
 import { handleToolRequest } from '../src/tools/handle.ts';
 
@@ -25,7 +25,7 @@ before(async () => {
       },
     ],
   }));
-  tools = await connectTools({ dbPath: join(mkdtempSync(join(tmpdir(), 'ottawamcp-web-')), 'missing.sqlite'), traffic, places });
+  tools = await connectTools(createServerFactory({ dbPath: join(mkdtempSync(join(tmpdir(), 'ottawamcp-web-')), 'missing.sqlite'), traffic, places }));
 });
 
 async function post(body: string) {
@@ -69,10 +69,12 @@ describe('the tool route', () => {
 
 test('an unexpected failure is reported without its details', async (t) => {
   t.mock.method(console, 'error', () => {});
-  const broken = await connectTools({
-    dbPath: 'unused',
-    traffic: { roadEvents: () => Promise.reject(new Error('secret at /srv/app.ts:10')), parkAndRides: () => Promise.reject(new Error('secret')) },
-  });
+  const broken = await connectTools(
+    createServerFactory({
+      dbPath: 'unused',
+      traffic: { roadEvents: () => Promise.reject(new Error('secret at /srv/app.ts:10')), parkAndRides: () => Promise.reject(new Error('secret')) },
+    }),
+  );
   const reply = await broken({ tool: 'road_events', arguments: { language: 'en', limit: 10, radius_m: 2000 } });
   assert.ok(!reply.ok);
   assert.equal(reply.error.code, 'INTERNAL');

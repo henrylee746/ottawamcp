@@ -6,7 +6,7 @@ import { describe, test } from 'node:test';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { ToolError } from '../src/errors.ts';
 import { createPhotonPlaceSearch } from '../src/places/geocoder.ts';
-import { createServer } from '../src/server.ts';
+import { createServerFactory } from '../src/server.ts';
 import { findPlace, findPlaceInput, findPlaceOutput, findPlaceText } from '../src/tools/find-place.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 
@@ -166,15 +166,15 @@ describe('find_place', () => {
     );
   });
 
-  test('createServer answers find_place even when no GTFS database exists', async () => {
+  test('createServerFactory answers find_place even when no GTFS database exists', async () => {
     const places = createPhotonPlaceSearch(async () => ({
       features: [feature({ name: 'Carleton University', housenumber: '1125', street: 'Colonel By Drive', city: 'Ottawa' }, [-75.695, 45.38586])],
     }));
-    const server = createServer({
+    const server = createServerFactory({
       dbPath: join(mkdtempSync(join(tmpdir(), 'ottawamcp-no-db-')), 'missing.sqlite'),
       traffic: createTrafficFeeds(async () => ({})),
       places,
-    });
+    })();
     const client = new Client({ name: 'place-test', version: '0.0.0' });
     const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
     await server.connect(serverEnd);

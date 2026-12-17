@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import { decodePolyline } from '../src/polyline.ts';
-import { createServer } from '../src/server.ts';
+import { createServerFactory } from '../src/server.ts';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { openStreets, writeStreetGraph } from '../src/streets/streets-file.ts';
 import { createLiveFeed } from '../src/live/live-feed.ts';
@@ -119,7 +119,7 @@ describe('the streets file', () => {
     writeStreetGraph(streetsPath, streetGraph([SOUTH_BANK, NORTH_BANK, BRIDGE]));
     const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'streets-test', version: '0.0.0' });
-    await createServer({ dbPath: city.dbPath, streetsPath, traffic }).connect(serverEnd);
+    await createServerFactory({ dbPath: city.dbPath, streetsPath, traffic })().connect(serverEnd);
     await client.connect(clientEnd);
     const answer = await client.callTool({
       name: 'commute_advice',

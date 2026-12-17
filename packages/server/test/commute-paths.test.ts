@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { decodePolyline } from '../src/polyline.ts';
-import { createServer } from '../src/server.ts';
+import { createServerFactory } from '../src/server.ts';
 import { commuteAdviceMeta, commuteAdviceOutput } from '../src/tools/commute-advice.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { place, type Spot, tinyCity } from './tiny-city.ts';
@@ -22,7 +22,7 @@ test('the result metadata has the path of every leg, in travel order, and the mo
     ],
   });
   const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
-  const server = createServer({ dbPath: city.dbPath, traffic: createTrafficFeeds(async () => ({ events: [] })) });
+  const server = createServerFactory({ dbPath: city.dbPath, traffic: createTrafficFeeds(async () => ({ events: [] })) })();
   const client = new Client({ name: 'paths-test', version: '0.0.0' });
   await server.connect(serverEnd);
   await client.connect(clientEnd);

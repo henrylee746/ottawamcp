@@ -6,7 +6,7 @@ import { describe, test } from 'node:test';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { openSchedule, type Schedule } from '../src/schedule/schedule.ts';
 import { createScheduleStore } from '../src/schedule/store.ts';
-import { createServer } from '../src/server.ts';
+import { createServerFactory } from '../src/server.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { tinyCity } from './tiny-city.ts';
 
@@ -175,7 +175,7 @@ describe('server hot reload', () => {
     const v2 = await tinyCity({ stops: { NEWSTOP: [0, 0], END: [1000, 0] }, trips: [{ route: '2', calls: ['NEWSTOP 09:00', 'END 09:10'] }] });
     copyFileSync(v1.dbPath, dbPath);
 
-    const server = createServer({ dbPath, traffic: createTrafficFeeds(async () => ({ events: [] })) });
+    const server = createServerFactory({ dbPath, traffic: createTrafficFeeds(async () => ({ events: [] })) })();
     const client = new Client({ name: 'reload-test', version: '0.0.0' });
     const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
     await server.connect(serverEnd);
@@ -209,14 +209,14 @@ describe('server hot reload', () => {
 
     const roadStarted = deferred();
     const releaseRoad = deferred();
-    const server = createServer({
+    const server = createServerFactory({
       dbPath,
       traffic: createTrafficFeeds(async () => {
         roadStarted.resolve();
         await releaseRoad.promise;
         return { events: [] };
       }),
-    });
+    })();
     const client = new Client({ name: 'race-test', version: '0.0.0' });
     const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
     await server.connect(serverEnd);
