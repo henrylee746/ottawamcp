@@ -1,11 +1,12 @@
 import type { Pattern, StopWalk } from './network.ts';
 import { RULES } from './rules.ts';
 import type { Journey, Trip } from './search.ts';
+import type { DayTrip } from './service-day.ts';
 import type { Walk } from './walking.ts';
 
 export type Ride = {
   readonly kind: 'ride';
-  readonly trip: number;
+  readonly trip: DayTrip;
   readonly pattern: Pattern;
   readonly fromPosition: number;
   readonly toPosition: number;

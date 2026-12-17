@@ -8,6 +8,7 @@ import { decodePolyline } from '../src/polyline.ts';
 import { createServer } from '../src/server.ts';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { openStreets, writeStreetGraph } from '../src/streets/streets-file.ts';
+import { createLiveFeed } from '../src/live/live-feed.ts';
 import { commuteAdvice, commuteAdviceInput, commuteAdviceMeta, commuteAdviceOutput } from '../src/tools/commute-advice.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { place, type Spot, streetGraph, tinyCity, type TinyCity } from './tiny-city.ts';
@@ -18,7 +19,7 @@ const ESTIMATED = 'Walks inside a station, or where no streets are mapped, are e
 const FOLLOWS_STREETS = 'Walks follow streets and paths from OpenStreetMap, at an average walking speed.';
 
 const advise = ({ schedule }: TinyCity, input: Record<string, unknown>) =>
-  commuteAdvice({ schedule, traffic, now: NOW }, commuteAdviceInput.parse(input));
+  commuteAdvice({ schedule, live: createLiveFeed(undefined), traffic, now: NOW }, commuteAdviceInput.parse(input));
 
 const walks = (result: Awaited<ReturnType<typeof advise>>['result']) =>
   result.options.map((option) => option.legs.flatMap((leg) => (leg.kind === 'walk' ? [leg.metres] : [])));

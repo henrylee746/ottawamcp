@@ -1,6 +1,6 @@
 # Plan a transit trip
 
-Plan a transit trip lets a rider pick a start and destination stop or map point, compare scheduled OC Transpo options on a shared time ruler, switch between leave-now, leave-at, and arrive-by modes, inspect leg details, and reload shared trip URLs.
+Plan a transit trip lets a rider pick a start and destination stop or map point, compare OC Transpo options on a shared time ruler, switch between leave-now, leave-at, and arrive-by modes, inspect leg details, and reload shared trip URLs.
 
 ## Sub-features
 
@@ -32,7 +32,7 @@ Preconditions:
 - `gtfs.sqlite` feed covers the current or chosen test date.
 
 - **Open home page.** Go to `/en`. Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>` and `browser wait --role button --name "Show Tunney's Pasture to Rideau" --run <id>`. The heading `Plan an Ottawa trip` and the example button are visible.
-- **Trigger example trip.** Click the example button. Run `browser click --role button --name "Show Tunney's Pasture to Rideau" --run <id>` and `browser wait --text "Trip in detail" --run <id>`. Both fields populate with `Tunney's Pasture (3011)` and `Rideau (3009)`, the URL updates with `from=3011&to=3009`, and scheduled options plus the `Trip in detail` section render.
+- **Trigger example trip.** Click the example button. Run `browser click --role button --name "Show Tunney's Pasture to Rideau" --run <id>` and `browser wait --text "Trip in detail" --run <id>`. Both fields populate with `Tunney's Pasture (3011)` and `Rideau (3009)`, the URL updates with `from=3011&to=3009`, and options plus the `Trip in detail` section render.
 - **Switch to Arrive by.** Choose `Arrive by` and set a timetable date. Run `browser click --role radio --name "Arrive by" --run <id>`, `browser fill --role DateTime --name "Date and time in Ottawa" --value "2026-12-18T09:00" --run <id>`, and `browser wait --url "arrive=2026-12-18T09:00" --run <id>`. The heading updates to `Trips arriving by 09:00` with the date, and no option arrives after `09:00`.
 - **Compare options.** Choose the second option. Run `browser click --role radio --name " to " --index 1 --run <id>` and `browser wait --url "option=" --run <id>`. `Trip in detail` shows that option.
 - **Swap endpoints.** Choose `Swap`. Run `browser click --role button --name "Swap" --run <id>` and `browser wait --url "from=3009&to=3011" --run <id>`. `From (stop or address)` reads `Rideau (3009)` and `To (stop or address)` reads `Tunney's Pasture (3011)`.
@@ -45,6 +45,7 @@ Preconditions:
 
 ## Gotchas
 
+- With an API key, buses in the next few hours run at live times, so two reads a minute apart can differ. Test fixed expectations on a later day, where every time is scheduled.
 - `TimeInput` debounces `datetime-local` edits for 600 ms. Wait for the URL parameter (`arrive=` or `depart=`) before reading results.
 - A date outside `feedRange` (shown by `doctor`) replaces the options with `The loaded timetable covers … Pick a date in that range.`
 - `Show Tunney's Pasture to Rideau` fills the two ends and keeps the current time mode. Late at night, switch to `Leave at` on a weekday morning.

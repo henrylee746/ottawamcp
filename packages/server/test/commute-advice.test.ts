@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { ToolError } from '../src/errors.ts';
+import { createLiveFeed } from '../src/live/live-feed.ts';
 import {
   commuteAdvice,
   commuteAdviceInput,
@@ -37,7 +38,7 @@ function eventAt(id: number, spot: Spot, window?: { start: string; end: string }
 }
 
 async function advise(city: TinyCity, input: Record<string, unknown>, traffic = cityReporting()) {
-  const { result } = await commuteAdvice({ schedule: city.schedule, traffic, now: NOW }, commuteAdviceInput.parse(input));
+  const { result } = await commuteAdvice({ schedule: city.schedule, live: createLiveFeed(undefined), traffic, now: NOW }, commuteAdviceInput.parse(input));
   return commuteAdviceOutput.parse(result);
 }
 
@@ -82,8 +83,11 @@ describe('commute_advice trips', () => {
             headsign: '7 headsign',
             from: { stop_code: '1001', name: 'A', platform: null },
             to: { stop_code: '1002', name: 'B', platform: null },
+            status: 'scheduled',
             depart: '2027-03-09T08:00:00-05:00',
             arrive: '2027-03-09T08:10:00-05:00',
+            scheduled_depart: '2027-03-09T08:00:00-05:00',
+            scheduled_arrive: '2027-03-09T08:10:00-05:00',
             road_events: [],
           },
         ],

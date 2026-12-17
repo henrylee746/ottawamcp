@@ -2,7 +2,7 @@
 
 # ottawamcp
 
-An MCP server that answers Ottawa transit and road questions from public data: OC Transpo's scheduled timetable (GTFS) and the City of Ottawa traffic feeds. It runs locally over stdio. A web app in the same repository plans trips on a map with the same tools.
+An MCP server that answers Ottawa transit and road questions from public data: OC Transpo's timetable (GTFS) and live predictions (GTFS-realtime), and the City of Ottawa traffic feeds. It runs locally over stdio. A web app in the same repository plans trips on a map with the same tools.
 
 ## Setup
 
@@ -20,6 +20,16 @@ pnpm build:streets  # optional: downloads OpenStreetMap streets and builds packa
 Running stdio and web servers check OC Transpo once a day in the background (when the database was built from the remote URL) and hot-reload replaced databases without a restart, keeping in-flight requests on the old database until they finish. Set `OTTAWA_GTFS_AUTO_REFRESH=0` in `env` to turn off the background check. For refreshes between stdio sessions, you can also run `pnpm build:gtfs` from `cron` or `launchd`; a lock file next to the database prevents overlapping downloads with a running server. When a transit tool replies `OUTDATED_DATABASE` after you update this repository, rerun `pnpm build:gtfs`. Without the database, the road and Park & Ride tools still work, and the transit tools reply with an error that names the import command.
 
 `pnpm build:streets` makes `commute_advice` walk along real streets and paths. Without it, walks are estimated from straight-line distance. It downloads about 50 MB and writes a file of about 27 MB. Streets change slowly and nothing refreshes them in the background, so rerun it every few months and then restart the server. Pass `--pbf <path>` to use an OpenStreetMap extract you already have, or set `OTTAWA_STREETS_DB` to keep the file somewhere else.
+
+### Live departures
+
+Live times and cancellations need a free OC Transpo API key. Sign up in the [developer portal](https://nextrip-public-api.developer.azure-api.net/), subscribe to the GTFS-RT product and copy its primary key. Put it in `packages/server/data/oc-transpo.env`, which git ignores:
+
+```sh
+OC_TRANSPO_API_KEY=your-key
+```
+
+An `OC_TRANSPO_API_KEY` environment variable is used instead when there is one, which suits a hosted server. Restart running servers after a change. The key stays on the server: the web page never receives it. Each server fetches the feed at most twice a minute, only when someone asks. Without a key, or when OC Transpo does not answer, every answer uses timetable times and says so.
 
 ## Connect a client
 
@@ -52,8 +62,8 @@ claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js
 | --- | --- |
 | `find_place` | Ottawa-Gatineau street addresses, landmarks, postal codes and neighbourhoods, returning `latitude` and `longitude` for `commute_advice`, `road_events` and `park_and_ride`. |
 | `find_stop` | Stops by 4-digit stop code or by name, ignoring case, accents and word order. One entry per stop code, with location and the routes that serve it. |
-| `next_departures` | Upcoming scheduled departures at a stop code across all its platforms, with route, headsign, time with the Ottawa offset, minutes away and platform. Optional `route` and `at`. |
-| `commute_advice` | Scheduled trips between two places, each a stop code or a point, with up to three transfers. Leave at a time (default now) or arrive by one. Each option lists its walks and rides, and the City road events on the streets its buses use. English or French event text. |
+| `next_departures` | Upcoming departures at a stop code across all its platforms, with route, headsign, live and scheduled time, minutes away and platform. Cancelled ones are marked. Optional `route` and `at`. |
+| `commute_advice` | Trips between two places, each a stop code or a point, with up to three transfers. Leave at a time (default now) or arrive by one. It uses live bus times and leaves cancelled trips out. Each option lists its walks and rides, and the City road events on the streets its buses use. English or French event text. |
 | `road_events` | Active construction, special events and incidents, nearest first around a stop code or a point, or city-wide by priority. English or French. |
 | `park_and_ride` | Park & Ride lots with total capacity, accessible spaces and permit rules, nearest first around a stop code or a point. English or French. |
 
@@ -73,7 +83,8 @@ Choose a start and a destination by stop name, 4-digit stop number, street addre
 
 ## Limits
 
-- Departures are timetable times, not live predictions. Delays, cancellations and detours are not reflected.
+- OC Transpo's live feed covers buses for the next few hours. It has no O-Train predictions, so the O-Train always has timetable times. Extra buses that are not in the timetable are not shown, and neither are detours.
+- Predictions are OC Transpo's own. After the last stop it predicts, a bus is assumed to stay as late as it was there. Before a trip is due to start, the feed often has it leaving several minutes early while the bus is still waiting, so a trip that has not started is never shown as early. A bus more than 2 hours late is not listed in `next_departures`.
 - Park & Ride shows total capacity only. The City feed has no live occupancy, so the server cannot tell you how many spaces are free.
 - `find_stop` and `next_departures` only know stops with a 4-digit stop code. Some stops in the feed have no code or a code in another format (such as `NO351`). `commute_advice` can still route through them.
 - `commute_advice` assumes a walking speed of 1.2 m/s. It does not count time at traffic lights, stairs, hills or snow. It looks for stops within 800 m of each end in a straight line, allows walks of up to 300 m in a straight line between vehicles, and needs at least 2 minutes for a change. A walk along streets may be up to twice those limits.
@@ -94,4 +105,4 @@ pnpm typecheck
 
 Map background: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Address search: [Photon](https://photon.komoot.io), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Walking routes: data from [OpenStreetMap](https://www.openstreetmap.org/copyright), extracted by [BBBike](https://download.bbbike.org/osm/).
 
-Transit data: OC Transpo GTFS export, from OC Transpo, City of Ottawa. Road events and Park & Ride data: City of Ottawa traffic service (traffic.ottawa.ca). This project is not affiliated with OC Transpo or the City of Ottawa.
+Transit data: OC Transpo GTFS export and GTFS-realtime feed, from OC Transpo, City of Ottawa. Road events and Park & Ride data: City of Ottawa traffic service (traffic.ottawa.ca). This project is not affiliated with OC Transpo or the City of Ottawa.

@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import * as z from 'zod/v4';
 import { type LatLon, slicePath } from '../geo.ts';
+import { predict } from '../live/predict.ts';
+import type { LiveTrip, LiveTrips } from '../live/trip-updates.ts';
 import { buildNetwork, type Network, type Pattern } from '../planner/network.ts';
 import { createWalking } from '../planner/walking.ts';
 import type { Streets } from '../streets/streets.ts';
@@ -21,7 +23,8 @@ export type Platform = {
 /** The whole timetable in the shape trip planning needs, read from the schedule database. */
 export type Timetable = {
   readonly network: Network;
-  serviceDay(date: Temporal.PlainDate): ServiceDay;
+  /** The trips of a date. With `live`, cancelled ones are left out and the others run at their predicted times. */
+  serviceDay(date: Temporal.PlainDate, live: LiveTrips | null): ServiceDay;
   platform(stop: number): Platform;
   platformsOf(code: StopCode): LatLon[];
   trip(id: number): TripInfo;
@@ -45,6 +48,8 @@ const PlatformRow = z.object({
 const PathStopRow = z.object({ stop: z.number().int(), shape_metres: z.number().nullable() });
 const HeadsignRow = z.object({ headsign: z.string().nullable() });
 const ShapeRow = z.object({ points: z.instanceof(Uint8Array) });
+
+type ScheduledDay = { readonly trips: readonly DayTrip[]; readonly day: ServiceDay };
 
 /** Two requests a day apart need four service days. */
 const CACHED_DAYS = 5;
@@ -73,17 +78,38 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
     SELECT id, timing, start FROM trips WHERE service IN (SELECT service FROM active)
   `);
   tripsOn.setReturnArrays(true);
-  function readServiceDay(date: Temporal.PlainDate): ServiceDay {
+  function readServiceDay(date: Temporal.PlainDate): ScheduledDay {
     const origin = serviceDayOrigin(date, timeZone).epochMilliseconds / 1000;
     const trips: DayTrip[] = [];
     for (const [id, timingId, start] of integerRows(tripsOn.all(serviceDateParams(date)))) {
       const timing = timings.get(timingId!);
       if (!timing) throw new Error(`schedule database has no timing ${timingId}`);
-      trips.push({ id: id!, start: origin + start!, timing });
+      trips.push({ id: id!, start: origin + start!, timing, live: null });
     }
-    return buildServiceDay(network, trips);
+    return { trips, day: buildServiceDay(network, trips) };
   }
-  const days = new Map<number, ServiceDay>();
+  const days = new Map<number, ScheduledDay>();
+
+  const tripsByGtfsId = db.prepare('SELECT id FROM trips WHERE gtfs_id = ?');
+  function applyLive({ trips, day }: ScheduledDay, date: number, live: LiveTrips): ServiceDay {
+    const updates = new Map<number, LiveTrip>();
+    for (const [gtfsId, update] of live.byDate.get(date) ?? []) {
+      const id = tripsByGtfsId.get(gtfsId)?.['id'];
+      if (typeof id === 'number') updates.set(id, update);
+    }
+    if (updates.size === 0) return day;
+    const running: DayTrip[] = [];
+    for (const trip of trips) {
+      const update = updates.get(trip.id);
+      if (update?.kind === 'cancelled') continue;
+      const { start, timing } = trip;
+      const at = (seconds: Int32Array) => Float64Array.from(seconds, (offset) => start + offset);
+      const calls = () => ({ sequence: network.patterns.get(timing.pattern)!.sequence, arrive: at(timing.arrive), depart: at(timing.depart) });
+      running.push(update ? { ...trip, live: predict(calls(), update, live.at) } : trip);
+    }
+    return buildServiceDay(network, running);
+  }
+  const liveDays = new WeakMap<LiveTrips, Map<number, ServiceDay>>();
 
   const tripQuery = db.prepare(
     'SELECT r.short_name AS route, r.mode, t.headsign FROM trips t JOIN routes r ON r.id = t.route WHERE t.id = ?',
@@ -94,16 +120,21 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
 
   return {
     network,
-    serviceDay(date) {
+    serviceDay(date, live) {
       const key = toGtfsDate(date);
-      const day = days.get(key) ?? readServiceDay(date);
+      const scheduled = days.get(key) ?? readServiceDay(date);
       // Re-adding keeps the map ordered from least to most recently used.
       days.delete(key);
-      days.set(key, day);
+      days.set(key, scheduled);
       for (const oldest of days.keys()) {
         if (days.size <= CACHED_DAYS) break;
         days.delete(oldest);
       }
+      if (!live) return scheduled.day;
+      const known = liveDays.get(live) ?? new Map<number, ServiceDay>();
+      liveDays.set(live, known);
+      const day = known.get(key) ?? applyLive(scheduled, key, live);
+      known.set(key, day);
       return day;
     },
     platform,
@@ -132,7 +163,7 @@ function* integerRows(rows: Iterable<unknown>): Generator<number[]> {
 }
 
 function readPatterns(db: DatabaseSync): Map<number, Pattern> {
-  const query = db.prepare('SELECT pattern, stop, can_board, can_alight FROM pattern_stops ORDER BY pattern, seq');
+  const query = db.prepare('SELECT pattern, stop, can_board, can_alight, sequence FROM pattern_stops ORDER BY pattern, seq');
   query.setReturnArrays(true);
   const patterns = new Map<number, Pattern>();
   for (const [id, rows] of grouped(integerRows(query.all()))) {
@@ -141,6 +172,7 @@ function readPatterns(db: DatabaseSync): Map<number, Pattern> {
       stops: Int32Array.from(rows, (row) => row[1]!),
       canBoard: Uint8Array.from(rows, (row) => row[2]!),
       canAlight: Uint8Array.from(rows, (row) => row[3]!),
+      sequence: Int32Array.from(rows, (row) => row[4]!),
     });
   }
   return patterns;

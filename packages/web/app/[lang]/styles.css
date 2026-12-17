@@ -4,6 +4,8 @@
   --paper: #ffffff;
   --ink: #14263a;
   --quiet: #46596c;
+  --live: #1d6b2f;
+  --off: #a3320b;
   --line: #c3ced8;
   --edge: #6b7d8f;
   --blue: #0057b8;
@@ -745,6 +747,21 @@ dd {
 .departures time {
   font-size: 1.125rem;
   font-weight: 700;
+}
+
+.live {
+  display: block;
+  color: var(--live);
+  font-weight: 600;
+}
+
+.live-off {
+  color: var(--off);
+}
+
+.departures .cancelled time {
+  text-decoration: line-through;
+  color: var(--quiet);
 }
 
 /* Lists at the foot of the panel */

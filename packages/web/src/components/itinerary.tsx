@@ -3,6 +3,7 @@
 import { clock, duration, minutesBetween } from '../ottawa-time.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName, inLanguage } from '../stop-name.ts';
+import { LiveStatus } from './live-status.tsx';
 import { useCopy } from './locale.tsx';
 import { type Commute, metres, type Option } from './options.tsx';
 import { RouteBadge } from './route-badge.tsx';
@@ -85,6 +86,7 @@ function RideLeg({ ride, wait, onOpenStop }: { ride: Ride; wait: number; onOpenS
         <p className="ride-line">
           <RouteBadge ride={ride} /> <span>{copy.toward(inLanguage(ride.headsign, language))}</span>
         </p>
+        <LiveStatus status={ride.status} scheduled={ride.scheduled_depart} expected={ride.depart} />
         {stopLine(copy.getOn, ride.from, ride.depart)}
         {ride.road_events.length > 0 && (
           <ul className="leg-events">

@@ -5,6 +5,8 @@ import { estimatedRoute, type Route, type Walk, type Walking } from './walking.t
 export type Pattern = {
   readonly id: number;
   readonly stops: Int32Array;
+  /** The timetable's own number for each stop, which live data refers to. */
+  readonly sequence: Int32Array;
   readonly canBoard: Uint8Array;
   readonly canAlight: Uint8Array;
 };

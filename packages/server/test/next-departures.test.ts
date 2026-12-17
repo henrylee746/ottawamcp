@@ -10,10 +10,11 @@ before(async () => {
   schedule = await fixtureSchedule();
 });
 
+const NO_LIVE = { status: 'unavailable', reason: 'off' } as const;
 const NOW = Temporal.Instant.from('2027-03-09T12:55:00Z'); // Tue 07:55 in Ottawa
 
 function departures(input: Record<string, unknown>, now = NOW) {
-  return nextDepartures({ schedule, now }, nextDeparturesInput.parse(input));
+  return nextDepartures({ schedule, live: NO_LIVE, now }, nextDeparturesInput.parse(input));
 }
 
 function times(input: Record<string, unknown>) {
@@ -34,14 +35,16 @@ describe('next_departures', () => {
   test('lists scheduled departures across every platform of a stop code, soonest first', () => {
     const result = departures({ stop_code: '3009', limit: 2 });
     assert.equal(result.stop_name, 'RIDEAU');
-    assert.equal(result.timing, 'scheduled');
+    assert.deepEqual(result.live_check, NO_LIVE);
     assert.equal(result.reference_time, '2027-03-09T07:55:00-05:00');
     assert.deepEqual(result.departures, [
       {
         route: '95',
         mode: 'bus',
         headsign: 'Barrhaven Centre',
+        status: 'scheduled',
         departure_time: '2027-03-09T08:00:00-05:00',
+        scheduled_time: '2027-03-09T08:00:00-05:00',
         minutes_away: 5,
         platform: 'A',
       },
@@ -49,7 +52,9 @@ describe('next_departures', () => {
         route: '1',
         mode: 'o-train',
         headsign: 'Blair',
+        status: 'scheduled',
         departure_time: '2027-03-09T08:05:00-05:00',
+        scheduled_time: '2027-03-09T08:05:00-05:00',
         minutes_away: 10,
         platform: '1',
       },
@@ -130,7 +135,7 @@ describe('next_departures', () => {
 
   test('without a schedule database, names the command that builds it', () => {
     assert.throws(
-      () => nextDepartures({ schedule: null, now: NOW }, nextDeparturesInput.parse({ stop_code: '3009' })),
+      () => nextDepartures({ schedule: null, live: NO_LIVE, now: NOW }, nextDeparturesInput.parse({ stop_code: '3009' })),
       (error) => error instanceof ToolError && error.code === 'NO_DATABASE' && error.message.includes('pnpm build:gtfs'),
     );
   });

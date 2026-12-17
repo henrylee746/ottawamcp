@@ -1,3 +1,4 @@
+import type { Prediction } from '../live/predict.ts';
 import type { Network, Pattern } from './network.ts';
 
 /**
@@ -7,7 +8,7 @@ import type { Network, Pattern } from './network.ts';
  */
 export type Line = {
   readonly pattern: Pattern;
-  readonly trips: readonly number[];
+  readonly trips: readonly DayTrip[];
   readonly arrive: Float64Array;
   readonly depart: Float64Array;
 };
@@ -20,24 +21,39 @@ export type ServiceDay = {
   readonly callPosition: Int32Array;
 };
 
-export type DayTrip = { readonly id: number; readonly start: number; readonly timing: Timing };
+/** A trip on one day. `start` and `timing` are always the timetable's. `live` holds the expected times when they are known. */
+export type DayTrip = { readonly id: number; readonly start: number; readonly timing: Timing; readonly live: Prediction | null };
 export type Timing = { readonly pattern: number; readonly arrive: Int32Array; readonly depart: Int32Array };
 
 export function buildServiceDay(network: Network, trips: Iterable<DayTrip>): ServiceDay {
-  const byPattern = new Map<number, DayTrip[]>();
+  // Trips that will skip the same stops of a pattern share a version of it without those stops.
+  const groups = new Map<string, DayTrip[]>();
   for (const trip of trips) {
-    const group = byPattern.get(trip.timing.pattern);
+    const key = `${trip.timing.pattern}:${trip.live?.skipped ?? ''}`;
+    const group = groups.get(key);
     if (group) group.push(trip);
-    else byPattern.set(trip.timing.pattern, [trip]);
+    else groups.set(key, [trip]);
   }
   const lines: Line[] = [];
-  for (const [patternId, group] of byPattern) {
-    const pattern = network.patterns.get(patternId);
-    if (!pattern) throw new Error(`trip on unknown pattern ${patternId}`);
-    for (const ordered of splitOvertaking(group)) lines.push(toLine(pattern, ordered));
+  for (const group of groups.values()) {
+    const { timing, live } = group[0]!;
+    const pattern = network.patterns.get(timing.pattern);
+    if (!pattern) throw new Error(`trip on unknown pattern ${timing.pattern}`);
+    const served = live?.skipped.length ? withoutStops(pattern, live.skipped) : pattern;
+    for (const ordered of splitOvertaking(group)) lines.push(toLine(served, ordered));
   }
   return { lines, ...indexCalls(network.stopIdLimit, lines) };
 }
+
+function withoutStops(pattern: Pattern, skipped: readonly number[]): Pattern {
+  const canBoard = pattern.canBoard.slice();
+  const canAlight = pattern.canAlight.slice();
+  for (const position of skipped) canBoard[position] = canAlight[position] = 0;
+  return { ...pattern, canBoard, canAlight };
+}
+
+const arriveAt = ({ start, timing, live }: DayTrip, position: number) => live?.arrive[position] ?? start + timing.arrive[position]!;
+const departAt = ({ start, timing, live }: DayTrip, position: number) => live?.depart[position] ?? start + timing.depart[position]!;
 
 function splitOvertaking(trips: readonly DayTrip[]): DayTrip[][] {
   const groups: DayTrip[][] = [];
@@ -50,25 +66,21 @@ function splitOvertaking(trips: readonly DayTrip[]): DayTrip[][] {
 }
 
 function overtakes(later: DayTrip, earlier: DayTrip): boolean {
-  if (later.timing === earlier.timing) return false;
-  const headStart = later.start - earlier.start;
-  return later.timing.arrive.some(
-    (arrive, i) =>
-      headStart + arrive < earlier.timing.arrive[i]! || headStart + later.timing.depart[i]! < earlier.timing.depart[i]!,
-  );
+  if (later.timing === earlier.timing && !later.live && !earlier.live) return false;
+  return later.timing.arrive.some((_, p) => arriveAt(later, p) < arriveAt(earlier, p) || departAt(later, p) < departAt(earlier, p));
 }
 
 function toLine(pattern: Pattern, trips: readonly DayTrip[]): Line {
   const width = pattern.stops.length;
   const arrive = new Float64Array(trips.length * width);
   const depart = new Float64Array(trips.length * width);
-  for (const [t, { start, timing }] of trips.entries()) {
+  for (const [t, trip] of trips.entries()) {
     for (let p = 0; p < width; p++) {
-      arrive[t * width + p] = start + timing.arrive[p]!;
-      depart[t * width + p] = start + timing.depart[p]!;
+      arrive[t * width + p] = arriveAt(trip, p);
+      depart[t * width + p] = departAt(trip, p);
     }
   }
-  return { pattern, trips: trips.map((trip) => trip.id), arrive, depart };
+  return { pattern, trips, arrive, depart };
 }
 
 function indexCalls(stopIdLimit: number, lines: readonly Line[]) {

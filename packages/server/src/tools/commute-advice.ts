@@ -1,6 +1,7 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import type { LatLon } from '../geo.ts';
+import type { LiveFeed, LiveReading } from '../live/live-feed.ts';
 import type { Leg } from '../planner/itinerary.ts';
 import { type Option, type Plan, planJourneys, type When } from '../planner/plan.ts';
 import { RULES } from '../planner/rules.ts';
@@ -12,6 +13,7 @@ import type { Timetable } from '../schedule/timetable.ts';
 import { eventsAlongPath } from '../traffic/along-path.ts';
 import { EventTypeSchema, PrioritySchema, type RoadEvent } from '../traffic/events.ts';
 import type { Language, TrafficFeeds } from '../traffic/feeds.ts';
+import { LIVE_NOTES, lateness, liveCheck, liveCheckOutput } from './live-check.ts';
 import { type Origin, originOutput, originPoint, placeInput, resolveOrigin } from './place.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime, parseTime, requireFeedDate } from './time.ts';
@@ -66,8 +68,11 @@ const rideLegOutput = z.object({
   headsign: z.string(),
   from: stopOutput,
   to: stopOutput,
+  status: z.enum(['predicted', 'scheduled']).describe('predicted: depart and arrive are OC Transpo’s live predictions. scheduled: they are timetable times.'),
   depart: z.string(),
   arrive: z.string(),
+  scheduled_depart: z.string(),
+  scheduled_arrive: z.string(),
   road_events: z.array(roadEventOutput).describe('City road events on this part of the route. Only looked up for buses.'),
 });
 
@@ -89,7 +94,7 @@ export const commuteAdviceOutput = z.object({
   from: originOutput.unwrap(),
   to: originOutput.unwrap(),
   request: z.object({ kind: z.enum(['depart_at', 'arrive_by']), time: z.string() }),
-  timing: z.literal('scheduled'),
+  live_check: liveCheckOutput,
   options: z.array(optionOutput),
   road_check: z.discriminatedUnion('status', [
     z.object({
@@ -122,15 +127,16 @@ export const commuteAdviceDescription =
   'Plan an OC Transpo trip (bus and O-Train) between two places in Ottawa, and list the City of Ottawa road events on ' +
   'the streets its buses use. Use it for "how do I get from A to B", "when should I leave" or "what could affect my ' +
   'commute". Give depart_at (default now) or arrive_by. Each place is a stop_code or a latitude and longitude: call ' +
-  'find_stop first for a stop or station name, or find_place for a street address or landmark. Trips come from the static timetable: this tool ' +
-  'cannot see delays, cancellations, vehicle positions or OC Transpo detours, and a road event on the route does not ' +
-  'say whether or how long a bus will be held up.';
+  'find_stop first for a stop or station name, or find_place for a street address or landmark. Buses in the next few hours run at ' +
+  'OC Transpo’s live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train and later ' +
+  'trips use the timetable. This tool cannot see OC Transpo detours, and a road event on the route does not say whether or ' +
+  'how long a bus will be held up.';
 
 type Place = { readonly origin: NonNullable<Origin>; readonly points: readonly LatLon[] };
 type RoadFeed = { readonly check: CommuteAdviceResult['road_check']; readonly events: readonly RoadEvent[] };
 
 export async function commuteAdvice(
-  deps: { schedule: Schedule | null; traffic: TrafficFeeds; now: Temporal.Instant },
+  deps: { schedule: Schedule | null; live: LiveFeed; traffic: TrafficFeeds; now: Temporal.Instant },
   input: z.output<typeof commuteAdviceInput>,
 ): Promise<{ result: CommuteAdviceResult; meta: CommuteAdviceMeta }> {
   const schedule = requireSchedule(deps.schedule);
@@ -149,19 +155,20 @@ export async function commuteAdvice(
     throw new ToolError('INVALID_INPUT', 'from and to are the same place.');
   }
 
+  const [live, roads] = await Promise.all([deps.live.read(), readRoadEvents(deps.traffic, input.language)]);
+  const trips = live.status === 'checked' ? live.trips : null;
   const timetable = schedule.timetable();
   // The search reaches a day away from `time`, and the service day before that can still run after midnight.
   const dayOffsets = kind === 'depart_at' ? [-1, 0, 1] : [-2, -1, 0];
   const when: When = { kind, time: kind === 'depart_at' ? Math.ceil(unixSeconds(time)) : Math.floor(unixSeconds(time)) };
   const plan = planJourneys({
     network: timetable.network,
-    days: dayOffsets.map((days) => timetable.serviceDay(date.add({ days }))),
+    days: dayOffsets.map((days) => timetable.serviceDay(date.add({ days }), trips)),
     from: from.points,
     to: to.points,
     when,
     limit: input.limit,
   });
-  const roads = await readRoadEvents(deps.traffic, input.language);
 
   const iso = (seconds: number) => isoTime(instantOf(seconds), timezone);
   const planned = plan.options.map((option) => {
@@ -178,13 +185,13 @@ export async function commuteAdvice(
       from: from.origin,
       to: to.origin,
       request: { kind, time: isoTime(time, timezone) },
-      timing: 'scheduled',
+      live_check: liveCheck(live, timezone),
       options: withLabels(
         planned.map(({ option }) => option),
         roads.check.status === 'checked',
       ),
       road_check: roads.check,
-      notes: notesFor(plan, when, schedule, deps.now),
+      notes: notesFor(plan, when, live, schedule, deps.now),
     },
     meta: {
       'ottawamcp/paths': planned.map(({ paths }) => paths.map(encodePolyline)),
@@ -261,7 +268,7 @@ function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonl
     };
   }
   const { pattern, fromPosition, toPosition } = leg;
-  const trip = timetable.trip(leg.trip);
+  const trip = timetable.trip(leg.trip.id);
   const onPath =
     trip.mode === 'bus'
       ? eventsAlongPath(events, path, instantOf(leg.depart), instantOf(leg.arrive))
@@ -273,8 +280,11 @@ function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonl
     headsign: timetable.headsignAt(pattern.id, fromPosition) ?? trip.headsign,
     from: stop(pattern.stops[fromPosition]!),
     to: stop(pattern.stops[toPosition]!),
+    status: leg.trip.live ? 'predicted' : 'scheduled',
     depart: iso(leg.depart),
     arrive: iso(leg.arrive),
+    scheduled_depart: iso(leg.trip.start + leg.trip.timing.depart[fromPosition]!),
+    scheduled_arrive: iso(leg.trip.start + leg.trip.timing.arrive[toPosition]!),
     road_events: onPath.map(({ event, distance, timing }) => ({
       id: event.id,
       type: event.type,
@@ -320,8 +330,8 @@ function withLabels(options: readonly OptionResult[], roadsChecked: boolean): Op
 const WINDOW_MINUTES = RULES.windowSeconds / 60;
 const SEARCH_HOURS = RULES.maxSearchSeconds / 3600;
 
-function notesFor(plan: Plan, when: When, schedule: Schedule, now: Temporal.Instant): string[] {
-  const notes = ['Scheduled times from the OC Transpo timetable, not live predictions. Delays and cancellations are not known.'];
+function notesFor(plan: Plan, when: When, live: LiveReading, schedule: Schedule, now: Temporal.Instant): string[] {
+  const notes = [live.status === 'checked' ? `${LIVE_NOTES.checked} Cancelled trips are left out.` : LIVE_NOTES.unavailable];
   const side = when.kind === 'depart_at' ? 'after' : 'before';
   switch (plan.noTransit) {
     case 'no_stop_near_origin':
@@ -364,7 +374,7 @@ export function commuteAdviceText(result: CommuteAdviceResult): string {
   const day = result.request.time.slice(0, 10);
   const clock = (time: string) => (time.startsWith(day) ? time.slice(11, 16) : `${time.slice(0, 10)} ${time.slice(11, 16)}`);
   const asked = `${result.request.kind === 'depart_at' ? 'leaving from' : 'arriving by'} ${day} ${clock(result.request.time)}`;
-  const lines = [`${placeName(result.from)} to ${placeName(result.to)}, ${asked}, scheduled (not live):`];
+  const lines = [`${placeName(result.from)} to ${placeName(result.to)}, ${asked}:`];
   for (const [i, option] of result.options.entries()) {
     const rides = option.legs.filter((leg) => leg.kind === 'ride').length;
     const changes = rides === 0 ? 'walk only' : option.transfers === 0 ? 'direct' : `${option.transfers} transfer${option.transfers > 1 ? 's' : ''}`;
@@ -386,7 +396,8 @@ function legLines(leg: LegResult, clock: (time: string) => string): string[] {
   }
   const route = leg.mode === 'o-train' ? `O-Train ${leg.route}` : `Route ${leg.route}`;
   return [
-    `   ${clock(leg.depart)} ${route} to ${leg.headsign} from ${stopName(leg.from)}, off at ${stopName(leg.to)} ${clock(leg.arrive)}`,
+    `   ${clock(leg.depart)} ${route} to ${leg.headsign} from ${stopName(leg.from)}, off at ${stopName(leg.to)} ${clock(leg.arrive)} ` +
+      `(${lateness(leg.status, leg.scheduled_depart, leg.depart)})`,
     ...leg.road_events.map((event) => {
       const timing = {
         in_effect: 'scheduled during this ride',

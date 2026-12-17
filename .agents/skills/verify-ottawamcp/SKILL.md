@@ -32,6 +32,7 @@ Pick a database mode for `launch`:
 - `--fixture` forces a disposable fixture database even when a local `gtfs.sqlite` exists.
 - `--no-db` sets `OTTAWA_GTFS_DB` to a nonexistent file so you can verify `NO_DATABASE` error handling and address search without a timetable.
 - `OTTAWA_STREETS_DB=<missing path>` in the environment checks trips without the street map. Set it on both `launch` and `mcp call`, because each starts its own server. Otherwise every run reads `packages/server/data/streets.sqlite` in place when it exists, and walk lengths depend on whether it does.
+- `OC_TRANSPO_API_KEY=` (empty) in the environment turns live data off, again on both `launch` and `mcp call`. Otherwise runs use the key in `packages/server/data/oc-transpo.env` when it exists, and call OC Transpo. Never print that file or copy it into evidence.
 - `--db <path>` copies a specific SQLite file into the run directory.
 
 Never launch two runs with the same `--run <id>`. The script refuses to overwrite a run whose PIDs are still alive. Use distinct `--run` IDs for parallel checks, and always run cleanup when finished.

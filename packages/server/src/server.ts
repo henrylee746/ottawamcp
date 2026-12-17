@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { ToolError, toolErrorText } from './errors.ts';
 import { createPhotonPlaceSearch, type PlaceSearch } from './places/geocoder.ts';
+import { createLiveFeed, type LiveFeed } from './live/live-feed.ts';
 import { openSchedule, type Schedule } from './schedule/schedule.ts';
 import { createScheduleStore } from './schedule/store.ts';
 import { openStreets } from './streets/streets-file.ts';
@@ -30,6 +31,8 @@ export type ServerOptions = {
   /** The file built by `pnpm build:streets`. Walks are estimated without it. */
   readonly streetsPath?: string | undefined;
   readonly traffic: TrafficFeeds;
+  /** OC Transpo's live predictions. All times are the timetable's without it. */
+  readonly live?: LiveFeed | undefined;
   readonly places?: PlaceSearch | undefined;
 };
 
@@ -48,7 +51,7 @@ async function answer<T>(run: () => T | Promise<T>) {
   }
 }
 
-export function createServer({ dbPath, streetsPath, traffic, places = createPhotonPlaceSearch() }: ServerOptions): McpServer {
+export function createServer({ dbPath, streetsPath, traffic, live = createLiveFeed(undefined), places = createPhotonPlaceSearch() }: ServerOptions): McpServer {
   let streets: Streets | null = null;
   const readStreets = () => (streets ??= streetsPath === undefined ? null : openStreets(streetsPath));
   const store = createScheduleStore(dbPath, (path) => openSchedule(path, readStreets));
@@ -88,16 +91,16 @@ export function createServer({ dbPath, streetsPath, traffic, places = createPhot
   server.registerTool(
     'next_departures',
     {
-      title: 'Next scheduled departures',
+      title: 'Next departures',
       description: nextDeparturesDescription,
       inputSchema: nextDeparturesInput,
       outputSchema: nextDeparturesOutput,
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, openWorldHint: true },
     },
     (input) =>
       answer(() =>
-        store.withSchedule((schedule) =>
-          reply(nextDepartures({ schedule, now: Temporal.Now.instant() }, input), nextDeparturesText),
+        store.withSchedule(async (schedule) =>
+          reply(nextDepartures({ schedule, live: await live.read(), now: Temporal.Now.instant() }, input), nextDeparturesText),
         ),
       ),
   );
@@ -141,7 +144,7 @@ export function createServer({ dbPath, streetsPath, traffic, places = createPhot
     (input) =>
       answer(() =>
         store.withSchedule(async (schedule) => {
-          const { result, meta } = await commuteAdvice({ schedule, traffic, now: Temporal.Now.instant() }, input);
+          const { result, meta } = await commuteAdvice({ schedule, live, traffic, now: Temporal.Now.instant() }, input);
           return { ...reply(result, commuteAdviceText), _meta: meta };
         }),
       ),
