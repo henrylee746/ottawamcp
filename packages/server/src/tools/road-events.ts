@@ -16,7 +16,7 @@ export const roadEventsInput = z.object({
     .describe('With a location, only events within this many metres. Ignored without one.'),
   type: EventTypeSchema.optional().describe('Only this kind of event.'),
   language: z.enum(['en', 'fr']).default('en').describe('Language of headlines and messages.'),
-  limit: z.number().int().min(1).max(50).default(10).describe('Maximum number of events to return.'),
+  limit: z.number().int().min(1).max(200).default(10).describe('Maximum number of events to return.'),
 });
 
 export const roadEventsOutput = z.object({

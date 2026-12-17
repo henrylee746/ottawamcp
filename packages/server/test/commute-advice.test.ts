@@ -37,7 +37,7 @@ function eventAt(id: number, spot: Spot, window?: { start: string; end: string }
 }
 
 async function advise(city: TinyCity, input: Record<string, unknown>, traffic = cityReporting()) {
-  const result = await commuteAdvice({ schedule: city.schedule, traffic, now: NOW }, commuteAdviceInput.parse(input));
+  const { result } = await commuteAdvice({ schedule: city.schedule, traffic, now: NOW }, commuteAdviceInput.parse(input));
   return commuteAdviceOutput.parse(result);
 }
 

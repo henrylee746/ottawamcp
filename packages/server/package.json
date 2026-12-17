@@ -9,6 +9,16 @@
   "bin": {
     "ottawamcp": "dist/bin.js"
   },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./polyline": {
+      "types": "./dist/polyline.d.ts",
+      "default": "./dist/polyline.js"
+    }
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "build:gtfs": "node src/schedule/build-gtfs.ts",

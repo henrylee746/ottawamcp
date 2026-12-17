@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/server';
-import { ToolError } from './errors.ts';
+import { ToolError, toolErrorText } from './errors.ts';
 import { openSchedule, type Schedule } from './schedule/schedule.ts';
 import type { TrafficFeeds } from './traffic/feeds.ts';
 import {
@@ -25,14 +25,18 @@ export type ServerOptions = {
   readonly traffic: TrafficFeeds;
 };
 
-/** Wraps a tool result as compact text plus structured content. Known tool errors become `isError` results. */
-async function answer<T extends Record<string, unknown>>(run: () => T | Promise<T>, text: (result: T) => string) {
+/** Wraps a tool result as compact text plus structured content. */
+function reply<T extends Record<string, unknown>>(result: T, text: (result: T) => string) {
+  return { content: [{ type: 'text' as const, text: text(result) }], structuredContent: result };
+}
+
+/** Known tool errors become `isError` results. */
+async function answer<T>(run: () => T | Promise<T>) {
   try {
-    const result = await run();
-    return { content: [{ type: 'text' as const, text: text(result) }], structuredContent: result };
+    return await run();
   } catch (error) {
     if (!(error instanceof ToolError)) throw error;
-    return { isError: true as const, content: [{ type: 'text' as const, text: `${error.code}: ${error.message}` }] };
+    return { isError: true as const, content: [{ type: 'text' as const, text: toolErrorText(error) }] };
   }
 }
 
@@ -53,7 +57,7 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       outputSchema: findStopOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    (input) => answer(() => findStop({ schedule: schedule() }, input), findStopText),
+    (input) => answer(() => reply(findStop({ schedule: schedule() }, input), findStopText)),
   );
   server.registerTool(
     'next_departures',
@@ -64,7 +68,8 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       outputSchema: nextDeparturesOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    (input) => answer(() => nextDepartures({ schedule: schedule(), now: Temporal.Now.instant() }, input), nextDeparturesText),
+    (input) =>
+      answer(() => reply(nextDepartures({ schedule: schedule(), now: Temporal.Now.instant() }, input), nextDeparturesText)),
   );
   server.registerTool(
     'road_events',
@@ -75,7 +80,10 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       outputSchema: roadEventsOutput,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    (input) => answer(() => roadEvents({ schedule: scheduleFor(input), traffic, now: Temporal.Now.instant() }, input), roadEventsText),
+    (input) =>
+      answer(async () =>
+        reply(await roadEvents({ schedule: scheduleFor(input), traffic, now: Temporal.Now.instant() }, input), roadEventsText),
+      ),
   );
   server.registerTool(
     'park_and_ride',
@@ -86,7 +94,7 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       outputSchema: parkAndRideOutput,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    (input) => answer(() => parkAndRide({ schedule: scheduleFor(input), traffic }, input), parkAndRideText),
+    (input) => answer(async () => reply(await parkAndRide({ schedule: scheduleFor(input), traffic }, input), parkAndRideText)),
   );
   server.registerTool(
     'commute_advice',
@@ -97,7 +105,11 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       outputSchema: commuteAdviceOutput,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    (input) => answer(() => commuteAdvice({ schedule: schedule(), traffic, now: Temporal.Now.instant() }, input), commuteAdviceText),
+    (input) =>
+      answer(async () => {
+        const { result, meta } = await commuteAdvice({ schedule: schedule(), traffic, now: Temporal.Now.instant() }, input);
+        return { ...reply(result, commuteAdviceText), _meta: meta };
+      }),
   );
   return server;
 }

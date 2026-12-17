@@ -1,9 +1,10 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
-import type { LatLon } from '../geo.ts';
+import { distanceMeters, type LatLon } from '../geo.ts';
 import type { Leg } from '../planner/itinerary.ts';
 import { type Option, type Plan, planJourneys, type When } from '../planner/plan.ts';
 import { RULES } from '../planner/rules.ts';
+import { encodePolyline } from '../polyline.ts';
 import { ModeSchema } from '../schedule/mode.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 import type { Timetable } from '../schedule/timetable.ts';
@@ -96,6 +97,19 @@ export const commuteAdviceOutput = z.object({
   notes: z.array(z.string()),
 });
 
+/**
+ * Sent as the tool result's `_meta`: what a client needs to draw and phrase the answer, and a model does not.
+ * `paths[o][l]` is the encoded polyline of `options[o].legs[l]`, in the direction of travel. A walk is a straight line.
+ */
+export const commuteAdviceMeta = z.object({
+  'ottawamcp/paths': z.array(z.array(z.string())),
+  'ottawamcp/search': z.object({
+    no_transit: z.enum(['no_stop_near_origin', 'no_stop_near_destination', 'no_service']).nullable(),
+    widened: z.boolean(),
+  }),
+});
+
+export type CommuteAdviceMeta = z.infer<typeof commuteAdviceMeta>;
 export type CommuteAdviceResult = z.infer<typeof commuteAdviceOutput>;
 type OptionResult = z.infer<typeof optionOutput>;
 type LegResult = OptionResult['legs'][number];
@@ -114,7 +128,7 @@ type RoadFeed = { readonly check: CommuteAdviceResult['road_check']; readonly ev
 export async function commuteAdvice(
   deps: { schedule: Schedule | null; traffic: TrafficFeeds; now: Temporal.Instant },
   input: z.output<typeof commuteAdviceInput>,
-): Promise<CommuteAdviceResult> {
+): Promise<{ result: CommuteAdviceResult; meta: CommuteAdviceMeta }> {
   const schedule = requireSchedule(deps.schedule);
   const { timezone } = schedule;
   if (input.depart_at !== undefined && input.arrive_by !== undefined) {
@@ -146,21 +160,49 @@ export async function commuteAdvice(
   const roads = await readRoadEvents(deps.traffic, input.language);
 
   const iso = (seconds: number) => isoTime(instantOf(seconds), timezone);
-  const options = plan.options.map((option) => describeOption(option, timetable, roads.events, iso));
-  if (plan.walkOnly) options.push(describeWalkOnly(plan.walkOnly, when, iso));
-  options.sort((a, b) =>
+  const planned = plan.options.map((option) => {
+    const paths = option.legs.map((leg) => legPath(leg, timetable, from.points, to.points));
+    return { option: describeOption(option, paths, timetable, roads.events, iso), paths };
+  });
+  if (plan.walkOnly) planned.push({ option: describeWalkOnly(plan.walkOnly, when, iso), paths: [straightWalk(from.points, to.points)] });
+  planned.sort(({ option: a }, { option: b }) =>
     kind === 'depart_at' ? compareTimes(a.arrive_at, b.arrive_at) : compareTimes(b.leave_at, a.leave_at),
   );
 
   return {
-    from: from.origin,
-    to: to.origin,
-    request: { kind, time: isoTime(time, timezone) },
-    timing: 'scheduled',
-    options: withLabels(options, roads.check.status === 'checked'),
-    road_check: roads.check,
-    notes: notesFor(plan, when, schedule, deps.now),
+    result: {
+      from: from.origin,
+      to: to.origin,
+      request: { kind, time: isoTime(time, timezone) },
+      timing: 'scheduled',
+      options: withLabels(
+        planned.map(({ option }) => option),
+        roads.check.status === 'checked',
+      ),
+      road_check: roads.check,
+      notes: notesFor(plan, when, schedule, deps.now),
+    },
+    meta: {
+      'ottawamcp/paths': planned.map(({ paths }) => paths.map(encodePolyline)),
+      'ottawamcp/search': { no_transit: plan.noTransit, widened: plan.widened },
+    },
   };
+}
+
+type Path = readonly LatLon[];
+
+function legPath(leg: Leg, timetable: Timetable, from: Path, to: Path): Path {
+  if (leg.kind === 'ride') return timetable.path(leg.pattern.id, leg.fromPosition, leg.toPosition);
+  return straightWalk(
+    leg.fromStop === null ? from : [timetable.platform(leg.fromStop).location],
+    leg.toStop === null ? to : [timetable.platform(leg.toStop).location],
+  );
+}
+
+/** The shortest line between two places, each of which may have several points. */
+function straightWalk(from: Path, to: Path): Path {
+  const lines = from.flatMap((a) => to.map((b) => ({ line: [a, b], metres: distanceMeters(a, b) })));
+  return lines.reduce((best, next) => (next.metres < best.metres ? next : best)).line;
 }
 
 function resolvePlace(schedule: Schedule, name: 'from' | 'to', input: z.output<typeof commuteAdviceInput>['from']): Place {
@@ -195,7 +237,7 @@ function compareTimes(a: string, b: string): number {
 
 type Iso = (seconds: number) => string;
 
-function describeOption(option: Option, timetable: Timetable, events: readonly RoadEvent[], iso: Iso): OptionResult {
+function describeOption(option: Option, paths: readonly Path[], timetable: Timetable, events: readonly RoadEvent[], iso: Iso): OptionResult {
   const walked = option.legs.reduce((sum, leg) => (leg.kind === 'walk' ? sum + leg.metres : sum), 0);
   return {
     leave_at: iso(option.leave),
@@ -204,11 +246,11 @@ function describeOption(option: Option, timetable: Timetable, events: readonly R
     transfers: option.rides - 1,
     walk_metres: Math.round(walked),
     labels: [],
-    legs: option.legs.map((leg) => describeLeg(leg, timetable, events, iso)),
+    legs: option.legs.map((leg, i) => describeLeg(leg, paths[i]!, timetable, events, iso)),
   };
 }
 
-function describeLeg(leg: Leg, timetable: Timetable, events: readonly RoadEvent[], iso: Iso): LegResult {
+function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonly RoadEvent[], iso: Iso): LegResult {
   const stop = (id: number) => {
     const { code, name, platform } = timetable.platform(id);
     return { stop_code: code, name, platform };
@@ -227,7 +269,7 @@ function describeLeg(leg: Leg, timetable: Timetable, events: readonly RoadEvent[
   const trip = timetable.trip(leg.trip);
   const onPath =
     trip.mode === 'bus'
-      ? eventsAlongPath(events, timetable.path(pattern.id, fromPosition, toPosition), instantOf(leg.depart), instantOf(leg.arrive))
+      ? eventsAlongPath(events, path, instantOf(leg.depart), instantOf(leg.arrive))
       : [];
   return {
     kind: 'ride',

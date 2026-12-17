@@ -23,7 +23,7 @@ type City = {
   trips: { route: string; calls: Call[]; service?: 'daily' | 'tuesday'; along?: Spot[] }[];
 };
 
-export type TinyCity = { schedule: Schedule; stop(name: string): { stop_code: string } };
+export type TinyCity = { dbPath: string; schedule: Schedule; stop(name: string): { stop_code: string } };
 
 /** Imports a timetable small enough to read in the test. Routes starting with L are O-Train lines. */
 export async function tinyCity({ stops, uncoded = [], trips }: City): Promise<TinyCity> {
@@ -75,5 +75,5 @@ export async function tinyCity({ stops, uncoded = [], trips }: City): Promise<Ti
   await importGtfs(directorySource(dir), dbPath);
   const schedule = openSchedule(dbPath);
   if (!schedule) throw new Error('tiny city database was not built');
-  return { schedule, stop: (name) => ({ stop_code: codes.get(name)! }) };
+  return { dbPath, schedule, stop: (name) => ({ stop_code: codes.get(name)! }) };
 }
