@@ -1,0 +1,1228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/">
+	<channel>
+ 		<title>OC Transpo - Live Updates</title>
+ 		<link>http://www.octranspo.com/</link>
+ 		<description>Daily route changes resulting from detours and cancelled trips are listed here by OC Transpo staff on weekdays, Saturdays until 9 pm and Sundays until 5 pm.</description>
+ 	
+ 		
+		<item>
+			<title><![CDATA[Detour: Routes 61, 62, 63 during overnight closure of WB 417 off-ramp to Bayshore]]></title>
+			<pubDate>Tue, 15 Dec 2026 10:35:00 EST</pubDate>
+			<category><![CDATA[Detours]]></category>
+			<category><![CDATA[affectedRoutes-61, 62, 63]]></category>
+			<link>https://www.octranspo.com/e/270415</link>
+			<description><![CDATA[December 15 2026 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" /><!-- don't copy above line -->
+<p>From <strong>11:00 pm on Thursday, December 17 </strong>until <strong>3:00 am on Friday, December 18,</strong> the westbound Highway 417 off-ramp to Bayshore Drive will be closed for the relocation of traffic barriers.</p>
+
+<p>Westbound <strong>routes 61, 62, and 63</strong> will be detoured along Greenbank Road, Baseline Road, and Richmond Road (between Pinecrest and Bayshore Stations), before continuing on their regular routes.</p>
+
+<p>Please allow extra time for your travels.</p>
+
+<h4>Affected stops</h4>
+
+<p>There are no affected stops.</p>
+
+<h4>Detour routing</h4>
+
+<p><strong>61 Stittsville, 62 Stittsville, 63 Innovation / Briarbrook:</strong> From Pinecrest stop A, continue on Greenbank southbound, right onto Baseline, right onto Richmond, left onto Holly Acres, right onto Transitway to Bayshore Station, continue to regular route.</p>
+<!--<h4>Detour map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2025/.pdf"><img alt="Detour map for Route 0." src="https://www.octranspo.com/images/files/maps/detours/2025/.png" style="width: 100%;" /></a></p>-->]]></description>
+			<guid>https://www.octranspo.com/e/270415</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Detour and stop relocation: Routes 11, 153 and stops on Richmond between Woodroffe and Cleary]]></title>
+			<pubDate>Fri, 04 Dec 2026 16:36:00 EST</pubDate>
+			<category><![CDATA[Detours]]></category>
+			<category><![CDATA[affectedRoutes-11, 153]]></category>
+			<link>https://www.octranspo.com/e/270360</link>
+			<description><![CDATA[December 04 2026 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" /><!-- don't copy above line -->
+<p>Beginning at <strong>6:00 am on Wednesday, December 9 and until further notice*</strong>, Stage 2 work along Richmond Road and Byron Avenue (near Woodroffe Avenue) will require changes to bus routing in the area.</p>
+
+<p>Eastbound routes which are currently being diverted from Richmond onto Byron at Ancaster Avenue, then back onto Richmond at Redwood Avenue, will instead travel along Richmond between Ancaster and Redwood (see map below).</p>
+
+<p>Routes <strong>11 Waller</strong> and <strong>153 Carlingwood</strong> will be directly affected by the road adjustments.</p>
+
+<p>This detour will also require the relocation of several stops, affecting routes <strong>11</strong> and <strong>153</strong> in both directions. Pedestrian paths to the relocated stops through construction areas will be inidcated with signs (see maps below).</p>
+
+<p><em>*This is a partial return to regular routing. Updates will folow as construction in the area progresses.</em></p>
+
+<p>Please allow extra time for your travels.</p>
+
+<h4>Affected stops</h4>
+
+<div class="overflow-x-container">
+<table aria-labelledby="" class="table-border detour-table" style="min-width: 100%;">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable" style="text-align: left;">Bus Stop (560#) affected</th>
+			<th style="text-align: left;">Routes</th>
+			<th class="readable" style="text-align: left;">Relocated Stop</th>
+		</tr>
+	</thead>
+	<tbody style="background-color: #fff;">
+		<tr>
+			<td>#4927 -- Richmond (north-side) / McEwen</td>
+			<td>
+			<ul>
+				<li>11 Bayshore</li>
+				<li>153 Lincoln Fields</li>
+			</ul>
+			</td>
+			<td>Relocated from current temporary stop slightly east to new bus stop</td>
+		</tr>
+		<tr>
+			<td>#4937 -- Richmond / New Orchard</td>
+			<td>
+			<ul>
+				<li>11 Waller</li>
+				<li>153 Carlingwood</li>
+			</ul>
+			</td>
+			<td>Relocated from the east end of New Orchard station (Richmond, south-side) to the west end near New Orchard Avenue</td>
+		</tr>
+		<tr>
+			<td>#4929 -- Richmond / Woodroffe</td>
+			<td>
+			<ul>
+				<li>11 Bayshore</li>
+				<li>153 Lincoln Fields</li>
+			</ul>
+			</td>
+			<td>Relocated slightly west, in front of Cash Flow Recoveries Inc.</td>
+		</tr>
+		<tr>
+			<td>#7515 -- Byron (south-side) / Woodroffe</td>
+			<td>
+			<ul>
+				<li>11 Waller</li>
+				<li>153 Carlingwood</li>
+			</ul>
+			</td>
+			<td>Relocated from Byron to Richmond (south-side)</td>
+		</tr>
+		<tr>
+			<td>#2459 -- Byron (south-side) / Sherbourne</td>
+			<td>
+			<ul>
+				<li>11 Waller</li>
+				<li>153 Carlingwood</li>
+			</ul>
+			</td>
+			<td>Relocated from Byron to Richmond (south-side) across from Lord Richmond apartment building</td>
+		</tr>
+		<tr>
+			<td>#7513 -- Byron (north-side) / Cleary</td>
+			<td>
+			<ul>
+				<li>11 Bayshore</li>
+			</ul>
+			</td>
+			<td>Relocated from west to east of Byron and Cleary intersection</td>
+		</tr>
+	</tbody>
+</table>
+</div>
+<!--<h4>Detour routing</h4>
+
+<p><strong>## Route:</strong> Routing information.</p>-->
+
+<h4>Detour map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2026/detour_richmond_dec2026.png"><img alt="Detour map for Routes 11, 153." src="https://www.octranspo.com/images/files/maps/detours/2026/detour_richmond_dec2026.png" style="width: 100%;" /></a></p>
+
+<h4>Pedestrian paths through construction zones</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2026/richmond-bus-relocation_2459.png"><img alt="Pedestrian path to relocated stop #2459" src="https://www.octranspo.com/images/files/maps/detours/2026/richmond-bus-relocation_2459.png" style="width: 100%;" /></a></p>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2026/richmond-bus-relocation_7515.png"><img alt="Pedestrian path to relocated stop #7515" src="https://www.octranspo.com/images/files/maps/detours/2026/richmond-bus-relocation_7515.png" style="width: 100%;" /></a></p>]]></description>
+			<guid>https://www.octranspo.com/e/270360</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Route change: 53 Tunney's Pasture (away from Crerar and Fisher); stops #7468, #7469, #4813 affected]]></title>
+			<pubDate>Mon, 16 Nov 2026 16:45:00 EST</pubDate>
+			<category><![CDATA[Route service change]]></category>
+			<category><![CDATA[]]></category>
+			<link>https://www.octranspo.com/e/270238</link>
+			<description><![CDATA[November 16 2026 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" /><!-- don't copy above line -->
+<p>Starting on <strong>December 1, 2026</strong>, a portion of route <a aria-label="Route 53" href="https://www.octranspo.com/en/plan-your-trip/schedules-maps/?sched-lang=en&amp;date=20261201&amp;rte=53"><span class="rt rt-type--local">53</span></a> <strong>Tunney&#39;s Pasture</strong> will be permanently changed.</p>
+
+<p><a aria-label="Route 53" href="https://www.octranspo.com/en/plan-your-trip/schedules-maps/?sched-lang=en&amp;date=20261201&amp;rte=53"><span class="rt rt-type--local">53</span></a> <strong>Tunney&#39;s Pasture</strong> will deviate from it&#39;s original route along Crerar Avenue and Fisher Avenue to get to Holland Avenue, and instead travel along Merivale Avenue and Carling Avenue. This change helps buses avoid a difficult turn from Crerar onto Fisher.</p>
+
+<p><strong>The routing for <a aria-label="Route 53" href="https://www.octranspo.com/en/plan-your-trip/schedules-maps/?sched-lang=en&amp;date=20261201&amp;rte=53"><span class="rt rt-type--local">53</span></a> Baseline will not change or be affected.</strong></p>
+
+<p>Please allow extra time for your travels.</p>
+
+<h4>Affected stops</h4>
+
+<div class="overflow-x-container">
+<table aria-labelledby="" class="table-border detour-table" style="min-width: 100%;">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable" style="text-align: left;">Bus Stop (560#) affected</th>
+			<th style="text-align: left;">Routes</th>
+		</tr>
+	</thead>
+	<tbody style="background-color: #fff;">
+		<tr>
+			<td><img alt="" src="https://www.octranspo.com/images/files/icons/semantic_warning-red-circled.svg" style="vertical-align: middle; margin-right: 6px;" /> #7468 -- Crerar (south-side) / Anna</td>
+			<td>
+			<ul>
+				<li><a aria-label="Route 53" href="https://www.octranspo.com/en/plan-your-trip/schedules-maps/?sched-lang=en&amp;date=20261201&amp;rte=53"><span class="rt rt-type--local">53</span></a> Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+		</tr>
+		<tr>
+			<td><img alt="" src="https://www.octranspo.com/images/files/icons/semantic_warning-red-circled.svg" style="vertical-align: middle; margin-right: 6px;" /> #7469 -- Crerar (south-side) / Fisher</td>
+			<td>
+			<ul>
+				<li><a aria-label="Route 53" href="https://www.octranspo.com/en/plan-your-trip/schedules-maps/?sched-lang=en&amp;date=20261201&amp;rte=53"><span class="rt rt-type--local">53</span></a> Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+		</tr>
+		<tr>
+			<td><img alt="" src="https://www.octranspo.com/images/files/icons/semantic_warning-red-circled.svg" style="vertical-align: middle; margin-right: 6px;" /> #4813 -- Holland (east-side) / Carling</td>
+			<td>
+			<ul>
+				<li><a aria-label="Route 53" href="https://www.octranspo.com/en/plan-your-trip/schedules-maps/?sched-lang=en&amp;date=20261201&amp;rte=53"><span class="rt rt-type--local">53</span></a> Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+		</tr>
+	</tbody>
+</table>
+</div>
+
+<div class="overflow-x-container" style="margin-top: 2rem;">
+<table aria-labelledby="" class="table-border detour-table" style="min-width: 100%;">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable" style="text-align: left;">Bus Stop (560#) added</th>
+			<th style="text-align: left;">Routes</th>
+		</tr>
+	</thead>
+	<tbody style="background-color: #fff;">
+		<tr>
+			<td><img alt="" src="https://www.octranspo.com/images/files/icons/semantic_success-circled.svg" style="vertical-align: middle; margin-right: 6px;" /> <a class="map-link-alt" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NE140">#8076 -- Merivale (east-side) / Crerar <img src="https://www.octranspo.com/images/files/icons/link-icon_map.svg" style="vertical-align: middle; margin-left: 6px; width: 20px;" /></a></td>
+			<td>
+			<ul>
+				<li><a aria-label="Route 53" href="https://www.octranspo.com/en/plan-your-trip/schedules-maps/?sched-lang=en&amp;date=20261201&amp;rte=53"><span class="rt rt-type--local">53</span></a> Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+		</tr>
+		<tr>
+			<td><img alt="" src="https://www.octranspo.com/images/files/icons/semantic_success-circled.svg" style="vertical-align: middle; margin-right: 6px;" /> <a class="map-link-alt" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NE135">#1030 -- Merivale (east-side) / Carling <img src="https://www.octranspo.com/images/files/icons/link-icon_map.svg" style="vertical-align: middle; margin-left: 6px; width: 20px;" /></a></td>
+			<td>
+			<ul>
+				<li><a aria-label="Route 53" href="https://www.octranspo.com/en/plan-your-trip/schedules-maps/?sched-lang=en&amp;date=20261201&amp;rte=53"><span class="rt rt-type--local">53</span></a> Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+		</tr>
+		<tr>
+			<td><img alt="" src="https://www.octranspo.com/images/files/icons/semantic_success-circled.svg" style="vertical-align: middle; margin-right: 6px;" /> <a class="map-link-alt" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NE080">#7429 -- Carling (south-side) / Anna <img src="https://www.octranspo.com/images/files/icons/link-icon_map.svg" style="vertical-align: middle; margin-left: 6px; width: 20px;" /></a></td>
+			<td>
+			<ul>
+				<li><a aria-label="Route 53" href="https://www.octranspo.com/en/plan-your-trip/schedules-maps/?sched-lang=en&amp;date=20261201&amp;rte=53"><span class="rt rt-type--local">53</span></a> Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+		</tr>
+	</tbody>
+</table>
+</div>
+
+<h4>Routing</h4>
+
+<p><strong>53 Tunney&#39;s Pasture:</strong> From Admiral northbound, left onto Crerar, right onto Merivale, right onto Carling, left onto Holland, continue to regular route.</p>
+
+<p><strong>53 Baseline:</strong> No change.</p>
+
+<h4>Map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2026/route-change_53-tunneys-pasture_dec2026.png"><img alt="Detour map for Route 53." src="https://www.octranspo.com/images/files/maps/detours/2026/route-change_53-tunneys-pasture_dec2026.png" style="width: 100%;" /></a></p>]]></description>
+			<guid>https://www.octranspo.com/e/270238</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Public washrooms: Blair Station]]></title>
+			<pubDate>Sat, 31 Oct 2026 22:28:00 EDT</pubDate>
+			<category><![CDATA[General Message]]></category>
+			<category><![CDATA[]]></category>
+			<link>https://www.octranspo.com/e/270167</link>
+			<description><![CDATA[October 31 2026 - <h4><strong>Public washrooms: Blair Station</strong></h4>
+
+<p>The men&#39;s washrooms are closed at Blair Station. We apologize for the inconvenience caused.</p>]]></description>
+			<guid>https://www.octranspo.com/e/270167</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Detour: Route N39 around Cummings Avenue closure (Ogilvie to Cyrville)]]></title>
+			<pubDate>Fri, 23 Oct 2026 10:10:00 EDT</pubDate>
+			<category><![CDATA[Detours]]></category>
+			<category><![CDATA[affectedRoutes-39]]></category>
+			<link>https://www.octranspo.com/e/270139</link>
+			<description><![CDATA[October 23 2026 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" /><!-- don't copy above line -->
+<p>From <strong>7:00 am on Tuesday, October 27, </strong>until<strong> 6:00 pm on Friday, December 18, </strong>the southbound lane of Cummings Avenue will be closed between Ogilvie Road and Cyrville Road for a roadway widening project.</p>
+
+<p><strong>Route 39 Blair &amp; N Rideau </strong>will be detoured around the closure.</p>
+
+<p>Please allow extra time for your travels.</p>
+
+<h4>Affected stops</h4>
+
+<div class="overflow-x-container">
+<table aria-labelledby="" class="table-border detour-table" style="min-width: 100%;">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable" style="text-align: left;">Bus Stop (560#) not in use</th>
+			<th style="text-align: left;">Routes</th>
+			<th class="readable" style="text-align: left;">Alternate Stop</th>
+		</tr>
+	</thead>
+	<tbody style="background-color: #fff;">
+		<tr>
+			<td>#3026 -- Cyrville C</td>
+			<td>
+			<ul>
+				<li>39 Blair &amp; N Rideau</li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=EB380">#3026 -- Cyrville D</a></td>
+		</tr>
+		<tr>
+			<td>#1769 -- Cummings (west-side) / Ogilvie</td>
+			<td>
+			<ul>
+				<li>39 Blair &amp; N Rideau</li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=EG004">#6699 -- Ogilvie (north-side) / Cummings</a></td>
+		</tr>
+	</tbody>
+</table>
+</div>
+
+<h4>Detour routing</h4>
+
+<p><strong>39 Blair &amp; N Rideau:</strong> From Ogilvie westbound, do not turn onto Cummings, continue on Ogilvie, left onto Cyrville, left onto Cummings, left onto Ogilvie, then continue to regular route.</p>
+
+<h4>Detour map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2026/detour_cummings_oct2026.png"><img alt="Detour map for Route N39." src="https://www.octranspo.com/images/files/maps/detours/2026/detour_cummings_oct2026.png" style="width: 100%;" /></a></p>]]></description>
+			<guid>https://www.octranspo.com/e/270139</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Elevator: Blair Station & shuttle bus]]></title>
+			<pubDate>Fri, 09 Oct 2026 15:44:00 EDT</pubDate>
+			<category><![CDATA[General Message]]></category>
+			<category><![CDATA[]]></category>
+			<link>https://www.octranspo.com/e/270097</link>
+			<description><![CDATA[October 09 2026 - <p class="blurb">Work is underway to install two new elevators at the Blair Station north tower as part of the <strong><a href="https://www.octranspo.com/en/news/article/blair-station-elevator-replacement">Blair Station Elevator Replacement Project</a></strong>.</p>
+
+<p>To assist customers with accessing the station, shuttle buses will operate 24/7 between <strong>Gloucester Centre Mall</strong>, Blair <strong>stop B</strong> and Blair <strong>stop G</strong>. During the hours of midnight and 6 am, the shuttle bus service will extend to <strong>Telesat Court</strong>.</p>
+
+<h4>Detour routing</h4>
+
+<p><strong>Para Transpo shuttle bus (6 am to midnight):</strong> From Blair Station stop G, continue on Transitway, turn right onto Gloucester Mall Roadway, service Gloucester Centre Roadway temp stop, right onto Blair Station Roadway, right onto Transitway, service Blair Station stop G, left onto Transitway to south platform, service stop B, continue on Transitway, left onto roadway, left onto roadway, right onto Transitway, service stop G.</p>
+
+<p><strong>Shuttle bus (midnight to 6 am):</strong> From Telesat shuttle stop, loop Telesat and continue on Telesat, left onto Meadowbrook, left onto Blair, left onto Gloucester Mall Roadway, left onto Transitway, right onto Blair Station, service stop G, continue on Transitway, right onto Gloucester Mall Roadway, service Gloucester Centre Roadway stop, right onto Blair, right onto Meadowbrook, right onto Telesat. Continue on Telesat to shuttle stop.</p>
+
+<h4>Map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2026/shuttle_blair_day_oct2026.png"><img src="https://www.octranspo.com/images/files/maps/detours/2026/shuttle_blair_day_oct2026_v2.png" /></a></p>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2026/shuttle_blair_night_oct2026.png"><img src="https://www.octranspo.com/images/files/maps/detours/2026/shuttle_blair_night_oct2026_v2.png" /></a></p>]]></description>
+			<guid>https://www.octranspo.com/e/270097</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Stop impacts: #3019 -- Pinecrest A and B relocation]]></title>
+			<pubDate>Tue, 01 Sep 2026 17:38:00 EDT</pubDate>
+			<category><![CDATA[Detours]]></category>
+			<category><![CDATA[affectedRoutes-60, 61, 62, 63, 66, 67, 81, 82, 301, 303, 404, 406, 454, 691]]></category>
+			<link>https://www.octranspo.com/e/269839</link>
+			<description><![CDATA[September 01 2026 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" /><!-- don't copy above line -->
+<div class="note note__type--warning">
+<div class="note__desc">
+<p style="margin-top: 0; font-weight: bold;">Updates to routing and alternate stops for routes 301, 303, 404, 406, and 454 made on September 14, 2026.</p>
+</div>
+</div>
+
+<p>From <strong>5:00 am on Wednesday, September 9, until further notice,</strong> all bus platforms at Pinecrest Station will be relocated outside of the station bus loop and onto Pinecrest Road for ongoing work.</p>
+
+<p>As a result, routes <strong>60, 61, 62, 63, 66, 67, 81, 82, 301, 303, 404, 406, 454</strong>, and <strong>691</strong> will service alternate stops.</p>
+<!--<div class="note note__type--warning">
+<div class="note__desc">
+<p style="margin-top: 0;">This alert may be affected by <strong><a class="arrow-link" href="https://www.octranspo.com/en/alerts/#alerts-270027" style="display: inline;" target="_blank">Detour: WB routes 61, 62, 63 around nightly closure of WB 417 off-ramp to Pinecrest</a></strong></p>
+</div>
+</div>-->
+
+<p>Please allow extra time for your travels.</p>
+
+<h4>Affected stops</h4>
+
+<div class="overflow-x-container">
+<table aria-labelledby="" class="table-border detour-table" style="min-width: 100%;">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable" style="text-align: left;">Bus Stop (560#) not in use</th>
+			<th style="text-align: left;">Routes</th>
+			<th class="readable" style="text-align: left;">Alternate Stop</th>
+		</tr>
+	</thead>
+	<tbody style="background-color: #fff;">
+		<tr>
+			<td>#3019 -- Pinecrest A</td>
+			<td>
+			<ul>
+				<li>61 Stittsville</li>
+				<li>62 Stittsville</li>
+				<li>63 Innovation / Briarbrook</li>
+				<li>81 Tunney&#39;s Pasture</li>
+				<li>82 Baseline</li>
+				<li>301 Richmond / Stittsville</li>
+				<li>303 Carp</li>
+				<li>404 Canadian Tire Centre</li>
+				<li>406 Canadian Tire Centre</li>
+				<li>454 Terry Fox</li>
+				<li>691 Omer-Deslauriers</li>
+			</ul>
+			</td>
+			<td>TEMP -- Pinecrest (west-side) / station entrance</td>
+		</tr>
+		<tr>
+			<td>#3019 -- Pinecrest B</td>
+			<td>
+			<ul>
+				<li>60 Terry Fox / Tunney&#39;s Pasture</li>
+				<li>66 Tunneys Pasture</li>
+				<li>67 Terry Fox / Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=WC245">#5595 -- Pinecrest (east-side) / Queensview</a></td>
+		</tr>
+		<tr>
+			<td>#3019 -- Pinecrest B</td>
+			<td>
+			<ul>
+				<li>61 Tunney&#39;s Pasture &amp; N Rideau</li>
+				<li>62 Tunney&#39;s Pasture</li>
+				<li>63 Tunney&#39;s Pasture</li>
+			</ul>
+			<strong>No service to Pinecrest Station, September 19 &ndash; 20</strong></td>
+			<td>TEMP -- Pinecrest (east-side) / Iris<br />
+			(EB 417 on-ramp from Pinecrest)</td>
+		</tr>
+		<tr>
+			<td>#3019 -- Pinecrest B</td>
+			<td>
+			<ul>
+				<li>301 Bayshore / Carlingwood</li>
+				<li>303 Carlingwood</li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=SJ185">#1946 -- Pinecrest Mall</a></td>
+		</tr>
+		<tr>
+			<td>#3019 -- Pinecrest B</td>
+			<td>
+			<ul>
+				<li>404 Tunney&#39;s Pasture</li>
+				<li>406 Limebank</li>
+				<li>454 Lansdowne</li>
+			</ul>
+			</td>
+			<td>TEMP -- Pinecrest (east-side) / Iris<br />
+			(EB 417 on-ramp from Pinecrest)</td>
+		</tr>
+	</tbody>
+</table>
+</div>
+
+<h4>Detour routing</h4>
+
+<p><strong>60 Terry Fox / Tunney&#39;s Pasture:</strong> From Pinecrest northbound, do not enter station, service temporary platform on Pinecrest at Quensview, continue regular route.</p>
+
+<p><strong>61 Tunney&#39;s Pasture:</strong> From Pinecrest northbound, do not enter station, service temporary platform on Pinecrest at Quensview, continue regular route.</p>
+
+<p><strong>61 Stittsville:</strong> From Highway 417 westbound off-ramp, do not enter station, left onto Pinecrest, service temporary stop outside station, right onto ramp to Highway 417 westbound.</p>
+
+<p><strong>62 Tunney&#39;s Pasture:</strong> From Pinecrest northbound, service temporary platform on Pinecrest at Quensview, continue regular route.</p>
+
+<p><strong>62 Stittsville:</strong> From Highway 417 westbound off-ramp, do not enter station, left onto Pinecrest, service temporary stop outside station, right onto ramp to Highway 417 westbound.</p>
+
+<p><strong>63 Tunney&#39;s Pasture:</strong> From Pinecrest northbound, do not enter station, service temporary platform on Pinecrest at Quensview, continue regular route.</p>
+
+<p><strong>63 Innovation/ Briarbrook:</strong> From Highway 417 westbound off-ramp, do not enter station, left onto Pinecrest, service temporary stop outside station, right onto ramp to Highway 417 westbound.</p>
+
+<p><strong>66 Tunney&#39;s Pasture:</strong> From Pinecrest northbound, do not enter station, service temporary platform on Pinecrest at Quensview, continue regular route.</p>
+
+<p><strong>67 Terry Fox / Tunney&#39;s Pasture:</strong> From Pinecrest northbound, do not enter station, service temporary platform on Pinecrest at Quensview, continue regular route.</p>
+
+<p><strong>81 Tunney&#39;s Pasture:</strong> From Pinecrest southbound, do not enter station, service, temporary stop outside station, continue Greenbank to regular route.</p>
+
+<p><strong>82 Baseline:</strong> From Pinecrest southbound, do not enter station, service, temporary stop outside station, continue Greenbank to regular route.</p>
+
+<p><strong>301 Richmond / Stittsville:</strong> From Highway 417 westbound off-ramp at Pinecrest, left onto Pinecrest Service temporary stop on Pinecrest, right onto Ramp to Highway 417 wesbtound.</p>
+
+<p><strong>301 Bayshore:</strong> From Highway 417 eastbound off-ramp at Pinecrest, continue Iris, Keep left and continue Mall Roadway, use Pinecrest Mall loop to turnaround, left onto Mall Roadway, right onto to remain on Iris, right onto Pinecrest, right onto Ramp to Highway 417 Eastbound, continue regular route.</p>
+
+<p><strong>303 Carp:</strong> From Highway 417 westbound off-ramp at Pinecrest, left onto Pinecrest Service temporary stop on Pinecrest, right onto Ramp to Highway 417 wesbtound.</p>
+
+<p><strong>303 Carlingwood:</strong> From Highway 417 eastbound off-ramp at Pinecrest, continue Iris, Keep left and continue Mall Roadway, use Pinecrest Mall loop to turnaround, left onto Mall Roadway, right onto to remain on Iris, right onto Pinecrest, right onto Ramp to Highway 417 Eastbound, continue regular route.</p>
+
+<p><strong>404 Tunney&#39;s Pasture:</strong> From Highway 417 eastbound off-ramp at Pinecrest, left onto Pinecrest, right onto Highway 417 eastbound, service stop on Pinecrest on-ramp.</p>
+
+<p><strong>404 Canadian Tire Centre:</strong> From Highway 417 westbound off-ramp at Pinecrest, left onto Pinecrest, service temporary stop, right onto ramp to Highway 417 westound.</p>
+
+<p><strong>406 Limebank:</strong> From Highway 417 eastbound off-ramp at Pinecrest, left onto Pinecrest, right onto Highway 417 eastbound, service stop on Pinecrest on-ramp.</p>
+
+<p><strong>406 Canadian Tire Centre:</strong> From Highway 417 westbound off-ramp at Pinecrest, left onto Pinecrest, service temporary stop, right onto ramp to Highway 417 westound.</p>
+
+<p><strong>454 Lansdowne:</strong> From Highway 417 eastbound off-ramp at Pinecrest, left onto Pinecrest, right onto Highway 417 eastbound, service stop on Pinecrest on-ramp.</p>
+
+<p><strong>454 Terry Fox:</strong> From Highway 417 westbound off-ramp at Pinecrest, left onto Pinecrest, service temporary stop, right onto ramp to Highway 417 westound.</p>
+
+<p><strong>691 Omer-Deslauriers:</strong> From Pinecrest southbound, do not enter station, continue southbound and service temporary stop, continue regular route.</p>
+<!--<h4>Detour map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2025/.pdf"><img alt="Detour map for Route 0." src="https://www.octranspo.com/images/files/maps/detours/2025/.png" style="width: 100%;" /></a></p>-->]]></description>
+			<guid>https://www.octranspo.com/e/269839</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Stop impacts: Baseline 1C and 1D relocated during Transitway closure]]></title>
+			<pubDate>Thu, 11 Jun 2026 23:23:00 EDT</pubDate>
+			<category><![CDATA[General Message]]></category>
+			<category><![CDATA[]]></category>
+			<link>https://www.octranspo.com/e/269269</link>
+			<description><![CDATA[June 11 2026 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" /><!-- don't copy above line -->
+<p>From <strong>11:00 pm on Thursday, June 11</strong> <strong>until further notice,</strong> stops 1C and 1D at Baseline Station will be relocated slightly north along the platform, out of the way of construction work.</p>
+
+<p>As a result, stops for routes <strong>53 Tunney&#39;s Pasture, 75 Barrhaven Centre, 82 Lincoln Fields, 84 Centrepointe, </strong>and <strong>187 Amberwood</strong> will be affected.</p>
+
+<p>The construction work will require routes 53 Tunney&#39;s Pasture, 75 Barrhaven Centre, 82 Lincoln Fields, 84 Centrepointe, 187 Baseline, 187 Amberwood, and 189 Colonnade to detour slightly when arriving at, driving through, and departing from Baseline Station.</p>
+
+<h4>Affected stops</h4>
+
+<div class="overflow-x-container">
+<table aria-labelledby="" class="table-border detour-table" style="min-width: 100%;">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable" style="text-align: left;">Bus Stop (560#) not in use</th>
+			<th style="text-align: left;">Routes</th>
+			<th class="readable" style="text-align: left;">Alternate Stop</th>
+		</tr>
+	</thead>
+	<tbody style="background-color: #fff;">
+		<tr>
+			<td>#3017 -- Baseline 1C</td>
+			<td>
+			<ul>
+				<li>53 Tunney&#39;s Pasture</li>
+				<li>82 Lincoln Fields</li>
+				<li>84 Centrepointe</li>
+				<li>187 Amberwood</li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=SH915">#3017 -- Baseline 1A</a></td>
+		</tr>
+		<tr>
+			<td>#3017 -- Baseline 1D</td>
+			<td>
+			<ul>
+				<li>75 Barrhaven Centre</li>
+			</ul>
+			</td>
+			<td>TEMP -- Between Baseline 1B and 1C</td>
+		</tr>
+	</tbody>
+</table>
+</div>
+
+<h4>Detour routing</h4>
+
+<p><strong>53 Tunney&#39;s Pasture, 75 Barrhaven Centre, 82 Lincoln Fields, 84 Centrepointe, 187 Amberwood, 189 Colonnade:</strong> From Baseline Station, turn left onto buses-only roadway toward Adjidj&agrave;k Private, right onto Woodroffe, then continue to regular route.</p>
+
+<p><strong>187 Baseline:</strong> From Woodroffe northbound, turn left onto bus-only roadway at Adjidj&agrave;k Private, right onto Transitway to end route.</p>
+
+<h4>Stops map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2026/stop-impacts_baseline_june2026.png"><img src="https://www.octranspo.com/images/files/maps/detours/2026/stop-impacts_baseline_june2026.png" style="width: 100%;" /></a></p>]]></description>
+			<guid>https://www.octranspo.com/e/269269</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Detour: Routes 57, 61, 62, 63, 74, 75, 87 during nightly Kichi Zībī Mīkan closures]]></title>
+			<pubDate>Thu, 07 May 2026 14:08:00 EDT</pubDate>
+			<category><![CDATA[Detours]]></category>
+			<category><![CDATA[affectedRoutes-57, 61, 62, 63, 74, 75, 87]]></category>
+			<link>https://www.octranspo.com/e/268938</link>
+			<description><![CDATA[May 07 2026 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" />
+<p>Until further notice,<strong> routes 57, 61, 62, 63, 74, 75, </strong>and <strong>87 </strong>will detour on weeknights and weekends between 11:30 pm and 6 am in both directions around the Kichi Zībī Mīkan parkway, between Lincoln Fields station and Churchill Avenue.</p>
+
+<p>Please allow extra time for your travels.</p>
+
+<h4>Affected stops</h4>
+
+<p></p>
+
+<div class="overflow-x-container">
+<table aria-labelledby="" class="table-border detour-table" style="min-width: 100%;">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable" style="text-align: left;">Bus Stop (560#) not in use</th>
+			<th style="text-align: left;">Routes</th>
+			<th class="readable" style="text-align: left;">Alternate Stop</th>
+		</tr>
+	</thead>
+	<tbody style="background-color: #fff;">
+		<tr>
+			<td>#3013 -- Dominion 2A</td>
+			<td>
+			<ul>
+				<li><span style="text-align: left;">57</span> Tunney&#39;s Pasture</li>
+				<li><span style="text-align: left;">61</span> Tunney&#39;s Pasture</li>
+				<li><span style="text-align: left;">62</span> Tunney&#39;s Pasture</li>
+				<li><span style="text-align: left;">63</span> Tunney&#39;s Pasture</li>
+				<li><span style="text-align: left;">74</span> Tunney&#39;s Pasture</li>
+				<li><span style="text-align: left;">75</span> Tunney&#39;s Pasture &amp; N Rideau</li>
+				<li><span style="text-align: left;">87 Tunney&#39;s Pasture</span></li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" data-stop-number="4941" href="https://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NH020" style="text-align: left;" target="_blank">#4941 -- Richmond (south side) / Golden</a></td>
+		</tr>
+		<tr>
+			<td>#3013 -- Dominion 1A</td>
+			<td>
+			<ul>
+				<li><span style="text-align: left;">57 Crystal Bay</span></li>
+				<li><span style="text-align: left;">61</span> <span style="text-align: left;">Stittsville</span></li>
+				<li><span style="text-align: left;">62 Stittsville</span></li>
+				<li><span style="text-align: left;">63 Innovation</span></li>
+				<li><span style="text-align: left;">74 Nepean Woods</span></li>
+				<li><span style="text-align: left;">75 Barrhaven</span></li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" data-stop-number="4922" href="https://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NH010" style="text-align: left;" target="_blank">#4922 -- Richmond (north side) / Golden</a></td>
+		</tr>
+		<tr>
+			<td>#3014 -- Lincoln Fields 1A</td>
+			<td>
+			<ul>
+				<li><span style="text-align: left;">61</span> <span style="text-align: left;">Stittsville</span></li>
+				<li><span style="text-align: left;">62 Stittsville</span></li>
+				<li><span style="text-align: left;">63 Innovation</span></li>
+				<li><span style="text-align: left;">74 Nepean Woods</span></li>
+				<li><span style="text-align: left;">75 Barrhaven</span></li>
+				<li><span style="text-align: left;">87 Baseline</span></li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" data-stop-number="3014" href="https://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NI936" style="text-align: left;" target="_blank">#3014 -- Lincoln Fields 3B </a><br />
+			OR<br />
+			<a class="travel-planner-link" data-stop-number="3014" href="https://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NI950" style="text-align: left;" target="_blank">#3014 -- Lincoln Fields 5A </a></td>
+		</tr>
+		<tr>
+			<td>#4944 -- Woodroffe (west side) / Saunders*</td>
+			<td>
+			<ul>
+				<li><span style="text-align: left;">87 Baseline</span></li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" data-stop-number="6244" href="https://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NI060" style="text-align: left;" target="_blank">#6244 -- Woodroffe (west side) / Knightsbridge</a></td>
+		</tr>
+		<tr>
+			<td>#1832 -- Woodroffe (west side) / Richmond*</td>
+			<td>
+			<ul>
+				<li><span style="text-align: left;">87 Baseline</span></li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" data-stop-number="6244" href="https://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NI060" style="text-align: left;" target="_blank">#6244 -- Woodroffe (west side) / Knightsbridge</a></td>
+		</tr>
+		<tr>
+			<td>#4942 -- Woodroffe (east side) / Saunders*</td>
+			<td>
+			<ul>
+				<li><span style="text-align: left;">87 Tunney&#39;s Pasture</span></li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" data-stop-number="6472" href="https://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NI070" style="text-align: left;" target="_blank">#6472 -- Woodroffe (east side) / Knightsbridge </a></td>
+		</tr>
+		<tr>
+			<td>#2783 -- Woodroffe (east side) / Richmond*</td>
+			<td>
+			<ul>
+				<li><span style="text-align: left;">87 Tunney&#39;s Pasture</span></li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" data-stop-number="6472" href="https://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NI070" style="text-align: left;" target="_blank">#6472 -- Woodroffe (east side) / Knightsbridge </a></td>
+		</tr>
+	</tbody>
+</table>
+</div>
+
+<p>*These stops are already not in use due to the <a class="arrow-link" href="https://www.octranspo.com/en/alerts/#alerts-268523" target="_blank">closure of Woodroffe Avenue (Byron/Richmond to Kichi Zībī Mīkan)</a></p>
+
+<h4>Detour routing</h4>
+
+<p><strong>57 Tunney&#39;s Pasture</strong>: From Lincoln Fields local bus loop, return to Transitway, left onto Transitway, left onto J-Ramp, right onto Carling, left onto Woodroffe, right onto Richmond, left onto Churchill, right onto Scott, continue regular routing.</p>
+
+<p><strong>57 Bayshore</strong>: From Scott / Churchill, left onto Churchill, right onto Richmond, left onto Woodroffe, right onto Carling, left onto J-Ramp, continue regular routing.</p>
+
+<p><strong>61 Tunney&#39;s Pasture</strong>: From Lincoln Fields local bus loop, return to Transitway, left onto Transitway, left onto J-Ramp, right onto Carling, left onto Woodroffe, right onto Richmond, left onto Churchill, right onto Scott, continue regular routing.</p>
+
+<p><strong>61 Stittsville / Terry Fox</strong>: From Scott / Churchill, left onto Churchill, right onto Richmond, left onto Woodroffe right onto Carling, left onto J-Ramp, right onto Transitway, right onto Access road to Lincoln Fields local bus loop, stop at 3B, continue to Transitway, left onto Transitway, continue regular routing.</p>
+
+<p><strong>62 Tunney&#39;s Pasture</strong>: From Lincoln Fields local bus loop, return to Transitway, left onto Transitway, left onto J-Ramp, right onto Carling, left onto Woodroffe, right onto Richmond, left onto Churchill, right onto Scott, continue regular routing.</p>
+
+<p><strong>62 Stittsville</strong>: From Scott / Churchill, left onto Churchill, right onto Richmond, left onto Woodroffe right onto Carling, left onto J-Ramp, right onto Transitway, right onto Access road to Lincoln Fields local bus loop, stop at 3B, continue to Transitway, left onto Transitway, continue regular routing.</p>
+
+<p><strong>63 Tunney&#39;s Pasture</strong>: From Lincoln Fields local bus loop, return to Transitway, left onto Transitway, left onto J-Ramp, right onto Carling, left onto Woodroffe, right onto Richmond, left onto Churchill, right onto Scott, continue regular routing.</p>
+
+<p><strong>63 Innovation/ Briarbrook</strong>: From Scott / Churchill, left onto Churchill, right onto Richmond, left onto Woodroffe right onto Carling, left onto J-Ramp, right onto Transitway, right onto Access road to Lincoln Fields local bus loop, stop at 3B, continue to Transitway, left onto Transitway, continue regular routing.</p>
+
+<p><strong>74 Tunney&#39;s Pasture</strong>: From Lincoln Fields local bus loop, return to Transitway, left onto Transitway, left onto J-Ramp, right onto Carling, left onto Woodroffe, right onto Richmond, left onto Churchill, right onto Scott, continue regular routing.</p>
+
+<p><strong>74 Limebank</strong>: From Scott / Churchill, left onto Churchill, right onto Richmond, left onto Woodroffe right onto Carling, left onto J-Ramp, right onto Transitway, right onto Access road to Lincoln Fields local bus loop, stop at 3B, continue to Transitway, left onto Transitway, continue regular routing.</p>
+
+<p><strong>75 Tunney&#39;s Pasture &amp; N Rideau</strong>: From Lincoln Fields local bus loop, return to Transitway, left onto Transitway, left onto J-Ramp, right onto Carling, left onto Woodroffe, right onto Richmond, left onto Churchill, right onto Scott, continue regular routing.</p>
+
+<p><strong>75 Barrhaven Centre / Cambrian</strong>: From Scott / Churchill, left onto Churchill, right onto Richmond, left onto Woodroffe right onto Carling, left onto J-Ramp, right onto Transitway, right onto Access road to Lincoln Fields local bus loop, stop at 3B, continue to Transitway, left onto Transitway, continue regular routing.</p>
+
+<p><strong>87 Baseline</strong>: From Scott / Churchill, left onto Churchill, right onto Richmond, left onto Woodroffe, right onto Carling, left onto J-Ramp, right onto Transitway, right onto Access road to Lincoln Fields local bus loop, stop at 3B, continue to Transitway, left onto Transitway, continue regular routing.</p>
+
+<p><strong>87 Tunney&#39;s Pasture</strong>: From Woodroffe and Byron, turn right onto Byron, continue on Richmond, left onto Churchill, right onto Scott to regular route.</p>
+
+<h4>Detour Map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2026/detour_kichi_oct2026.png"><img alt="Map for routes 57, 61, 62, 63, 74, 75, 87" src="https://www.octranspo.com/images/files/maps/detours/2026/detour_kichi_oct2026.png" style="width: 100%;" /></a></p>]]></description>
+			<guid>https://www.octranspo.com/e/268938</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Detour: Route 51 (Clare Street eastbound lane closure)]]></title>
+			<pubDate>Tue, 10 Mar 2026 13:13:00 EDT</pubDate>
+			<category><![CDATA[Detours]]></category>
+			<category><![CDATA[affectedRoutes-51]]></category>
+			<link>https://www.octranspo.com/e/268495</link>
+			<description><![CDATA[March 10 2026 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" /><!-- don't copy above line -->
+<p>From <strong>6:00 am on Monday, March 23,</strong> until <strong>6:00 pm on Friday, December 18,</strong> the eastbound lanes of Clare Street, between Churchill Avenue and Kirkwood Avenue will be closed to support the <strong>Clare &amp; Dovercourt Integrated Renewal Project</strong>.</p>
+
+<p>As a result, route <strong>51 Tunney&#39;s Pasture</strong> will detour along Churchill and Byron Avenue before continuing onto the regular route at Kirkwood.</p>
+
+<p>Please allow extra time for your travels.</p>
+
+<h4>Affected stops</h4>
+
+<div class="overflow-x-container">
+<table aria-labelledby="" class="table-border detour-table" style="min-width: 100%;">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable" style="text-align: left;">Bus Stop (560#) affected</th>
+			<th style="text-align: left;">Routes</th>
+			<th class="readable" style="text-align: left;">Alternate Stop</th>
+		</tr>
+	</thead>
+	<tbody style="background-color: #fff;">
+		<tr>
+			<td>#4861 -- Clare (south-side) / Evered</td>
+			<td rowspan="4">
+			<ul>
+				<li>51 Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+			<td rowspan="2"><a class="travel-planner-link" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=NH630">#7536 -- Churchill (east-side) / Clare</a></td>
+		</tr>
+		<tr>
+			<td>#7531 -- Clare (south-side) / Tweedsmuir</td>
+		</tr>
+		<tr>
+			<td>#4862 -- Clare (south-side) / Westhaven</td>
+			<td rowspan="2"><a class="travel-planner-link" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=ND580">#4843 -- Kirkwood (east-side) / Clare</a></td>
+		</tr>
+		<tr>
+			<td>#7533 -- Clare (south-side) / Kirkwood</td>
+		</tr>
+		<tr>
+			<td rowspan="2">#7423 -- Kirkwood (east-side) / Iona</td>
+			<td>
+			<ul>
+				<li>51 Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=ND510">#0345 -- Kirkwood (east-side) / Byron</a></td>
+		</tr>
+		<tr>
+			<td>
+			<ul>
+				<li>81 Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+			<td>No change to service</td>
+		</tr>
+		<tr>
+			<td rowspan="2">#4844 -- Kirkwood (east-side) / Geoffrey</td>
+			<td>
+			<ul>
+				<li>51 Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=ND510">#0345 -- Kirkwood (east-side) / Byron</a></td>
+		</tr>
+		<tr>
+			<td>
+			<ul>
+				<li>81 Tunney&#39;s Pasture</li>
+			</ul>
+			</td>
+			<td>No change to service</td>
+		</tr>
+	</tbody>
+</table>
+</div>
+
+<h4>Detour routing</h4>
+
+<p><strong>51 Tunney&#39;s Pasture:</strong> From Churchill northbound, continue Churchill, right onto Byron, left onto Kirkwood, continue regular route.</p>
+
+<h4>Detour map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2026/detour_51_clare-street_mar2026.pdf"><img alt="Detour map for Route 51." src="https://www.octranspo.com/images/files/maps/detours/2026/detour_51_clare-street_mar2026.png" style="width: 100%;" /></a></p>]]></description>
+			<guid>https://www.octranspo.com/e/268495</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Stop Impacts: Bayshore Stop A & B Relocation]]></title>
+			<pubDate>Fri, 30 Jan 2026 09:20:00 EST</pubDate>
+			<category><![CDATA[General Message]]></category>
+			<category><![CDATA[]]></category>
+			<link>https://www.octranspo.com/e/268173</link>
+			<description><![CDATA[January 30 2026 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" /><!-- don't copy above line -->
+<p data-pm-slice="1 1 []">Until further notice, <strong>Bayshore</strong> <strong>Stop B and Stop C </strong>will be located on the north side of the platform. <strong>Bayshore Stop A</strong> will also be temporarily relocated to the south side of the platform.</p>
+
+<p><strong>All routes will be serving Bayshore Station, during this time.</strong> This adjustment is to allow for Stage 2 work. For assistance, <a href="https://www.octranspo.com/en/contact-us/"><strong>contact us</strong></a>. </p>
+<!--<h4>Detour map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2025/.pdf"><img alt="Detour map for Route 0." src="https://www.octranspo.com/images/files/maps/detours/2025/.png" style="width: 100%;" /></a></p>-->]]></description>
+			<guid>https://www.octranspo.com/e/268173</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Limebank Station: Passenger pick-up and drop-off area relocation]]></title>
+			<pubDate>Fri, 12 Dec 2025 16:48:00 EST</pubDate>
+			<category><![CDATA[General Message]]></category>
+			<category><![CDATA[]]></category>
+			<link>https://www.octranspo.com/e/267793</link>
+			<description><![CDATA[December 12 2025 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" /><!-- don't copy above line -->
+<p>At <strong>10:00 am on Thursday, December 18,</strong> Town Square Road and the connector road at Limebank Station will re-open to general traffic. As a result, the temporarily-relocated passenger pick-up and drop-off zone will be moved back to its original location, on the north side of Limebank Station.</p>
+
+<p>Customers are reminded to use the designated pedestrian crossing zones when travelling between the O-Train station and the passenger pick-up and drop-off area.</p>
+
+<p><strong>Routes 70, 73, 74, 99, 110, 198, 283, 299</strong> will continue to follow a detour by entering and exiting Limebank Station via Limebank Road.</p>
+
+<h4>Detour routing</h4>
+
+<p><strong>99 Limebank:</strong> From Limebank, right onto Limebank Station Bus Only Roadway, Loop around bus loop, right onto Connector Roadway, continue regular route (and regular service stops within Limebank Station).</p>
+
+<p><strong>99 Barrhaven Centre:</strong> From Limebank Station, loop around bus loop, right onto Connector Roadway, left onto Limebank, continue regular route.</p>
+
+<p><strong>110 Limebank:</strong> From Earl Armstrong, right onto Limebank, right onto Limebank Station Bus Only Roadway, Loop around bus loop, right onto Connector Roadway, continue regular route (and regular service stops within Limebank Station).</p>
+
+<p><strong>110 Innovation:</strong> No detour required.</p>
+
+<p><strong>70, 73, 74, 198, 283, 299 Limebank:</strong> From Earl Armstrong, right onto Limebank, right onto Limebank Station Bus Only Roadway, Loop around bus loop, right onto Connector Roadway, continue regular route (and regular service stops within Limebank Station).</p>
+
+<p><strong>70, 73, 74, 198, 283, 299 Outbound trips:</strong> From Limebank Station, loop around bus loop, right onto Connector Roadway, left onto Limebank, left onto Earl Armstrong, continue regular route.</p>
+
+<h4>Maps (effective December 18)</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/station_layout/line_2_stations/STATION_limebank.pdf"><img alt="Map of Limebank Station" src="https://www.octranspo.com/images/files/maps/station_layout/line_2_stations/STATION_limebank.jpg" style="width: 100%;" /></a></p>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2025/limebank_passenger-pickup_dec-18-2026.pdf"><img alt="Detour map for Limebank Station" src="https://www.octranspo.com/images/files/maps/detours/2025/limebank_passenger-pickup_dec-18-2026.png" style="width: 100%;" /></a></p>]]></description>
+			<guid>https://www.octranspo.com/e/267793</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Stop impacts: Blair Station stop I relocation (UPDATED)]]></title>
+			<pubDate>Fri, 10 Oct 2025 09:17:00 EDT</pubDate>
+			<category><![CDATA[General Message]]></category>
+			<category><![CDATA[]]></category>
+			<link>https://www.octranspo.com/e/267205</link>
+			<description><![CDATA[October 10 2025 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" /><!-- don't copy above line -->
+<div class="note note__type--warning">
+<p class="note__title">Updated on October 9, 2026</p>
+</div>
+
+<p class="blurb">Until further notice, <strong>stop I</strong> at Blair Station will be temporarily closed. This closure is due to construction work being performed on the north bus platform, as <span data-contrast="auto" lang="EN-CA" xml:lang="EN-CA">part of the <strong><a href="https://www.octranspo.com/en/news/article/blair-station-elevator-replacement">Blair Station Elevator Replacement Project</a></strong>.</span><span data-ccp-props="{}"> </span></p>
+
+<h4>Impacts</h4>
+
+<ul id="phase-a-info">
+	<li>Service for <strong>routes 12, 15, 23, 24, 26, 39, N39, </strong> and <strong>42</strong> will be relocated two stops east to <strong>stop G</strong> during the work period.</li>
+	<li>No pedestrian access to north bus platform from the west side of the station. Use the accessible walkway along north platform East.</li>
+	<li>To assist customers with accessing the station, shuttle buses will operate 24/7 between Gloucester Centre Mall, stop B and stop H. During the hours of midnight and 6 am, the shuttle bus service will extend to Telesat Court.</li>
+</ul>
+
+<p></p>
+
+<h4>What else to expect</h4>
+
+<p>Customers should expect a heavier presence of construction activity along the pedestrian walkway at the station.</p>
+
+<p>Starting March 2, 2026, part of the north bus platform and the lower level east doors will be closed for several months to allow work on the new elevator system. Customers will use the adjacent south doors to access stops F, G, and H using a temporary platform installed next to the existing platform. This will not affect the stop locations or service.</p>
+
+<p>Other minor impacts to platforms and walkways on certain workdays may occur. Construction crews and flaggers will guide customers as required.</p>
+
+<p></p>
+<!--<p>Please allow extra time for your travels.</p>-->
+
+<div id="phase-b-info">
+<h4 id="affected-heading">Affected stops</h4>
+
+<div class="overflow-x-container">
+<table aria-labelledby="affected-heading" class="table-border detour-table" style="min-width: 100%;">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable" style="text-align: left;">Bus Stop (560#) not in use</th>
+			<th style="text-align: left;">Routes</th>
+			<th class="readable" style="text-align: left;">Alternate Stop</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr>
+			<td>#3027 -- Blair I</td>
+			<td>
+			<ul>
+				<li>12 Tunney&#39;s Pasture</li>
+				<li>15 Parliament</li>
+				<li>23 Rothwell Heights &amp; Blair</li>
+				<li>24 Chapel Hill</li>
+				<li>26 Pineview</li>
+				<li>39 Millennium</li>
+				<li>39 Blair &amp; N Rideau</li>
+				<li>42 Hurdman</li>
+			</ul>
+			</td>
+			<td><a class="travel-planner-link" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=EE962">#3027 -- Blair G</a></td>
+		</tr>
+	</tbody>
+</table>
+</div>
+</div>
+
+<h4>Stop relocation map</h4>
+
+<p><a aria-describedby="phase-a-info" href="https://www.octranspo.com/images/files/maps/detours/2025/blair_stop-relocation_phase-A_oct2025.pdf"><img alt="Stop relocation map for Blair Station during Phase A" src="https://www.octranspo.com/images/files/maps/detours/2025/blair_stop-relocation_phase-A_oct2025.png" style="width: 100%;" /></a></p>]]></description>
+			<guid>https://www.octranspo.com/e/267205</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Detour: Routes entering and exiting Limebank Station]]></title>
+			<pubDate>Fri, 15 Aug 2025 15:01:00 EDT</pubDate>
+			<category><![CDATA[Detours]]></category>
+			<category><![CDATA[affectedRoutes-70, 73, 74, 110, 198, 283, 299]]></category>
+			<link>https://www.octranspo.com/e/266714</link>
+			<description><![CDATA[August 15 2025 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" /><!-- don't copy above line -->
+<p>At <strong>10:00 am on Thursday, December 18,</strong> Town Square Road and the connector road at Limebank Station will re-open to general traffic. <strong>Routes 70, 73, 74, 99, 110, 198, 283, 299</strong> will continue to follow a detour by entering and exiting Limebank Station via Limebank Road, until further notice.</p>
+
+<h4>Detour routing</h4>
+
+<p><strong>99 Limebank:</strong> From Limebank, right onto Limebank Station Bus Only Roadway, Loop around bus loop, right onto Connector Roadway, continue regular route (and regular service stops within Limebank Station).</p>
+
+<p><strong>99 Barrhaven Centre:</strong> From Limebank Station, loop around bus loop, right onto Connector Roadway, left onto Limebank, continue regular route.</p>
+
+<p><strong>110 Limebank:</strong> From Earl Armstrong, right onto Limebank, right onto Limebank Station Bus Only Roadway, Loop around bus loop, right onto Connector Roadway, continue regular route (and regular service stops within Limebank Station).</p>
+
+<p><strong>110 Innovation:</strong> No detour required.</p>
+
+<p><strong>70, 73, 74, 198, 283, 299 Limebank:</strong> From Earl Armstrong, right onto Limebank, right onto Limebank Station Bus Only Roadway, Loop around bus loop, right onto Connector Roadway, continue regular route (and regular service stops within Limebank Station).</p>
+
+<p><strong>70, 73, 74, 198, 283, 299 Outbound trips:</strong> From Limebank Station, loop around bus loop, right onto Connector Roadway, left onto Limebank, left onto Earl Armstrong, continue regular route.</p>
+
+<h4>Detour map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2025/limebank_passenger-pickup_dec-18-2026.pdf"><img src="https://www.octranspo.com/images/files/maps/detours/2025/limebank_passenger-pickup_dec-18-2026.png" style="width: 100%;" /></a></p>
+
+<h4>Station layout map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/station_layout/line_2_stations/STATION_limebank.pdf"><img src="https://www.octranspo.com/images/files/maps/station_layout/line_2_stations/STATION_limebank.jpg" style="width: 100%;" /></a></p>]]></description>
+			<guid>https://www.octranspo.com/e/266714</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Service Impact: Baseline Station Park and Ride – Temporary Lot Configuration]]></title>
+			<pubDate>Fri, 02 May 2025 15:40:00 EDT</pubDate>
+			<category><![CDATA[General Message]]></category>
+			<category><![CDATA[]]></category>
+			<link>https://www.octranspo.com/e/264993</link>
+			<description><![CDATA[May 02 2025 - <p>Starting<strong> Thursday, May 1, 2025, until further notice,</strong> the <strong>Park and Ride at Baseline Station</strong> will be temporarily split into two separate lots (north and south). All gold permit holders and accessible stalls will be located in the north lot, standard parking spaces will be available in the south lot.</p>]]></description>
+			<guid>https://www.octranspo.com/e/264993</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Detour extended: Cheo Roadway closure (1Door4Care)]]></title>
+			<pubDate>Mon, 28 Apr 2025 00:00:00 EDT</pubDate>
+			<category><![CDATA[Detours]]></category>
+			<category><![CDATA[affectedRoutes-5, 45]]></category>
+			<link>https://www.octranspo.com/e/190587</link>
+			<description><![CDATA[April 28 2025 - <p><strong>Until further notice</strong>, Route <strong>45 Hurdman </strong>and <strong>5 </strong>will be detoured due to the closure of CHEO Roadway for the 1Door4Care: CHEO Integrated Treatment Centre development. Please allow a few extra minutes for your travels.</p>
+
+<div class="note note__type--info">
+<p class="note__title">Effective April 27, at the start of service</p>
+
+<div class="note__desc">
+<p>Routes 55 Elmvale and 55 Westgate changed to Routes 5 Elmvale and 5 Waller, respectively.</p>
+</div>
+</div>
+
+<h4>Affected Stops</h4>
+
+<div class="table-container">
+<table class="detour-table table-border">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable">Bus Stop (560#) not in use</th>
+			<th class="readable">Routes</th>
+			<th class="readable">Alternate Stop</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr>
+			<td>
+			<p>#1808 -- CHEO Roadway (east side) / Main Entrance</p>
+			</td>
+			<td rowspan="">
+			<ul>
+				<li>45 Hurdman / Rideau</li>
+				<li>5 Waller</li>
+			</ul>
+			</td>
+			<td rowspan="">
+			<p><a class="travel-planner-link" href="http://plan.octranspo.com/plan/StopSchedules?ShowOptions=false&amp;StopIdentifier=AJ008">#7072 -- Ring (north side) / CHEO Roadway</a></p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+			<p>#7045 -- CHEO Roadway (west side) / Main Entrance</p>
+			</td>
+			<td rowspan="">
+			<ul>
+				<li>5 Elmvale</li>
+			</ul>
+			</td>
+			<td rowspan="">Temporary stop -- Ring (south side) / CHEO Roadway</td>
+		</tr>
+	</tbody>
+</table>
+</div>
+
+<h4>Detour Routings</h4>
+
+<p><strong>Route 45/ N45 Hurdman &amp; N Rideau:</strong> From Ring Road/ CHEO Roadway, continue on Ring Road, right onto Ring Road, and then continue to regular routing.</p>
+
+<p><strong>Route 5 Elmvale:</strong> From Ring Road northbound, right onto Ring Road, and then continue to regular routing.</p>
+
+<p><strong>Route 5 Waller: </strong>From Ring Road/ CHEO Roadway, continue on Ring Road, left onto Ring Road, and then continue to regular routing. </p>
+
+<h4>Detour Maps</h4>
+
+<div class="grid--2col"><a href="https://www.octranspo.com/images/files/maps/detours/2024/Cheo_2024_45.pdf"><img alt="Detour Map for Route 45: Cheo Roadway closure" src="https://www.octranspo.com/images/files/maps/detours/2024/Cheo_2024_45.png" style="width: 100%;" /></a><a href="https://www.octranspo.com/images/files/maps/detours/2025/Cheo_2025_5.pdf"><img alt="Detour Map for Route 5: Cheo Roadway closure" src="https://www.octranspo.com/images/files/maps/detours/2025/Cheo_2025_5.png" style="width: 100%;" /></a></div>]]></description>
+			<guid>https://www.octranspo.com/e/190587</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Stop impacts: Bayview B]]></title>
+			<pubDate>Tue, 03 Dec 2024 11:33:00 EST</pubDate>
+			<category><![CDATA[General Message]]></category>
+			<category><![CDATA[]]></category>
+			<link>https://www.octranspo.com/e/236271</link>
+			<description><![CDATA[December 03 2024 - <p>Until further notice,<b> </b><strong>Bayview B</strong><b> </b>will be relocated to Scott Street (south side) / Bayview station Road for work. Please allow a few extra minutes for your travels.</p>
+
+<h4>Alternate stops</h4>
+
+<table class="table-border">
+	<thead class="yellow-header">
+		<tr>
+			<th style="text-align: left;">Bus Stop (560#) not in use</th>
+			<th style="text-align: left;">Alternate Stop</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr>
+			<td>
+			<p>Bayview B</p>
+			</td>
+			<td>
+			<p style="text-align: left;">Temporary stop -- Scott Street (south side) / Bayview station Road</p>
+			</td>
+		</tr>
+	</tbody>
+</table>
+
+<h4>Stop impact map</h4>
+
+<p><a href="https://www.octranspo.com/images/files/maps/detours/2024/BayviewB_2024.pdf"><img alt="" src="https://www.octranspo.com/images/files/maps/detours/2024/BayviewB_2024.png" style="width: 941px; height: 1074px;" /></a></p>]]></description>
+			<guid>https://www.octranspo.com/e/236271</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Relocation notice: Trim Station bus loop]]></title>
+			<pubDate>Wed, 18 Sep 2024 15:47:00 EDT</pubDate>
+			<category><![CDATA[General Message]]></category>
+			<category><![CDATA[]]></category>
+			<link>https://www.octranspo.com/e/218097</link>
+			<description><![CDATA[September 18 2024 - <link href="/images/files/dist/custom-style.css" rel="stylesheet" />
+<p>On <strong>Sunday, September 22 </strong>at <strong>4 am, </strong>the current Trim Station will be <strong>permanently relocated to the new Trim Station Bus Loop </strong>due to the closure of of South Frontage between Old Trim and New Trim Road, in addition to the southern parts of the Park and Ride lot for Stage 2 work. Please allow a few extra minutes for your travels.</p>
+
+<div class="note note__type--warning">
+<p class="note__title"><strong>Park &amp; Ride impacts</strong></p>
+
+<div class="note__desc">
+<p>The most southern Park and Ride lot will be closed. Please park in the open areas of the parking lots.</p>
+</div>
+</div>
+
+<div class="note note__type--info">
+<p class="note__title"><strong>Pedestrian access instructions</strong></p>
+
+<div class="note__desc">
+<p>Pedestrian access into the station is available at the east side of the station along New Trim Road.</p>
+
+<p>Pedestrian access will also be available within the Park and Ride itself to the new bus platforms.</p>
+</div>
+</div>
+
+<h4>Affected stops</h4>
+
+<table aria-labelledby="" class="table-border detour-table">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable">Bus Stop (560#) not in use</th>
+			<th class="readable">Routes</th>
+			<th class="readable">Alternate Stop</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr>
+			<td>
+			<p>#3029 -- Trim 2A</p>
+
+			<p></p>
+			</td>
+			<td>
+			<ul>
+				<li>
+				<p>38 Blair</p>
+
+				<p>39 Blair &amp; N Rideau</p>
+
+				<p>221 Blair</p>
+
+				<p>639 Place d&#39;Orl&eacute;ans</p>
+				</li>
+			</ul>
+			</td>
+			<td>
+			<p>Trim 2A in new bus loop.</p>
+			</td>
+		</tr>
+		<tr>
+			<td>#3029 -- Trim 1A</td>
+			<td>
+			<ul>
+				<li>
+				<p>39 Blair &amp; N Rideau</p>
+
+				<p>39 Millennium</p>
+
+				<p>221 Cumberland</p>
+
+				<p>639 Gis&egrave;le Lalonde</p>
+				</li>
+			</ul>
+			</td>
+			<td>
+			<p>Trim 1A in new bus loop.</p>
+
+			<p></p>
+			</td>
+		</tr>
+	</tbody>
+</table>
+
+<h4>Detour routing</h4>
+
+<p><strong>38 Blair: </strong>Start route in new Trim Bus Loop at service stop 2A, continue to east exit to New Trim Road, left onto New Trim Road, continue regular routing</p>
+
+<p><strong>38 Jeanne d&rsquo;Arc/Trim:</strong> From New Trim Southbound, right onto Eastern access to New Trim Station, continue to service stop 1A, end route</p>
+
+<p><strong>39 Blair &amp; N Rideau:</strong> Start route in new Trim Bus Loop at service stop 2A, continue to east exit to New Trim Road, left onto New Trim Road, continue regular routing</p>
+
+<p><strong>39 Millennium: </strong>From OR174 Eastbound, exit Trim Road, remaining in the left lane, proceed to intersection of Trim EB Off-ramp and Old Trim Rd, left onto Western access to Trim Station, continue to service stop 1A, continue to east exit to New Trim Road, right onto New Trim Rd, continue to regular routing</p>
+
+<p><strong>221 Blair:</strong> From Old Trim/South Frontage, continue Old Trim northbound to western access to new Trim Bus loop, continue to service stop 2A, continue to east exit to New Trim Road, left onto New Trim Road, continue regular routing</p>
+
+<p><strong>221 Cumberland:</strong> From OR174 Eastbound, exit Trim Road, remaining in the left lane, proceed to intersection of Trim EB Off-ramp and Old Trim Rd, left onto Western access to Trim Station, continue to service stop 1A, continue to east exit to New Trim Road, right onto New Trim Rd, continue to regular routing</p>
+
+<p><strong>639 Gisele Lalonde: </strong>From Southbound New Trim, right onto East access to Trim Station, continue to service stop 1A, continue to western roadway to Old Trim Southbound, continue Trim SB on regular routing</p>
+
+<p><strong>639 Place d&rsquo;Orl&eacute;ans: </strong>From Old trim Northbound, continue NB Trim To Trim Station, continue to service stop 2A, continue to east end of Trim Station, left onto New Trim, continue regular routing</p>
+
+<p><strong>405 Canadian Tire Centre: </strong>Start route at service stop 2A in New Trim Bus Loop, continue to east exit, left onto New Trim Rd, continue regular routing</p>
+
+<p><strong>405 Trim: </strong>From OR174 Eastbound, exit Trim Road, remaining in the left lane, proceed to intersection of Trim EB Off-ramp and Old Trim Rd, left onto Western access to Trim Station, continue to service stop 1A, end route</p>
+
+<p><strong>455 Lansdowne: </strong>Start route at service stop 2A in New Trim Bus Loop, continue to east exit, left onto New Trim Rd, continue regular routing</p>
+
+<p><strong>455 Trim: </strong>From OR174 Eastbound, exit Trim Road, remaining in the left lane, proceed to intersection of Trim EB Off-ramp and Old Trim Rd, left onto Western access to Trim Station, continue to service stop 1A, end route</p>]]></description>
+			<guid>https://www.octranspo.com/e/218097</guid>
+		</item>
+ 		
+		<item>
+			<title><![CDATA[Permanent relocation: Westboro A]]></title>
+			<pubDate>Wed, 18 Sep 2024 15:16:00 EDT</pubDate>
+			<category><![CDATA[General Message]]></category>
+			<category><![CDATA[]]></category>
+			<link>https://www.octranspo.com/e/218073</link>
+			<description><![CDATA[September 18 2024 - <p><strong>Permanent relocation</strong></p>
+
+<p>On <strong>Sunday, October 6 </strong>at <strong>4:00 am</strong>, <strong>Westboro A </strong>will be relocated to the west of Athlone, across from Westboro B for Stage 2 construction. Please allow a few extra minutes for your travels.</p>
+
+<h4>Affected stops</h4>
+
+<table aria-labelledby="" class="table-border detour-table">
+	<thead class="blue-header">
+		<tr>
+			<th class="readable">Bus Stop (560#) not in use</th>
+			<th class="readable">Alternate Stop</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr>
+			<td>Westboro A</td>
+			<td>
+			<p style="text-align: left;">Relocated to the west of Athlone, across from Westboro B</p>
+			</td>
+		</tr>
+	</tbody>
+</table>
+
+<h4>Detour routing</h4>
+
+<p>No detours will be required.</p>]]></description>
+			<guid>https://www.octranspo.com/e/218073</guid>
+		</item>
+ 		
+ 
+ 		 
+	</channel>
+</rss>

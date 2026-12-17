@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { ToolError, toolErrorText } from './errors.ts';
 import { createLocalPlaceSearch, type PlaceSearch } from './places/place-index.ts';
 import { createLiveFeed, type LiveFeed } from './live/live-feed.ts';
+import { NO_SERVICE_ALERTS, type ServiceAlertFeed } from './live/service-alerts.ts';
 import { openSchedule, type Schedule } from './schedule/schedule.ts';
 import { createScheduleStore } from './schedule/store.ts';
 import { openStreets } from './streets/streets-file.ts';
@@ -34,6 +35,8 @@ export type ServerOptions = {
   readonly traffic: TrafficFeeds;
   /** OC Transpo's live predictions and bus positions. All times are the timetable's without it. */
   readonly live?: LiveFeed | undefined;
+  /** OC Transpo's detour and disruption notices. Answers say they were not checked without it. */
+  readonly alerts?: ServiceAlertFeed | undefined;
   readonly places?: PlaceSearch | undefined;
 };
 
@@ -61,6 +64,7 @@ export function createServerFactory({
   streetsPath,
   traffic,
   live = createLiveFeed(undefined),
+  alerts = NO_SERVICE_ALERTS,
   places = createLocalPlaceSearch(streetsPath),
 }: ServerOptions): ServerFactory {
   let streets: Streets | null = null;
@@ -106,8 +110,11 @@ export function createServerFactory({
       (input) =>
         answer(() =>
           store.withSchedule(async (schedule) => {
-            const [trips, buses] = await Promise.all([live.trips(), live.buses()]);
-            return reply(nextDepartures({ schedule, live: trips, buses, now: Temporal.Now.instant() }, input), nextDeparturesText);
+            const [trips, buses, serviceAlerts] = await Promise.all([live.trips(), live.buses(), alerts.alerts(input.language)]);
+            return reply(
+              nextDepartures({ schedule, live: trips, buses, alerts: serviceAlerts, now: Temporal.Now.instant() }, input),
+              nextDeparturesText,
+            );
           }),
         ),
     );
@@ -162,7 +169,7 @@ export function createServerFactory({
       (input) =>
         answer(() =>
           store.withSchedule(async (schedule) => {
-            const { result, meta } = await commuteAdvice({ schedule, live, traffic, now: Temporal.Now.instant() }, input);
+            const { result, meta } = await commuteAdvice({ schedule, live, alerts, traffic, now: Temporal.Now.instant() }, input);
             return { ...reply(result, commuteAdviceText), _meta: meta };
           }),
         ),

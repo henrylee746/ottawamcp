@@ -1,0 +1,34 @@
+'use client';
+
+import type { ToolAnswer } from '../tools/caller.ts';
+import { useCopy } from './locale.tsx';
+
+type ServiceAlert = ToolAnswer<'next_departures'>['service_alerts'][number];
+
+/** OC Transpo's own notices, in the words the tools return them. */
+export function ServiceAlerts({ alerts }: { alerts: readonly ServiceAlert[] }) {
+  const { copy } = useCopy();
+  if (alerts.length === 0) return null;
+  return (
+    <ul className="leg-events">
+      {alerts.map((alert) => (
+        <li key={alert.id}>
+          <details>
+            <summary>
+              <span className="alert-mark" aria-hidden="true">
+                !
+              </span>{' '}
+              {alert.header}
+            </summary>
+            <p>{alert.description}</p>
+            <p>
+              <a href={alert.url} target="_blank" rel="noreferrer">
+                {copy.fullNotice}
+              </a>
+            </p>
+          </details>
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -10,6 +10,7 @@ import { LiveStatus } from './live-status.tsx';
 import { useCopy } from './locale.tsx';
 import { Problem } from './problem.tsx';
 import { RouteBadge } from './route-badge.tsx';
+import { ServiceAlerts } from './service-alerts.tsx';
 
 export type CityEvent = ToolAnswer<'road_events'>['events'][number];
 export type Bus = ToolAnswer<'live_buses'>['buses'][number];
@@ -49,7 +50,7 @@ type Shared = { backLabel: string; onClose: (() => void) | null };
 
 export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop: Extract<Inspected, { kind: 'stop' }>; onStart: (() => void) | null; onEnd: (() => void) | null }) {
   const { language, copy } = useCopy();
-  const board = useTool('next_departures', { stop_code: stop.code, limit: 10, ...(stop.at && { at: stop.at }) }, useMinutes(true));
+  const board = useTool('next_departures', { stop_code: stop.code, limit: 10, language, ...(stop.at && { at: stop.at }) }, useMinutes(true));
   return (
     <Panel title={stopName(stop.name, language)} {...shared}>
       <p className="quiet">{copy.stopNumber(stop.code)}</p>
@@ -76,6 +77,13 @@ export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop:
               : copy.departuresFrom(clock(board.answer.reference_time, language))}
             {board.stale && ` ${copy.notRefreshed}`}
           </p>
+          {board.answer.service_alerts.length > 0 && (
+            <>
+              <h3>{copy.serviceAlerts}</h3>
+              <ServiceAlerts alerts={board.answer.service_alerts} />
+            </>
+          )}
+          {board.answer.alert_check.status === 'unavailable' && <p className="quiet">{copy.alertsUnchecked}</p>}
           {board.answer.departures.length === 0 && <p>{copy.noDepartures}</p>}
           <ul className="departures">
             {board.answer.departures.map((departure, i) => (

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createLiveFeed } from '../src/live/live-feed.ts';
+import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
 import { importGtfs } from '../src/schedule/import.ts';
 import { openSchedule, type Schedule } from '../src/schedule/schedule.ts';
 import { directorySource } from '../src/schedule/sources.ts';
@@ -51,7 +52,7 @@ test('plans a trip that changes from the O-Train to an STO bus a short walk away
   const traffic = createTrafficFeeds(async () => ({ events: [] }));
   const now = Temporal.Instant.from('2027-03-09T07:30-05:00');
   const input = commuteAdviceInput.parse({ from: { stop_code: '3009' }, to: { latitude: 45.4292, longitude: -75.7185 } });
-  const { result } = await commuteAdvice({ schedule, live: createLiveFeed(undefined), traffic, now }, input);
+  const { result } = await commuteAdvice({ schedule, live: createLiveFeed(undefined), alerts: NO_SERVICE_ALERTS, traffic, now }, input);
   const advice = commuteAdviceOutput.parse(result);
 
   const legs = advice.options[0]?.legs.map((leg) =>
