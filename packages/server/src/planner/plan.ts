@@ -56,22 +56,26 @@ type Keep = (journey: Journey) => boolean;
 
 function leavingAfter(trip: Trip, time: number, keep: Keep, firstWindowOnly: boolean): Found {
   const last = firstWindowOnly ? RULES.windowSeconds : RULES.maxSearchSeconds;
-  for (let offset = 0; offset < last; offset += RULES.windowSeconds) {
-    const end = time + offset + RULES.windowSeconds;
+  let start = time;
+  let journeys: Journey[] = [];
+  for (let end = time + RULES.windowSeconds; end <= time + last; end += RULES.windowSeconds) {
     const search = createSearch(trip);
     // Journeys leaving after the window come first so that they rule out worse ones inside it.
-    const moreLater = search.leavingFrom(end + 1);
-    const journeys = search.leavingBetween(time + offset, end).filter(keep);
-    if (journeys.length > 0) return { journeys, widened: offset > 0 };
-    if (!moreLater) break;
+    const laterArrival = search.leavingFrom(end + 1);
+    journeys = search.leavingBetween(start, end).filter(keep);
+    const earliest = Math.min(...journeys.map((journey) => journey.arrive));
+    // Keep going while leaving later still arrives sooner, as happens overnight.
+    if (laterArrival === null || laterArrival >= earliest) break;
+    if (journeys.length === 0) start = end + 1;
   }
-  return { journeys: [], widened: !firstWindowOnly };
+  const widened = journeys.length === 0 ? !firstWindowOnly : start > time;
+  return { journeys, widened };
 }
 
 function arrivingBefore(trip: Trip, time: number, keep: Keep, firstWindowOnly: boolean): Found {
   const last = firstWindowOnly ? RULES.windowSeconds : RULES.maxSearchSeconds;
   for (let offset = RULES.windowSeconds; offset <= last; offset += RULES.windowSeconds) {
-    if (!createSearch(trip, time).leavingFrom(time - offset)) continue;
+    if (createSearch(trip, time).leavingFrom(time - offset) === null) continue;
     const search = createSearch(trip, time);
     const journeys = search.leavingBetween(time - offset, time).filter(keep);
     const latest = journeys[0];

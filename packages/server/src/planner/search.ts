@@ -119,11 +119,12 @@ export function createSearch({ network, days, access, egress }: Trip, deadline =
   }
 
   return {
-    /** Takes in all journeys leaving at or after `from`, without reporting them. Says whether there is one. */
-    leavingFrom(from: number): boolean {
+    /** Takes in all journeys leaving at or after `from`, without reporting them. Returns the earliest arrival, or null without one. */
+    leavingFrom(from: number): number | null {
       for (const walk of access) ready[0]![walk.stop] = from + walk.seconds;
       relax(access.map((walk) => walk.stop));
-      return atTarget[maxRides]! <= deadline && atTarget[maxRides]! < Number.POSITIVE_INFINITY;
+      const arrive = atTarget[maxRides]!;
+      return arrive <= deadline && arrive < Number.POSITIVE_INFINITY ? arrive : null;
     },
     /** Reports the journeys leaving in [from, to], latest first. */
     leavingBetween(from: number, to: number): Journey[] {

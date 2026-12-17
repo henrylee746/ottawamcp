@@ -93,6 +93,21 @@ describe('commute_advice trips', () => {
     assert.match(commuteAdviceText(result), /08:00 Route 7 to 7 headsign from A, off at B 08:10/);
   });
 
+  test('a trip that leaves hours later but arrives sooner is offered alongside the first one out', async () => {
+    const city = await tinyCity({
+      stops: { A: far(0), X: far(3), B: far(6) },
+      trips: [
+        { route: '7', calls: ['A 08:00', 'B 13:00'] },
+        { route: '8', calls: ['A 11:30', 'X 11:40'] },
+        { route: '9', calls: ['X 11:45', 'B 12:00'] },
+      ],
+    });
+    const result = await advise(city, { from: city.stop('A'), to: city.stop('B') });
+    assert.deepEqual(itineraries(result), ['A 11:30 - X 11:40, X 11:45 - B 12:00', 'A 08:00 - B 13:00']);
+    assert.deepEqual(result.options.map((option) => option.labels.includes('earliest_arrival')), [true, false]);
+    assert.ok(!result.notes.some((note) => note.includes('No trip leaves')));
+  });
+
   test('from a point, leaving early enough to walk to the stop', async () => {
     const city = await tinyCity({
       stops: { A: far(0), B: far(3) },
