@@ -79,6 +79,7 @@ describe('commute_advice trips', () => {
         legs: [
           {
             kind: 'ride',
+            agency: 'oc-transpo',
             route: '7',
             mode: 'bus',
             headsign: '7 headsign',
@@ -459,9 +460,9 @@ describe('commute_advice when trips are hard to find', () => {
     const nowhere = place([0, 5000]);
     const start = await advise(city, { from: nowhere, to: city.stop('B') });
     assert.deepEqual(start.options, []);
-    assert.match(start.notes.join(), /no OC Transpo stop with service within 800 m of the start/);
+    assert.match(start.notes.join(), /no OC Transpo or STO stop with service within 800 m of the start/);
     const end = await advise(city, { from: city.stop('A'), to: nowhere });
-    assert.match(end.notes.join(), /no OC Transpo stop with service within 800 m of the destination/);
+    assert.match(end.notes.join(), /no OC Transpo or STO stop with service within 800 m of the destination/);
   });
 
   test('says when nothing is scheduled', async () => {

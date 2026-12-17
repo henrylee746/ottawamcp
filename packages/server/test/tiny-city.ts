@@ -106,7 +106,7 @@ export async function tinyCity({ stops, uncoded = [], platformOf = {}, wheelchai
   ]);
 
   const dbPath = join(dir, 'gtfs.sqlite');
-  await importGtfs(directorySource(dir), dbPath);
+  await importGtfs([{ agency: 'oc-transpo', source: directorySource(dir) }], dbPath);
   const schedule = openSchedule(dbPath, () => (streets ? createStreets(streetGraph(streets)) : null));
   if (!schedule) throw new Error('tiny city database was not built');
   return { dbPath, schedule, stop: (name) => ({ stop_code: codes.get(name)! }) };

@@ -15,8 +15,8 @@ test('rebuilding replaces the database in place and clears temp files a crashed 
   const dbPath = join(dir, 'gtfs.sqlite');
   writeFileSync(`${dbPath}.tmp-99999`, 'half-written');
 
-  await importGtfs(directorySource(join(FIXTURES, 'gtfs')), dbPath);
-  const summary = await importGtfs(directorySource(join(FIXTURES, 'gtfs')), dbPath);
+  await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], dbPath);
+  const summary = await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], dbPath);
 
   assert.deepEqual(readdirSync(dir), ['gtfs.sqlite']);
   assert.equal(summary.departures, 8); // 12 stop_times rows, 4 with pickup_type=1
@@ -28,9 +28,9 @@ test('rebuilding replaces the database in place and clears temp files a crashed 
 test('a failed import keeps the previous database', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-import-'));
   const dbPath = join(dir, 'gtfs.sqlite');
-  await importGtfs(directorySource(join(FIXTURES, 'gtfs')), dbPath);
+  await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], dbPath);
 
-  await assert.rejects(importGtfs(directorySource(join(dir, 'missing')), dbPath));
+  await assert.rejects(importGtfs([{ agency: 'oc-transpo', source: directorySource(join(dir, 'missing')) }], dbPath));
 
   assert.deepEqual(readdirSync(dir), ['gtfs.sqlite']);
   assert.equal(openSchedule(dbPath)?.stops.length, 3);

@@ -11,7 +11,7 @@ export const FIXTURES = join(import.meta.dirname, 'fixtures');
 /** Imports the hand-written GTFS fixture into a fresh database file and returns its path. */
 export async function buildFixtureDb(): Promise<string> {
   const path = join(mkdtempSync(join(tmpdir(), 'ottawamcp-')), 'gtfs.sqlite');
-  await importGtfs(directorySource(join(FIXTURES, 'gtfs')), path);
+  await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], path);
   return path;
 }
 

@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parse } from 'csv-parse';
 import type { LatLon } from '../geo.ts';
+import { AGENCIES, type Agency } from './agency.ts';
 import { INDEXES, SCHEMA, SCHEMA_VERSION } from './schema.ts';
 import { encodeShape, stopsAlongShape } from './shape.ts';
 import type { GtfsSource } from './sources.ts';
@@ -20,12 +21,16 @@ export type ImportSummary = {
 
 const RESERVED_META_KEYS = new Set(['timezone', 'feed_start', 'feed_end']);
 
+/** One agency's GTFS export. */
+export type Feed = { readonly agency: Agency; readonly source: GtfsSource };
+
 /**
- * Builds the schedule database at `outPath`. Writes to a temp file next to it and renames
- * over the old database, so a crash leaves the previous database intact and a rerun converges.
+ * Builds the schedule database at `outPath` from every feed, into one stop graph. The first feed's time zone is the
+ * database's. Writes to a temp file next to it and renames over the old database, so a crash leaves the previous
+ * database intact and a rerun converges.
  */
 export async function importGtfs(
-  source: GtfsSource,
+  feeds: readonly Feed[],
   outPath: string,
   extraMeta?: Readonly<Record<string, string>>,
 ): Promise<ImportSummary> {
@@ -36,7 +41,7 @@ export async function importGtfs(
     db.exec('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION};`);
     db.exec(SCHEMA);
-    const summary = await load(db, source, extraMeta);
+    const summary = await load(db, feeds, extraMeta);
     db.exec(INDEXES);
     attachRoutesToStopCodes(db);
     db.exec('ANALYZE;');
@@ -61,17 +66,29 @@ function removeStaleTempFiles(outPath: string): void {
 
 async function load(
   db: DatabaseSync,
-  source: GtfsSource,
+  feeds: readonly Feed[],
   extraMeta?: Readonly<Record<string, string>>,
 ): Promise<ImportSummary> {
-  const timezone = await readTimezone(source);
-  const routeIds = await loadRoutes(db, source);
-  const stops = await loadStops(db, source);
-  const calendarRange = await loadCalendar(db, source);
-  const feedRange = (await readFeedRange(source)) ?? calendarRange;
-  const shapes = await loadShapes(db, source);
-  const rawTrips = await readTrips(source, routeIds, shapes);
-  const { trips, departures } = await loadStopTimes(db, source, stops, rawTrips);
+  const [first] = feeds;
+  if (!first) throw new Error('No GTFS feed to import');
+  const timezone = await readTimezone(first.source);
+  const factor = tripFactorer(db);
+  const feedRange = { start: Number.POSITIVE_INFINITY, end: 0 };
+  let departures = 0;
+  // Each feed's own ids only mean something within that feed, so its lookups end with it.
+  for (const { agency, source } of feeds) {
+    const { idPrefix, riderStopCodes } = AGENCIES[agency];
+    const routeIds = await loadRoutes(db, source, agency);
+    const stops = await loadStops(db, source, riderStopCodes);
+    const calendarRange = await loadCalendar(db, source, idPrefix);
+    const range = (await readFeedRange(source)) ?? calendarRange;
+    feedRange.start = Math.min(feedRange.start, range.start);
+    feedRange.end = Math.max(feedRange.end, range.end);
+    const shapes = await loadShapes(db, source);
+    const rawTrips = await readTrips(source, routeIds, shapes, idPrefix);
+    departures += await loadStopTimes(db, source, stops, rawTrips, factor, idPrefix);
+  }
+  const trips = factor.trips();
 
   const setMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
   setMeta.run('timezone', timezone);
@@ -145,15 +162,22 @@ function modeOf(routeType: string): string {
   return 'other';
 }
 
-async function loadRoutes(db: DatabaseSync, source: GtfsSource): Promise<Map<string, number>> {
-  const insert = db.prepare('INSERT INTO routes (id, short_name, long_name, mode) VALUES (?, ?, ?, ?)');
+/** The first unused id of `table`, so a later feed's rows follow an earlier one's. */
+function nextId(db: DatabaseSync, table: 'routes' | 'stops' | 'shapes'): number {
+  const max = db.prepare(`SELECT max(id) AS max FROM ${table}`).get()?.['max'];
+  return (typeof max === 'number' ? max : 0) + 1;
+}
+
+async function loadRoutes(db: DatabaseSync, source: GtfsSource, agency: Agency): Promise<Map<string, number>> {
+  const insert = db.prepare('INSERT INTO routes (id, agency, short_name, long_name, mode) VALUES (?, ?, ?, ?, ?)');
   const ids = new Map<string, number>();
+  const first = nextId(db, 'routes');
   db.exec('BEGIN');
   for await (const row of readRows(source, 'routes.txt', ['route_id', 'route_type'])) {
-    const id = ids.size + 1;
+    const id = first + ids.size;
     ids.set(row.get('route_id'), id);
     const shortName = row.get('route_short_name') || row.get('route_long_name');
-    insert.run(id, shortName, row.get('route_long_name'), modeOf(row.get('route_type')));
+    insert.run(id, agency, shortName, row.get('route_long_name'), modeOf(row.get('route_type')));
   }
   db.exec('COMMIT');
   return ids;
@@ -173,8 +197,8 @@ type RawStop = {
 
 type LoadedStop = { id: number; point: LatLon };
 
-/** Loads every boardable stop, and one stop_codes row per rider-facing 4-digit code. */
-async function loadStops(db: DatabaseSync, source: GtfsSource): Promise<Map<string, LoadedStop>> {
+/** Loads every boardable stop, and with `riderStopCodes` one stop_codes row per 4-digit code. */
+async function loadStops(db: DatabaseSync, source: GtfsSource, riderStopCodes: boolean): Promise<Map<string, LoadedStop>> {
   const all: RawStop[] = [];
   const required = ['stop_id', 'stop_name', 'stop_lat', 'stop_lon'];
   for await (const row of readRows(source, 'stops.txt', required)) {
@@ -198,11 +222,12 @@ async function loadStops(db: DatabaseSync, source: GtfsSource): Promise<Map<stri
   const insertCode = db.prepare('INSERT INTO stop_codes (code, name, lat, lon, routes, wheelchair) VALUES (?, ?, ?, ?, ?, ?)');
   const loaded = new Map<string, LoadedStop>();
   const byCode = new Map<string, RawStop[]>();
+  const first = nextId(db, 'stops');
   db.exec('BEGIN');
   for (const stop of all) {
     if (stop.locationType !== '' && stop.locationType !== '0') continue;
-    const code = isStopCode(stop.code) ? stop.code : null;
-    const id = loaded.size + 1;
+    const code = riderStopCodes && isStopCode(stop.code) ? stop.code : null;
+    const id = first + loaded.size;
     loaded.set(stop.id, { id, point: { lat: stop.lat, lon: stop.lon } });
     insertStop.run(id, stop.id, code, stop.name, stop.platform || null, stop.lat, stop.lon, wheelchairOf(stop));
     if (code !== null) byCode.set(code, [...(byCode.get(code) ?? []), stop]);
@@ -226,7 +251,7 @@ function average(values: readonly number[]): number {
 
 const WEEKDAY_COLUMNS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
 
-async function loadCalendar(db: DatabaseSync, source: GtfsSource): Promise<DateRange> {
+async function loadCalendar(db: DatabaseSync, source: GtfsSource, idPrefix: string): Promise<DateRange> {
   const range = { start: Number.POSITIVE_INFINITY, end: 0 };
   const widen = (date: number) => {
     range.start = Math.min(range.start, date);
@@ -240,7 +265,7 @@ async function loadCalendar(db: DatabaseSync, source: GtfsSource): Promise<DateR
       const days = WEEKDAY_COLUMNS.reduce((mask, column, i) => (row.get(column) === '1' ? mask | (1 << i) : mask), 0);
       const start = Number(row.get('start_date'));
       const end = Number(row.get('end_date'));
-      insert.run(row.get('service_id'), days, start, end);
+      insert.run(idPrefix + row.get('service_id'), days, start, end);
       widen(start);
       widen(end);
     }
@@ -249,7 +274,7 @@ async function loadCalendar(db: DatabaseSync, source: GtfsSource): Promise<DateR
     const insert = db.prepare('INSERT INTO calendar_dates (service, date, added) VALUES (?, ?, ?)');
     for await (const row of readRows(source, 'calendar_dates.txt', ['service_id', 'date', 'exception_type'])) {
       const date = Number(row.get('date'));
-      insert.run(row.get('service_id'), date, row.get('exception_type') === '1' ? 1 : 0);
+      insert.run(idPrefix + row.get('service_id'), date, row.get('exception_type') === '1' ? 1 : 0);
       widen(date);
     }
   }
@@ -271,10 +296,11 @@ async function loadShapes(db: DatabaseSync, source: GtfsSource): Promise<Map<str
     else raw.set(row.get('shape_id'), [point]);
   }
   const insert = db.prepare('INSERT INTO shapes (id, points) VALUES (?, ?)');
+  const first = nextId(db, 'shapes');
   db.exec('BEGIN');
   for (const [shapeId, points] of raw) {
     if (points.length < 2) continue;
-    const shape = { id: shapes.size + 1, points: points.sort((a, b) => a.seq - b.seq) };
+    const shape = { id: first + shapes.size, points: points.sort((a, b) => a.seq - b.seq) };
     shapes.set(shapeId, shape);
     insert.run(shape.id, encodeShape(shape.points));
   }
@@ -288,6 +314,7 @@ async function readTrips(
   source: GtfsSource,
   routeIds: Map<string, number>,
   shapes: Map<string, Shape>,
+  idPrefix: string,
 ): Promise<Map<string, RawTrip>> {
   const trips = new Map<string, RawTrip>();
   for await (const row of readRows(source, 'trips.txt', ['route_id', 'service_id', 'trip_id'])) {
@@ -295,7 +322,7 @@ async function readTrips(
     if (route === undefined) continue;
     trips.set(row.get('trip_id'), {
       route,
-      service: row.get('service_id'),
+      service: idPrefix + row.get('service_id'),
       headsign: row.get('trip_headsign'),
       shape: shapes.get(row.get('shape_id')) ?? null,
       wheelchair: readWheelchair(row.get('wheelchair_accessible')),
@@ -327,8 +354,9 @@ async function loadStopTimes(
   source: GtfsSource,
   stops: Map<string, LoadedStop>,
   rawTrips: Map<string, RawTrip>,
-): Promise<{ trips: number; departures: number }> {
-  const factor = tripFactorer(db);
+  factor: TripFactorer,
+  idPrefix: string,
+): Promise<number> {
   const done = new Set<string>();
   let departures = 0;
   let tripId: string | null = null;
@@ -337,7 +365,7 @@ async function loadStopTimes(
     if (tripId === null) return;
     done.add(tripId);
     const trip = rawTrips.get(tripId);
-    if (trip && stopTimes.length > 0) factor.add(tripId, trip, stopTimes.sort((a, b) => a.seq - b.seq));
+    if (trip && stopTimes.length > 0) factor.add(idPrefix + tripId, trip, stopTimes.sort((a, b) => a.seq - b.seq));
     stopTimes = [];
   };
 
@@ -365,8 +393,10 @@ async function loadStopTimes(
   }
   finishTrip();
   db.exec('COMMIT');
-  return { trips: factor.trips(), departures };
+  return departures;
 }
+
+type TripFactorer = ReturnType<typeof tripFactorer>;
 
 /** Writes trips as pattern + timing + start, adding a pattern or timing only the first time it occurs. */
 function tripFactorer(db: DatabaseSync) {
