@@ -11,6 +11,7 @@ import { ModeSchema } from './mode.ts';
 import { ACTIVE_SERVICES, serviceDateParams, serviceDayOrigin, toGtfsDate } from './service-day.ts';
 import { decodeShape } from './shape.ts';
 import { type StopCode, StopCodeSchema } from './stop-code.ts';
+import { type Wheelchair, wheelchairOf } from './wheelchair.ts';
 
 /** A place a vehicle stops at. `name` is the rider-facing one shared by every platform of `code`. */
 export type Platform = {
@@ -18,6 +19,7 @@ export type Platform = {
   readonly name: string;
   readonly platform: string | null;
   readonly location: LatLon;
+  readonly wheelchair: Wheelchair;
 };
 
 /** The whole timetable in the shape trip planning needs, read from the schedule database. */
@@ -34,7 +36,13 @@ export type Timetable = {
   path(pattern: number, from: number, to: number): LatLon[];
 };
 
-const TripRow = z.object({ gtfs_id: z.string(), route: z.string(), mode: ModeSchema, headsign: z.string() });
+const TripRow = z.object({
+  gtfs_id: z.string(),
+  route: z.string(),
+  mode: ModeSchema,
+  headsign: z.string(),
+  wheelchair: z.number().int().transform(wheelchairOf),
+});
 export type TripInfo = z.infer<typeof TripRow>;
 
 const PlatformRow = z.object({
@@ -44,6 +52,7 @@ const PlatformRow = z.object({
   platform: z.string().nullable(),
   lat: z.number(),
   lon: z.number(),
+  wheelchair: z.number().int().transform(wheelchairOf),
 });
 const PathStopRow = z.object({ stop: z.number().int(), shape_metres: z.number().nullable() });
 const HeadsignRow = z.object({ headsign: z.string().nullable() });
@@ -57,7 +66,7 @@ const CACHED_DAYS = 5;
 export function readTimetable(db: DatabaseSync, timeZone: string, streets: Streets | null): Timetable {
   const platforms = new Map<number, Platform>();
   const platformRows = db.prepare(`
-    SELECT s.id, s.code, coalesce(c.name, s.name) AS name, s.platform, s.lat, s.lon
+    SELECT s.id, s.code, coalesce(c.name, s.name) AS name, s.platform, s.lat, s.lon, s.wheelchair
     FROM stops s LEFT JOIN stop_codes c ON c.code = s.code
   `);
   for (const row of platformRows.all()) {
@@ -112,7 +121,7 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
   const liveDays = new WeakMap<LiveTrips, Map<number, ServiceDay>>();
 
   const tripQuery = db.prepare(
-    'SELECT t.gtfs_id, r.short_name AS route, r.mode, t.headsign FROM trips t JOIN routes r ON r.id = t.route WHERE t.id = ?',
+    'SELECT t.gtfs_id, r.short_name AS route, r.mode, t.headsign, t.wheelchair FROM trips t JOIN routes r ON r.id = t.route WHERE t.id = ?',
   );
   const headsignQuery = db.prepare('SELECT headsign FROM pattern_stops WHERE pattern = ? AND seq = ?');
   const pathStopsQuery = db.prepare('SELECT stop, shape_metres FROM pattern_stops WHERE pattern = ? ORDER BY seq');

@@ -22,6 +22,7 @@ import { Problem } from './problem.tsx';
 import { StopField } from './stop-field.tsx';
 import { ToolLog } from './tool-log.tsx';
 import type { MapLeg } from './trip-map.tsx';
+import { WalkField } from './walk-field.tsx';
 import { WhenField } from './when-field.tsx';
 
 const TripMap = dynamic(() => import('./trip-map.tsx'), { ssr: false });
@@ -56,7 +57,15 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const same = samePlace(from, to);
   const request: ToolArguments<'commute_advice'> | null =
     from && to && !same
-      ? { from: toolPlace(from), to: toolPlace(to), language, limit: 4, ...(when.kind !== 'now' && { [when.kind]: when.at }) }
+      ? {
+          from: toolPlace(from),
+          to: toolPlace(to),
+          language,
+          limit: 4,
+          ...(when.kind !== 'now' && { [when.kind]: when.at }),
+          ...(trip.walk !== null && { walk_limit_m: trip.walk }),
+          ...(trip.parkAndRide && { park_and_ride: true }),
+        }
       : null;
   const minutes = useMinutes(when.kind === 'now' && request !== null);
   const plan = useTool('commute_advice', request, minutes);
@@ -183,6 +192,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             </button>,
           )}
           <WhenField when={when} onChange={(next) => setTrip({ when: next })} />
+          <WalkField walk={trip.walk} parkAndRide={trip.parkAndRide} onChange={setTrip} />
         </form>
         <div className="answer">{answer()}</div>
         <div className="footer">
@@ -305,6 +315,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
       <>
         <h2>{kind === 'depart_at' ? copy.tripsLeaving(at) : copy.tripsArriving(at)}</h2>
         {explanation && <p className="note">{explanation}</p>}
+        {trip.parkAndRide && !commute.options.some((option) => option.park_and_ride) && <p className="note">{copy.noParkAndRide}</p>}
         {commute.options.length > 0 && (
           <>
             <Options commute={commute} isNow={when.kind === 'now'} selected={selected} onSelect={(key) => go({ option: key }, 'replaceState')} />
@@ -350,8 +361,16 @@ function mapLegs(commute: Commute, selected: number): MapLeg[] {
   const option = commute.options[selected];
   const paths = commute.paths[selected];
   if (!option || !paths) return [];
-  return option.legs.map((leg, i) => {
+  const legs = option.legs.map((leg, i): MapLeg => {
     const path = withoutSpurs(decodePolyline(paths[i] ?? '')).map(({ lat, lon }): [number, number] => [lon, lat]);
     return leg.kind === 'walk' ? { kind: 'walk', route: '', colour: '', path } : { kind: 'ride', route: leg.route, colour: routeColour(leg), path };
   });
+  const lot = option.park_and_ride;
+  if (!lot) return legs;
+  // The drive is not routed, so it is drawn as the straight line it was measured along.
+  const drive: [number, number][] = [
+    [commute.from.longitude, commute.from.latitude],
+    [lot.longitude, lot.latitude],
+  ];
+  return [{ kind: 'drive', route: '', colour: '', path: drive }, ...legs];
 }

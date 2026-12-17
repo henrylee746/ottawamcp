@@ -5,9 +5,9 @@ export const RULES = {
   walkMetresPerSecond: 1.2,
   /** Along streets, a walk may be this many times the straight-line limits below. Longer ones count as out of reach. */
   maxDetour: 2,
-  /** Between a place and the first or last stop. */
+  /** Between a place and the first or last stop, unless the rider sets their own walk limit. */
   accessRadius: 800,
-  /** Between two stops when changing vehicles. */
+  /** Between two stops when changing vehicles. A rider's own walk limit scales it with `accessRadius`. */
   changeRadius: 300,
   /** A change needs this long even at the same stop. Not applied to the first boarding. */
   minChangeSeconds: 120,
@@ -18,3 +18,14 @@ export const RULES = {
   /** How far the window may move away from the asked time when it holds no journey. */
   maxSearchSeconds: 24 * 3600,
 } as const;
+
+/** How far a rider will walk, in straight-line metres. */
+export type WalkLimits = { readonly access: number; readonly change: number };
+
+export const DEFAULT_WALK_LIMITS: WalkLimits = { access: RULES.accessRadius, change: RULES.changeRadius };
+
+/** A rider who names a limit for reaching a stop changes vehicles within the same share of it as the default does. */
+export function walkLimits(accessMetres: number | undefined): WalkLimits {
+  if (accessMetres === undefined || accessMetres === RULES.accessRadius) return DEFAULT_WALK_LIMITS;
+  return { access: accessMetres, change: Math.round((accessMetres * RULES.changeRadius) / RULES.accessRadius) };
+}

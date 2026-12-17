@@ -14,6 +14,7 @@ const STOP: FoundStop = {
   name: 'RIDEAU',
   latitude: 45.4265,
   longitude: -75.692,
+  wheelchair_boarding: 'unknown',
   routes: [{ route: '1', mode: 'o-train' }],
 };
 

@@ -69,6 +69,7 @@ describe('commute_advice trips', () => {
     const result = await advise(city, { from: city.stop('A'), to: city.stop('B') });
     assert.deepEqual(result.options, [
       {
+        park_and_ride: null,
         leave_at: '2027-03-09T08:00:00-05:00',
         arrive_at: '2027-03-09T08:10:00-05:00',
         duration_minutes: 10,
@@ -82,19 +83,20 @@ describe('commute_advice trips', () => {
             mode: 'bus',
             headsign: '7 headsign',
             trip_id: '20270309:trip0',
-            from: { stop_code: '1001', name: 'A', platform: null },
-            to: { stop_code: '1002', name: 'B', platform: null },
+            from: { stop_code: '1001', name: 'A', platform: null, wheelchair_boarding: 'unknown' },
+            to: { stop_code: '1002', name: 'B', platform: null, wheelchair_boarding: 'unknown' },
             status: 'scheduled',
             depart: '2027-03-09T08:00:00-05:00',
             arrive: '2027-03-09T08:10:00-05:00',
             scheduled_depart: '2027-03-09T08:00:00-05:00',
             scheduled_arrive: '2027-03-09T08:10:00-05:00',
+            wheelchair_accessible: 'unknown',
             road_events: [],
           },
         ],
       },
     ]);
-    assert.deepEqual(result.request, { kind: 'depart_at', time: '2027-03-09T07:30:00-05:00' });
+    assert.deepEqual(result.request, { kind: 'depart_at', time: '2027-03-09T07:30:00-05:00', walk_limit_m: 800, change_walk_limit_m: 300 });
     assert.match(commuteAdviceText(result), /08:00 Route 7 to 7 headsign from A, off at B 08:10/);
   });
 
@@ -281,7 +283,7 @@ describe('commute_advice trips', () => {
     const result = await advise(city, { from: city.stop('A'), to: place([3000, 100]) });
     const [ride] = result.options[0]?.legs ?? [];
     assert.ok(ride?.kind === 'ride');
-    assert.deepEqual(ride.to, { stop_code: null, name: 'B', platform: null });
+    assert.deepEqual(ride.to, { stop_code: null, name: 'B', platform: null, wheelchair_boarding: 'unknown' });
   });
 
   test('close places also get a walk-only option, and rides slower than walking are left out', async () => {
@@ -296,6 +298,143 @@ describe('commute_advice trips', () => {
     const result = await advise(city, { from: city.stop('A'), to: city.stop('B') });
     assert.deepEqual(itineraries(result), ['walk 1300', 'A 07:50 - B 07:55']);
     assert.equal(result.options[0]?.arrive_at, '2027-03-09T07:48:04-05:00');
+  });
+});
+
+describe('commute_advice for riders who walk less or more', () => {
+  test('a walk limit moves how far the first and last stops may be', async () => {
+    const city = await tinyCity({
+      stops: { A: far(0), B: far(3) },
+      trips: [{ route: '7', calls: ['A 08:00', 'B 08:10'] }],
+    });
+    const start = place([-600, 0]);
+    assert.deepEqual(itineraries(await advise(city, { from: start, to: city.stop('B') })), ['walk 780, A 08:00 - B 08:10']);
+    const shorter = await advise(city, { from: start, to: city.stop('B'), walk_limit_m: 500 });
+    assert.deepEqual(shorter.options, []);
+    assert.match(shorter.notes.join(), /no OC Transpo stop with service within 500 m of the start/);
+
+    const further = place([-1000, 0]);
+    assert.deepEqual((await advise(city, { from: further, to: city.stop('B') })).options, []);
+    const longer = await advise(city, { from: further, to: city.stop('B'), walk_limit_m: 1200 });
+    assert.deepEqual(itineraries(longer), ['walk 1300, A 08:00 - B 08:10']);
+    assert.deepEqual(longer.request, { kind: 'depart_at', time: '2027-03-09T07:30:00-05:00', walk_limit_m: 1200, change_walk_limit_m: 450 });
+  });
+
+  test('walks between vehicles scale with the walk limit', async () => {
+    // B and C are 400 m apart: too far to change at the default 300 m, close enough at 450 m.
+    const city = await tinyCity({
+      stops: { A: far(0), B: far(3), C: [3000, 400], D: [3000, 4000] },
+      trips: [
+        { route: '1', calls: ['A 08:00', 'B 08:10'] },
+        { route: '2', calls: ['C 08:30', 'D 08:40'] },
+      ],
+    });
+    const ends = { from: city.stop('A'), to: city.stop('D') };
+    assert.deepEqual((await advise(city, ends)).options, []);
+    assert.deepEqual(itineraries(await advise(city, { ...ends, walk_limit_m: 1200 })), ['A 08:00 - B 08:10, walk 520, C 08:30 - D 08:40']);
+  });
+
+  test('refuses walk limits out of range', () => {
+    for (const walk_limit_m of [50, 5000, 300.5]) {
+      assert.equal(commuteAdviceInput.safeParse({ from: {}, to: {}, walk_limit_m }).success, false);
+    }
+  });
+});
+
+describe('commute_advice wheelchair access', () => {
+  test('says whether each stop and vehicle takes a wheelchair, as the timetable does', async () => {
+    const city = await tinyCity({
+      stops: { A: far(0), B: far(3) },
+      wheelchair: { A: 1, B: 2 },
+      trips: [{ route: '7', calls: ['A 08:00', 'B 08:10'], wheelchair: 1 }],
+    });
+    const result = await advise(city, { from: city.stop('A'), to: city.stop('B') });
+    const [ride] = result.options[0]?.legs ?? [];
+    assert.ok(ride?.kind === 'ride');
+    assert.equal(ride.from.wheelchair_boarding, 'yes');
+    assert.equal(ride.to.wheelchair_boarding, 'no');
+    assert.equal(ride.wheelchair_accessible, 'yes');
+    assert.match(commuteAdviceText(result), /off at B 08:10 \(scheduled\), wheelchair: vehicle yes, boarding stop yes, exit stop no/);
+    assert.ok(!result.notes.some((note) => note.includes('wheelchair')));
+  });
+
+  test('keeps blanks and zeros as unknown, and says so', async () => {
+    const city = await tinyCity({
+      stops: { A: far(0), B: far(3) },
+      wheelchair: { A: 0 },
+      trips: [{ route: '7', calls: ['A 08:00', 'B 08:10'], wheelchair: 0 }],
+    });
+    const result = await advise(city, { from: city.stop('A'), to: city.stop('B') });
+    const [ride] = result.options[0]?.legs ?? [];
+    assert.ok(ride?.kind === 'ride');
+    assert.deepEqual([ride.from.wheelchair_boarding, ride.to.wheelchair_boarding, ride.wheelchair_accessible], ['unknown', 'unknown', 'unknown']);
+    assert.doesNotMatch(commuteAdviceText(result), /wheelchair:/);
+    assert.match(result.notes.join(), /wheelchair_boarding is unknown/);
+  });
+});
+
+describe('commute_advice Park & Ride', () => {
+  // Nothing within walking distance of home. Lots: one behind it, one on the way, one next to work.
+  const HOME = place([0, 0]);
+  const lot = (id: number, name: string, spot: Spot) => ({ id, name, ...place(spot), capacity: 100 });
+  const LOTS = [lot(1, 'Behind', [-2000, 0]), lot(2, 'On the way', [5000, 0]), lot(3, 'Next to work', [11_000, 0])];
+  const cityWithLots = (lots: unknown) =>
+    createTrafficFeeds(async (url) => {
+      if (url.includes('/park_and_ride')) {
+        if (lots === null) throw new Error('ECONNREFUSED');
+        return { park_and_rides: lots };
+      }
+      return { events: [] };
+    });
+  const commute = () =>
+    tinyCity({
+      stops: { S: [5000, 100], N: [11_000, 100], W: far(12) },
+      trips: [
+        { route: '9', calls: ['S 08:00', 'W 08:20'] },
+        { route: '8', calls: ['N 08:05', 'W 08:10'] },
+      ],
+    });
+
+  test('adds one option that drives to the nearest lot on the way and rides from there', async () => {
+    const city = await commute();
+    const { result, meta } = await commuteAdvice(
+      { schedule: city.schedule, live: createLiveFeed(undefined), traffic: cityWithLots(LOTS), now: NOW },
+      commuteAdviceInput.parse({ from: HOME, to: city.stop('W'), park_and_ride: true }),
+    );
+    const parsed = commuteAdviceOutput.parse(result);
+    assert.equal(parsed.options.length, 1);
+    const [option] = parsed.options;
+    assert.deepEqual(option?.park_and_ride, { lot_id: 2, name: 'On the way', ...place([5000, 0]), straight_line_m: 5000 });
+    assert.deepEqual(itineraries(parsed), ['walk 130, S 08:00 - W 08:20']);
+    assert.equal(option?.leave_at, '2027-03-09T07:58:11-05:00');
+    assert.deepEqual(option?.labels, ['no_road_events']);
+    assert.equal(meta['ottawamcp/paths'].length, 1);
+    assert.match(parsed.notes.join(), /no OC Transpo stop with service within 800 m of the start/);
+    assert.match(parsed.notes.join(), /drives to On the way first.*not timed/);
+    assert.match(commuteAdviceText(parsed), /1\. Park & Ride: drive 5\.0 km in a straight line to On the way \(not timed\), then 07:58 to 08:20/);
+  });
+
+  test('comes last and takes no labels from the timed options', async () => {
+    const city = await commute();
+    const result = await advise(city, { from: city.stop('S'), to: city.stop('W'), park_and_ride: true }, cityWithLots(LOTS));
+    assert.deepEqual(
+      result.options.map((option) => [option.park_and_ride?.name ?? null, option.labels.filter((label) => label !== 'no_road_events')]),
+      [
+        [null, ['earliest_arrival', 'latest_departure', 'fewest_transfers']],
+        ['On the way', []],
+      ],
+    );
+  });
+
+  test('is only looked for when asked, and says why when there is none', async () => {
+    const city = await commute();
+    const ends = { from: HOME, to: city.stop('W') };
+    assert.deepEqual((await advise(city, ends, cityWithLots(LOTS))).options, []);
+    const behind = await advise(city, { ...ends, park_and_ride: true }, cityWithLots([LOTS[0]]));
+    assert.deepEqual(behind.options, []);
+    assert.match(behind.notes.join(), /No Park & Ride option/);
+    const down = await advise(city, { ...ends, park_and_ride: true }, cityWithLots(null));
+    assert.match(down.notes.join(), /Park & Ride lots could not be read/);
   });
 });
 

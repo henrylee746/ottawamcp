@@ -6,10 +6,18 @@ export type Place =
 /** `at` is Ottawa local time, "2026-12-18T08:00". */
 export type When = { readonly kind: 'now' } | { readonly kind: 'depart_at' | 'arrive_by'; readonly at: string };
 
+/** Walk limits a rider can pick besides the planner's own 800 m. */
+export const WALK_CHOICES = [400, 1200] as const;
+export type WalkChoice = (typeof WALK_CHOICES)[number];
+
 export type Trip = {
   readonly from: Place | null;
   readonly to: Place | null;
   readonly when: When;
+  /** The longest walk to or from a stop, or null for the planner's own. */
+  readonly walk: WalkChoice | null;
+  /** Whether to add an option that drives to a Park & Ride lot first. */
+  readonly parkAndRide: boolean;
   /** An `optionKey`. It names the option by its vehicles, so it still fits after the list is refreshed. */
   readonly option: string | null;
 };
@@ -69,12 +77,14 @@ export function readTrip(params: { get(name: string): string | null }): Trip {
     from: readPlace(params.get('from'), params.get('from_name')),
     to: readPlace(params.get('to'), params.get('to_name')),
     when: isLocalTime(arrive) ? { kind: 'arrive_by', at: arrive } : isLocalTime(depart) ? { kind: 'depart_at', at: depart } : { kind: 'now' },
+    walk: WALK_CHOICES.find((choice) => String(choice) === params.get('walk')) ?? null,
+    parkAndRide: params.get('park') === '1',
     option: params.get('option'),
   };
 }
 
 /** The query string of a trip, with its "?", or "" for an empty trip. */
-export function writeTrip({ from, to, when, option }: Trip): string {
+export function writeTrip({ from, to, when, walk, parkAndRide, option }: Trip): string {
   const entries: string[] = [];
   if (from) {
     entries.push(`from=${writePlace(from)}`);
@@ -85,6 +95,8 @@ export function writeTrip({ from, to, when, option }: Trip): string {
     if (to.kind === 'point' && to.label) entries.push(`to_name=${encodeURIComponent(to.label)}`);
   }
   if (when.kind !== 'now') entries.push(`${when.kind === 'depart_at' ? 'depart' : 'arrive'}=${when.at}`);
+  if (walk !== null) entries.push(`walk=${walk}`);
+  if (parkAndRide) entries.push('park=1');
   if (option) entries.push(`option=${encodeURIComponent(option)}`);
   return entries.length > 0 ? `?${entries.join('&')}` : '';
 }
@@ -92,9 +104,10 @@ export function writeTrip({ from, to, when, option }: Trip): string {
 type KeyStop = { stop_code: string | null; name: string };
 type KeyLeg = { kind: 'walk' } | { kind: 'ride'; route: string; scheduled_depart: string; from: KeyStop; to: KeyStop };
 
-/** Names an option by its vehicles in the timetable. Live times change with every refresh, and these do not. */
-export function optionKey(option: { legs: readonly KeyLeg[] }): string {
+/** Names an option by its lot and vehicles in the timetable. Live times change with every refresh, and these do not. */
+export function optionKey(option: { park_and_ride: { lot_id: number } | null; legs: readonly KeyLeg[] }): string {
   const stop = ({ stop_code: code, name }: KeyStop) => code ?? name;
   const rides = option.legs.flatMap((leg) => (leg.kind === 'ride' ? [`${leg.route}.${leg.scheduled_depart.slice(11, 16)}.${stop(leg.from)}.${stop(leg.to)}`] : []));
-  return rides.length > 0 ? rides.join('-') : 'walk';
+  const key = rides.length > 0 ? rides.join('-') : 'walk';
+  return option.park_and_ride ? `park${option.park_and_ride.lot_id}-${key}` : key;
 }

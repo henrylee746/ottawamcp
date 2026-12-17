@@ -176,7 +176,10 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
                     >
                       <span className="suggestion-name">{stopName(stop.name, language)}</span>
                       <span className="suggestion-code">{stop.stop_code}</span>
-                      <span className="suggestion-routes">{routeSummary(stop, copy)}</span>
+                      <span className="suggestion-routes">
+                        {routeSummary(stop, copy)}
+                        {stop.wheelchair_boarding !== 'unknown' && `, ${copy.stopAccess[stop.wheelchair_boarding]}`}
+                      </span>
                     </li>
                   );
                 }
