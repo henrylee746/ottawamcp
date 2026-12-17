@@ -5,6 +5,8 @@ import { clock, dateAndClock, sameDay } from '../ottawa-time.ts';
 import { inLanguage, stopName } from '../stop-name.ts';
 import type { ToolAnswer } from '../tools/caller.ts';
 import { useTool } from '../tools/client.ts';
+import { useMinutes } from '../use-minutes.ts';
+import { LiveStatus } from './live-status.tsx';
 import { useCopy } from './locale.tsx';
 import { Problem } from './problem.tsx';
 import { RouteBadge } from './route-badge.tsx';
@@ -45,7 +47,7 @@ type Shared = { backLabel: string; onClose: (() => void) | null };
 
 export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop: Extract<Inspected, { kind: 'stop' }>; onStart: (() => void) | null; onEnd: (() => void) | null }) {
   const { language, copy } = useCopy();
-  const board = useTool('next_departures', { stop_code: stop.code, limit: 10, ...(stop.at && { at: stop.at }) });
+  const board = useTool('next_departures', { stop_code: stop.code, limit: 10, ...(stop.at && { at: stop.at }) }, useMinutes(true));
   return (
     <Panel title={stopName(stop.name, language)} {...shared}>
       <p className="quiet">{copy.stopNumber(stop.code)}</p>
@@ -66,11 +68,16 @@ export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop:
       {board.status === 'failed' && <Problem error={board.error} retry={board.retry} />}
       {board.status === 'ready' && (
         <>
-          <p className="quiet">{copy.departuresFrom(clock(board.answer.reference_time, language))}</p>
+          <p className="quiet">
+            {board.answer.live_check.status === 'checked'
+              ? copy.departuresLive(clock(board.answer.reference_time, language), clock(board.answer.live_check.as_of, language))
+              : copy.departuresFrom(clock(board.answer.reference_time, language))}
+            {board.stale && ` ${copy.notRefreshed}`}
+          </p>
           {board.answer.departures.length === 0 && <p>{copy.noDepartures}</p>}
           <ul className="departures">
             {board.answer.departures.map((departure, i) => (
-              <li key={i}>
+              <li key={i} className={departure.status === 'cancelled' ? 'cancelled' : undefined}>
                 <time dateTime={departure.departure_time}>
                   {sameDay(departure.departure_time, board.answer.reference_time)
                     ? clock(departure.departure_time, language)
@@ -79,7 +86,12 @@ export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop:
                 <RouteBadge ride={departure} />
                 <span>
                   {inLanguage(departure.headsign, language)}
-                  {departure.platform && <span className="quiet">, {copy.platform(departure.platform)}</span>}
+                  {departure.platform && <span className="quiet">, {copy.platform(departure.platform)}</span>}{' '}
+                  {departure.status === 'cancelled' ? (
+                    <strong className="live live-off">{copy.cancelled}</strong>
+                  ) : (
+                    <LiveStatus status={departure.status} scheduled={departure.scheduled_time} expected={departure.departure_time} />
+                  )}
                 </span>
               </li>
             ))}

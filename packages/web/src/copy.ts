@@ -42,6 +42,12 @@ const en = {
   tripsArriving: (time: string) => `Trips arriving by ${time}`,
   tripsFound: (count: number) => (count === 1 ? '1 trip found' : `${count} trips found`),
   scheduled: 'Scheduled times, not live: delays and cancellations are not known. Walking times are estimates.',
+  live: (time: string) =>
+    `Times marked live are OC Transpo’s predictions from ${time}. Other times, and all O-Train times, are scheduled. Cancelled trips are left out. Walking times are estimates.`,
+  onTime: 'Live, on time',
+  late: (minutes: number) => `Live, ${minutes} min late`,
+  early: (minutes: number) => `Live, ${minutes} min early`,
+  cancelled: 'Cancelled',
   notRefreshed: 'These times could not be refreshed.',
   widenedAfter: 'Nothing leaves in the 90 minutes after that time. These are the next trips.',
   widenedBefore: 'The latest trips that arrive in time leave more than 90 minutes earlier.',
@@ -80,6 +86,7 @@ const en = {
 
   departures: 'Departures',
   departuresFrom: (time: string) => `Scheduled from ${time}, not live.`,
+  departuresLive: (time: string, asOf: string) => `From ${time}. Times marked live are OC Transpo’s predictions from ${asOf}; the others are scheduled.`,
   noDepartures: 'Nothing is scheduled to leave from here in the next 7 days.',
   loadingDepartures: 'Loading departures',
   startHere: 'Leave from here',
@@ -184,6 +191,12 @@ const fr: Copy = {
   tripsArriving: (time) => `Trajets arrivant avant ${time}`,
   tripsFound: (count) => (count === 1 ? '1 trajet trouvé' : `${count} trajets trouvés`),
   scheduled: 'Heures prévues à l’horaire, pas en temps réel : les retards et les annulations ne sont pas connus. Les temps de marche sont estimés.',
+  live: (time) =>
+    `Les heures en temps réel sont les prévisions d’OC Transpo de ${time}. Les autres, et toutes celles de l’O-Train, sont à l’horaire. Les trajets annulés sont exclus. Les temps de marche sont estimés.`,
+  onTime: 'En temps réel, à l’heure',
+  late: (minutes) => `En temps réel, ${minutes} min de retard`,
+  early: (minutes) => `En temps réel, ${minutes} min d’avance`,
+  cancelled: 'Annulé',
   notRefreshed: 'Ces heures n’ont pas pu être actualisées.',
   widenedAfter: 'Aucun départ dans les 90 minutes qui suivent. Voici les prochains trajets.',
   widenedBefore: 'Les derniers trajets qui arrivent à temps partent plus de 90 minutes avant.',
@@ -222,6 +235,7 @@ const fr: Copy = {
 
   departures: 'Départs',
   departuresFrom: (time) => `À l’horaire à partir de ${time}, pas en temps réel.`,
+  departuresLive: (time, asOf) => `À partir de ${time}. Les heures en temps réel sont les prévisions d’OC Transpo de ${asOf}; les autres sont à l’horaire.`,
   noDepartures: 'Aucun départ prévu d’ici dans les 7 prochains jours.',
   loadingDepartures: 'Chargement des départs',
   startHere: 'Partir d’ici',

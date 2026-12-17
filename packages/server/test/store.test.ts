@@ -27,6 +27,7 @@ function wrapSchedule(schedule: Schedule) {
     },
     stop: (code) => schedule.stop(code),
     departures: (query) => schedule.departures(query),
+    calls: (trip) => schedule.calls(trip),
     timetable: () => schedule.timetable(),
     close() {
       closed = true;

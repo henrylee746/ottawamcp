@@ -61,3 +61,8 @@ export function ottawaNow(now = Date.now()): string {
   const part = (type: string) => parts.find((entry) => entry.type === type)?.value;
   return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`;
 }
+
+/** How a live time compares with the timetable, or null when the time is only scheduled. */
+export function lateMinutes(ride: { status: string; scheduled: string; expected: string }): number | null {
+  return ride.status === 'predicted' ? minutesBetween(ride.scheduled, ride.expected) : null;
+}

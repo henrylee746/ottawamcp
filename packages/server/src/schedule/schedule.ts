@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import type { LatLon } from '../geo.ts';
+import type { Calls } from '../live/predict.ts';
 import { type Mode, ModeSchema } from './mode.ts';
 import { SCHEMA_VERSION } from './schema.ts';
 import { ACTIVE_SERVICES, serviceDateParams } from './service-day.ts';
@@ -27,7 +28,13 @@ export type ScheduledDeparture = {
   readonly mode: Mode;
   readonly headsign: string;
   readonly platform: string | null;
+  readonly trip: ScheduledTrip;
+  /** Which of the trip's calls this is. */
+  readonly position: number;
 };
+
+/** `gtfsId` is the trip's id in live data. `timing` and `start` identify its times in this database. */
+export type ScheduledTrip = { readonly gtfsId: string; readonly timing: number; readonly start: number };
 
 export type Schedule = {
   readonly timezone: string;
@@ -35,14 +42,17 @@ export type Schedule = {
   readonly feedEnd: Temporal.PlainDate;
   readonly stops: readonly StopSummary[];
   stop(code: StopCode): StopSummary | undefined;
-  /** Departures of one service day at every platform of `code`, at or after `fromSecs`, earliest first. */
+  /** Departures of one service day at every platform of `code`, from `fromSecs` up to but not at `toSecs`, earliest first. */
   departures(query: {
     code: StopCode;
     serviceDate: Temporal.PlainDate;
     fromSecs: number;
+    toSecs?: number;
     limit: number;
     route: string | null;
   }): ScheduledDeparture[];
+  /** Every call of a trip, in seconds after the start of its service day. */
+  calls(trip: ScheduledTrip): Calls;
   /** The timetable for trip planning. Read from the database on first use, which takes a moment. */
   timetable(): Timetable;
   close(): void;
@@ -62,11 +72,17 @@ const DepartureRow = z.object({
   mode: ModeSchema,
   headsign: z.string(),
   platform: z.string().nullable(),
+  gtfs_id: z.string(),
+  timing: z.number().int(),
+  start: z.number().int(),
+  position: z.number().int(),
 });
+const CallRow = z.object({ sequence: z.number().int(), arrive: z.number().int(), depart: z.number().int() });
 
 const DEPARTURES_SQL = `
 WITH ${ACTIVE_SERVICES}
-SELECT t.start + ts.depart AS secs, r.short_name AS route, r.mode, coalesce(ps.headsign, t.headsign) AS headsign, s.platform
+SELECT t.start + ts.depart AS secs, r.short_name AS route, r.mode, coalesce(ps.headsign, t.headsign) AS headsign, s.platform,
+  t.gtfs_id, t.timing, t.start, ps.seq AS position
 FROM stops s
 JOIN pattern_stops ps ON ps.stop = s.id AND ps.can_board = 1
 JOIN timings tm ON tm.pattern = ps.pattern
@@ -74,6 +90,7 @@ JOIN timing_stops ts ON ts.timing = tm.id AND ts.seq = ps.seq
 JOIN trips t ON t.timing = tm.id AND t.service IN (SELECT service FROM active) AND t.start >= :fromSecs - ts.depart
 JOIN routes r ON r.id = t.route
 WHERE s.code = :code
+  AND t.start + ts.depart < :toSecs
   AND (:route IS NULL OR r.short_name = :route)
 ORDER BY secs
 LIMIT :limit
@@ -117,6 +134,11 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     });
   const byCode = new Map(stops.map((stop) => [stop.code, stop]));
   const departuresQuery = db.prepare(DEPARTURES_SQL);
+  const callsQuery = db.prepare(`
+    SELECT ps.sequence, ts.arrive, ts.depart FROM timing_stops ts
+    JOIN timings tm ON tm.id = ts.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
+    WHERE ts.timing = ? ORDER BY ts.seq
+  `);
   const timezone = metaValue('timezone');
   let timetable: Timetable | null = null;
 
@@ -126,15 +148,27 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     feedEnd: fromGtfsDate(metaValue('feed_end')),
     stops,
     stop: (code) => byCode.get(code),
-    departures({ code, serviceDate, fromSecs, limit, route }) {
+    departures({ code, serviceDate, fromSecs, toSecs = Number.MAX_SAFE_INTEGER, limit, route }) {
       const rows = departuresQuery.all({
         ...serviceDateParams(serviceDate),
         fromSecs,
+        toSecs,
         code,
         route,
         limit,
       });
-      return rows.map((row) => DepartureRow.parse(row));
+      return rows.map((row) => {
+        const { gtfs_id: gtfsId, timing, start, ...departure } = DepartureRow.parse(row);
+        return { ...departure, trip: { gtfsId, timing, start } };
+      });
+    },
+    calls({ timing, start }) {
+      const rows = callsQuery.all(timing).map((row) => CallRow.parse(row));
+      return {
+        sequence: rows.map((row) => row.sequence),
+        arrive: rows.map((row) => start + row.arrive),
+        depart: rows.map((row) => start + row.depart),
+      };
     },
     timetable: () => (timetable ??= readTimetable(db, timezone, streets())),
     close: () => db.close(),

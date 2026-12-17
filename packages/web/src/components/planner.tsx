@@ -11,6 +11,7 @@ import { routeColour } from '../route-colour.ts';
 import { stopName } from '../stop-name.ts';
 import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
 import { useTool } from '../tools/client.ts';
+import { useMinutes } from '../use-minutes.ts';
 import { chosenPoint, devicePoint, namedPoint, optionKey, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
 import { Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
@@ -25,32 +26,10 @@ import { WhenField } from './when-field.tsx';
 
 const TripMap = dynamic(() => import('./trip-map.tsx'), { ssr: false });
 
-const REFRESH_MS = 60_000;
 const EXAMPLE: Pick<Trip, 'from' | 'to'> = { from: { kind: 'stop', code: '3011' }, to: { kind: 'stop', code: '3009' } };
 
 type KnownStop = { readonly name: string; readonly latitude: number; readonly longitude: number };
 type End = 'from' | 'to';
-
-/** Goes up every minute while the page is visible, and on return to a page that was hidden for longer. */
-function useMinutes(running: boolean): number {
-  const [minutes, setMinutes] = useState(0);
-  useEffect(() => {
-    if (!running) return;
-    let last = Date.now();
-    const check = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - last < REFRESH_MS) return;
-      last = Date.now();
-      setMinutes((count) => count + 1);
-    };
-    const timer = setInterval(check, 5000);
-    document.addEventListener('visibilitychange', check);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', check);
-    };
-  }, [running]);
-  return minutes;
-}
 
 const toolPlace = (place: Place) => (place.kind === 'stop' ? { stop_code: place.code } : { latitude: place.latitude, longitude: place.longitude });
 
@@ -297,7 +276,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           <>
             <Options commute={commute} isNow={when.kind === 'now'} selected={selected} onSelect={(key) => go({ option: key }, 'replaceState')} />
             <p className="quiet">
-              {copy.scheduled}
+              {commute.live_check.status === 'checked' ? copy.live(clock(commute.live_check.as_of, language)) : copy.scheduled}
               {plan.status === 'ready' && plan.stale && ` ${copy.notRefreshed}`}
             </p>
           </>

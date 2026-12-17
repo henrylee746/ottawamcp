@@ -10,7 +10,7 @@ export type Trip = {
   readonly from: Place | null;
   readonly to: Place | null;
   readonly when: When;
-  /** An `optionKey`. It names the option by its times, so it still fits after the list is refreshed. */
+  /** An `optionKey`. It names the option by its vehicles, so it still fits after the list is refreshed. */
   readonly option: string | null;
 };
 
@@ -89,8 +89,12 @@ export function writeTrip({ from, to, when, option }: Trip): string {
   return entries.length > 0 ? `?${entries.join('&')}` : '';
 }
 
-export function optionKey(option: { leave_at: string; arrive_at: string; transfers: number; legs: readonly { kind: string }[] }): string {
-  // Walking can start at any time, so its times change with every refresh.
-  if (option.legs.every((leg) => leg.kind === 'walk')) return 'walk';
-  return `${option.leave_at.slice(11, 16)}-${option.arrive_at.slice(11, 16)}-${option.transfers}`;
+type KeyStop = { stop_code: string | null; name: string };
+type KeyLeg = { kind: 'walk' } | { kind: 'ride'; route: string; scheduled_depart: string; from: KeyStop; to: KeyStop };
+
+/** Names an option by its vehicles in the timetable. Live times change with every refresh, and these do not. */
+export function optionKey(option: { legs: readonly KeyLeg[] }): string {
+  const stop = ({ stop_code: code, name }: KeyStop) => code ?? name;
+  const rides = option.legs.flatMap((leg) => (leg.kind === 'ride' ? [`${leg.route}.${leg.scheduled_depart.slice(11, 16)}.${stop(leg.from)}.${stop(leg.to)}`] : []));
+  return rides.length > 0 ? rides.join('-') : 'walk';
 }

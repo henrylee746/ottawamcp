@@ -1,3 +1,4 @@
+import { cached } from '../cached.ts';
 import { ToolError } from '../errors.ts';
 import { parseRoadEvents, type RoadEventFeed } from './events.ts';
 import { type ParkAndRideFeed, parseParkAndRides } from './park-and-ride.ts';
@@ -20,21 +21,6 @@ export const fetchJson: FetchJson = async (url) => {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 };
-
-/** Wraps a loader so its result is reused for `ttlMs`. A failed load is not cached. */
-function cached<T>(ttlMs: number, clock: () => number, load: () => Promise<T>): () => Promise<T> {
-  let entry: { at: number; value: Promise<T> } | null = null;
-  return () => {
-    if (entry && clock() - entry.at < ttlMs) return entry.value;
-    const value = load();
-    const current = { at: clock(), value };
-    entry = current;
-    value.catch(() => {
-      if (entry === current) entry = null;
-    });
-    return value;
-  };
-}
 
 export function createTrafficFeeds(fetchUrl: FetchJson, clock: () => number = Date.now): TrafficFeeds {
   const load = async <T>(url: string, parse: (json: unknown) => T): Promise<T> => {

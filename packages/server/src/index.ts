@@ -1,4 +1,6 @@
 export { parseToolErrorText, type ToolErrorCode } from './errors.ts';
+export { ocTranspoApiKey } from './live/api-key.ts';
+export { createLiveFeed } from './live/live-feed.ts';
 export { createPhotonPlaceSearch, type GeocodedPlace, type PlaceSearch } from './places/geocoder.ts';
 export { gtfsDbPath } from './schedule/db-path.ts';
 export {

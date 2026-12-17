@@ -331,7 +331,7 @@ async function loadStopTimes(
     if (tripId === null) return;
     done.add(tripId);
     const trip = rawTrips.get(tripId);
-    if (trip && stopTimes.length > 0) factor.add(trip, stopTimes.sort((a, b) => a.seq - b.seq));
+    if (trip && stopTimes.length > 0) factor.add(tripId, trip, stopTimes.sort((a, b) => a.seq - b.seq));
     stopTimes = [];
   };
 
@@ -366,21 +366,21 @@ async function loadStopTimes(
 function tripFactorer(db: DatabaseSync) {
   const insertPattern = db.prepare('INSERT INTO patterns (id, shape) VALUES (?, ?)');
   const insertPatternStop = db.prepare(
-    'INSERT INTO pattern_stops (pattern, seq, stop, can_board, can_alight, headsign, shape_metres) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO pattern_stops (pattern, seq, stop, can_board, can_alight, headsign, shape_metres, sequence) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   );
   const insertTiming = db.prepare('INSERT INTO timings (id, pattern) VALUES (?, ?)');
   const insertTimingStop = db.prepare('INSERT INTO timing_stops (timing, seq, arrive, depart) VALUES (?, ?, ?, ?)');
-  const insertTrip = db.prepare('INSERT INTO trips (id, timing, service, start, route, headsign) VALUES (?, ?, ?, ?, ?, ?)');
+  const insertTrip = db.prepare('INSERT INTO trips (id, gtfs_id, timing, service, start, route, headsign) VALUES (?, ?, ?, ?, ?, ?, ?)');
   const patterns = new Map<string, number>();
   const timings = new Map<string, number>();
   let trips = 0;
 
   return {
     trips: () => trips,
-    add(trip: RawTrip, stopTimes: readonly RawStopTime[]): void {
+    add(gtfsId: string, trip: RawTrip, stopTimes: readonly RawStopTime[]): void {
       const patternKey = JSON.stringify([
         trip.shape?.id,
-        stopTimes.map((st) => [st.stop.id, st.canBoard, st.canAlight, st.headsign]),
+        stopTimes.map((st) => [st.stop.id, st.canBoard, st.canAlight, st.headsign, st.seq]),
       ]);
       let pattern = patterns.get(patternKey);
       if (pattern === undefined) {
@@ -389,7 +389,7 @@ function tripFactorer(db: DatabaseSync) {
         insertPattern.run(pattern, trip.shape?.id ?? null);
         const along = trip.shape && stopsAlongShape(trip.shape.points, stopTimes.map((st) => st.stop.point));
         for (const [seq, st] of stopTimes.entries()) {
-          insertPatternStop.run(pattern, seq, st.stop.id, Number(st.canBoard), Number(st.canAlight), st.headsign, along?.[seq] ?? null);
+          insertPatternStop.run(pattern, seq, st.stop.id, Number(st.canBoard), Number(st.canAlight), st.headsign, along?.[seq] ?? null, st.seq);
         }
       }
 
@@ -403,7 +403,7 @@ function tripFactorer(db: DatabaseSync) {
         insertTiming.run(timing, pattern);
         for (const [seq, [arrive, depart]] of offsets.entries()) insertTimingStop.run(timing, seq, arrive, depart);
       }
-      insertTrip.run(++trips, timing, trip.service, start, trip.route, trip.headsign);
+      insertTrip.run(++trips, gtfsId, timing, trip.service, start, trip.route, trip.headsign);
     },
   };
 }
