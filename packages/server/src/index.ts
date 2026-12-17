@@ -6,7 +6,8 @@ export { createLiveFeed } from './live/live-feed.ts';
 export { createPhotonPlaceSearch, type GeocodedPlace, type PlaceSearch } from './places/geocoder.ts';
 export { gtfsDbPath } from './schedule/db-path.ts';
 export {
-  GTFS_URL,
+  type FeedUrl,
+  GTFS_FEEDS,
   type RefreshEvent,
   type RefreshHandle,
   type RefreshOptions,

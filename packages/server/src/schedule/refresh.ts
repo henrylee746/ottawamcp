@@ -13,11 +13,18 @@ import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { type ImportSummary, importGtfs } from './import.ts';
+import { type Agency, AgencySchema } from './agency.ts';
+import { type Feed, type ImportSummary, importGtfs } from './import.ts';
 import { SCHEMA_VERSION } from './schema.ts';
-import { type GtfsSource, zipSource } from './sources.ts';
+import { zipSource } from './sources.ts';
 
-export const GTFS_URL = 'https://oct-gtfs-emasagcnfmcgeham.z01.azurefd.net/public-access/GTFSExport.zip';
+export type FeedUrl = { readonly agency: Agency; readonly url: string };
+
+/** Every agency's GTFS export. The first one's time zone is the timetable's. */
+export const GTFS_FEEDS: readonly [FeedUrl, ...FeedUrl[]] = [
+  { agency: 'oc-transpo', url: 'https://oct-gtfs-emasagcnfmcgeham.z01.azurefd.net/public-access/GTFSExport.zip' },
+  { agency: 'sto', url: 'https://contenu.sto.ca/GTFS/GTFS.zip' },
+];
 
 const DEFAULT_INTERVAL_MS = 24 * 60 * 60_000;
 const DEFAULT_RETRY_MS = 60 * 60_000;
@@ -25,13 +32,13 @@ const DEFAULT_LOCK_STALE_MS = 30 * 60_000;
 const DEFAULT_TIMEOUT_MS = 120_000;
 
 export type RefreshResult =
-  | { readonly status: 'updated'; readonly summary: ImportSummary; readonly etag: string | null; readonly lastModified: string | null }
-  | { readonly status: 'not_modified'; readonly etag: string | null; readonly lastModified: string | null }
+  | { readonly status: 'updated'; readonly summary: ImportSummary }
+  | { readonly status: 'not_modified' }
   | { readonly status: 'locked' };
 
 export type RefreshOptions = {
   readonly dbPath: string;
-  readonly url?: string | undefined;
+  readonly feeds?: readonly [FeedUrl, ...FeedUrl[]] | undefined;
   readonly force?: boolean | undefined;
   readonly fetchFn?: typeof fetch | undefined;
   readonly now?: (() => number) | undefined;
@@ -55,14 +62,16 @@ export type RefreshHandle = {
   stop(): void;
 };
 
+/** What a conditional request for one feed sends. */
+type Validators = { readonly etag: string | null; readonly lastModified: string | null };
+
 type FeedMeta = {
-  readonly etag: string | null;
-  readonly lastModified: string | null;
+  readonly validators: ReadonlyMap<Agency, Validators>;
   readonly sourceKind: string | null;
   readonly importedAt: number | null;
 };
 
-const EMPTY_META: FeedMeta = { etag: null, lastModified: null, sourceKind: null, importedAt: null };
+const EMPTY_META: FeedMeta = { validators: new Map(), sourceKind: null, importedAt: null };
 const inFlight = new Map<string, Promise<RefreshResult>>();
 
 /** Reads conditional-request validators and provenance from an existing schedule database. */
@@ -79,9 +88,14 @@ export function readFeedMeta(dbPath: string): FeedMeta {
     }
     const importedRaw = values.get('imported_at');
     const importedMs = importedRaw === undefined ? Number.NaN : Date.parse(importedRaw);
+    const validators = new Map(
+      AgencySchema.options.map((agency) => [
+        agency,
+        { etag: values.get(`source_etag:${agency}`) ?? null, lastModified: values.get(`source_last_modified:${agency}`) ?? null },
+      ]),
+    );
     return {
-      etag: values.get('source_etag') ?? null,
-      lastModified: values.get('source_last_modified') ?? null,
+      validators,
       sourceKind: values.get('source_kind') ?? null,
       importedAt: Number.isFinite(importedMs) ? importedMs : null,
     };
@@ -105,7 +119,7 @@ export function lastCheckedAt(dbPath: string): number | null {
   return statSync(dbPath, { throwIfNoEntry: false })?.mtimeMs ?? null;
 }
 
-/** Downloads and rebuilds `dbPath` only if the remote feed changed, sharing one in-flight run per path. */
+/** Downloads every feed and rebuilds `dbPath` only if one of them changed, sharing one in-flight run per path. */
 export function refreshGtfs(options: RefreshOptions): Promise<RefreshResult> {
   const key = resolve(options.dbPath);
   const existing = inFlight.get(key);
@@ -120,7 +134,7 @@ export function refreshGtfs(options: RefreshOptions): Promise<RefreshResult> {
 async function runRefresh(options: RefreshOptions): Promise<RefreshResult> {
   const {
     dbPath,
-    url = GTFS_URL,
+    feeds = GTFS_FEEDS,
     force = false,
     fetchFn = fetch,
     now = Date.now,
@@ -131,51 +145,52 @@ async function runRefresh(options: RefreshOptions): Promise<RefreshResult> {
   const lockPath = `${dbPath}.lock`;
   if (!acquireLock(lockPath, now, lockStaleMs)) return { status: 'locked' };
 
-  const downloadPath = `${dbPath}.download-${process.pid}.zip`;
-  let source: GtfsSource | null = null;
-  try {
-    const meta = readFeedMeta(dbPath);
+  const meta = readFeedMeta(dbPath);
+  const downloads = new Map<Agency, string>();
+  const extraMeta: Record<string, string> = { imported_at: new Date(now()).toISOString(), source_kind: 'url' };
+  /** Saves the feed's zip next to `dbPath` and returns true, or returns false when it has not changed since it was imported. */
+  async function download({ agency, url }: FeedUrl, conditional: boolean): Promise<boolean> {
     const headers = new Headers();
-    if (!force) {
-      if (meta.etag) headers.set('if-none-match', meta.etag);
-      if (meta.lastModified) headers.set('if-modified-since', meta.lastModified);
-    }
-
+    const stored = meta.validators.get(agency);
+    if (conditional && stored?.etag) headers.set('if-none-match', stored.etag);
+    if (conditional && stored?.lastModified) headers.set('if-modified-since', stored.lastModified);
     const response = await fetchFn(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
     if (response.status === 304) {
       await response.body?.cancel();
-      writeCheckedAt(dbPath, now());
-      return {
-        status: 'not_modified',
-        etag: response.headers.get('etag') ?? meta.etag,
-        lastModified: response.headers.get('last-modified') ?? meta.lastModified,
-      };
+      return false;
     }
     if (!response.ok || !response.body) {
       await response.body?.cancel();
-      throw new Error(`Download failed: HTTP ${response.status}`);
+      throw new Error(`Download of ${url} failed: HTTP ${response.status}`);
     }
-
-    await pipeline(Readable.fromWeb(response.body), createWriteStream(downloadPath));
-    source = await zipSource(downloadPath);
-
+    const path = `${dbPath}.download-${process.pid}-${agency}.zip`;
+    downloads.set(agency, path);
+    await pipeline(Readable.fromWeb(response.body), createWriteStream(path));
+    extraMeta[`source_url:${agency}`] = url;
     const etag = response.headers.get('etag');
     const lastModified = response.headers.get('last-modified');
-    const timestamp = new Date(now()).toISOString();
-    const extraMeta: Record<string, string> = {
-      imported_at: timestamp,
-      source_kind: 'url',
-      source_url: url,
-    };
-    if (etag) extraMeta['source_etag'] = etag;
-    if (lastModified) extraMeta['source_last_modified'] = lastModified;
+    if (etag) extraMeta[`source_etag:${agency}`] = etag;
+    if (lastModified) extraMeta[`source_last_modified:${agency}`] = lastModified;
+    return true;
+  }
 
-    const summary = await importGtfs(source, dbPath, extraMeta);
+  const sources: Feed[] = [];
+  try {
+    let changed = false;
+    for (const feed of feeds) changed = (await download(feed, !force)) || changed;
+    if (!changed) {
+      writeCheckedAt(dbPath, now());
+      return { status: 'not_modified' };
+    }
+    // The database holds every feed, so one that has not changed is downloaded again to rebuild it.
+    for (const feed of feeds) if (!downloads.has(feed.agency)) await download(feed, false);
+    for (const { agency } of feeds) sources.push({ agency, source: await zipSource(downloads.get(agency)!) });
+    const summary = await importGtfs(sources, dbPath, extraMeta);
     writeCheckedAt(dbPath, now());
-    return { status: 'updated', summary, etag, lastModified };
+    return { status: 'updated', summary };
   } finally {
-    source?.close();
-    rmSync(downloadPath, { force: true });
+    for (const { source } of sources) source.close();
+    for (const path of downloads.values()) rmSync(path, { force: true });
     rmSync(lockPath, { force: true });
   }
 }

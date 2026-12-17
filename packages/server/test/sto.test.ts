@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { createLiveFeed } from '../src/live/live-feed.ts';
+import { importGtfs } from '../src/schedule/import.ts';
+import { openSchedule, type Schedule } from '../src/schedule/schedule.ts';
+import { directorySource } from '../src/schedule/sources.ts';
+import { isStopCode } from '../src/schedule/stop-code.ts';
+import { commuteAdvice, commuteAdviceInput, commuteAdviceOutput, commuteAdviceText } from '../src/tools/commute-advice.ts';
+import { createTrafficFeeds } from '../src/traffic/feeds.ts';
+import { FIXTURES } from './helpers.ts';
+
+// The STO fixture reuses OC Transpo's stop id RA, stop codes 1234 and 3009, trip id wk-0800 and service WK,
+// which STO runs on 2027-03-10 while OC Transpo does not.
+const OC = { agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) } as const;
+const STO = { agency: 'sto', source: directorySource(join(FIXTURES, 'sto-gtfs')) } as const;
+
+async function scheduleOf(feeds: Parameters<typeof importGtfs>[0]): Promise<Schedule> {
+  const path = join(mkdtempSync(join(tmpdir(), 'ottawamcp-sto-')), 'gtfs.sqlite');
+  await importGtfs(feeds, path);
+  const schedule = openSchedule(path);
+  if (!schedule) throw new Error('database was not built');
+  return schedule;
+}
+
+function departuresAt(schedule: Schedule, code: string, date: string) {
+  assert.ok(isStopCode(code));
+  return schedule
+    .departures({ code, serviceDate: Temporal.PlainDate.from(date), fromSecs: 0, limit: 50, route: null })
+    .map(({ secs, route, headsign }) => `${secs} ${route} ${headsign}`);
+}
+
+test("adding STO leaves OC Transpo's stop codes, departures and trip ids as they were", async () => {
+  const ocOnly = await scheduleOf([OC]);
+  const both = await scheduleOf([OC, STO]);
+
+  assert.deepEqual(both.stops, ocOnly.stops);
+  for (const code of ['3009', '1234']) {
+    for (const date of ['2027-03-09', '2027-03-10']) {
+      assert.deepEqual(departuresAt(both, code, date), departuresAt(ocOnly, code, date), `${code} on ${date}`);
+    }
+  }
+  assert.equal(both.headsign('wk-0800'), 'Barrhaven Centre');
+  assert.equal(both.headsign('sto:wk-0800'), 'Gatineau');
+});
+
+test('plans a trip that changes from the O-Train to an STO bus a short walk away', async () => {
+  const schedule = await scheduleOf([OC, STO]);
+  const traffic = createTrafficFeeds(async () => ({ events: [] }));
+  const now = Temporal.Instant.from('2027-03-09T07:30-05:00');
+  const input = commuteAdviceInput.parse({ from: { stop_code: '3009' }, to: { latitude: 45.4292, longitude: -75.7185 } });
+  const { result } = await commuteAdvice({ schedule, live: createLiveFeed(undefined), traffic, now }, input);
+  const advice = commuteAdviceOutput.parse(result);
+
+  const legs = advice.options[0]?.legs.map((leg) =>
+    leg.kind === 'walk'
+      ? 'walk'
+      : `${leg.agency} ${leg.route} ${leg.trip_id} ${leg.from.stop_code ?? '-'} ${leg.from.name} ${leg.depart.slice(11, 16)}` +
+        ` - ${leg.to.stop_code ?? '-'} ${leg.to.name} ${leg.arrive.slice(11, 16)}`,
+  );
+  assert.deepEqual(legs, [
+    'oc-transpo 1 20270309:wk-0805 3009 RIDEAU 08:05 - 1234 BANK / RIDEAU 08:15',
+    'walk',
+    'sto 15 20270309:sto:wk-0800 - BANK/SOMERSET 08:20 - - PORTAGE/LAURIER 08:35',
+    'walk',
+  ]);
+  assert.match(commuteAdviceText(advice), /08:20 STO Route 15 to Gatineau from BANK\/SOMERSET, off at PORTAGE\/LAURIER 08:35/);
+});

@@ -79,6 +79,7 @@ describe('commute_advice trips', () => {
         legs: [
           {
             kind: 'ride',
+            agency: 'oc-transpo',
             route: '7',
             mode: 'bus',
             headsign: '7 headsign',
@@ -311,7 +312,7 @@ describe('commute_advice for riders who walk less or more', () => {
     assert.deepEqual(itineraries(await advise(city, { from: start, to: city.stop('B') })), ['walk 780, A 08:00 - B 08:10']);
     const shorter = await advise(city, { from: start, to: city.stop('B'), walk_limit_m: 500 });
     assert.deepEqual(shorter.options, []);
-    assert.match(shorter.notes.join(), /no OC Transpo stop with service within 500 m of the start/);
+    assert.match(shorter.notes.join(), /no OC Transpo or STO stop with service within 500 m of the start/);
 
     const further = place([-1000, 0]);
     assert.deepEqual((await advise(city, { from: further, to: city.stop('B') })).options, []);
@@ -409,7 +410,7 @@ describe('commute_advice Park & Ride', () => {
     assert.equal(option?.leave_at, '2027-03-09T07:58:11-05:00');
     assert.deepEqual(option?.labels, ['no_road_events']);
     assert.equal(meta['ottawamcp/paths'].length, 1);
-    assert.match(parsed.notes.join(), /no OC Transpo stop with service within 800 m of the start/);
+    assert.match(parsed.notes.join(), /no OC Transpo or STO stop with service within 800 m of the start/);
     assert.match(parsed.notes.join(), /drives to On the way first.*not timed/);
     assert.match(commuteAdviceText(parsed), /1\. Park & Ride: drive 5\.0 km in a straight line to On the way \(not timed\), then 07:58 to 08:20/);
   });
@@ -459,9 +460,9 @@ describe('commute_advice when trips are hard to find', () => {
     const nowhere = place([0, 5000]);
     const start = await advise(city, { from: nowhere, to: city.stop('B') });
     assert.deepEqual(start.options, []);
-    assert.match(start.notes.join(), /no OC Transpo stop with service within 800 m of the start/);
+    assert.match(start.notes.join(), /no OC Transpo or STO stop with service within 800 m of the start/);
     const end = await advise(city, { from: city.stop('A'), to: nowhere });
-    assert.match(end.notes.join(), /no OC Transpo stop with service within 800 m of the destination/);
+    assert.match(end.notes.join(), /no OC Transpo or STO stop with service within 800 m of the destination/);
   });
 
   test('says when nothing is scheduled', async () => {

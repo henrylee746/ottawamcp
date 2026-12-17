@@ -24,6 +24,7 @@ const WEB_BUILD_ID = join(REPO_ROOT, 'packages/web/.next/BUILD_ID');
 const NEXT_BIN = join(REPO_ROOT, 'packages/web/node_modules/.bin/next');
 const DEFAULT_DB = join(REPO_ROOT, 'packages/server/data/gtfs.sqlite');
 const FIXTURE_GTFS = join(REPO_ROOT, 'packages/server/test/fixtures/gtfs');
+const FIXTURE_STO_GTFS = join(REPO_ROOT, 'packages/server/test/fixtures/sto-gtfs');
 
 const CLIENT_MOD = pathToFileURL(
   join(REPO_ROOT, 'packages/server/node_modules/@modelcontextprotocol/client/dist/index.mjs'),
@@ -256,7 +257,11 @@ async function cmdLaunch(argv) {
       dbMode = 'no-db';
     } else if (values.fixture || (!values.db && !existsSync(DEFAULT_DB))) {
       const [{ importGtfs }, { directorySource }] = await Promise.all([import(IMPORT_MOD), import(SOURCES_MOD)]);
-      await importGtfs(directorySource(FIXTURE_GTFS), dbPath, {
+      const feeds = [
+        { agency: 'oc-transpo', source: directorySource(FIXTURE_GTFS) },
+        { agency: 'sto', source: directorySource(FIXTURE_STO_GTFS) },
+      ];
+      await importGtfs(feeds, dbPath, {
         imported_at: new Date().toISOString(),
         source_kind: 'zip',
       });

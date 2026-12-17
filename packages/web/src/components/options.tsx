@@ -139,7 +139,13 @@ function OptionFacts({ option, all, copy }: { option: Option; all: readonly Opti
 function spokenLegs(option: Option, copy: Copy): string {
   return option.legs
     .map((leg) =>
-      leg.kind === 'walk' ? copy.walking(duration(minutesBetween(leg.depart, leg.arrive))) : leg.mode === 'o-train' ? copy.train(leg.route) : copy.bus(leg.route),
+      leg.kind === 'walk'
+        ? copy.walking(duration(minutesBetween(leg.depart, leg.arrive)))
+        : leg.mode === 'o-train'
+          ? copy.train(leg.route)
+          : leg.agency === 'sto'
+            ? copy.stoBus(leg.route)
+            : copy.bus(leg.route),
     )
     .join(', ');
 }

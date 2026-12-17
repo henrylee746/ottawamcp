@@ -7,6 +7,7 @@ import { buildNetwork, type Network, type Pattern } from '../planner/network.ts'
 import { createWalking } from '../planner/walking.ts';
 import type { Streets } from '../streets/streets.ts';
 import { buildServiceDay, type DayTrip, type ServiceDay, type Timing } from '../planner/service-day.ts';
+import { AgencySchema } from './agency.ts';
 import { ModeSchema } from './mode.ts';
 import { ACTIVE_SERVICES, serviceDateParams, serviceDayOrigin, toGtfsDate } from './service-day.ts';
 import { decodeShape } from './shape.ts';
@@ -38,6 +39,7 @@ export type Timetable = {
 
 const TripRow = z.object({
   gtfs_id: z.string(),
+  agency: AgencySchema,
   route: z.string(),
   mode: ModeSchema,
   headsign: z.string(),
@@ -121,7 +123,7 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
   const liveDays = new WeakMap<LiveTrips, Map<number, ServiceDay>>();
 
   const tripQuery = db.prepare(
-    'SELECT t.gtfs_id, r.short_name AS route, r.mode, t.headsign, t.wheelchair FROM trips t JOIN routes r ON r.id = t.route WHERE t.id = ?',
+    'SELECT t.gtfs_id, r.agency, r.short_name AS route, r.mode, t.headsign, t.wheelchair FROM trips t JOIN routes r ON r.id = t.route WHERE t.id = ?',
   );
   const headsignQuery = db.prepare('SELECT headsign FROM pattern_stops WHERE pattern = ? AND seq = ?');
   const pathStopsQuery = db.prepare('SELECT stop, shape_metres FROM pattern_stops WHERE pattern = ? ORDER BY seq');

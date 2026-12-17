@@ -9,6 +9,7 @@ import { type Option, type Plan, planJourneys, type When } from '../planner/plan
 import { RULES, walkLimits } from '../planner/rules.ts';
 import type { Walk } from '../planner/walking.ts';
 import { encodePolyline } from '../polyline.ts';
+import { AgencySchema } from '../schedule/agency.ts';
 import { ModeSchema } from '../schedule/mode.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 import type { Timetable } from '../schedule/timetable.ts';
@@ -85,6 +86,7 @@ const roadEventOutput = z.object({
 
 const rideLegOutput = z.object({
   kind: z.literal('ride'),
+  agency: AgencySchema.describe('oc-transpo, or sto for a Société de transport de l’Outaouais bus in Gatineau. Both use some of the same route numbers.'),
   route: z.string(),
   mode: ModeSchema,
   headsign: z.string(),
@@ -167,12 +169,12 @@ type OptionResult = z.infer<typeof optionOutput>;
 type LegResult = OptionResult['legs'][number];
 
 export const commuteAdviceDescription =
-  'Plan an OC Transpo trip (bus and O-Train) between two places in Ottawa, and list the City of Ottawa road events on ' +
+  'Plan a trip on OC Transpo (bus and O-Train) and STO buses in Gatineau between two places in Ottawa or Gatineau, and list the City of Ottawa road events on ' +
   'the streets its buses use. Use it for "how do I get from A to B", "when should I leave" or "what could affect my ' +
   'commute". Give depart_at (default now) or arrive_by. Each place is a stop_code or a latitude and longitude: call ' +
   'find_stop first for a stop or station name, or find_place for a street address or landmark. Buses in the next few hours run at ' +
-  'OC Transpo’s live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train and later ' +
-  'trips use the timetable. Stops and rides say whether they take a wheelchair when OC Transpo publishes it. Set ' +
+  'OC Transpo’s live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train, STO and later ' +
+  'trips use the timetable. Stops and rides say whether they take a wheelchair when the feed publishes it. Set ' +
   'walk_limit_m for a shorter or longer walk, and park_and_ride for one option that drives to a lot first. This tool ' +
   'cannot see OC Transpo detours, and a road event on the route does not say whether or how long a bus will be held up.';
 
@@ -387,6 +389,7 @@ function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonl
       : [];
   return {
     kind: 'ride',
+    agency: trip.agency,
     route: trip.route,
     mode: trip.mode,
     headsign: timetable.headsignAt(pattern.id, fromPosition) ?? trip.headsign,
@@ -453,10 +456,10 @@ function notesFor(plan: Plan, network: Network, when: When, live: LiveReading, s
   const side = when.kind === 'depart_at' ? 'after' : 'before';
   switch (plan.noTransit) {
     case 'no_stop_near_origin':
-      notes.unshift(`No transit trip: no OC Transpo stop with service within ${network.limits.access} m of the start can be reached on foot.`);
+      notes.unshift(`No transit trip: no OC Transpo or STO stop with service within ${network.limits.access} m of the start can be reached on foot.`);
       break;
     case 'no_stop_near_destination':
-      notes.unshift(`No transit trip: no OC Transpo stop with service within ${network.limits.access} m of the destination can be reached on foot.`);
+      notes.unshift(`No transit trip: no OC Transpo or STO stop with service within ${network.limits.access} m of the destination can be reached on foot.`);
       break;
     case 'no_service':
       notes.unshift(
@@ -521,7 +524,7 @@ function legLines(leg: LegResult, clock: (time: string) => string): string[] {
   if (leg.kind === 'walk') {
     return [`   ${clock(leg.depart)} walk ${leg.metres} m to ${leg.to ? stopName(leg.to) : 'the destination'}`];
   }
-  const route = leg.mode === 'o-train' ? `O-Train ${leg.route}` : `Route ${leg.route}`;
+  const route = leg.mode === 'o-train' ? `O-Train ${leg.route}` : leg.agency === 'sto' ? `STO Route ${leg.route}` : `Route ${leg.route}`;
   const wheelchair = [
     ...(leg.wheelchair_accessible === 'unknown' ? [] : [`vehicle ${leg.wheelchair_accessible}`]),
     ...(leg.from.wheelchair_boarding === 'unknown' ? [] : [`boarding stop ${leg.from.wheelchair_boarding}`]),

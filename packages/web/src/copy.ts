@@ -6,7 +6,7 @@ export const HOSTED = process.env.OTTAWA_HOSTED === '1';
 
 const en = {
   title: 'Plan an Ottawa trip',
-  description: 'Plan an OC Transpo trip and see it on a map with the road events along the way.',
+  description: 'Plan an OC Transpo or STO trip and see it on a map with the road events along the way.',
   headerNav: 'Site links',
   useWithAi: 'Use with AI',
   otherLanguage: 'Français',
@@ -50,7 +50,7 @@ const en = {
   tripsFound: (count: number) => (count === 1 ? '1 trip found' : `${count} trips found`),
   scheduled: 'Scheduled times, not live: delays and cancellations are not known. Walking times are estimates.',
   live: (time: string) =>
-    `Times marked live are OC Transpo’s predictions from ${time}. Other times, and all O-Train times, are scheduled. Cancelled trips are left out. Walking times are estimates.`,
+    `Times marked live are OC Transpo’s predictions from ${time}. Other times, and all O-Train and STO times, are scheduled. Cancelled trips are left out. Walking times are estimates.`,
   onTime: 'Live, on time',
   late: (minutes: number) => `Live, ${minutes} min late`,
   early: (minutes: number) => `Live, ${minutes} min early`,
@@ -92,6 +92,7 @@ const en = {
   platform: (platform: string) => `platform ${platform}`,
   train: (route: string) => `O-Train Line ${route}`,
   bus: (route: string) => `Bus ${route}`,
+  stoBus: (route: string) => `STO bus ${route}`,
   eventCaveat: 'The City lists these events near the route. They may affect one direction only, and their effect on this trip is not known.',
   eventsUnchecked: 'Road events could not be checked for this trip.',
   eventsPublishedNow: 'This trip is more than a day away. Only events the City has published so far are checked.',
@@ -193,7 +194,7 @@ export type Copy = typeof en;
 
 const fr: Copy = {
   title: 'Planifier un trajet à Ottawa',
-  description: 'Planifiez un trajet d’OC Transpo et voyez-le sur une carte avec les perturbations routières en chemin.',
+  description: 'Planifiez un trajet d’OC Transpo ou de la STO et voyez-le sur une carte avec les perturbations routières en chemin.',
   headerNav: 'Liens du site',
   useWithAi: 'Utiliser avec l’IA',
   otherLanguage: 'English',
@@ -237,7 +238,7 @@ const fr: Copy = {
   tripsFound: (count) => (count === 1 ? '1 trajet trouvé' : `${count} trajets trouvés`),
   scheduled: 'Heures prévues à l’horaire, pas en temps réel : les retards et les annulations ne sont pas connus. Les temps de marche sont estimés.',
   live: (time) =>
-    `Les heures en temps réel sont les prévisions d’OC Transpo de ${time}. Les autres, et toutes celles de l’O-Train, sont à l’horaire. Les trajets annulés sont exclus. Les temps de marche sont estimés.`,
+    `Les heures en temps réel sont les prévisions d’OC Transpo de ${time}. Les autres, et toutes celles de l’O-Train et de la STO, sont à l’horaire. Les trajets annulés sont exclus. Les temps de marche sont estimés.`,
   onTime: 'En temps réel, à l’heure',
   late: (minutes) => `En temps réel, ${minutes} min de retard`,
   early: (minutes) => `En temps réel, ${minutes} min d’avance`,
@@ -279,6 +280,7 @@ const fr: Copy = {
   platform: (platform) => `quai ${platform}`,
   train: (route) => `O-Train, ligne ${route}`,
   bus: (route) => `Autobus ${route}`,
+  stoBus: (route) => `Autobus de la STO ${route}`,
   eventCaveat: 'La Ville signale ces perturbations près du parcours. Elles peuvent toucher une seule direction, et leur effet sur ce trajet n’est pas connu.',
   eventsUnchecked: 'Les perturbations routières n’ont pas pu être vérifiées pour ce trajet.',
   eventsPublishedNow: 'Ce trajet a lieu dans plus d’une journée. Seules les perturbations déjà publiées par la Ville sont vérifiées.',

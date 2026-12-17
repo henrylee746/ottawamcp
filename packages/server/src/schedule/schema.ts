@@ -1,5 +1,5 @@
 /** Stored as `PRAGMA user_version`. Raise it whenever SCHEMA changes, so old files ask for a rebuild. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /**
  * Stop times are stored once, factored into what actually repeats. A pattern is an ordered list of
@@ -10,8 +10,10 @@ export const SCHEMA_VERSION = 5;
  */
 export const SCHEMA = `
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE routes (id INTEGER PRIMARY KEY, short_name TEXT NOT NULL, long_name TEXT NOT NULL, mode TEXT NOT NULL);
--- code is the rider-facing 4-digit stop code, or NULL for the few stops without one. gtfs_id is the feed's own stop_id, which live data refers to.
+-- agency is an Agency: 'oc-transpo' or 'sto'.
+CREATE TABLE routes (id INTEGER PRIMARY KEY, agency TEXT NOT NULL, short_name TEXT NOT NULL, long_name TEXT NOT NULL, mode TEXT NOT NULL);
+-- code is OC Transpo's rider-facing 4-digit stop code, or NULL for the few stops without one and for every STO stop.
+-- gtfs_id is the feed's own stop_id, which live data refers to.
 -- wheelchair is 0 unknown, 1 yes, 2 no, as in GTFS. A stop code's is its platforms' when they all agree, else 0.
 CREATE TABLE stops (
   id INTEGER PRIMARY KEY, gtfs_id TEXT NOT NULL, code TEXT, name TEXT NOT NULL, platform TEXT, lat REAL NOT NULL, lon REAL NOT NULL, wheelchair INTEGER NOT NULL
@@ -37,7 +39,7 @@ CREATE TABLE timing_stops (
   timing INTEGER NOT NULL, seq INTEGER NOT NULL, arrive INTEGER NOT NULL, depart INTEGER NOT NULL,
   PRIMARY KEY (timing, seq)
 ) WITHOUT ROWID;
--- gtfs_id is the feed's own trip_id, which live data refers to.
+-- gtfs_id is the feed's own trip_id, which OC Transpo's live data refers to, after its agency's idPrefix. So is service.
 -- wheelchair is 0 unknown, 1 yes, 2 no, as in GTFS.
 CREATE TABLE trips (
   id INTEGER PRIMARY KEY, gtfs_id TEXT NOT NULL, timing INTEGER NOT NULL, service TEXT NOT NULL, start INTEGER NOT NULL,
