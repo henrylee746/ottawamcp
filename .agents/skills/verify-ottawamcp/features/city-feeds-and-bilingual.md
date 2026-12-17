@@ -5,6 +5,7 @@ City road events, Park & Ride, and bilingual UI let a rider toggle map overlays,
 ## Sub-features
 
 - `city-layers` toggles `Road events` and `Park & Ride` checkboxes on the map.
+- `city-buses` shows every bus on the map with `Buses`, and the bus of the planned trip without it.
 - `city-lists-inspect` expands `Road events (N)` and `Park & Ride lots (N)` in the footer and opens an item's detail panel.
 - `city-lot-to-trip` starts or ends a trip at an inspected Park & Ride lot.
 - `city-tool-log` lists every MCP tool name, arguments, and latency under `How this was answered`.
@@ -12,7 +13,8 @@ City road events, Park & Ride, and bilingual UI let a rider toggle map overlays,
 
 ## How to get to it (user POV)
 
-- Toggle `Road events` or `Park & Ride` over the map.
+- Toggle `Road events`, `Park & Ride` or `Buses` over the map.
+- Choose `Bus near …` under a ride in the trip details, or check `Buses` over the map and click a bus.
 - Click a diamond or `P` marker on the map, or expand `Road events (N)` and `Park & Ride lots (N)` at the bottom of the left panel.
 - Click `Français` in the header of `/en` or `English` in the header of `/fr`.
 
@@ -27,6 +29,8 @@ Preconditions:
 - **Toggle Park & Ride layer and inspect a lot.** Run `browser click --role checkbox --name "Park & Ride" --run <id>`, `browser click --role button --name "Park & Ride lots" --run <id>`, and click a lot button such as `Fallowfield` (`browser click --role button --name "Fallowfield" --run <id>`). Wait for `"Spaces in total"` and `"The City does not publish how many spaces are free."`.
 - **Start trip from lot.** Run `browser click --role button --name "Leave from here" --run <id>` and `browser wait --text "Trip in detail" --run <id>`. `From (stop or address)` updates to `Point on the map (...)` at the lot's coordinates and plans a trip to `Rideau (3009)`.
 - **Inspect road events.** Expand `Road events (` (`browser click --role button --name "Road events (" --run <id>`) and click the first event button in that list. Verify `Schedule`, `Updated`, and `It may affect one direction only.` appear. Close the inspector with `browser click --role button --name "Back to trips" --run <id>`. With no trip planned, the button reads `Close`.
+- **See the bus of a trip.** Needs an API key and a trip whose bus is already on the road, such as `/en?from=45.4014,-75.6905&to=45.3849,-75.6768` in the daytime. Run `browser wait --text "Bus near" --run <id>` and `browser click --role button --name "Bus near" --run <id>`. The map zooms to show the ringed bus together with the trip, and the panel gives its nearest stop, the time it was seen and the bus number.
+- **Show all buses.** Run `browser click --role checkbox --name "Buses" --run <id>` and `browser wait --text "Bus positions from" --run <id>`. Zoomed out, buses are blue dots. Closer in, they are discs with a route number and an arrow. Click one with `browser click --at <x>,<y>` to open its panel. Without a key the text is `Bus positions are not available right now.`
 - **Check tool log.** Open `How this was answered`. Run `browser click --role button --name "How this was answered" --run <id>` and `browser wait --text "road_events" --run <id>`. The table shows `commute_advice`, `road_events`, and `park_and_ride` with timing in `ms`.
 - **Click map markers.** Run `browser goto /en --run <id>`, take `browser screenshot --path city-feeds/markers.png --run <id>`, and click an orange diamond with `browser click --at <x>,<y> --run <id>`. The event panel opens. Close it, check `Park & Ride`, take a second screenshot, and click a `P` marker the same way. Its panel offers `Leave from here` and `Go here`; `Go here` sets `to=` to the lot's coordinates.
 - **Switch to French.** Click `Français`. Run `browser click --role link --name "Français" --run <id>`, `browser wait --url "/fr" --run <id>`, and `browser wait --text "Planifier un trajet à Ottawa" --run <id>`. The trip query parameters remain in the URL, and headings, buttons and checkboxes (`Perturbations`, `Parc-O-Bus`) switch to French. The footer lists are collapsed again, so expand `Perturbations routières (` with `browser click --role button` before looking for French event text.

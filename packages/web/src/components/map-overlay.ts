@@ -16,7 +16,7 @@ export type Feature = {
   properties: Record<string, string | number | boolean>;
 };
 
-const SOURCES = ['legs', 'badges', 'stops', 'lots', 'events', 'buses', 'inspected', 'ends', 'trip-buses'] as const;
+const SOURCES = ['legs', 'badges', 'stops', 'lots', 'events', 'buses', 'inspected', 'ends', 'own-buses'] as const;
 export type SourceName = (typeof SOURCES)[number];
 
 export function point(coordinates: Position, properties: Feature['properties'] = {}): Feature {
@@ -101,11 +101,11 @@ export function addOverlay(map: MapLibre) {
   });
   map.addLayer({ id: 'ends', type: 'symbol', source: 'ends', layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true } });
   map.addLayer({ id: 'badges', type: 'symbol', source: 'badges', layout: { 'icon-image': ['get', 'icon'] } });
-  addBuses(map, 'trip-buses', 23);
+  addBuses(map, 'own-buses', 23);
 }
 
 /** The layer that takes clicks has the name of its source. The arrow outside the disc points the way the bus is going. */
-function addBuses(map: MapLibre, source: 'buses' | 'trip-buses', reach: number, minzoom = 0) {
+function addBuses(map: MapLibre, source: 'buses' | 'own-buses', reach: number, minzoom = 0) {
   map.addLayer({
     id: `${source}-headings`,
     type: 'symbol',
@@ -126,7 +126,7 @@ function addBuses(map: MapLibre, source: 'buses' | 'trip-buses', reach: number, 
 
 /** Draws a bus as a disc with its route number, and returns the image's name. Route badges are square, so the two differ. */
 export function busImage(map: MapLibre, route: string, own: boolean, fontFamily: string): string {
-  const name = `${own ? 'trip-' : ''}bus ${route}`;
+  const name = `${own ? 'own ' : ''}bus ${route}`;
   const size = own ? 34 : 28;
   addImage(map, name, size, (draw) => {
     disc(draw, size, BUS_BLUE, own ? INK : '#fff', own ? 3 : 1.5);

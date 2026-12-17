@@ -15,7 +15,7 @@ const BLANK: StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'gro
 const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 /** How far from a symbol a click still counts as on it. */
 const CLICK_REACH = 12;
-const CLICKABLE = ['events', 'lots', 'bus-dots', 'buses', 'trip-buses'];
+const CLICKABLE = ['events', 'lots', 'bus-dots', 'buses', 'own-buses'];
 
 export type MapLeg = { readonly kind: 'walk' | 'ride'; readonly route: string; readonly colour: string; readonly path: readonly Position[] };
 
@@ -28,8 +28,8 @@ type Props = {
   events: readonly CityEvent[];
   onRoute: ReadonlySet<number>;
   lots: readonly Lot[];
-  /** The ones the shown trip rides, drawn larger. */
-  tripBuses: readonly Bus[];
+  /** The ones the shown trip rides and the one the rider is looking at, drawn larger. */
+  ownBuses: readonly Bus[];
   otherBuses: readonly Bus[];
   inspected: Inspected | null;
   onInspect: (thing: Inspected) => void;
@@ -38,7 +38,7 @@ type Props = {
 
 type Trouble = 'unsupported' | 'no-background' | null;
 
-export default function TripMap({ view, legs, from, to, events, onRoute, lots, tripBuses, otherBuses, inspected, onInspect, onPick }: Props) {
+export default function TripMap({ view, legs, from, to, events, onRoute, lots, ownBuses, otherBuses, inspected, onInspect, onPick }: Props) {
   const { copy } = useCopy();
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
@@ -53,9 +53,9 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, t
         ? events.find(({ id }) => id === inspected.id)
         : inspected.kind === 'lot'
           ? lots.find(({ id }) => id === inspected.id)
-          : [...tripBuses, ...otherBuses].find(({ trip_id }) => trip_id === inspected.bus.trip_id);
+          : [...ownBuses, ...otherBuses].find(({ trip_id }) => trip_id === inspected.bus.trip_id);
     return thing && thing.longitude !== null && thing.latitude !== null ? [thing.longitude, thing.latitude] : null;
-  }, [inspected, events, lots, tripBuses, otherBuses]);
+  }, [inspected, events, lots, ownBuses, otherBuses]);
 
   const onClick = useEffectEvent((clicked: MapLibre, x: number, y: number, longitude: number, latitude: number) => {
     const [hit] = clicked.queryRenderedFeatures([[x - CLICK_REACH, y - CLICK_REACH], [x + CLICK_REACH, y + CLICK_REACH]], { layers: CLICKABLE });
@@ -64,7 +64,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, t
       if (hit.source === 'events') onInspect({ kind: 'event', id: Number(id) });
       else if (hit.source === 'lots') onInspect({ kind: 'lot', id: Number(id) });
       else {
-        const bus = [...tripBuses, ...otherBuses].find(({ trip_id }) => trip_id === id);
+        const bus = [...ownBuses, ...otherBuses].find(({ trip_id }) => trip_id === id);
         if (bus) onInspect({ kind: 'bus', bus });
       }
       return;
@@ -147,12 +147,12 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, t
     void document.fonts.load(`700 14px ${fontFamily}`).then(() => {
       if (!current) return;
       setFeatures(map, 'buses', otherBuses.map((bus) => draw(bus, false)));
-      setFeatures(map, 'trip-buses', tripBuses.map((bus) => draw(bus, true)));
+      setFeatures(map, 'own-buses', ownBuses.map((bus) => draw(bus, true)));
     });
     return () => {
       current = false;
     };
-  }, [map, tripBuses, otherBuses]);
+  }, [map, ownBuses, otherBuses]);
 
   useEffect(() => {
     if (map) setFeatures(map, 'lots', lots.map((lot) => point([lot.longitude, lot.latitude], { id: lot.id })));

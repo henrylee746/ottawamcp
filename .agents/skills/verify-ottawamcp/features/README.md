@@ -42,5 +42,5 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 - [Plan a transit trip](./plan-trip.md) covers stop selection, example trip, time modes, swapping, map clicks, device location, URL reload, and phone layout.
 - [Street address and place search](./address-search.md) covers Ottawa and Gatineau address lookup, landmark formatting, `from_name` and `to_name` URLs, and stdio `find_place`.
 - [Stop departures inspector](./stop-departures.md) covers inspecting stops from itinerary links, single-stop links, and setting trip ends from the departure board.
-- [City road events, Park & Ride, and bilingual UI](./city-feeds-and-bilingual.md) covers map layer toggles, event and lot inspection, footer tool logs, and `/fr` switching.
-- [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all six tools over stdio, and `NO_DATABASE` vs missing-file behavior.
+- [City road events, Park & Ride, and bilingual UI](./city-feeds-and-bilingual.md) covers map layer toggles, live buses, event and lot inspection, footer tool logs, and `/fr` switching.
+- [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all seven tools over stdio, and `NO_DATABASE` vs missing-file behavior.

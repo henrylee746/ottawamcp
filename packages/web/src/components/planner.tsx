@@ -10,7 +10,7 @@ import { formatPlaceLabel } from '../place-search.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName } from '../stop-name.ts';
 import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
-import { useTool } from '../tools/client.ts';
+import { type ToolState, useTool } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
 import { chosenPoint, devicePoint, namedPoint, optionKey, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
@@ -108,19 +108,16 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const shownEvents = useMemo(() => (layers.events ? allEvents : allEvents.filter((event) => onRoute.has(event.id))), [layers.events, allEvents, onRoute]);
 
   const busRides = option?.legs.flatMap((leg) => (leg.kind === 'ride' && leg.status === 'predicted' ? [leg.trip_id] : [])) ?? [];
-  const busMinutes = useMinutes(layers.buses || busRides.length > 0);
-  const ownBuses = useTool('live_buses', busRides.length > 0 ? { trip_ids: busRides } : null, busMinutes);
+  const watched = inspected?.kind === 'bus' ? inspected.bus : null;
+  const busMinutes = useMinutes(layers.buses || watched !== null || busRides.length > 0);
+  const rideBuses = busesOf(useTool('live_buses', busRides.length > 0 ? { trip_ids: busRides } : null, busMinutes));
+  // Asked for by itself, because the trip moves on to the next bus once this one has passed.
+  const watchedNow = useTool('live_buses', watched ? { trip_ids: [watched.trip_id] } : null, busMinutes);
+  const watchedBuses = busesOf(watchedNow);
   const cityBuses = useTool('live_buses', layers.buses ? { limit: 2000 } : null, busMinutes);
-  const tripBuses = ownBuses.status === 'ready' ? ownBuses.answer.buses : NONE;
-  const allBuses = cityBuses.status === 'ready' ? cityBuses.answer.buses : NONE;
-  const otherBuses = useMemo(() => allBuses.filter((bus) => !tripBuses.some((own) => own.trip_id === bus.trip_id)), [allBuses, tripBuses]);
-  const busNow = (chosen: Bus) => [...tripBuses, ...otherBuses].find((bus) => bus.trip_id === chosen.trip_id);
-
-  function toggleBuses() {
-    // Without the layer there is nothing left to say about a bus that is not on the trip.
-    if (inspected?.kind === 'bus' && !tripBuses.some((own) => own.trip_id === inspected.bus.trip_id)) setInspected(null);
-    setLayers({ ...layers, buses: !layers.buses });
-  }
+  const allBuses = busesOf(cityBuses);
+  const ownBuses = useMemo(() => [...rideBuses, ...watchedBuses.filter((bus) => !has(rideBuses, bus))], [rideBuses, watchedBuses]);
+  const otherBuses = useMemo(() => allBuses.filter((bus) => !has(ownBuses, bus)), [allBuses, ownBuses]);
 
   function locate() {
     setLocating('locating');
@@ -197,7 +194,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           events={shownEvents}
           onRoute={onRoute}
           lots={layers.lots ? allLots : NONE}
-          tripBuses={tripBuses}
+          ownBuses={ownBuses}
           otherBuses={otherBuses}
           inspected={inspected}
           onInspect={setInspected}
@@ -216,7 +213,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             {copy.parkAndRide}
           </label>
           <label>
-            <input type="checkbox" checked={layers.buses} onChange={toggleBuses} />
+            <input type="checkbox" checked={layers.buses} onChange={() => setLayers({ ...layers, buses: !layers.buses })} />
             <span className="bus-mark" aria-hidden="true" /> {copy.buses}
           </label>
           {layers.buses && cityBuses.status !== 'loading' && (
@@ -278,8 +275,11 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
         const event = allEvents.find(({ id }) => id === thing.id);
         return event && <EventDetails event={event} {...shared} />;
       }
-      case 'bus':
-        return <BusDetails bus={thing.bus} now={busNow(thing.bus)} {...shared} />;
+      case 'bus': {
+        // Only a live answer without the bus means it is gone. Until then its last position still holds.
+        const answered = watchedNow.status === 'ready' && watchedNow.answer.live_check.status === 'checked';
+        return <BusDetails bus={thing.bus} now={answered ? watchedBuses[0] : thing.bus} {...shared} />;
+      }
       case 'lot': {
         const lot = allLots.find(({ id }) => id === thing.id);
         return lot && <LotDetails lot={lot} onStart={startAt} onEnd={endAt} {...shared} />;
@@ -316,7 +316,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             option={option}
             commute={commute}
             destination={stops.to ? stopName(stops.to.name, language) : to?.kind === 'point' && to.label ? to.label : copy.destination}
-            buses={tripBuses}
+            buses={rideBuses}
             onOpenBus={(bus) => setInspected({ kind: 'bus', bus })}
             onOpenStop={(stop) => setInspected({ kind: 'stop', ...stop })}
           />
@@ -330,6 +330,9 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
 }
 
 const NONE: readonly never[] = [];
+
+const busesOf = (answer: ToolState<'live_buses'>): readonly Bus[] => (answer.status === 'ready' ? answer.answer.buses : NONE);
+const has = (buses: readonly Bus[], { trip_id }: Bus) => buses.some((bus) => bus.trip_id === trip_id);
 
 /** OC Transpo's bus shapes step a few metres to the curb and back at many stops, which draws as a row of bumps. */
 function withoutSpurs<P extends { lat: number; lon: number }>(path: readonly P[]): P[] {
