@@ -1,5 +1,5 @@
 import { readFields } from '../protobuf.ts';
-import { readFeed, readTripDescriptor, type TripDescriptor } from './feed-message.ts';
+import { readFeed, readText, readTripDescriptor, type TripDescriptor } from './feed-message.ts';
 
 /** Predicted times in Unix seconds. A feed often gives only one of them. */
 export type LiveCall = { readonly arrive: number | null; readonly depart: number | null; readonly skipped: boolean };
@@ -8,54 +8,77 @@ export type LiveTrip =
   /** `calls` is keyed by the timetable's stop sequence. */
   | { readonly kind: 'running'; readonly calls: ReadonlyMap<number, LiveCall> };
 
+/** A trip that is not in the timetable, so its stops are named by their stop id in live data, with predicted times in Unix seconds. */
+export type ExtraTrip = { readonly trip: TripDescriptor; readonly calls: readonly { readonly stop: string; readonly at: number }[] };
+
 export type LiveTrips = {
   /** When the feed was made, in Unix seconds. */
   readonly at: number;
   /** Trips by service date (as `toGtfsDate` writes it), then by the timetable's trip id. */
   readonly byDate: ReadonlyMap<number, ReadonlyMap<string, LiveTrip>>;
+  readonly extras: readonly ExtraTrip[];
 };
 
 const TRIP_UPDATE = 3;
+const TRIP_ADDED = 1;
 const TRIP_CANCELED = 3;
 const TRIP_DELETED = 7;
+const TRIP_NEW = 8;
 const STOP_SKIPPED = 1;
 const STOP_NO_DATA = 2;
 
 /** Reads a GTFS-realtime TripUpdates feed. */
 export function readTripUpdates(feed: Uint8Array): LiveTrips {
   const byDate = new Map<number, Map<string, LiveTrip>>();
+  const extras: ExtraTrip[] = [];
   const at = readFeed(feed, TRIP_UPDATE, (update) => {
     let trip: TripDescriptor | null = null;
-    const calls = new Map<number, LiveCall>();
+    const calls: Call[] = [];
     readFields(update, (field, _value, message) => {
       if (field === 1 && message) trip = readTripDescriptor(message);
-      if (field === 2 && message) readCall(message, calls);
+      const call = field === 2 && message && readCall(message);
+      if (call) calls.push(call);
     });
     if (trip) add(trip, calls);
   });
-  return { at, byDate };
+  return { at, byDate, extras };
 
-  function add({ id, date, relationship }: TripDescriptor, calls: ReadonlyMap<number, LiveCall>) {
+  function add(trip: TripDescriptor, calls: readonly Call[]) {
+    const { id, date, relationship } = trip;
     if (id === '' || date === 0) return;
+    if (relationship === TRIP_ADDED || relationship === TRIP_NEW) {
+      const stops = calls.flatMap(({ stop, depart, arrive, skipped }) => {
+        const at = depart ?? arrive;
+        return stop !== null && at !== null && !skipped ? [{ stop, at }] : [];
+      });
+      extras.push({ trip, calls: stops });
+      return;
+    }
     const cancelled = relationship === TRIP_CANCELED || relationship === TRIP_DELETED;
+    const bySequence = new Map(calls.flatMap(({ sequence, ...call }) => (sequence === null ? [] : [[sequence, call] as const])));
     const trips = byDate.get(date) ?? new Map<string, LiveTrip>();
-    byDate.set(date, trips.set(id, cancelled ? { kind: 'cancelled' } : { kind: 'running', calls }));
+    byDate.set(date, trips.set(id, cancelled ? { kind: 'cancelled' } : { kind: 'running', calls: bySequence }));
   }
 }
 
-function readCall(message: Uint8Array, calls: Map<number, LiveCall>): void {
+/** A stop is named by its sequence in the timetable, or by its stop id on an extra trip. */
+type Call = LiveCall & { readonly sequence: number | null; readonly stop: string | null };
+
+function readCall(message: Uint8Array): Call | null {
   let sequence: number | null = null;
+  let stop: string | null = null;
   let arrive: number | null = null;
   let depart: number | null = null;
   let relationship = 0;
-  readFields(message, (field, value, event) => {
+  readFields(message, (field, value, nested) => {
     if (field === 1) sequence = value;
-    if (field === 2 && event) arrive = readTime(event);
-    if (field === 3 && event) depart = readTime(event);
+    if (field === 2 && nested) arrive = readTime(nested);
+    if (field === 3 && nested) depart = readTime(nested);
+    if (field === 4 && nested) stop = readText(nested);
     if (field === 5) relationship = value;
   });
-  if (sequence === null || relationship === STOP_NO_DATA) return;
-  calls.set(sequence, { arrive, depart, skipped: relationship === STOP_SKIPPED });
+  if (relationship === STOP_NO_DATA) return null;
+  return { sequence, stop, arrive, depart, skipped: relationship === STOP_SKIPPED };
 }
 
 /** OC Transpo always gives absolute times, so a prediction with only a delay is not read. */

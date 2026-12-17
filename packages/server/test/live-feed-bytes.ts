@@ -1,6 +1,7 @@
-/** A predicted time is "08:05" on the test day, 2027-03-09. */
-type Call = { sequence: number; arrive?: string; depart?: string; skipped?: boolean };
-export type Update = { trip: string; date?: string; cancelled?: boolean; calls?: Call[] };
+/** A predicted time is "08:05" on the test day, 2027-03-09. A call names its stop by sequence in the timetable, or by stop id on an extra trip. */
+type Call = { sequence?: number; stop?: string; arrive?: string; depart?: string; skipped?: boolean };
+/** An extra trip has a route and is not in the timetable. */
+export type Update = { trip: string; date?: string; cancelled?: boolean; extra?: { route: string }; calls?: Call[] };
 
 export const unix = (clock: string) => Temporal.Instant.from(`2027-03-09T${clock}-05:00`).epochMilliseconds / 1000;
 
@@ -37,16 +38,17 @@ export function vehicleFeedBytes(madeAt: string, vehicles: readonly Vehicle[]): 
 
 /** A GTFS-realtime TripUpdates feed, as OC Transpo would send it. */
 export function liveFeedBytes(madeAt: string, updates: readonly Update[]): Uint8Array {
-  const entities = updates.map(({ trip, date = '20270309', cancelled = false, calls = [] }, i) =>
+  const entities = updates.map(({ trip, date = '20270309', cancelled = false, extra, calls = [] }, i) =>
     nested(2, [
       ...text(1, String(i)),
       ...nested(3, [
-        ...nested(1, [...text(1, trip), ...text(3, date), ...number(4, cancelled ? 3 : 0)]),
-        ...calls.flatMap(({ sequence, arrive, depart, skipped }) =>
+        ...nested(1, [...text(1, trip), ...text(3, date), ...number(4, cancelled ? 3 : extra ? 8 : 0), ...(extra ? text(5, extra.route) : [])]),
+        ...calls.flatMap(({ sequence, stop, arrive, depart, skipped }) =>
           nested(2, [
-            ...number(1, sequence),
+            ...(sequence === undefined ? [] : number(1, sequence)),
             ...(arrive ? nested(2, number(2, unix(arrive))) : []),
             ...(depart ? nested(3, number(2, unix(depart))) : []),
+            ...(stop === undefined ? [] : text(4, stop)),
             ...number(5, skipped ? 1 : 0),
           ]),
         ),

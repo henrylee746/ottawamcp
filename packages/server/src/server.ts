@@ -106,9 +106,10 @@ export function createServerFactory({
       },
       (input) =>
         answer(() =>
-          store.withSchedule(async (schedule) =>
-            reply(nextDepartures({ schedule, live: await live.trips(), now: Temporal.Now.instant() }, input), nextDeparturesText),
-          ),
+          store.withSchedule(async (schedule) => {
+            const [trips, buses] = await Promise.all([live.trips(), live.buses()]);
+            return reply(nextDepartures({ schedule, live: trips, buses, now: Temporal.Now.instant() }, input), nextDeparturesText);
+          }),
         ),
     );
     server.registerTool(

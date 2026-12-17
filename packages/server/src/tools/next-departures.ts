@@ -1,13 +1,14 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import { tripRun } from '../live/feed-message.ts';
-import type { LiveReading } from '../live/live-feed.ts';
+import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
 import { predict } from '../live/predict.ts';
 import type { LiveTrips } from '../live/trip-updates.ts';
-import { ModeSchema } from '../schedule/mode.ts';
+import type { LiveBuses } from '../live/vehicles.ts';
+import { type Mode, ModeSchema } from '../schedule/mode.ts';
 import type { Schedule, ScheduledDeparture } from '../schedule/schedule.ts';
 import { serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
-import { StopCodeSchema } from '../schedule/stop-code.ts';
+import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
 import { LIVE_NOTES, lateness, liveCheck, liveCheckOutput } from './live-check.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime, parseTime, requireFeedDate } from './time.ts';
@@ -35,12 +36,15 @@ export const nextDeparturesOutput = z.object({
     z.object({
       route: z.string(),
       mode: ModeSchema,
-      headsign: z.string(),
+      headsign: z.string().nullable().describe('null for an extra trip, whose destination OC Transpo does not give.'),
       status: z
-        .enum(['predicted', 'scheduled', 'cancelled'])
-        .describe('predicted: OC Transpo expects it at departure_time. scheduled: no prediction, so the timetable time. cancelled: it will not stop here.'),
+        .enum(['predicted', 'scheduled', 'cancelled', 'extra'])
+        .describe(
+          'predicted: OC Transpo expects it at departure_time. scheduled: no prediction, so the timetable time. cancelled: it will not stop here. ' +
+            'extra: a bus OC Transpo added that is not in the timetable, expected at departure_time. Give its trip_id to live_buses to see where it is.',
+        ),
       departure_time: z.string().describe('The best known departure, ISO 8601 with Ottawa offset.'),
-      scheduled_time: z.string().describe('Departure in the timetable. Later than this means the vehicle is late.'),
+      scheduled_time: z.string().nullable().describe('Departure in the timetable. Later than this means the vehicle is late. null for an extra trip.'),
       minutes_away: z.number().int(),
       platform: z.string().nullable(),
       trip_id: z.string().describe('Identifies this bus trip on this date. Give it to live_buses to see where the bus is.'),
@@ -52,8 +56,8 @@ export type NextDeparturesResult = z.infer<typeof nextDeparturesOutput>;
 
 export const nextDeparturesDescription =
   'Upcoming OC Transpo departures (bus and O-Train) at a stop code, across all of its platforms. Buses have live ' +
-  'predictions and cancellations for the next few hours when live_check is "checked"; the O-Train and later departures ' +
-  'have timetable times. Returns route, headsign, status, departure time with Ottawa offset, minutes away and platform. ' +
+  'predictions and cancellations for the next few hours when live_check is "checked", and extra buses that are not in the ' +
+  'timetable; the O-Train and later departures have timetable times. Returns route, headsign, status, departure time with Ottawa offset, minutes away and platform. ' +
   'Detours are not reflected. ' +
   'Call find_stop first if you only have a stop name. When service has ended for the day, the next service day is searched.';
 
@@ -66,10 +70,20 @@ const SPARE = 30;
 const NO_LIMIT = 10_000;
 
 type Status = NextDeparturesResult['departures'][number]['status'];
-type Found = ScheduledDeparture & { readonly run: string; readonly status: Status; readonly at: Temporal.Instant; readonly scheduled: Temporal.Instant };
+/** `scheduled` and `headsign` are null exactly when `status` is "extra". */
+type Found = {
+  readonly route: string;
+  readonly mode: Mode;
+  readonly headsign: string | null;
+  readonly platform: string | null;
+  readonly run: string;
+  readonly status: Status;
+  readonly at: Temporal.Instant;
+  readonly scheduled: Temporal.Instant | null;
+};
 
 export function nextDepartures(
-  deps: { schedule: Schedule | null; live: LiveReading; now: Temporal.Instant },
+  deps: { schedule: Schedule | null; live: LiveReading; buses: LiveReading<LiveBuses>; now: Temporal.Instant },
   input: z.output<typeof nextDeparturesInput>,
 ): NextDeparturesResult {
   const schedule = requireSchedule(deps.schedule);
@@ -88,7 +102,7 @@ export function nextDepartures(
 
   // Yesterday's service day can still run after midnight (times past 24:00:00), so start there.
   const trips = deps.live.status === 'checked' ? deps.live.feed : null;
-  let found: Found[] = [];
+  let found = trips && deps.buses.status === 'checked' ? extras(schedule, stop.code, route, trips, deps.buses.feed, reference) : [];
   const horizon = today.add({ days: SEARCH_DAYS_AHEAD });
   const lastDay = Temporal.PlainDate.compare(horizon, feedEnd) < 0 ? horizon : feedEnd;
   for (let date = today.subtract({ days: 1 }); Temporal.PlainDate.compare(date, lastDay) <= 0; date = date.add({ days: 1 })) {
@@ -129,7 +143,7 @@ export function nextDepartures(
       headsign: departure.headsign,
       status: departure.status,
       departure_time: isoTime(departure.at, timezone),
-      scheduled_time: isoTime(departure.scheduled, timezone),
+      scheduled_time: departure.scheduled && isoTime(departure.scheduled, timezone),
       minutes_away: Math.floor(departure.at.since(reference).total('minutes')),
       platform: departure.platform,
       trip_id: departure.run,
@@ -139,10 +153,29 @@ export function nextDepartures(
 
 const running = (found: readonly Found[]) => found.filter(({ status }) => status !== 'cancelled');
 
+/**
+ * Calls at this stop, still to come, of trips OC Transpo added. Only those with a bus reporting its position count: the feed
+ * also adds trips that no bus runs, some of them copies of a scheduled trip. They are buses, as the O-Train is not in the live feed.
+ */
+function extras(schedule: Schedule, code: StopCode, route: string | null, trips: LiveTrips, buses: LiveBuses, reference: Temporal.Instant): Found[] {
+  const platforms = schedule.platforms(code);
+  const reporting = new Set(buses.buses.filter(({ seenAt }) => buses.at - seenAt <= MAX_AGE_SECONDS).map(({ trip }) => tripRun(trip.date, trip.id)));
+  return trips.extras.flatMap(({ trip, calls }) =>
+    calls.flatMap(({ stop, at }): Found[] => {
+      if (!reporting.has(tripRun(trip.date, trip.id))) return [];
+      const platform = platforms.get(stop);
+      const time = Temporal.Instant.fromEpochMilliseconds(at * 1000);
+      if (platform === undefined || (route !== null && trip.route !== route) || Temporal.Instant.compare(time, reference) < 0) return [];
+      return [{ route: trip.route, mode: 'bus', headsign: null, platform, run: tripRun(trip.date, trip.id), status: 'extra', at: time, scheduled: null }];
+    }),
+  );
+}
+
 function withLive(schedule: Schedule, departure: ScheduledDeparture, origin: Temporal.Instant, date: Temporal.PlainDate, trips: LiveTrips | null): Found {
   const scheduled = origin.add({ seconds: departure.secs });
   const run = tripRun(toGtfsDate(date), departure.trip.gtfsId);
-  const asScheduled = (status: Status): Found => ({ ...departure, run, status, at: scheduled, scheduled });
+  const { route, mode, headsign, platform } = departure;
+  const asScheduled = (status: Status): Found => ({ route, mode, headsign, platform, run, status, at: scheduled, scheduled });
   const update = trips?.byDate.get(toGtfsDate(date))?.get(departure.trip.gtfsId);
   if (!trips || !update) return asScheduled('scheduled');
   if (update.kind === 'cancelled') return asScheduled('cancelled');
@@ -153,7 +186,7 @@ function withLive(schedule: Schedule, departure: ScheduledDeparture, origin: Tem
   if (!prediction) return asScheduled('scheduled');
   if (prediction.skipped.includes(departure.position)) return asScheduled('cancelled');
   const at = Temporal.Instant.fromEpochMilliseconds(prediction.depart[departure.position]! * 1000);
-  return { ...departure, run, status: 'predicted', at, scheduled };
+  return { route, mode, headsign, platform, run, status: 'predicted', at, scheduled };
 }
 
 export function nextDeparturesText(result: NextDeparturesResult): string {
@@ -161,9 +194,13 @@ export function nextDeparturesText(result: NextDeparturesResult): string {
   const lines = result.departures.map((departure) => {
     const route = departure.mode === 'o-train' ? `O-Train ${departure.route}` : `Route ${departure.route}`;
     const platform = departure.platform ? `, platform ${departure.platform}` : '';
-    const name = `${route} to ${departure.headsign}: ${departure.departure_time.slice(11, 16)}`;
+    const name = `${route} ${departure.headsign === null ? '(extra trip)' : `to ${departure.headsign}`}: ${departure.departure_time.slice(11, 16)}`;
     if (departure.status === 'cancelled') return `${name} CANCELLED${platform}`;
-    return `${name} (${departure.minutes_away} min${platform}, ${lateness(departure.status, departure.scheduled_time, departure.departure_time)})`;
+    const live =
+      departure.status === 'extra'
+        ? 'live, not in the timetable'
+        : lateness(departure.status, departure.scheduled_time!, departure.departure_time);
+    return `${name} (${departure.minutes_away} min${platform}, ${live})`;
   });
   return [header, ...lines, result.note].join('\n');
 }

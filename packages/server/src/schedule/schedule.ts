@@ -55,6 +55,8 @@ export type Schedule = {
   }): ScheduledDeparture[];
   /** Every call of a trip, in seconds after the start of its service day. */
   calls(trip: ScheduledTrip): Calls;
+  /** The platform of each stop with `code`, by its stop id in live data. */
+  platforms(code: StopCode): ReadonlyMap<string, string | null>;
   /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
   headsign(gtfsId: string): string | null;
   /** The timetable for trip planning. Read from the database on first use, which takes a moment. */
@@ -83,6 +85,7 @@ const DepartureRow = z.object({
   position: z.number().int(),
 });
 const HeadsignRow = z.object({ headsign: z.string() });
+const PlatformRow = z.object({ gtfs_id: z.string(), platform: z.string().nullable() });
 const CallRow = z.object({ sequence: z.number().int(), arrive: z.number().int(), depart: z.number().int() });
 
 const DEPARTURES_SQL = `
@@ -145,6 +148,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     JOIN timings tm ON tm.id = ts.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
     WHERE ts.timing = ? ORDER BY ts.seq
   `);
+  const platformsQuery = db.prepare('SELECT gtfs_id, platform FROM stops WHERE code = ?');
   const headsignQuery = db.prepare('SELECT headsign FROM trips WHERE gtfs_id = ?');
   const timezone = metaValue('timezone');
   let timetable: Timetable | null = null;
@@ -176,6 +180,12 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
         arrive: rows.map((row) => start + row.arrive),
         depart: rows.map((row) => start + row.depart),
       };
+    },
+    platforms(code) {
+      return new Map(platformsQuery.all(code).map((row) => {
+        const { gtfs_id: gtfsId, platform } = PlatformRow.parse(row);
+        return [gtfsId, platform] as const;
+      }));
     },
     headsign(gtfsId) {
       const row = headsignQuery.get(gtfsId);
