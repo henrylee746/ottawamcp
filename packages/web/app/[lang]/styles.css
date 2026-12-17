@@ -424,6 +424,12 @@ progress {
   margin-block: 0;
 }
 
+.credits {
+  margin-block: 16px 0;
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}
+
 .command {
   padding: 8px 12px;
   border-radius: 4px;

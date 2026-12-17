@@ -8,6 +8,8 @@ process.env['OTTAWA_STREETS_DB'] = streetsDbPath();
 process.env['OC_TRANSPO_API_KEY'] = ocTranspoApiKey() ?? '';
 
 const config: NextConfig = {
+  // Read in the browser too, so the value is fixed when the site is built.
+  env: { OTTAWA_HOSTED: process.env['OTTAWA_HOSTED'] ?? '' },
   agentRules: false,
   experimental: { agentUpgrade: false },
   redirects: async () => [

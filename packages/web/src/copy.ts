@@ -1,6 +1,9 @@
 import type { Language } from './language.ts';
 import type { ToolFailure } from './tools/caller.ts';
 
+/** Set when the site is run for visitors, who cannot run commands on the server. Fixed at build time. */
+export const HOSTED = process.env.OTTAWA_HOSTED === '1';
+
 const en = {
   title: 'Plan an Ottawa trip',
   description: 'Plan an OC Transpo trip and see it on a map with the road events along the way.',
@@ -151,7 +154,18 @@ const en = {
     INTERNAL: 'Something failed on the server. Its log has the details.',
     NETWORK: 'The app did not answer. Check that it is still running.',
     RATE_LIMITED: 'Too many requests from this connection. Wait a minute, then try again.',
+    ...(HOSTED && {
+      NO_DATABASE: 'The timetable is not available right now. Try again later.',
+      OUTDATED_DATABASE: 'The timetable is not available right now. Try again later.',
+      INTERNAL: 'Something failed on the server. Try again in a minute.',
+      NETWORK: 'The site did not answer. Check your connection, then try again.',
+    }),
   } satisfies Record<ToolFailure['code'], string>,
+  credits: {
+    data: 'OC Transpo and City of Ottawa data. Contains information licensed under the',
+    licence: 'Open Government Licence – City of Ottawa',
+    addresses: 'Address search by',
+  },
   feedRange: (start: string, end: string) => `The loaded timetable covers ${start} to ${end}. Pick a date in that range.`,
   mapControls: {
     'NavigationControl.ZoomIn': 'Zoom in',
@@ -314,6 +328,17 @@ const fr: Copy = {
     INTERNAL: 'Une erreur s’est produite sur le serveur. Son journal donne les détails.',
     NETWORK: 'L’application n’a pas répondu. Vérifiez qu’elle est toujours en marche.',
     RATE_LIMITED: 'Trop de demandes depuis cette connexion. Attendez une minute, puis réessayez.',
+    ...(HOSTED && {
+      NO_DATABASE: 'L’horaire n’est pas disponible pour le moment. Réessayez plus tard.',
+      OUTDATED_DATABASE: 'L’horaire n’est pas disponible pour le moment. Réessayez plus tard.',
+      INTERNAL: 'Une erreur s’est produite sur le serveur. Réessayez dans une minute.',
+      NETWORK: 'Le site n’a pas répondu. Vérifiez votre connexion, puis réessayez.',
+    }),
+  },
+  credits: {
+    data: 'Données d’OC Transpo et de la Ville d’Ottawa. Contient des informations visées par la',
+    licence: 'Licence du gouvernement ouvert – Ville d’Ottawa',
+    addresses: 'Recherche d’adresses par',
   },
   feedRange: (start, end) => `L’horaire chargé couvre du ${start} au ${end}. Choisissez une date dans cette période.`,
   mapControls: {

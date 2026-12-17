@@ -24,6 +24,8 @@ import { ToolLog } from './tool-log.tsx';
 import type { MapLeg } from './trip-map.tsx';
 import { WhenField } from './when-field.tsx';
 
+const LICENCE_URL = 'https://ottawa.ca/en/city-hall/get-know-your-city/open-data/open-data-licence-version-20';
+
 const TripMap = dynamic(() => import('./trip-map.tsx'), { ssr: false });
 
 const EXAMPLE: Pick<Trip, 'from' | 'to'> = { from: { kind: 'stop', code: '3011' }, to: { kind: 'stop', code: '3009' } };
@@ -189,6 +191,9 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           <CityLists events={events} lots={lots} onInspect={setInspected} />
           <ToolLog />
         </div>
+        <p className="credits">
+          {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://photon.komoot.io">Photon</a>.
+        </p>
       </main>
       <section className="map-area" aria-label={copy.map}>
         <TripMap
