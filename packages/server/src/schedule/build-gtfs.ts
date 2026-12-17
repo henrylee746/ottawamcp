@@ -1,42 +1,48 @@
-import { createWriteStream, mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { parseArgs } from 'node:util';
 import { gtfsDbPath } from './db-path.ts';
-import { importGtfs } from './import.ts';
+import { type ImportSummary, importGtfs } from './import.ts';
+import { refreshGtfs } from './refresh.ts';
 import { zipSource } from './sources.ts';
 
-const GTFS_URL = 'https://oct-gtfs-emasagcnfmcgeham.z01.azurefd.net/public-access/GTFSExport.zip';
-
-async function download(url: string, to: string): Promise<void> {
-  console.error(`Downloading ${url}`);
-  const response = await fetch(url);
-  if (!response.ok || !response.body) throw new Error(`Download failed: HTTP ${response.status}`);
-  await pipeline(Readable.fromWeb(response.body), createWriteStream(to));
+function formatSummary(dbPath: string, summary: ImportSummary, seconds: string): string {
+  return (
+    `Built ${dbPath} in ${seconds}s: feed ${summary.feedStart}-${summary.feedEnd} (${summary.timezone}), ` +
+    `${summary.stopCodes} stop codes, ${summary.trips} trips, ${summary.departures} departures.`
+  );
 }
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { zip: { type: 'string' } } });
+  const { values } = parseArgs({ options: { zip: { type: 'string' }, force: { type: 'boolean' } } });
   const dbPath = gtfsDbPath();
   mkdirSync(dirname(dbPath), { recursive: true });
 
-  const downloadPath = `${dbPath}.download.zip`;
-  const zipPath = values.zip ?? downloadPath;
-  if (!values.zip) await download(GTFS_URL, downloadPath);
-
   const started = performance.now();
-  const source = await zipSource(zipPath);
-  try {
-    const summary = await importGtfs(source, dbPath);
-    const seconds = ((performance.now() - started) / 1000).toFixed(1);
-    console.error(
-      `Built ${dbPath} in ${seconds}s: feed ${summary.feedStart}-${summary.feedEnd} (${summary.timezone}), ` +
-        `${summary.stopCodes} stop codes, ${summary.trips} trips, ${summary.departures} departures.`,
-    );
-  } finally {
-    source.close();
-    if (!values.zip) rmSync(downloadPath, { force: true });
+  if (values.zip) {
+    const source = await zipSource(values.zip);
+    try {
+      const summary = await importGtfs(source, dbPath, { imported_at: new Date().toISOString(), source_kind: 'zip' });
+      const seconds = ((performance.now() - started) / 1000).toFixed(1);
+      console.error(formatSummary(dbPath, summary, seconds));
+    } finally {
+      source.close();
+    }
+    return;
+  }
+
+  const result = await refreshGtfs({ dbPath, force: Boolean(values.force) });
+  const seconds = ((performance.now() - started) / 1000).toFixed(1);
+  switch (result.status) {
+    case 'updated':
+      console.error(formatSummary(dbPath, result.summary, seconds));
+      break;
+    case 'not_modified':
+      console.error(`Timetable is already up to date (${dbPath}).`);
+      break;
+    case 'locked':
+      console.error(`Another timetable refresh is already running for ${dbPath}.`);
+      break;
   }
 }
 

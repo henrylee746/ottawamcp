@@ -1,0 +1,358 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, test } from 'node:test';
+import { crc32 } from 'node:zlib';
+import { importGtfs } from '../src/schedule/import.ts';
+import { lastCheckedAt, readFeedMeta, refreshGtfs, startGtfsRefresh } from '../src/schedule/refresh.ts';
+import { openSchedule } from '../src/schedule/schedule.ts';
+import { directorySource } from '../src/schedule/sources.ts';
+import { FIXTURES } from './helpers.ts';
+
+/** Builds an uncompressed ZIP buffer from a directory so `yauzl` reads a real archive without network I/O. */
+function zipDirectory(dir: string): Buffer {
+  const localParts: Buffer[] = [];
+  const centralParts: Buffer[] = [];
+  let offset = 0;
+
+  for (const name of readdirSync(dir).sort()) {
+    const data = readFileSync(join(dir, name));
+    const nameBytes = Buffer.from(name, 'utf8');
+    const crc = crc32(data) >>> 0;
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBytes.length, 26);
+    localParts.push(local, nameBytes, data);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBytes.length, 28);
+    central.writeUInt32LE(offset, 42);
+    centralParts.push(central, nameBytes);
+
+    offset += local.length + nameBytes.length + data.length;
+  }
+
+  const centralDir = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  const count = readdirSync(dir).length;
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(count, 8);
+  eocd.writeUInt16LE(count, 10);
+  eocd.writeUInt32LE(centralDir.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+
+  return Buffer.concat([...localParts, centralDir, eocd]);
+}
+
+const FIXTURE_ZIP = zipDirectory(join(FIXTURES, 'gtfs'));
+
+function zipResponse(headers: Record<string, string>): Response {
+  return new Response(new Uint8Array(FIXTURE_ZIP), { status: 200, headers });
+}
+
+function makeTempDbPath(): { dir: string; dbPath: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-refresh-'));
+  return { dir, dbPath: join(dir, 'gtfs.sqlite') };
+}
+
+function readMetaMap(dbPath: string): Map<string, string> {
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    return new Map(
+      db
+        .prepare('SELECT key, value FROM meta')
+        .all()
+        .map((row) => [String(row['key']), String(row['value'])]),
+    );
+  } finally {
+    db.close();
+  }
+}
+
+describe('refreshGtfs', () => {
+  test('downloads, imports, saves feed metadata, and writes the checked marker', async () => {
+    const { dbPath } = makeTempDbPath();
+    const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
+    const result = await refreshGtfs({
+      dbPath,
+      url: 'https://example.test/GTFSExport.zip',
+      now: () => t0,
+      fetchFn: async () =>
+        zipResponse({
+          etag: '0x8DF573CE3800813',
+          'last-modified': 'Fri, 11 Dec 2026 04:11:53 GMT',
+        }),
+    });
+
+    assert.equal(result.status, 'updated');
+    assert.equal(result.etag, '0x8DF573CE3800813');
+    assert.equal(result.lastModified, 'Fri, 11 Dec 2026 04:11:53 GMT');
+    assert.equal(result.summary.departures, 8);
+
+    const meta = readMetaMap(dbPath);
+    assert.equal(meta.get('source_etag'), '0x8DF573CE3800813');
+    assert.equal(meta.get('source_last_modified'), 'Fri, 11 Dec 2026 04:11:53 GMT');
+    assert.equal(meta.get('source_url'), 'https://example.test/GTFSExport.zip');
+    assert.equal(meta.get('source_kind'), 'url');
+    assert.equal(meta.get('imported_at'), new Date(t0).toISOString());
+    assert.equal(lastCheckedAt(dbPath), t0);
+    assert.equal(openSchedule(dbPath)?.stops.length, 3);
+  });
+
+  test('sends conditional headers and skips rebuilding on 304 without touching gtfs.sqlite', async () => {
+    const { dbPath } = makeTempDbPath();
+    const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
+    await refreshGtfs({
+      dbPath,
+      now: () => t0,
+      fetchFn: async () =>
+        zipResponse({
+          etag: '0x8DF573CE3800813',
+          'last-modified': 'Fri, 11 Dec 2026 04:11:53 GMT',
+        }),
+    });
+
+    const beforeStat = statSync(dbPath);
+    const seenHeaders: Headers[] = [];
+    const t1 = t0 + 3600_000;
+    const second = await refreshGtfs({
+      dbPath,
+      now: () => t1,
+      fetchFn: async (_input, init) => {
+        seenHeaders.push(new Headers(init?.headers));
+        return new Response(null, { status: 304 });
+      },
+    });
+
+    assert.equal(second.status, 'not_modified');
+    assert.equal(seenHeaders[0]?.get('if-none-match'), '0x8DF573CE3800813');
+    assert.equal(seenHeaders[0]?.get('if-modified-since'), 'Fri, 11 Dec 2026 04:11:53 GMT');
+
+    const afterStat = statSync(dbPath);
+    assert.equal(afterStat.ino, beforeStat.ino);
+    assert.equal(afterStat.mtimeMs, beforeStat.mtimeMs);
+    assert.equal(lastCheckedAt(dbPath), t1);
+  });
+
+  test('force omits conditional headers and rebuilds', async () => {
+    const { dbPath } = makeTempDbPath();
+    await refreshGtfs({
+      dbPath,
+      fetchFn: async () => zipResponse({ etag: '"v1"', 'last-modified': 'Fri, 11 Dec 2026 04:11:53 GMT' }),
+    });
+
+    const seenHeaders: Headers[] = [];
+    const forced = await refreshGtfs({
+      dbPath,
+      force: true,
+      fetchFn: async (_input, init) => {
+        seenHeaders.push(new Headers(init?.headers));
+        return zipResponse({ etag: '"v2"' });
+      },
+    });
+
+    assert.equal(forced.status, 'updated');
+    assert.equal(seenHeaders[0]?.get('if-none-match'), null);
+    assert.equal(seenHeaders[0]?.get('if-modified-since'), null);
+    assert.equal(readFeedMeta(dbPath).etag, '"v2"');
+  });
+
+  test('ignores stored validators on an outdated SCHEMA_VERSION database and rebuilds', async () => {
+    const { dbPath } = makeTempDbPath();
+    const oldDb = new DatabaseSync(dbPath);
+    oldDb.exec('PRAGMA user_version = 1; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);');
+    oldDb.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run('source_etag', '"old-etag"');
+    oldDb.close();
+
+    const seenHeaders: Headers[] = [];
+    const res = await refreshGtfs({
+      dbPath,
+      fetchFn: async (_input, init) => {
+        seenHeaders.push(new Headers(init?.headers));
+        return zipResponse({ etag: '"new-etag"' });
+      },
+    });
+
+    assert.equal(res.status, 'updated');
+    assert.equal(seenHeaders[0]?.get('if-none-match'), null);
+    assert.equal(openSchedule(dbPath)?.stops.length, 3);
+  });
+
+  test('HTTP failure keeps the previous database, cleans temp files, and preserves lastCheckedAt', async () => {
+    const { dir, dbPath } = makeTempDbPath();
+    const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
+    await refreshGtfs({
+      dbPath,
+      now: () => t0,
+      fetchFn: async () => zipResponse({ etag: '"v1"' }),
+    });
+
+    const t1 = t0 + 60_000;
+    await assert.rejects(
+      refreshGtfs({
+        dbPath,
+        now: () => t1,
+        fetchFn: async () => new Response('upstream error', { status: 503 }),
+      }),
+      /HTTP 503/,
+    );
+
+    assert.deepEqual(readdirSync(dir).sort(), ['gtfs.sqlite', 'gtfs.sqlite.checked']);
+    assert.equal(lastCheckedAt(dbPath), t0);
+    assert.equal(openSchedule(dbPath)?.stops.length, 3);
+  });
+
+  test('concurrent in-process refreshes share one fetch', async () => {
+    const { dbPath } = makeTempDbPath();
+    let fetchCount = 0;
+    const [a, b] = await Promise.all([
+      refreshGtfs({
+        dbPath,
+        fetchFn: async () => {
+          fetchCount++;
+          await new Promise((resolve) => setTimeout(resolve, 25));
+          return zipResponse({ etag: '"shared"' });
+        },
+      }),
+      refreshGtfs({
+        dbPath,
+        fetchFn: async () => {
+          fetchCount++;
+          return zipResponse({ etag: '"shared"' });
+        },
+      }),
+    ]);
+
+    assert.equal(fetchCount, 1);
+    assert.equal(a.status, 'updated');
+    assert.equal(b.status, 'updated');
+  });
+
+  test('respects active cross-process lock and recovers stale locks', async () => {
+    const { dbPath } = makeTempDbPath();
+    const lockPath = `${dbPath}.lock`;
+    const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
+
+    // Live PID and fresh timestamp -> locked.
+    writeFileSync(lockPath, JSON.stringify({ pid: process.pid, at: t0 - 1000 }));
+    let fetchCount = 0;
+    const locked = await refreshGtfs({
+      dbPath,
+      now: () => t0,
+      lockStaleMs: 60_000,
+      fetchFn: async () => {
+        fetchCount++;
+        return zipResponse({});
+      },
+    });
+    assert.equal(locked.status, 'locked');
+    assert.equal(fetchCount, 0);
+
+    // Expired timestamp -> recovered and rebuilt.
+    writeFileSync(lockPath, JSON.stringify({ pid: process.pid, at: t0 - 120_000 }));
+    const fromExpired = await refreshGtfs({
+      dbPath,
+      now: () => t0,
+      lockStaleMs: 60_000,
+      fetchFn: async () => zipResponse({ etag: '"recovered-age"' }),
+    });
+    assert.equal(fromExpired.status, 'updated');
+    assert.equal(existsSync(lockPath), false);
+
+    // Dead PID even with fresh timestamp -> recovered and rebuilt.
+    writeFileSync(lockPath, JSON.stringify({ pid: 999_999_999, at: t0 }));
+    const fromDeadPid = await refreshGtfs({
+      dbPath,
+      now: () => t0,
+      force: true,
+      lockStaleMs: 60_000,
+      fetchFn: async () => zipResponse({ etag: '"recovered-pid"' }),
+    });
+    assert.equal(fromDeadPid.status, 'updated');
+    assert.equal(readFeedMeta(dbPath).etag, '"recovered-pid"');
+    assert.equal(existsSync(lockPath), false);
+  });
+});
+
+describe('startGtfsRefresh', () => {
+  test('skips missing databases and manual --zip imports', async () => {
+    const { dbPath: missingDb } = makeTempDbPath();
+    const { dbPath: zipDb } = makeTempDbPath();
+    await importGtfs(directorySource(join(FIXTURES, 'gtfs')), zipDb, {
+      imported_at: new Date(0).toISOString(),
+      source_kind: 'zip',
+    });
+
+    let fetches = 0;
+    const h1 = startGtfsRefresh({
+      dbPath: missingDb,
+      intervalMs: 25,
+      fetchFn: async () => {
+        fetches++;
+        return zipResponse({});
+      },
+    });
+    const h2 = startGtfsRefresh({
+      dbPath: zipDb,
+      intervalMs: 25,
+      fetchFn: async () => {
+        fetches++;
+        return zipResponse({});
+      },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 75));
+    h1.stop();
+    h2.stop();
+    assert.equal(fetches, 0);
+  });
+
+  test('runs immediately when stale, backs off to retryMs on errors, and stops cleanly', async () => {
+    const { dbPath } = makeTempDbPath();
+    const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
+    await importGtfs(directorySource(join(FIXTURES, 'gtfs')), dbPath, {
+      imported_at: new Date(t0 - 10_000).toISOString(),
+      source_kind: 'url',
+    });
+
+    const events: string[] = [];
+    const attemptTimes: number[] = [];
+    let attempt = 0;
+    const handle = startGtfsRefresh({
+      dbPath,
+      intervalMs: 500,
+      retryMs: 40,
+      now: () => t0,
+      fetchFn: async () => {
+        attempt++;
+        attemptTimes.push(performance.now());
+        if (attempt === 1) throw new Error('offline');
+        return new Response(null, { status: 304 });
+      },
+      onEvent: (event) => events.push(event.kind),
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 90));
+    handle.stop();
+    const countAfterStop = attempt;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    assert.equal(attempt, countAfterStop);
+    assert.deepEqual(events, ['error', 'not_modified']);
+    assert.equal(attemptTimes.length, 2);
+    assert.ok(attemptTimes[1]! - attemptTimes[0]! >= 30, 'expected retryMs backoff before retry');
+  });
+});
