@@ -1,0 +1,175 @@
+import type { DatabaseSync } from 'node:sqlite';
+import * as z from 'zod/v4';
+import { type LatLon, slicePath } from '../geo.ts';
+import { buildNetwork, type Network, type Pattern } from '../planner/network.ts';
+import { buildServiceDay, type DayTrip, type ServiceDay, type Timing } from '../planner/service-day.ts';
+import { ModeSchema } from './mode.ts';
+import { ACTIVE_SERVICES, serviceDateParams, serviceDayOrigin, toGtfsDate } from './service-day.ts';
+import { decodeShape } from './shape.ts';
+import { type StopCode, StopCodeSchema } from './stop-code.ts';
+
+/** A place a vehicle stops at. `name` is the rider-facing one shared by every platform of `code`. */
+export type Platform = {
+  readonly code: StopCode | null;
+  readonly name: string;
+  readonly platform: string | null;
+  readonly location: LatLon;
+};
+
+/** The whole timetable in the shape trip planning needs, read from the schedule database. */
+export type Timetable = {
+  readonly network: Network;
+  serviceDay(date: Temporal.PlainDate): ServiceDay;
+  platform(stop: number): Platform;
+  platformsOf(code: StopCode): LatLon[];
+  trip(id: number): TripInfo;
+  /** The headsign shown from `position` on, when it differs from the trip's own. */
+  headsignAt(pattern: number, position: number): string | null;
+  /** The streets or tracks a pattern follows between two of its stop positions. */
+  path(pattern: number, from: number, to: number): LatLon[];
+};
+
+const TripRow = z.object({ route: z.string(), mode: ModeSchema, headsign: z.string() });
+export type TripInfo = z.infer<typeof TripRow>;
+
+const PlatformRow = z.object({
+  id: z.number().int(),
+  code: StopCodeSchema.nullable(),
+  name: z.string(),
+  platform: z.string().nullable(),
+  lat: z.number(),
+  lon: z.number(),
+});
+const PathStopRow = z.object({ stop: z.number().int(), shape_metres: z.number().nullable() });
+const HeadsignRow = z.object({ headsign: z.string().nullable() });
+const ShapeRow = z.object({ points: z.instanceof(Uint8Array) });
+
+/** Two requests a day apart need four service days. */
+const CACHED_DAYS = 5;
+
+export function readTimetable(db: DatabaseSync, timeZone: string): Timetable {
+  const platforms = new Map<number, Platform>();
+  const platformRows = db.prepare(`
+    SELECT s.id, s.code, coalesce(c.name, s.name) AS name, s.platform, s.lat, s.lon
+    FROM stops s LEFT JOIN stop_codes c ON c.code = s.code
+  `);
+  for (const row of platformRows.all()) {
+    const { id, lat, lon, ...rest } = PlatformRow.parse(row);
+    platforms.set(id, { ...rest, location: { lat, lon } });
+  }
+  const platform = (stop: number): Platform => {
+    const found = platforms.get(stop);
+    if (!found) throw new Error(`schedule database has no stop ${stop}`);
+    return found;
+  };
+
+  const network = buildNetwork(new Map([...platforms].map(([id, { location }]) => [id, location])), readPatterns(db));
+  const timings = readTimings(db);
+
+  const tripsOn = db.prepare(`
+    WITH ${ACTIVE_SERVICES}
+    SELECT id, timing, start FROM trips WHERE service IN (SELECT service FROM active)
+  `);
+  tripsOn.setReturnArrays(true);
+  function readServiceDay(date: Temporal.PlainDate): ServiceDay {
+    const origin = serviceDayOrigin(date, timeZone).epochMilliseconds / 1000;
+    const trips: DayTrip[] = [];
+    for (const [id, timingId, start] of integerRows(tripsOn.all(serviceDateParams(date)))) {
+      const timing = timings.get(timingId!);
+      if (!timing) throw new Error(`schedule database has no timing ${timingId}`);
+      trips.push({ id: id!, start: origin + start!, timing });
+    }
+    return buildServiceDay(network, trips);
+  }
+  const days = new Map<number, ServiceDay>();
+
+  const tripQuery = db.prepare(
+    'SELECT r.short_name AS route, r.mode, t.headsign FROM trips t JOIN routes r ON r.id = t.route WHERE t.id = ?',
+  );
+  const headsignQuery = db.prepare('SELECT headsign FROM pattern_stops WHERE pattern = ? AND seq = ?');
+  const pathStopsQuery = db.prepare('SELECT stop, shape_metres FROM pattern_stops WHERE pattern = ? ORDER BY seq');
+  const shapeQuery = db.prepare('SELECT s.points FROM patterns p JOIN shapes s ON s.id = p.shape WHERE p.id = ?');
+
+  return {
+    network,
+    serviceDay(date) {
+      const key = toGtfsDate(date);
+      const day = days.get(key) ?? readServiceDay(date);
+      // Re-adding keeps the map ordered from least to most recently used.
+      days.delete(key);
+      days.set(key, day);
+      for (const oldest of days.keys()) {
+        if (days.size <= CACHED_DAYS) break;
+        days.delete(oldest);
+      }
+      return day;
+    },
+    platform,
+    platformsOf: (code) => [...platforms.values()].filter((stop) => stop.code === code).map((stop) => stop.location),
+    trip: (id) => TripRow.parse(tripQuery.get(id)),
+    headsignAt: (pattern, position) => HeadsignRow.parse(headsignQuery.get(pattern, position)).headsign,
+    path(pattern, from, to) {
+      const stops = pathStopsQuery.all(pattern).map((row) => PathStopRow.parse(row));
+      const shape = shapeQuery.get(pattern);
+      const start = stops[from]?.shape_metres ?? null;
+      const end = stops[to]?.shape_metres ?? null;
+      // Shapes are optional in GTFS. Without one, the stops themselves are the best known path.
+      if (!shape || start === null || end === null) return stops.slice(from, to + 1).map(({ stop }) => platform(stop).location);
+      return slicePath(decodeShape(ShapeRow.parse(shape).points), start, end);
+    },
+  };
+}
+
+function* integerRows(rows: Iterable<unknown>): Generator<number[]> {
+  for (const row of rows) {
+    if (!Array.isArray(row) || !row.every((cell) => typeof cell === 'number')) {
+      throw new Error('schedule database row is not all numbers');
+    }
+    yield row;
+  }
+}
+
+function readPatterns(db: DatabaseSync): Map<number, Pattern> {
+  const query = db.prepare('SELECT pattern, stop, can_board, can_alight FROM pattern_stops ORDER BY pattern, seq');
+  query.setReturnArrays(true);
+  const patterns = new Map<number, Pattern>();
+  for (const [id, rows] of grouped(integerRows(query.all()))) {
+    patterns.set(id, {
+      id,
+      stops: Int32Array.from(rows, (row) => row[1]!),
+      canBoard: Uint8Array.from(rows, (row) => row[2]!),
+      canAlight: Uint8Array.from(rows, (row) => row[3]!),
+    });
+  }
+  return patterns;
+}
+
+function readTimings(db: DatabaseSync): Map<number, Timing> {
+  const query = db.prepare(`
+    SELECT ts.timing, tm.pattern, ts.arrive, ts.depart
+    FROM timing_stops ts JOIN timings tm ON tm.id = ts.timing ORDER BY ts.timing, ts.seq
+  `);
+  query.setReturnArrays(true);
+  const timings = new Map<number, Timing>();
+  for (const [id, rows] of grouped(integerRows(query.all()))) {
+    timings.set(id, {
+      pattern: rows[0]![1]!,
+      arrive: Int32Array.from(rows, (row) => row[2]!),
+      depart: Int32Array.from(rows, (row) => row[3]!),
+    });
+  }
+  return timings;
+}
+
+/** Groups consecutive rows that share their first column. */
+function* grouped(rows: Iterable<number[]>): Generator<[number, number[][]]> {
+  let group: number[][] = [];
+  for (const row of rows) {
+    if (group.length > 0 && group[0]![0] !== row[0]) {
+      yield [group[0]![0]!, group];
+      group = [];
+    }
+    group.push(row);
+  }
+  if (group.length > 0) yield [group[0]![0]!, group];
+}

@@ -1,6 +1,7 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
-import { ModeSchema, type Schedule, type ScheduledDeparture } from '../schedule/schedule.ts';
+import { ModeSchema } from '../schedule/mode.ts';
+import type { Schedule, ScheduledDeparture } from '../schedule/schedule.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
 import { StopCodeSchema } from '../schedule/stop-code.ts';
 import { requireSchedule } from './require-schedule.ts';

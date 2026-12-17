@@ -3,11 +3,11 @@ import { DatabaseSync } from 'node:sqlite';
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import type { LatLon } from '../geo.ts';
+import { type Mode, ModeSchema } from './mode.ts';
 import { SCHEMA_VERSION } from './schema.ts';
+import { ACTIVE_SERVICES, serviceDateParams } from './service-day.ts';
 import { type StopCode, StopCodeSchema } from './stop-code.ts';
-
-export const ModeSchema = z.enum(['o-train', 'bus', 'other']);
-export type Mode = z.infer<typeof ModeSchema>;
+import { readTimetable, type Timetable } from './timetable.ts';
 
 export const RouteRefSchema = z.object({ route: z.string(), mode: ModeSchema });
 export type RouteRef = z.infer<typeof RouteRefSchema>;
@@ -42,6 +42,8 @@ export type Schedule = {
     limit: number;
     route: string | null;
   }): ScheduledDeparture[];
+  /** The timetable for trip planning. Read from the database on first use, which takes a moment. */
+  timetable(): Timetable;
   close(): void;
 };
 
@@ -62,12 +64,7 @@ const DepartureRow = z.object({
 });
 
 const DEPARTURES_SQL = `
-WITH active(service) AS (
-  SELECT service FROM calendar
-  WHERE start_date <= :date AND end_date >= :date AND (days & :dayBit) != 0
-  EXCEPT SELECT service FROM calendar_dates WHERE date = :date AND added = 0
-  UNION SELECT service FROM calendar_dates WHERE date = :date AND added = 1
-)
+WITH ${ACTIVE_SERVICES}
 SELECT t.start + ts.depart AS secs, r.short_name AS route, r.mode, coalesce(ps.headsign, t.headsign) AS headsign, s.platform
 FROM stops s
 JOIN pattern_stops ps ON ps.stop = s.id AND ps.can_board = 1
@@ -80,10 +77,6 @@ WHERE s.code = :code
 ORDER BY secs
 LIMIT :limit
 `;
-
-export function toGtfsDate(date: Temporal.PlainDate): number {
-  return date.year * 10_000 + date.month * 100 + date.day;
-}
 
 function fromGtfsDate(value: string): Temporal.PlainDate {
   const n = Number(value);
@@ -120,17 +113,18 @@ export function openSchedule(path: string): Schedule | null {
     });
   const byCode = new Map(stops.map((stop) => [stop.code, stop]));
   const departuresQuery = db.prepare(DEPARTURES_SQL);
+  const timezone = metaValue('timezone');
+  let timetable: Timetable | null = null;
 
   return {
-    timezone: metaValue('timezone'),
+    timezone,
     feedStart: fromGtfsDate(metaValue('feed_start')),
     feedEnd: fromGtfsDate(metaValue('feed_end')),
     stops,
     stop: (code) => byCode.get(code),
     departures({ code, serviceDate, fromSecs, limit, route }) {
       const rows = departuresQuery.all({
-        date: toGtfsDate(serviceDate),
-        dayBit: 1 << (serviceDate.dayOfWeek - 1),
+        ...serviceDateParams(serviceDate),
         fromSecs,
         code,
         route,
@@ -138,6 +132,7 @@ export function openSchedule(path: string): Schedule | null {
       });
       return rows.map((row) => DepartureRow.parse(row));
     },
+    timetable: () => (timetable ??= readTimetable(db, timezone)),
     close: () => db.close(),
   };
 }
