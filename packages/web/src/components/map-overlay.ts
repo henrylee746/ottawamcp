@@ -44,8 +44,7 @@ export function addOverlay(map: MapLibre) {
   addImage(map, 'start', 22, (draw, size) => disc(draw, size, '#fff', INK, 5));
   addImage(map, 'end', 22, (draw, size) => disc(draw, size, INK, '#fff', 2.5));
 
-  addImage(map, 'bus-heading', 12, (draw, size) => arrow(draw, size, BUS_BLUE, '#fff'));
-  addImage(map, 'trip-bus-heading', 14, (draw, size) => arrow(draw, size, INK, '#fff'));
+  addImage(map, 'bus-heading', 14, (draw, size) => arrow(draw, size, INK, '#fff'));
 
   for (const source of SOURCES) map.addSource(source, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
@@ -93,7 +92,7 @@ export function addOverlay(map: MapLibre) {
     maxzoom: BUS_NUMBERS_ZOOM,
     paint: { 'circle-radius': 4, 'circle-color': BUS_BLUE, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 },
   });
-  addBuses(map, 'buses', 'bus-heading', 17, BUS_NUMBERS_ZOOM);
+  addBuses(map, 'buses', 20, BUS_NUMBERS_ZOOM);
   map.addLayer({
     id: 'inspected',
     type: 'circle',
@@ -102,11 +101,11 @@ export function addOverlay(map: MapLibre) {
   });
   map.addLayer({ id: 'ends', type: 'symbol', source: 'ends', layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true } });
   map.addLayer({ id: 'badges', type: 'symbol', source: 'badges', layout: { 'icon-image': ['get', 'icon'] } });
-  addBuses(map, 'trip-buses', 'trip-bus-heading', 21);
+  addBuses(map, 'trip-buses', 23);
 }
 
 /** The layer that takes clicks has the name of its source. The arrow outside the disc points the way the bus is going. */
-function addBuses(map: MapLibre, source: 'buses' | 'trip-buses', arrowImage: string, reach: number, minzoom = 0) {
+function addBuses(map: MapLibre, source: 'buses' | 'trip-buses', reach: number, minzoom = 0) {
   map.addLayer({
     id: `${source}-headings`,
     type: 'symbol',
@@ -114,7 +113,7 @@ function addBuses(map: MapLibre, source: 'buses' | 'trip-buses', arrowImage: str
     minzoom,
     filter: ['has', 'bearing'],
     layout: {
-      'icon-image': arrowImage,
+      'icon-image': 'bus-heading',
       'icon-offset': [0, -reach],
       'icon-rotate': ['get', 'bearing'],
       'icon-rotation-alignment': 'map',

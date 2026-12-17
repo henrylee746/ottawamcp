@@ -163,16 +163,8 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, t
     setFeatures(map, 'inspected', inspectedAt ? [point(inspectedAt)] : []);
   }, [map, inspectedAt]);
 
-  // Not when the thing itself moves, so a bus does not pull the map back after the rider has looked elsewhere.
-  const bringIntoView = useEffectEvent((shown: MapLibre) => {
-    if (inspectedAt && !shown.getBounds().contains(inspectedAt)) shown.easeTo({ center: inspectedAt });
-  });
-  useEffect(() => {
-    if (map) bringIntoView(map);
-  }, [map, inspected]);
-
-  const show = useEffectEvent((shown: MapLibre) => {
-    const positions = [...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];
+  const show = useEffectEvent((shown: MapLibre, also: readonly Position[] = []) => {
+    const positions = [...also, ...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];
     if (positions.length === 0) return;
     const bounds = positions.reduce((all, position) => all.extend(position), new LngLatBounds());
     const padding = shown.getContainer().clientWidth < 900 ? { top: 76, right: 64, bottom: 64, left: 32 } : { top: 152, right: 72, bottom: 64, left: 64 };
@@ -181,6 +173,17 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, t
   useEffect(() => {
     if (map) show(map);
   }, [map, view]);
+
+  // Not when the thing itself moves, so a bus does not pull the map back after the rider has looked elsewhere.
+  const bringIntoView = useEffectEvent((shown: MapLibre) => {
+    if (!inspectedAt || shown.getBounds().contains(inspectedAt)) return;
+    // How far the bus is from the trip is what the rider wants to see.
+    if (inspected?.kind === 'bus') show(shown, [inspectedAt]);
+    else shown.easeTo({ center: inspectedAt });
+  });
+  useEffect(() => {
+    if (map) bringIntoView(map);
+  }, [map, inspected]);
 
   const choose = (end: 'from' | 'to') => {
     if (!picked) return;
