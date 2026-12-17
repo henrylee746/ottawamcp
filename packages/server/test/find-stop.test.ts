@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 import { ToolError } from '../src/errors.ts';
 import type { Schedule } from '../src/schedule/schedule.ts';
-import { findStop, findStopInput } from '../src/tools/find-stop.ts';
+import { findStop, findStopInput, findStopText } from '../src/tools/find-stop.ts';
 import { fixtureSchedule } from './helpers.ts';
 
 let schedule: Schedule;
@@ -25,8 +25,16 @@ describe('find_stop', () => {
           { route: '1', mode: 'o-train' },
           { route: '95', mode: 'bus' },
         ],
+        wheelchair_boarding: 'yes',
       },
     ]);
+  });
+
+  test('says whether a stop takes a wheelchair, leaving it unknown where the timetable does not say', () => {
+    const access = (query: string) => findStop({ schedule }, findStopInput.parse({ query })).stops.map((stop) => stop.wheelchair_boarding);
+    // Rideau's platforms leave it blank or 0, so they take the station's yes.
+    assert.deepEqual([access('3009'), access('1234'), access('5555')], [['yes'], ['no'], ['unknown']]);
+    assert.match(findStopText(findStop({ schedule }, findStopInput.parse({ query: '1234' }))), /\(wheelchair boarding: no\)$/);
   });
 
   test('matches names regardless of word order and case', () => {

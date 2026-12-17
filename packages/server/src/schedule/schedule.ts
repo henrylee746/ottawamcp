@@ -10,6 +10,7 @@ import { ACTIVE_SERVICES, serviceDateParams } from './service-day.ts';
 import { type StopCode, StopCodeSchema } from './stop-code.ts';
 import type { Streets } from '../streets/streets.ts';
 import { readTimetable, type Timetable } from './timetable.ts';
+import { type Wheelchair, wheelchairOf } from './wheelchair.ts';
 
 export const RouteRefSchema = z.object({ route: z.string(), mode: ModeSchema });
 export type RouteRef = z.infer<typeof RouteRefSchema>;
@@ -19,6 +20,7 @@ export type StopSummary = {
   readonly name: string;
   readonly location: LatLon;
   readonly routes: readonly RouteRef[];
+  readonly wheelchair: Wheelchair;
 };
 
 /** A scheduled departure, `secs` after the start of its service day (may exceed 24h). */
@@ -67,6 +69,7 @@ const StopCodeRow = z.object({
   lat: z.number(),
   lon: z.number(),
   routes: z.string().transform((json) => z.array(RouteRefSchema).parse(JSON.parse(json))),
+  wheelchair: z.number().int().transform(wheelchairOf),
 });
 const DepartureRow = z.object({
   secs: z.number().int(),
@@ -129,11 +132,11 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   };
 
   const stops: StopSummary[] = db
-    .prepare('SELECT code, name, lat, lon, routes FROM stop_codes ORDER BY code')
+    .prepare('SELECT code, name, lat, lon, routes, wheelchair FROM stop_codes ORDER BY code')
     .all()
     .map((row) => {
-      const parsed = StopCodeRow.parse(row);
-      return { code: parsed.code, name: parsed.name, location: { lat: parsed.lat, lon: parsed.lon }, routes: parsed.routes };
+      const { lat, lon, ...stop } = StopCodeRow.parse(row);
+      return { ...stop, location: { lat, lon } };
     });
   const byCode = new Map(stops.map((stop) => [stop.code, stop]));
   const departuresQuery = db.prepare(DEPARTURES_SQL);

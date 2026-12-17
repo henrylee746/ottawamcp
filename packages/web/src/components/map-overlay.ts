@@ -80,6 +80,14 @@ export function addOverlay(map: MapLibre) {
     paint: { 'line-color': ['get', 'colour'], 'line-width': 6 },
   });
   map.addLayer({
+    id: 'drives',
+    type: 'line',
+    source: 'legs',
+    filter: ['==', ['get', 'kind'], 'drive'],
+    layout: round,
+    paint: { 'line-color': INK, 'line-width': 3, 'line-opacity': 0.6, 'line-dasharray': [2, 2] },
+  });
+  map.addLayer({
     id: 'walks',
     type: 'line',
     source: 'legs',

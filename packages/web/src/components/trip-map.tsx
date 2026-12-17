@@ -17,7 +17,7 @@ const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 const CLICK_REACH = 12;
 const CLICKABLE = ['events', 'lots', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
 
-export type MapLeg = { readonly kind: 'walk' | 'ride'; readonly route: string; readonly colour: string; readonly path: readonly Position[] };
+export type MapLeg = { readonly kind: 'walk' | 'ride' | 'drive'; readonly route: string; readonly colour: string; readonly path: readonly Position[] };
 
 type Props = {
   /** Changes when the map should move to show the trip or its ends. */

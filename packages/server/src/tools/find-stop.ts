@@ -1,6 +1,7 @@
 import * as z from 'zod/v4';
 import { type Schedule, RouteRefSchema, type StopSummary } from '../schedule/schedule.ts';
 import { isStopCode } from '../schedule/stop-code.ts';
+import { WheelchairSchema } from '../schedule/wheelchair.ts';
 import { requireSchedule } from './require-schedule.ts';
 
 export const findStopInput = z.object({
@@ -20,6 +21,9 @@ export const findStopOutput = z.object({
       latitude: z.number(),
       longitude: z.number(),
       routes: z.array(RouteRefSchema),
+      wheelchair_boarding: WheelchairSchema.describe(
+        'Whether a wheelchair user can board, as OC Transpo publishes it. For a station, yes or no only when every platform agrees. unknown when it does not say.',
+      ),
     }),
   ),
 });
@@ -28,7 +32,8 @@ export type FindStopResult = z.infer<typeof findStopOutput>;
 
 export const findStopDescription =
   'Find OC Transpo stops by 4-digit stop code or by name. Returns one entry per rider-facing stop code ' +
-  '(a station with several platforms is one entry) with its name, coordinates and the routes scheduled to serve it. ' +
+  '(a station with several platforms is one entry) with its name, coordinates, the routes scheduled to serve it and ' +
+  'whether it takes a wheelchair. ' +
   'Name matching ignores case, accents and word order. Use this first to get the stop_code that commute_advice, ' +
   'next_departures, road_events and park_and_ride accept. Does not know about live vehicle positions or detours.';
 
@@ -72,6 +77,7 @@ export function findStop(deps: { schedule: Schedule | null }, input: z.output<ty
       latitude: stop.location.lat,
       longitude: stop.location.lon,
       routes: [...stop.routes],
+      wheelchair_boarding: stop.wheelchair,
     })),
   };
 }
@@ -81,7 +87,8 @@ export function findStopText(result: FindStopResult): string {
   return result.stops
     .map((stop) => {
       const routes = stop.routes.map((ref) => (ref.mode === 'o-train' ? `O-Train ${ref.route}` : ref.route)).join(', ');
-      return `${stop.stop_code} ${stop.name}: ${routes || 'no scheduled boardings'}`;
+      const wheelchair = stop.wheelchair_boarding === 'unknown' ? '' : ` (wheelchair boarding: ${stop.wheelchair_boarding})`;
+      return `${stop.stop_code} ${stop.name}: ${routes || 'no scheduled boardings'}${wheelchair}`;
     })
     .join('\n');
 }

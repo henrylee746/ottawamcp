@@ -24,9 +24,12 @@ type City = {
   uncoded?: string[];
   /** Stops that share the code of another, as the platforms of a station do. */
   platformOf?: Record<string, string>;
+  /** GTFS wheelchair_boarding by stop. Left blank for the others. */
+  wheelchair?: Record<string, 0 | 1 | 2>;
   /** Without streets, walks are estimated. */
   streets?: Spot[][];
-  trips: { route: string; calls: Call[]; service?: 'daily' | 'tuesday'; along?: Spot[] }[];
+  /** `wheelchair` is GTFS wheelchair_accessible, blank without it. */
+  trips: { route: string; calls: Call[]; service?: 'daily' | 'tuesday'; along?: Spot[]; wheelchair?: 0 | 1 | 2 }[];
 };
 
 export type TinyCity = { dbPath: string; schedule: Schedule; stop(name: string): { stop_code: string } };
@@ -48,7 +51,7 @@ export function streetGraph(streets: Spot[][]): StreetGraph {
 }
 
 /** Imports a timetable small enough to read in the test. Routes starting with L are O-Train lines. */
-export async function tinyCity({ stops, uncoded = [], platformOf = {}, streets, trips }: City): Promise<TinyCity> {
+export async function tinyCity({ stops, uncoded = [], platformOf = {}, wheelchair = {}, streets, trips }: City): Promise<TinyCity> {
   const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-city-'));
   const write = (name: string, rows: (string | number)[][]) =>
     writeFileSync(join(dir, `${name}.txt`), rows.map((row) => row.join(',')).join('\n'));
@@ -68,10 +71,10 @@ export async function tinyCity({ stops, uncoded = [], platformOf = {}, streets, 
     ...[...new Set(trips.map((trip) => trip.route))].map((route) => [route, route, route.startsWith('L') ? 0 : 3]),
   ]);
   write('stops', [
-    ['stop_id', 'stop_code', 'stop_name', 'stop_lat', 'stop_lon', 'location_type'],
+    ['stop_id', 'stop_code', 'stop_name', 'stop_lat', 'stop_lon', 'location_type', 'wheelchair_boarding'],
     ...Object.entries(stops).map(([name, spot]) => {
       const { latitude, longitude } = place(spot);
-      return [name, uncoded.includes(name) ? '' : codes.get(name)!, name, latitude, longitude, 0];
+      return [name, uncoded.includes(name) ? '' : codes.get(name)!, name, latitude, longitude, 0, wheelchair[name] ?? ''];
     }),
   ]);
   write('shapes', [
@@ -81,8 +84,15 @@ export async function tinyCity({ stops, uncoded = [], platformOf = {}, streets, 
     ),
   ]);
   write('trips', [
-    ['route_id', 'service_id', 'trip_id', 'trip_headsign', 'shape_id'],
-    ...trips.map(({ route, service = 'daily', along }, t) => [route, service, `trip${t}`, `${route} headsign`, along ? `shape${t}` : '']),
+    ['route_id', 'service_id', 'trip_id', 'trip_headsign', 'shape_id', 'wheelchair_accessible'],
+    ...trips.map(({ route, service = 'daily', along, wheelchair = '' }, t) => [
+      route,
+      service,
+      `trip${t}`,
+      `${route} headsign`,
+      along ? `shape${t}` : '',
+      wheelchair,
+    ]),
   ]);
   write('stop_times', [
     ['trip_id', 'arrival_time', 'departure_time', 'stop_id', 'stop_sequence', 'pickup_type', 'drop_off_type'],

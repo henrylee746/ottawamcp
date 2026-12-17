@@ -6,7 +6,7 @@ import { stopName, inLanguage } from '../stop-name.ts';
 import type { Bus } from './inspector.tsx';
 import { LiveStatus } from './live-status.tsx';
 import { useCopy } from './locale.tsx';
-import { type Commute, metres, type Option } from './options.tsx';
+import { type Commute, kilometres, metres, type Option } from './options.tsx';
 import { RouteBadge } from './route-badge.tsx';
 
 type Leg = Option['legs'][number];
@@ -30,10 +30,20 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
   const rides = option.legs.filter((leg) => leg.kind === 'ride');
   const hasEvents = rides.some((ride) => ride.road_events.length > 0);
   const daysAhead = Date.parse(commute.request.time) - Date.now() > DAY_MS;
+  const accessUnknown = rides.some((ride) => ride.from.wheelchair_boarding === 'unknown' || ride.to.wheelchair_boarding === 'unknown');
+  const lot = option.park_and_ride;
   return (
     <section className="itinerary" aria-labelledby="itinerary-title">
       <h2 id="itinerary-title">{copy.details}</h2>
       <ol>
+        {lot && (
+          <li className="leg leg-drive">
+            <p>
+              <strong>{copy.driveTo(lot.name, kilometres(lot.straight_line_m, language))}</strong>
+            </p>
+            <p className="quiet">{copy.driveNotTimed}</p>
+          </li>
+        )}
         {option.legs.map((leg, i) => {
           const wait = i === 0 ? 0 : minutesBetween(option.legs[i - 1]!.arrive, leg.depart);
           const minutes = minutesBetween(leg.depart, leg.arrive);
@@ -59,6 +69,7 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
         )}
       </ol>
       {hasEvents && <p className="note">{copy.eventCaveat}</p>}
+      {accessUnknown && <p className="note">{copy.stopsAccessUnknown}</p>}
       {rides.length > 0 && commute.road_check.status === 'unavailable' && <p className="note">{copy.eventsUnchecked}</p>}
       {rides.length > 0 && commute.road_check.status === 'checked' && daysAhead && <p className="note">{copy.eventsPublishedNow}</p>}
     </section>
@@ -86,6 +97,7 @@ function RideLeg({ ride, wait, bus, onOpenStop, onOpenBus }: { ride: Ride; wait:
           <strong>{name}</strong>
         )}
         {stop.platform && `, ${copy.platform(stop.platform)}`}
+        {stop.wheelchair_boarding !== 'unknown' && `, ${copy.stopAccess[stop.wheelchair_boarding]}`}
       </p>
     );
   };
@@ -98,6 +110,7 @@ function RideLeg({ ride, wait, bus, onOpenStop, onOpenBus }: { ride: Ride; wait:
           <RouteBadge ride={ride} /> <span>{copy.toward(inLanguage(ride.headsign, language))}</span>
         </p>
         <LiveStatus status={ride.status} scheduled={ride.scheduled_depart} expected={ride.depart} />
+        <p className="quiet">{copy.vehicleAccess[ride.wheelchair_accessible]}</p>
         {bus && (
           <button type="button" className="stop-link" onClick={() => onOpenBus(bus)}>
             {bus.near_stop ? copy.busNear(stopName(bus.near_stop, language), clock(bus.seen_at, language)) : copy.busOnMap(clock(bus.seen_at, language))}

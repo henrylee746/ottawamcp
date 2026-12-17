@@ -1,5 +1,5 @@
 import { distanceMeters, type LatLon } from '../geo.ts';
-import { RULES } from './rules.ts';
+import { DEFAULT_WALK_LIMITS, RULES, type WalkLimits } from './rules.ts';
 import { estimatedRoute, type Route, type Walk, type Walking } from './walking.ts';
 
 export type Pattern = {
@@ -20,11 +20,14 @@ export type StopPlace = { readonly location: LatLon; readonly code: string | nul
 /** One end of a walk: a stop, or every point of a place. */
 export type WalkEnd = number | readonly LatLon[];
 
-/** Where stops are and how far apart. Holds for the whole feed; `ServiceDay` adds the trips. */
+/** Where stops are and how far apart, for riders who walk as far as `limits`. Holds for the whole feed; `ServiceDay` adds the trips. */
 export type Network = {
   /** One more than the highest stop id, so stop ids index arrays of this length. */
   readonly stopIdLimit: number;
   readonly patterns: ReadonlyMap<number, Pattern>;
+  readonly limits: WalkLimits;
+  /** The same network for riders who walk as far as `limits`. */
+  walkingUpTo(limits: WalkLimits): Network;
   /** Stops with service within reach of any of `points`, each with its shortest walk. */
   stopsNear(points: readonly LatLon[]): StopWalk[];
   /** Stops reachable from `stop` when changing vehicles, itself included at no distance. */
@@ -85,40 +88,50 @@ export function buildNetwork(stops: ReadonlyMap<number, StopPlace>, patterns: Re
 
   const pointsOf = (end: WalkEnd): readonly LatLon[] => (typeof end === 'number' ? [placeOf(end).location] : end);
 
-  const changes = new Map<number, readonly StopWalk[]>();
-  return {
-    stopIdLimit: Math.max(0, ...stops.keys()) + 1,
-    patterns,
-    stopsNear(points) {
-      const near = new Map(points.flatMap((point) => within(point, RULES.accessRadius)).map(({ stop, point }) => [stop, point]));
-      const routeTo = walking.from(points, RULES.accessRadius);
-      return [...near].flatMap(([stop, point]) => {
-        const route = routeTo(point);
-        return route ? [{ stop, ...route.walk }] : [];
-      });
-    },
-    changesAt(stop) {
-      let found = changes.get(stop);
-      if (!found) {
-        const from = placeOf(stop);
-        const routeTo = walking.from([from.location], RULES.changeRadius);
-        found = within(from.location, RULES.changeRadius).flatMap(({ stop: to }) => {
-          const route = changeRoute(routeTo, from, placeOf(to));
-          return route ? [{ stop: to, ...route.walk }] : [];
+  const stopIdLimit = Math.max(0, ...stops.keys()) + 1;
+  // Only the default is kept: riders' own limits are too varied to be worth caching.
+  const standard = walkingUpTo(DEFAULT_WALK_LIMITS);
+  return standard;
+
+  function walkingUpTo(limits: WalkLimits): Network {
+    const { access, change } = limits;
+    const changes = new Map<number, readonly StopWalk[]>();
+    return {
+      stopIdLimit,
+      patterns,
+      limits,
+      walkingUpTo: (next) => (next.access === standard.limits.access && next.change === standard.limits.change ? standard : walkingUpTo(next)),
+      stopsNear(points) {
+        const near = new Map(points.flatMap((point) => within(point, access)).map(({ stop, point }) => [stop, point]));
+        const routeTo = walking.from(points, access);
+        return [...near].flatMap(([stop, point]) => {
+          const route = routeTo(point);
+          return route ? [{ stop, ...route.walk }] : [];
         });
-        changes.set(stop, found);
-      }
-      return found;
-    },
-    directWalk: (from, to) => shortest(from, to, RULES.walkOnlyRadius),
-    walkPath(from, to) {
-      const route =
-        typeof from === 'number' && typeof to === 'number'
-          ? changeRoute(walking.from([placeOf(from).location], RULES.changeRadius), placeOf(from), placeOf(to))
-          : // The search may have measured this walk the other way round, which can round differently.
-            shortest(pointsOf(from), pointsOf(to), RULES.accessRadius + 1);
-      if (!route) throw new Error('asked for the way of a walk that the search cannot have used');
-      return route.path();
-    },
-  };
+      },
+      changesAt(stop) {
+        let found = changes.get(stop);
+        if (!found) {
+          const from = placeOf(stop);
+          const routeTo = walking.from([from.location], change);
+          found = within(from.location, change).flatMap(({ stop: to }) => {
+            const route = changeRoute(routeTo, from, placeOf(to));
+            return route ? [{ stop: to, ...route.walk }] : [];
+          });
+          changes.set(stop, found);
+        }
+        return found;
+      },
+      directWalk: (from, to) => shortest(from, to, RULES.walkOnlyRadius),
+      walkPath(from, to) {
+        const route =
+          typeof from === 'number' && typeof to === 'number'
+            ? changeRoute(walking.from([placeOf(from).location], change), placeOf(from), placeOf(to))
+            : // The search may have measured this walk the other way round, which can round differently.
+              shortest(pointsOf(from), pointsOf(to), access + 1);
+        if (!route) throw new Error('asked for the way of a walk that the search cannot have used');
+        return route.path();
+      },
+    };
+  }
 }

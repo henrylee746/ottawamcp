@@ -26,7 +26,7 @@ test('the stdio server lists its tools and answers find_stop', async () => {
   const result = await client.callTool({ name: 'find_stop', arguments: { query: 'rideau bank' } });
   assert.notEqual(result.isError, true);
   assert.deepEqual(result.structuredContent, {
-    stops: [{ stop_code: '1234', name: 'BANK / RIDEAU', latitude: 45.42, longitude: -75.695, routes: [] }],
+    stops: [{ stop_code: '1234', name: 'BANK / RIDEAU', latitude: 45.42, longitude: -75.695, routes: [], wheelchair_boarding: 'no' }],
   });
 });
 

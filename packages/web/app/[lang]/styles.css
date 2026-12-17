@@ -388,6 +388,33 @@ input::placeholder {
   margin-block-start: 12px;
 }
 
+.walk-limit {
+  display: grid;
+  gap: 4px;
+  margin-block-start: 12px;
+}
+
+.walk-limit legend {
+  margin-block-end: 4px;
+  font-weight: 600;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  margin-block-start: 8px;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  accent-color: var(--ink);
+}
+
 /* Answers */
 
 .answer {
@@ -666,6 +693,10 @@ progress {
 
 .leg-walk::before {
   border-inline-start: 6px dotted var(--ink);
+}
+
+.leg-drive::before {
+  border-inline-start: 3px dashed var(--quiet);
 }
 
 .leg-end::before {

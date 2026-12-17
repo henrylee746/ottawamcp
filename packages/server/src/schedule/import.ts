@@ -7,6 +7,7 @@ import { INDEXES, SCHEMA, SCHEMA_VERSION } from './schema.ts';
 import { encodeShape, stopsAlongShape } from './shape.ts';
 import type { GtfsSource } from './sources.ts';
 import { isStopCode } from './stop-code.ts';
+import { readWheelchair, sharedWheelchair } from './wheelchair.ts';
 
 export type ImportSummary = {
   readonly feedStart: number;
@@ -167,6 +168,7 @@ type RawStop = {
   locationType: string;
   parent: string;
   platform: string;
+  wheelchair: number;
 };
 
 type LoadedStop = { id: number; point: LatLon };
@@ -185,12 +187,15 @@ async function loadStops(db: DatabaseSync, source: GtfsSource): Promise<Map<stri
       locationType: row.get('location_type'),
       parent: row.get('parent_station'),
       platform: row.get('platform_code'),
+      wheelchair: readWheelchair(row.get('wheelchair_boarding')),
     });
   }
   const stations = new Map(all.filter((stop) => stop.locationType === '1').map((stop) => [stop.id, stop]));
+  // GTFS: a platform that does not say inherits its station's value.
+  const wheelchairOf = (stop: RawStop) => stop.wheelchair || (stations.get(stop.parent)?.wheelchair ?? 0);
 
-  const insertStop = db.prepare('INSERT INTO stops (id, code, name, platform, lat, lon) VALUES (?, ?, ?, ?, ?, ?)');
-  const insertCode = db.prepare('INSERT INTO stop_codes (code, name, lat, lon, routes) VALUES (?, ?, ?, ?, ?)');
+  const insertStop = db.prepare('INSERT INTO stops (id, code, name, platform, lat, lon, wheelchair) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const insertCode = db.prepare('INSERT INTO stop_codes (code, name, lat, lon, routes, wheelchair) VALUES (?, ?, ?, ?, ?, ?)');
   const loaded = new Map<string, LoadedStop>();
   const byCode = new Map<string, RawStop[]>();
   db.exec('BEGIN');
@@ -199,7 +204,7 @@ async function loadStops(db: DatabaseSync, source: GtfsSource): Promise<Map<stri
     const code = isStopCode(stop.code) ? stop.code : null;
     const id = loaded.size + 1;
     loaded.set(stop.id, { id, point: { lat: stop.lat, lon: stop.lon } });
-    insertStop.run(id, code, stop.name, stop.platform || null, stop.lat, stop.lon);
+    insertStop.run(id, code, stop.name, stop.platform || null, stop.lat, stop.lon, wheelchairOf(stop));
     if (code !== null) byCode.set(code, [...(byCode.get(code) ?? []), stop]);
   }
   for (const [code, stops] of byCode) {
@@ -209,7 +214,7 @@ async function loadStops(db: DatabaseSync, source: GtfsSource): Promise<Map<stri
       lat: average(stops.map((stop) => stop.lat)),
       lon: average(stops.map((stop) => stop.lon)),
     };
-    insertCode.run(code, place.name, place.lat, place.lon, '[]');
+    insertCode.run(code, place.name, place.lat, place.lon, '[]', sharedWheelchair(stops.map(wheelchairOf)));
   }
   db.exec('COMMIT');
   return loaded;
@@ -277,7 +282,7 @@ async function loadShapes(db: DatabaseSync, source: GtfsSource): Promise<Map<str
   return shapes;
 }
 
-type RawTrip = { route: number; service: string; headsign: string; shape: Shape | null };
+type RawTrip = { route: number; service: string; headsign: string; shape: Shape | null; wheelchair: number };
 
 async function readTrips(
   source: GtfsSource,
@@ -293,6 +298,7 @@ async function readTrips(
       service: row.get('service_id'),
       headsign: row.get('trip_headsign'),
       shape: shapes.get(row.get('shape_id')) ?? null,
+      wheelchair: readWheelchair(row.get('wheelchair_accessible')),
     });
   }
   return trips;
@@ -370,7 +376,9 @@ function tripFactorer(db: DatabaseSync) {
   );
   const insertTiming = db.prepare('INSERT INTO timings (id, pattern) VALUES (?, ?)');
   const insertTimingStop = db.prepare('INSERT INTO timing_stops (timing, seq, arrive, depart) VALUES (?, ?, ?, ?)');
-  const insertTrip = db.prepare('INSERT INTO trips (id, gtfs_id, timing, service, start, route, headsign) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const insertTrip = db.prepare(
+    'INSERT INTO trips (id, gtfs_id, timing, service, start, route, headsign, wheelchair) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  );
   const patterns = new Map<string, number>();
   const timings = new Map<string, number>();
   let trips = 0;
@@ -403,7 +411,7 @@ function tripFactorer(db: DatabaseSync) {
         insertTiming.run(timing, pattern);
         for (const [seq, [arrive, depart]] of offsets.entries()) insertTimingStop.run(timing, seq, arrive, depart);
       }
-      insertTrip.run(++trips, gtfsId, timing, trip.service, start, trip.route, trip.headsign);
+      insertTrip.run(++trips, gtfsId, timing, trip.service, start, trip.route, trip.headsign, trip.wheelchair);
     },
   };
 }

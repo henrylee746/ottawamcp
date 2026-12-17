@@ -1,19 +1,22 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
-import type { LatLon } from '../geo.ts';
+import { distanceMeters, type LatLon } from '../geo.ts';
 import { tripRun } from '../live/feed-message.ts';
 import type { LiveFeed, LiveReading } from '../live/live-feed.ts';
 import type { Leg } from '../planner/itinerary.ts';
+import type { Network } from '../planner/network.ts';
 import { type Option, type Plan, planJourneys, type When } from '../planner/plan.ts';
-import { RULES } from '../planner/rules.ts';
+import { RULES, walkLimits } from '../planner/rules.ts';
 import type { Walk } from '../planner/walking.ts';
 import { encodePolyline } from '../polyline.ts';
 import { ModeSchema } from '../schedule/mode.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 import type { Timetable } from '../schedule/timetable.ts';
+import { WheelchairSchema } from '../schedule/wheelchair.ts';
 import { eventsAlongPath } from '../traffic/along-path.ts';
 import { EventTypeSchema, PrioritySchema, type RoadEvent } from '../traffic/events.ts';
 import type { Language, TrafficFeeds } from '../traffic/feeds.ts';
+import type { ParkAndRide } from '../traffic/park-and-ride.ts';
 import { LIVE_NOTES, lateness, liveCheck, liveCheckOutput } from './live-check.ts';
 import { type Origin, originOutput, originPoint, placeInput, resolveOrigin } from './place.ts';
 import { requireSchedule } from './require-schedule.ts';
@@ -29,12 +32,30 @@ export const commuteAdviceInput = z.object({
   arrive_by: z.string().optional().describe(`Arrive at or before this time. ${TIME_FORMAT} Not with depart_at.`),
   language: z.enum(['en', 'fr']).default('en').describe('Language of road event headlines and messages.'),
   limit: z.number().int().min(1).max(5).default(3).describe('Maximum number of transit options to return.'),
+  walk_limit_m: z
+    .number()
+    .int()
+    .min(100)
+    .max(2000)
+    .optional()
+    .describe(
+      `How far the rider will walk to the first stop and from the last one, in straight-line metres. Default ${RULES.accessRadius}. ` +
+        `Walks between vehicles scale with it (${RULES.changeRadius} m at the default). Walking speed does not change.`,
+    ),
+  park_and_ride: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Also return one option that drives to a Park & Ride lot and takes transit from there. The drive is a straight-line ' +
+        'distance, not a route, and its time is not counted: that option leaves from the lot.',
+    ),
 });
 
 const stopOutput = z.object({
   stop_code: z.string().nullable().describe('null for the few stops without a 4-digit code.'),
   name: z.string(),
   platform: z.string().nullable(),
+  wheelchair_boarding: WheelchairSchema.describe('Whether a wheelchair user can board here, as OC Transpo publishes it. unknown when it does not say.'),
 });
 
 const walkLegOutput = z.object({
@@ -75,12 +96,24 @@ const rideLegOutput = z.object({
   arrive: z.string(),
   scheduled_depart: z.string(),
   scheduled_arrive: z.string(),
+  wheelchair_accessible: WheelchairSchema.describe('Whether this vehicle takes a wheelchair, as OC Transpo publishes it. unknown when it does not say.'),
   road_events: z.array(roadEventOutput).describe('City road events on this part of the route. Only looked up for buses.'),
 });
 
 const LabelSchema = z.enum(['earliest_arrival', 'latest_departure', 'fewest_transfers', 'no_road_events']);
 
+const parkAndRideOutput = z.object({
+  lot_id: z.number().int(),
+  name: z.string(),
+  latitude: z.number(),
+  longitude: z.number(),
+  straight_line_m: z.number().int().describe('From the trip start to the lot in a straight line. Driving is longer, and its time is not known.'),
+});
+
 const optionOutput = z.object({
+  park_and_ride: parkAndRideOutput
+    .nullable()
+    .describe('The lot this option drives to first, or null for the others. Its leave_at, duration and legs start at the lot.'),
   leave_at: z.string(),
   arrive_at: z.string(),
   duration_minutes: z.number().int(),
@@ -88,14 +121,22 @@ const optionOutput = z.object({
   walk_metres: z.number().int(),
   labels: z
     .array(LabelSchema)
-    .describe('How this option compares with the others returned. no_road_events: none were found on its bus legs.'),
+    .describe(
+      'How this option compares with the others returned, leaving out the Park & Ride one, whose drive is not timed. ' +
+        'no_road_events: none were found on its bus legs.',
+    ),
   legs: z.array(z.discriminatedUnion('kind', [walkLegOutput, rideLegOutput])),
 });
 
 export const commuteAdviceOutput = z.object({
   from: originOutput.unwrap(),
   to: originOutput.unwrap(),
-  request: z.object({ kind: z.enum(['depart_at', 'arrive_by']), time: z.string() }),
+  request: z.object({
+    kind: z.enum(['depart_at', 'arrive_by']),
+    time: z.string(),
+    walk_limit_m: z.number().int().describe('The straight-line walk to or from a stop that was searched.'),
+    change_walk_limit_m: z.number().int().describe('The straight-line walk between vehicles that was searched.'),
+  }),
   live_check: liveCheckOutput,
   options: z.array(optionOutput),
   road_check: z.discriminatedUnion('status', [
@@ -131,8 +172,9 @@ export const commuteAdviceDescription =
   'commute". Give depart_at (default now) or arrive_by. Each place is a stop_code or a latitude and longitude: call ' +
   'find_stop first for a stop or station name, or find_place for a street address or landmark. Buses in the next few hours run at ' +
   'OC Transpo’s live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train and later ' +
-  'trips use the timetable. This tool cannot see OC Transpo detours, and a road event on the route does not say whether or ' +
-  'how long a bus will be held up.';
+  'trips use the timetable. Stops and rides say whether they take a wheelchair when OC Transpo publishes it. Set ' +
+  'walk_limit_m for a shorter or longer walk, and park_and_ride for one option that drives to a lot first. This tool ' +
+  'cannot see OC Transpo detours, and a road event on the route does not say whether or how long a bus will be held up.';
 
 type Place = { readonly origin: NonNullable<Origin>; readonly points: readonly LatLon[] };
 type RoadFeed = { readonly check: CommuteAdviceResult['road_check']; readonly events: readonly RoadEvent[] };
@@ -157,43 +199,48 @@ export async function commuteAdvice(
     throw new ToolError('INVALID_INPUT', 'from and to are the same place.');
   }
 
-  const [live, roads] = await Promise.all([deps.live.trips(), readRoadEvents(deps.traffic, input.language)]);
+  const [live, roads, lots] = await Promise.all([
+    deps.live.trips(),
+    readRoadEvents(deps.traffic, input.language),
+    input.park_and_ride ? readLots(deps.traffic) : null,
+  ]);
   const trips = live.status === 'checked' ? live.feed : null;
   const timetable = schedule.timetable();
+  const network = timetable.network.walkingUpTo(walkLimits(input.walk_limit_m));
   // The search reaches a day away from `time`, and the service day before that can still run after midnight.
   const dayOffsets = kind === 'depart_at' ? [-1, 0, 1] : [-2, -1, 0];
+  const days = dayOffsets.map((offset) => timetable.serviceDay(date.add({ days: offset }), trips));
   const when: When = { kind, time: kind === 'depart_at' ? Math.ceil(unixSeconds(time)) : Math.floor(unixSeconds(time)) };
-  const plan = planJourneys({
-    network: timetable.network,
-    days: dayOffsets.map((days) => timetable.serviceDay(date.add({ days }), trips)),
-    from: from.points,
-    to: to.points,
-    when,
-    limit: input.limit,
-  });
+  const plan = planJourneys({ network, days, from: from.points, to: to.points, when, limit: input.limit });
 
   const iso = (seconds: number) => isoTime(instantOf(seconds), timezone);
-  const planned = plan.options.map((option) => {
-    const paths = option.legs.map((leg) => legPath(leg, timetable, from.points, to.points));
-    return { option: describeOption(option, paths, timetable, roads.events, iso), paths };
-  });
+  const describe = (option: Option, start: Path, lot: ParkAndRide | null) => {
+    const paths = option.legs.map((leg) => legPath(leg, timetable, network, start, to.points));
+    return { option: describeOption(option, paths, timetable, roads.events, iso, lot && lotOutput(lot, from.origin)), paths };
+  };
+  const planned = plan.options.map((option) => describe(option, from.points, null));
   if (plan.walkOnly) planned.push({ option: describeWalkOnly(plan.walkOnly.walk, when, iso), paths: [plan.walkOnly.path()] });
   planned.sort(({ option: a }, { option: b }) =>
     kind === 'depart_at' ? compareTimes(a.arrive_at, b.arrive_at) : compareTimes(b.leave_at, a.leave_at),
+  );
+  const fromLot = (lot: ParkAndRide) => planJourneys({ network, days, from: [lot.location], to: to.points, when, limit: 1 });
+  const parked = lots?.status === 'read' ? parkAndRideOption(lots.lots, from.origin, to.origin, fromLot) : null;
+  // Last, because its times leave out the drive and so cannot be compared with the others.
+  if (parked) planned.push(describe(parked.option, [parked.lot.location], parked.lot));
+  const options = withLabels(
+    planned.map(({ option }) => option),
+    roads.check.status === 'checked',
   );
 
   return {
     result: {
       from: from.origin,
       to: to.origin,
-      request: { kind, time: isoTime(time, timezone) },
+      request: { kind, time: isoTime(time, timezone), walk_limit_m: network.limits.access, change_walk_limit_m: network.limits.change },
       live_check: liveCheck(live, timezone),
-      options: withLabels(
-        planned.map(({ option }) => option),
-        roads.check.status === 'checked',
-      ),
+      options,
       road_check: roads.check,
-      notes: notesFor(plan, when, live, schedule, deps.now),
+      notes: [...notesFor(plan, network, when, live, schedule, deps.now), ...parkAndRideNotes(lots, parked), ...wheelchairNotes(options)],
     },
     meta: {
       'ottawamcp/paths': planned.map(({ paths }) => paths.map(encodePolyline)),
@@ -204,9 +251,64 @@ export async function commuteAdvice(
 
 type Path = readonly LatLon[];
 
-function legPath(leg: Leg, timetable: Timetable, from: Path, to: Path): Path {
+function legPath(leg: Leg, timetable: Timetable, network: Network, from: Path, to: Path): Path {
   if (leg.kind === 'ride') return timetable.path(leg.pattern.id, leg.fromPosition, leg.toPosition);
-  return timetable.network.walkPath(leg.fromStop ?? from, leg.toStop ?? to);
+  return network.walkPath(leg.fromStop ?? from, leg.toStop ?? to);
+}
+
+/** Lots tried, nearest the start first, before saying none has a trip. */
+const PARK_AND_RIDE_TRIES = 3;
+
+type Lots = { readonly status: 'read'; readonly lots: readonly ParkAndRide[] } | { readonly status: 'unavailable'; readonly reason: string };
+type Parked = { readonly lot: ParkAndRide; readonly option: Option };
+
+async function readLots(traffic: TrafficFeeds): Promise<Lots> {
+  try {
+    return { status: 'read', lots: (await traffic.parkAndRides()).lots };
+  } catch (error) {
+    if (!(error instanceof ToolError)) throw error;
+    return { status: 'unavailable', reason: error.message };
+  }
+}
+
+/**
+ * The nearest lot to the start, among those nearer the destination than the start is, that has a transit trip.
+ * Nearest, because with no driving time, a lot further along would always look faster.
+ */
+function parkAndRideOption(lots: readonly ParkAndRide[], from: Place['origin'], to: Place['origin'], planFrom: (lot: ParkAndRide) => Plan): Parked | null {
+  const start = originPoint(from);
+  const end = originPoint(to);
+  const onTheWay = lots
+    .filter((lot) => distanceMeters(lot.location, end) < distanceMeters(start, end))
+    .sort((a, b) => distanceMeters(start, a.location) - distanceMeters(start, b.location));
+  for (const lot of onTheWay.slice(0, PARK_AND_RIDE_TRIES)) {
+    const option = planFrom(lot).options[0];
+    if (option) return { lot, option };
+  }
+  return null;
+}
+
+function lotOutput(lot: ParkAndRide, from: Place['origin']): z.infer<typeof parkAndRideOutput> {
+  return {
+    lot_id: lot.id,
+    name: lot.name,
+    latitude: lot.location.lat,
+    longitude: lot.location.lon,
+    straight_line_m: Math.round(distanceMeters(originPoint(from), lot.location)),
+  };
+}
+
+function parkAndRideNotes(lots: Lots | null, parked: Parked | null): string[] {
+  if (lots === null) return [];
+  if (lots.status === 'unavailable') return [`Park & Ride lots could not be read: ${lots.reason}`];
+  if (parked === null) {
+    return [`No Park & Ride option: none of the ${PARK_AND_RIDE_TRIES} lots nearest the start, on the way to the destination, has a transit trip then.`];
+  }
+  return [
+    `The Park & Ride option drives to ${parked.lot.name} first. Its distance is a straight line, not a route, and the drive is ` +
+      'not timed: its leave_at is when to leave the lot, so set off earlier by however long the drive takes. The lot may be full; ' +
+      'the City does not publish free spaces.',
+  ];
 }
 
 function resolvePlace(schedule: Schedule, name: 'from' | 'to', input: z.output<typeof commuteAdviceInput>['from']): Place {
@@ -241,9 +343,17 @@ function compareTimes(a: string, b: string): number {
 
 type Iso = (seconds: number) => string;
 
-function describeOption(option: Option, paths: readonly Path[], timetable: Timetable, events: readonly RoadEvent[], iso: Iso): OptionResult {
+function describeOption(
+  option: Option,
+  paths: readonly Path[],
+  timetable: Timetable,
+  events: readonly RoadEvent[],
+  iso: Iso,
+  parkAndRide: OptionResult['park_and_ride'],
+): OptionResult {
   const walked = option.legs.reduce((sum, leg) => (leg.kind === 'walk' ? sum + leg.metres : sum), 0);
   return {
+    park_and_ride: parkAndRide,
     leave_at: iso(option.leave),
     arrive_at: iso(option.arrive),
     duration_minutes: Math.round((option.arrive - option.leave) / 60),
@@ -256,8 +366,8 @@ function describeOption(option: Option, paths: readonly Path[], timetable: Timet
 
 function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonly RoadEvent[], iso: Iso): LegResult {
   const stop = (id: number) => {
-    const { code, name, platform } = timetable.platform(id);
-    return { stop_code: code, name, platform };
+    const { code, name, platform, wheelchair } = timetable.platform(id);
+    return { stop_code: code, name, platform, wheelchair_boarding: wheelchair };
   };
   if (leg.kind === 'walk') {
     return {
@@ -288,6 +398,7 @@ function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonl
     arrive: iso(leg.arrive),
     scheduled_depart: iso(leg.trip.start + leg.trip.timing.depart[fromPosition]!),
     scheduled_arrive: iso(leg.trip.start + leg.trip.timing.arrive[toPosition]!),
+    wheelchair_accessible: trip.wheelchair,
     road_events: onPath.map(({ event, distance, timing }) => ({
       id: event.id,
       type: event.type,
@@ -306,6 +417,7 @@ function describeWalkOnly(walk: Walk, when: When, iso: Iso): OptionResult {
   const times = { leave_at: iso(leave), arrive_at: iso(leave + walk.seconds) };
   const metres = Math.round(walk.metres);
   return {
+    park_and_ride: null,
     ...times,
     duration_minutes: Math.round(walk.seconds / 60),
     transfers: 0,
@@ -316,15 +428,18 @@ function describeWalkOnly(walk: Walk, when: When, iso: Iso): OptionResult {
 }
 
 function withLabels(options: readonly OptionResult[], roadsChecked: boolean): OptionResult[] {
-  const earliest = options.map((option) => option.arrive_at).sort(compareTimes)[0];
-  const latest = options.map((option) => option.leave_at).sort(compareTimes).at(-1);
-  const fewest = Math.min(...options.map((option) => option.transfers));
+  const comparable = options.filter((option) => option.park_and_ride === null);
+  const earliest = comparable.map((option) => option.arrive_at).sort(compareTimes)[0];
+  const latest = comparable.map((option) => option.leave_at).sort(compareTimes).at(-1);
+  const fewest = Math.min(...comparable.map((option) => option.transfers));
   return options.map((option) => {
     const rides = option.legs.filter((leg) => leg.kind === 'ride');
     const labels: OptionResult['labels'] = [];
-    if (option.arrive_at === earliest) labels.push('earliest_arrival');
-    if (option.leave_at === latest) labels.push('latest_departure');
-    if (option.transfers === fewest) labels.push('fewest_transfers');
+    if (option.park_and_ride === null) {
+      if (option.arrive_at === earliest) labels.push('earliest_arrival');
+      if (option.leave_at === latest) labels.push('latest_departure');
+      if (option.transfers === fewest) labels.push('fewest_transfers');
+    }
     if (roadsChecked && rides.length > 0 && rides.every((ride) => ride.road_events.length === 0)) labels.push('no_road_events');
     return { ...option, labels };
   });
@@ -333,15 +448,15 @@ function withLabels(options: readonly OptionResult[], roadsChecked: boolean): Op
 const WINDOW_MINUTES = RULES.windowSeconds / 60;
 const SEARCH_HOURS = RULES.maxSearchSeconds / 3600;
 
-function notesFor(plan: Plan, when: When, live: LiveReading, schedule: Schedule, now: Temporal.Instant): string[] {
+function notesFor(plan: Plan, network: Network, when: When, live: LiveReading, schedule: Schedule, now: Temporal.Instant): string[] {
   const notes = [live.status === 'checked' ? `${LIVE_NOTES.checked} Cancelled trips are left out.` : LIVE_NOTES.unavailable];
   const side = when.kind === 'depart_at' ? 'after' : 'before';
   switch (plan.noTransit) {
     case 'no_stop_near_origin':
-      notes.unshift(`No transit trip: no OC Transpo stop with service within ${RULES.accessRadius} m of the start can be reached on foot.`);
+      notes.unshift(`No transit trip: no OC Transpo stop with service within ${network.limits.access} m of the start can be reached on foot.`);
       break;
     case 'no_stop_near_destination':
-      notes.unshift(`No transit trip: no OC Transpo stop with service within ${RULES.accessRadius} m of the destination can be reached on foot.`);
+      notes.unshift(`No transit trip: no OC Transpo stop with service within ${network.limits.access} m of the destination can be reached on foot.`);
       break;
     case 'no_service':
       notes.unshift(
@@ -371,6 +486,13 @@ function notesFor(plan: Plan, when: When, live: LiveReading, schedule: Schedule,
   return notes;
 }
 
+function wheelchairNotes(options: readonly OptionResult[]): string[] {
+  const stops = options.flatMap((option) => option.legs.flatMap((leg) => (leg.kind === 'ride' ? [leg.from, leg.to] : [])));
+  return stops.some((stop) => stop.wheelchair_boarding === 'unknown')
+    ? ['OC Transpo does not say whether some of these stops take a wheelchair; their wheelchair_boarding is unknown.']
+    : [];
+}
+
 export function commuteAdviceText(result: CommuteAdviceResult): string {
   const placeName = (place: CommuteAdviceResult['from']) =>
     place.stop_code ? `${place.stop_name} (${place.stop_code})` : `${place.latitude}, ${place.longitude}`;
@@ -382,8 +504,10 @@ export function commuteAdviceText(result: CommuteAdviceResult): string {
     const rides = option.legs.filter((leg) => leg.kind === 'ride').length;
     const changes = rides === 0 ? 'walk only' : option.transfers === 0 ? 'direct' : `${option.transfers} transfer${option.transfers > 1 ? 's' : ''}`;
     const labels = option.labels.length > 0 ? ` [${option.labels.join(', ').replaceAll('_', ' ')}]` : '';
+    const lot = option.park_and_ride;
+    const drive = lot ? `Park & Ride: drive ${(lot.straight_line_m / 1000).toFixed(1)} km in a straight line to ${lot.name} (not timed), then ` : '';
     lines.push(
-      `${i + 1}. ${clock(option.leave_at)} to ${clock(option.arrive_at)}, ${option.duration_minutes} min, ${changes}, ` +
+      `${i + 1}. ${drive}${clock(option.leave_at)} to ${clock(option.arrive_at)}, ${option.duration_minutes} min, ${changes}, ` +
         `${option.walk_metres} m walking${labels}`,
     );
     for (const leg of option.legs) lines.push(...legLines(leg, clock));
@@ -398,9 +522,14 @@ function legLines(leg: LegResult, clock: (time: string) => string): string[] {
     return [`   ${clock(leg.depart)} walk ${leg.metres} m to ${leg.to ? stopName(leg.to) : 'the destination'}`];
   }
   const route = leg.mode === 'o-train' ? `O-Train ${leg.route}` : `Route ${leg.route}`;
+  const wheelchair = [
+    ...(leg.wheelchair_accessible === 'unknown' ? [] : [`vehicle ${leg.wheelchair_accessible}`]),
+    ...(leg.from.wheelchair_boarding === 'unknown' ? [] : [`boarding stop ${leg.from.wheelchair_boarding}`]),
+    ...(leg.to.wheelchair_boarding === 'unknown' ? [] : [`exit stop ${leg.to.wheelchair_boarding}`]),
+  ];
   return [
     `   ${clock(leg.depart)} ${route} to ${leg.headsign} from ${stopName(leg.from)}, off at ${stopName(leg.to)} ${clock(leg.arrive)} ` +
-      `(${lateness(leg.status, leg.scheduled_depart, leg.depart)})`,
+      `(${lateness(leg.status, leg.scheduled_depart, leg.depart)})${wheelchair.length > 0 ? `, wheelchair: ${wheelchair.join(', ')}` : ''}`,
     ...leg.road_events.map((event) => {
       const timing = {
         in_effect: 'scheduled during this ride',

@@ -2,6 +2,7 @@
 
 import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import type { Copy } from '../copy.ts';
+import type { Language } from '../language.ts';
 import { atOffsetOf, clock, day, duration, minutesBetween, sameDay } from '../ottawa-time.ts';
 import { routeColour } from '../route-colour.ts';
 import { type Axis, axisFor, labelWidth, segmentsOf } from '../ruler.ts';
@@ -109,10 +110,12 @@ function Strip({ option, axis }: { option: Option; axis: Axis }) {
 function OptionFacts({ option, all, copy }: { option: Option; all: readonly Option[]; copy: Copy }) {
   const rides = option.legs.filter((leg) => leg.kind === 'ride');
   const events = new Set(rides.flatMap((ride) => ride.road_events.map((event) => event.id))).size;
-  const facts =
-    rides.length === 0
+  const facts = [
+    ...(option.park_and_ride ? [copy.parkAndRideFrom(option.park_and_ride.name)] : []),
+    ...(rides.length === 0
       ? [copy.walkOnly]
-      : [option.transfers === 0 ? copy.direct : copy.transfers(option.transfers), ...(option.walk_metres > 0 ? [copy.walking(metres(option.walk_metres))] : [])];
+      : [option.transfers === 0 ? copy.direct : copy.transfers(option.transfers), ...(option.walk_metres > 0 ? [copy.walking(metres(option.walk_metres))] : [])]),
+  ];
   // A label every option has does not help to choose.
   const labels = option.labels
     .filter((label) => label !== 'no_road_events')
@@ -139,6 +142,11 @@ function spokenLegs(option: Option, copy: Copy): string {
       leg.kind === 'walk' ? copy.walking(duration(minutesBetween(leg.depart, leg.arrive))) : leg.mode === 'o-train' ? copy.train(leg.route) : copy.bus(leg.route),
     )
     .join(', ');
+}
+
+export function kilometres(distance: number, language: Language): string {
+  const format = new Intl.NumberFormat(language === 'fr' ? 'fr-CA' : 'en-CA', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${format.format(distance / 1000)} km`;
 }
 
 export function metres(distance: number): string {
