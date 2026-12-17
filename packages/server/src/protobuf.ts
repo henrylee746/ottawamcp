@@ -5,7 +5,7 @@ const FIXED64 = 1;
 const BYTES = 2;
 const FIXED32 = 5;
 
-/** Calls `visit` for each field of a protobuf message, with a number for varints and bytes for everything nested. */
+/** Calls `visit` for each field of a protobuf message, with a number for varints and floats, and bytes for everything nested. */
 export function readFields(bytes: Uint8Array, visit: (field: number, value: number, nested: Uint8Array | null) => void): void {
   const reader = new VarintReader(bytes);
   while (!reader.done) {
@@ -22,7 +22,7 @@ export function readFields(bytes: Uint8Array, visit: (field: number, value: numb
         reader.take(8);
         break;
       case FIXED32:
-        reader.take(4);
+        visit(field, reader.float(), null);
         break;
       default:
         throw new Error(`Unknown protobuf wire type ${key % 8}`);
@@ -58,6 +58,11 @@ class VarintReader {
   signed(): number {
     const value = this.unsigned();
     return value % 2 === 0 ? value / 2 : -(value + 1) / 2;
+  }
+
+  float(): number {
+    const { buffer, byteOffset } = this.take(4);
+    return new DataView(buffer, byteOffset, 4).getFloat32(0, true);
   }
 
   take(length: number): Uint8Array {

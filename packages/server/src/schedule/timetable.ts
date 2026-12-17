@@ -34,7 +34,7 @@ export type Timetable = {
   path(pattern: number, from: number, to: number): LatLon[];
 };
 
-const TripRow = z.object({ route: z.string(), mode: ModeSchema, headsign: z.string() });
+const TripRow = z.object({ gtfs_id: z.string(), route: z.string(), mode: ModeSchema, headsign: z.string() });
 export type TripInfo = z.infer<typeof TripRow>;
 
 const PlatformRow = z.object({
@@ -84,7 +84,7 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
     for (const [id, timingId, start] of integerRows(tripsOn.all(serviceDateParams(date)))) {
       const timing = timings.get(timingId!);
       if (!timing) throw new Error(`schedule database has no timing ${timingId}`);
-      trips.push({ id: id!, start: origin + start!, timing, live: null });
+      trips.push({ id: id!, date: toGtfsDate(date), start: origin + start!, timing, live: null });
     }
     return { trips, day: buildServiceDay(network, trips) };
   }
@@ -112,7 +112,7 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
   const liveDays = new WeakMap<LiveTrips, Map<number, ServiceDay>>();
 
   const tripQuery = db.prepare(
-    'SELECT r.short_name AS route, r.mode, t.headsign FROM trips t JOIN routes r ON r.id = t.route WHERE t.id = ?',
+    'SELECT t.gtfs_id, r.short_name AS route, r.mode, t.headsign FROM trips t JOIN routes r ON r.id = t.route WHERE t.id = ?',
   );
   const headsignQuery = db.prepare('SELECT headsign FROM pattern_stops WHERE pattern = ? AND seq = ?');
   const pathStopsQuery = db.prepare('SELECT stop, shape_metres FROM pattern_stops WHERE pattern = ? ORDER BY seq');

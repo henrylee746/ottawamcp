@@ -4,14 +4,14 @@ import { isoTime } from './time.ts';
 
 export const liveCheckOutput = z
   .discriminatedUnion('status', [
-    z.object({ status: z.literal('checked'), as_of: z.string().describe('When OC Transpo made these predictions.') }),
+    z.object({ status: z.literal('checked'), as_of: z.string().describe('When OC Transpo made its live data.') }),
     z.object({ status: z.literal('unavailable'), reason: z.string() }),
   ])
-  .describe('Whether OC Transpo’s live predictions and cancellations were used.');
+  .describe('Whether OC Transpo’s live data was available for this answer.');
 
-export function liveCheck(reading: LiveReading, timezone: string): z.infer<typeof liveCheckOutput> {
+export function liveCheck(reading: LiveReading<{ readonly at: number }>, timezone: string): z.infer<typeof liveCheckOutput> {
   if (reading.status === 'unavailable') return reading;
-  return { status: 'checked', as_of: isoTime(Temporal.Instant.fromEpochMilliseconds(reading.trips.at * 1000), timezone) };
+  return { status: 'checked', as_of: isoTime(Temporal.Instant.fromEpochMilliseconds(reading.feed.at * 1000), timezone) };
 }
 
 export const LIVE_NOTES = {

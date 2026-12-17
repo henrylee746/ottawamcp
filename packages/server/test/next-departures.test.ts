@@ -47,6 +47,7 @@ describe('next_departures', () => {
         scheduled_time: '2027-03-09T08:00:00-05:00',
         minutes_away: 5,
         platform: 'A',
+        trip_id: '20270309:wk-0800',
       },
       {
         route: '1',
@@ -57,6 +58,7 @@ describe('next_departures', () => {
         scheduled_time: '2027-03-09T08:05:00-05:00',
         minutes_away: 10,
         platform: '1',
+        trip_id: '20270309:wk-0805',
       },
     ]);
   });

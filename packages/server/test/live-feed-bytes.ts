@@ -13,6 +13,28 @@ const number = (field: number, value: number) => [field << 3, ...varint(value)];
 const nested = (field: number, bytes: readonly number[]) => [(field << 3) | 2, ...varint(bytes.length), ...bytes];
 const text = (field: number, value: string) => nested(field, [...Buffer.from(value)]);
 
+const float = (field: number, value: number) => [(field << 3) | 5, ...new Uint8Array(new Float32Array([value]).buffer)];
+const feed = (madeAt: string, entities: readonly number[][]) =>
+  Uint8Array.from([...nested(1, [...text(1, '2.0'), ...number(3, unix(madeAt))]), ...entities.flat()]);
+
+type Vehicle = { trip: string; route: string; number: string; latitude: number; longitude: number; bearing?: number; seen: string };
+
+/** A GTFS-realtime VehiclePositions feed, as OC Transpo would send it. */
+export function vehicleFeedBytes(madeAt: string, vehicles: readonly Vehicle[]): Uint8Array {
+  const entities = vehicles.map(({ trip, route, number: painted, latitude, longitude, bearing, seen }, i) =>
+    nested(2, [
+      ...text(1, String(i)),
+      ...nested(4, [
+        ...nested(1, [...text(1, trip), ...text(3, '20270309'), ...text(5, route)]),
+        ...nested(2, [...float(1, latitude), ...float(2, longitude), ...(bearing === undefined ? [] : float(3, bearing)), ...float(5, 8.5)]),
+        ...number(5, unix(seen)),
+        ...nested(8, text(1, painted)),
+      ]),
+    ]),
+  );
+  return feed(madeAt, entities);
+}
+
 /** A GTFS-realtime TripUpdates feed, as OC Transpo would send it. */
 export function liveFeedBytes(madeAt: string, updates: readonly Update[]): Uint8Array {
   const entities = updates.map(({ trip, date = '20270309', cancelled = false, calls = [] }, i) =>
@@ -31,5 +53,5 @@ export function liveFeedBytes(madeAt: string, updates: readonly Update[]): Uint8
       ]),
     ]),
   );
-  return Uint8Array.from([...nested(1, [...text(1, '2.0'), ...number(3, unix(madeAt))]), ...entities.flat()]);
+  return feed(madeAt, entities);
 }

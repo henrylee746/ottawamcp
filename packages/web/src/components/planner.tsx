@@ -14,7 +14,7 @@ import { useTool } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
 import { chosenPoint, devicePoint, namedPoint, optionKey, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
-import { Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
+import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
 import { useCopy } from './locale.tsx';
 import { type Commute, Options } from './options.tsx';
@@ -42,7 +42,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
 
   const [known, setKnown] = useState<Readonly<Record<string, KnownStop>>>({});
   const [inspected, setInspected] = useState<Inspected | null>(null);
-  const [layers, setLayers] = useState({ events: true, lots: false });
+  const [layers, setLayers] = useState({ events: true, lots: false, buses: false });
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
 
   function go(change: Partial<Trip>, how: 'pushState' | 'replaceState' = 'pushState') {
@@ -106,6 +106,21 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const allLots = lots.status === 'ready' ? lots.answer.lots : NONE;
   // Events on the route stay visible when the others are turned off.
   const shownEvents = useMemo(() => (layers.events ? allEvents : allEvents.filter((event) => onRoute.has(event.id))), [layers.events, allEvents, onRoute]);
+
+  const busRides = option?.legs.flatMap((leg) => (leg.kind === 'ride' && leg.status === 'predicted' ? [leg.trip_id] : [])) ?? [];
+  const busMinutes = useMinutes(layers.buses || busRides.length > 0);
+  const ownBuses = useTool('live_buses', busRides.length > 0 ? { trip_ids: busRides } : null, busMinutes);
+  const cityBuses = useTool('live_buses', layers.buses ? { limit: 2000 } : null, busMinutes);
+  const tripBuses = ownBuses.status === 'ready' ? ownBuses.answer.buses : NONE;
+  const allBuses = cityBuses.status === 'ready' ? cityBuses.answer.buses : NONE;
+  const otherBuses = useMemo(() => allBuses.filter((bus) => !tripBuses.some((own) => own.trip_id === bus.trip_id)), [allBuses, tripBuses]);
+  const busNow = (chosen: Bus) => [...tripBuses, ...otherBuses].find((bus) => bus.trip_id === chosen.trip_id);
+
+  function toggleBuses() {
+    // Without the layer there is nothing left to say about a bus that is not on the trip.
+    if (inspected?.kind === 'bus' && !tripBuses.some((own) => own.trip_id === inspected.bus.trip_id)) setInspected(null);
+    setLayers({ ...layers, buses: !layers.buses });
+  }
 
   function locate() {
     setLocating('locating');
@@ -182,6 +197,8 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           events={shownEvents}
           onRoute={onRoute}
           lots={layers.lots ? allLots : NONE}
+          tripBuses={tripBuses}
+          otherBuses={otherBuses}
           inspected={inspected}
           onInspect={setInspected}
           onPick={(end, latitude, longitude) => setTrip({ [end]: chosenPoint(latitude, longitude) })}
@@ -198,6 +215,17 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             </span>{' '}
             {copy.parkAndRide}
           </label>
+          <label>
+            <input type="checkbox" checked={layers.buses} onChange={toggleBuses} />
+            <span className="bus-mark" aria-hidden="true" /> {copy.buses}
+          </label>
+          {layers.buses && cityBuses.status !== 'loading' && (
+            <p className="bus-note" role="status">
+              {cityBuses.status === 'ready' && cityBuses.answer.live_check.status === 'checked'
+                ? copy.busesSeen(clock(cityBuses.answer.live_check.as_of, language))
+                : copy.busesUnavailable}
+            </p>
+          )}
           {layers.events && allEvents.some((event) => event.timing === 'not_in_effect') && (
             <p>
               <span className="diamond diamond-outlined" aria-hidden="true" /> {copy.outlined}
@@ -250,6 +278,8 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
         const event = allEvents.find(({ id }) => id === thing.id);
         return event && <EventDetails event={event} {...shared} />;
       }
+      case 'bus':
+        return <BusDetails bus={thing.bus} now={busNow(thing.bus)} {...shared} />;
       case 'lot': {
         const lot = allLots.find(({ id }) => id === thing.id);
         return lot && <LotDetails lot={lot} onStart={startAt} onEnd={endAt} {...shared} />;
@@ -286,6 +316,8 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             option={option}
             commute={commute}
             destination={stops.to ? stopName(stops.to.name, language) : to?.kind === 'point' && to.label ? to.label : copy.destination}
+            buses={tripBuses}
+            onOpenBus={(bus) => setInspected({ kind: 'bus', bus })}
             onOpenStop={(stop) => setInspected({ kind: 'stop', ...stop })}
           />
         )}
