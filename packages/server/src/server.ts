@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { ToolError, toolErrorText } from './errors.ts';
+import { createPhotonPlaceSearch, type PlaceSearch } from './places/geocoder.ts';
 import { type Schedule } from './schedule/schedule.ts';
 import { createScheduleStore } from './schedule/store.ts';
 import type { TrafficFeeds } from './traffic/feeds.ts';
@@ -10,6 +11,7 @@ import {
   commuteAdviceOutput,
   commuteAdviceText,
 } from './tools/commute-advice.ts';
+import { findPlace, findPlaceDescription, findPlaceInput, findPlaceOutput, findPlaceText } from './tools/find-place.ts';
 import { findStop, findStopDescription, findStopInput, findStopOutput, findStopText } from './tools/find-stop.ts';
 import {
   nextDepartures,
@@ -24,6 +26,7 @@ import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, r
 export type ServerOptions = {
   readonly dbPath: string;
   readonly traffic: TrafficFeeds;
+  readonly places?: PlaceSearch | undefined;
 };
 
 /** Wraps a tool result as compact text plus structured content. */
@@ -41,7 +44,7 @@ async function answer<T>(run: () => T | Promise<T>) {
   }
 }
 
-export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
+export function createServer({ dbPath, traffic, places = createPhotonPlaceSearch() }: ServerOptions): McpServer {
   const store = createScheduleStore(dbPath);
   // The City tools need the timetable only to look up a stop code, so a point search survives a missing or old database.
   const withScheduleFor = <T>(input: { stop_code?: string | undefined }, run: (schedule: Schedule | null) => Promise<T>) =>
@@ -54,6 +57,17 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
     prevOnClose?.();
   };
 
+  server.registerTool(
+    'find_place',
+    {
+      title: 'Find Ottawa address or place',
+      description: findPlaceDescription,
+      inputSchema: findPlaceInput,
+      outputSchema: findPlaceOutput,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    (input) => answer(async () => reply(await findPlace({ places }, input), findPlaceText)),
+  );
   server.registerTool(
     'find_stop',
     {

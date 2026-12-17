@@ -302,6 +302,24 @@ input::placeholder {
   color: var(--paper);
 }
 
+.suggestion-group {
+  padding: 6px 12px 4px;
+  background: var(--ground);
+  color: var(--quiet);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.suggestion-group:not(:first-child) {
+  border-block-start: 1px solid var(--edge);
+}
+
+[role='option']:has(+ .suggestion-group) {
+  border-block-end: 0;
+}
+
 .suggestion-name {
   font-weight: 600;
 }
@@ -310,9 +328,18 @@ input::placeholder {
   font-variant-numeric: tabular-nums;
 }
 
-.suggestion-routes {
+.suggestion-routes,
+.suggestion-address {
   grid-column: 1 / -1;
   font-size: 0.875rem;
+}
+
+.suggestion-address {
+  color: var(--quiet);
+}
+
+[role='option'][aria-selected='true'] .suggestion-address {
+  color: var(--paper);
 }
 
 .when {

@@ -6,11 +6,12 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
+import { formatPlaceLabel } from '../place-search.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName } from '../stop-name.ts';
 import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
 import { useTool } from '../tools/client.ts';
-import { chosenPoint, devicePoint, optionKey, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
+import { chosenPoint, devicePoint, namedPoint, optionKey, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
 import { Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
@@ -101,7 +102,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   function textOf(end: End): string {
     const place = trip[end];
     if (!place) return '';
-    if (place.kind === 'point') return copy.mapPoint(place.latitude, place.longitude);
+    if (place.kind === 'point') return place.label ?? copy.mapPoint(place.latitude, place.longitude);
     const stop = stops[end];
     return stop ? `${stopName(stop.name, language)} (${place.code})` : copy.stopNumber(place.code);
   }
@@ -144,9 +145,14 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
       label={copy[end]}
       value={textOf(end)}
       action={action}
-      onPick={(stop) => {
-        setKnown((last) => ({ ...last, [stop.stop_code]: stop }));
-        setTrip({ [end]: { kind: 'stop', code: stop.stop_code } });
+      onPick={(picked) => {
+        if (picked.kind === 'stop') {
+          setKnown((last) => ({ ...last, [picked.stop.stop_code]: picked.stop }));
+          setTrip({ [end]: { kind: 'stop', code: picked.stop.stop_code } });
+        } else {
+          const { place } = picked;
+          setTrip({ [end]: namedPoint(place.latitude, place.longitude, formatPlaceLabel(place)) });
+        }
       }}
       onClear={() => setTrip({ [end]: null })}
     />
@@ -296,7 +302,14 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             </p>
           </>
         )}
-        {option && <Itinerary option={option} commute={commute} destination={stops.to ? stopName(stops.to.name, language) : copy.destination} onOpenStop={(stop) => setInspected({ kind: 'stop', ...stop })} />}
+        {option && (
+          <Itinerary
+            option={option}
+            commute={commute}
+            destination={stops.to ? stopName(stops.to.name, language) : to?.kind === 'point' && to.label ? to.label : copy.destination}
+            onOpenStop={(stop) => setInspected({ kind: 'stop', ...stop })}
+          />
+        )}
         <p className="visually-hidden" role="status">
           {copy.tripsFound(commute.options.length)}
         </p>

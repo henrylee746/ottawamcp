@@ -121,7 +121,7 @@ export const commuteAdviceDescription =
   'Plan an OC Transpo trip (bus and O-Train) between two places in Ottawa, and list the City of Ottawa road events on ' +
   'the streets its buses use. Use it for "how do I get from A to B", "when should I leave" or "what could affect my ' +
   'commute". Give depart_at (default now) or arrive_by. Each place is a stop_code or a latitude and longitude: call ' +
-  'find_stop first to turn a stop or station name into a stop_code. Trips come from the static timetable: this tool ' +
+  'find_stop first for a stop or station name, or find_place for a street address or landmark. Trips come from the static timetable: this tool ' +
   'cannot see delays, cancellations, vehicle positions or OC Transpo detours, and a road event on the route does not ' +
   'say whether or how long a bus will be held up.';
 
