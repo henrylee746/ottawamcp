@@ -23,7 +23,7 @@ Street address and place search lets a rider type an Ottawa or Gatineau street a
 Preconditions:
 
 - Run is healthy (`doctor --run <id>` reports `"healthy": true`).
-- Internet access to `https://photon.komoot.io/api` is available.
+- `packages/server/data/streets.sqlite` was built by `bun run build:streets`, so addresses and landmarks come from the local index. Queries it cannot match, such as postal codes or misspellings, need internet access to `https://photon.komoot.io/api`. Set `OTTAWA_STREETS_DB` on `mcp call` too when the index lives elsewhere, because it starts its own server.
 
 - **Open start page.** Go to `/en`. Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`.
 - **Search start address.** Type `110 Laurier Ave W` into the start field. Run `browser fill --role combobox --name "From (stop or address)" --value "110 Laurier Ave W" --run <id>` and `browser wait --role option --name "Ottawa City Hall" --run <id>`. The suggestion dropdown opens with `Addresses & places` above `Ottawa City Hall`.
@@ -34,13 +34,13 @@ Preconditions:
 - **Capture planned trip proof.** Run `browser snapshot --aria --path address-search/planned.aria.txt --run <id>` and `browser screenshot --path address-search/planned.png --run <id>`.
 - **Reload shared URL.** Navigate to the exact URL printed above (`browser goto <url> --run <id>`) and `browser wait --text "Trip in detail" --run <id>`. Quote the URL, because it contains `&`. Run `browser eval '[...document.querySelectorAll("input[role=combobox]")].map(i=>i.value)' --run <id>`. It returns `Ottawa City Hall, 110 Laurier Avenue West` and `Carleton University, 1125 Colonel By Drive`.
 - **Keyboard pick.** Run `browser goto /en --run <id>`, fill the start field with `110 Laurier Ave W`, `browser wait --role option --name "Ottawa City Hall" --run <id>`, then `browser press --key ArrowDown --run <id>` and `browser press --key Enter --run <id>`. The field takes the highlighted first suggestion, which may be a business at that address rather than City Hall.
-- **Verify stdio MCP.** Call `find_place` in French over stdio. Run `mcp list --run <id>` and `mcp call find_place '{"query":"Colline du Parlement","language":"fr"}' --run <id> --out address-search/mcp-fr.json`. Output contains `Colline du Parlement` with Ottawa coordinates and `isError: false`.
+- **Verify stdio MCP.** Call `find_place` in French over stdio. Run `mcp list --run <id>` and `mcp call find_place '{"query":"Colline du Parlement","language":"fr"}' --run <id> --out address-search/mcp-fr.json`. Output contains `Colline du Parlement` with Ottawa coordinates and `isError: false`, answered from the local index.
 
 ## Gotchas
 
 - Address search only triggers when the typed text is at least 3 characters and is not a 4-digit stop code.
 - Address requests wait for a 320 ms debounce while stop requests use 180 ms. Always `browser wait --role option` before clicking or snapping.
 - Group headings are upper-cased by CSS, so `browser wait --text "Addresses & places"` never matches. Check them in an ARIA snapshot or by `--role option`.
-- Suggestion order comes from Photon and can change. Match an option by name instead of pressing `Enter` when the recipe needs a specific place.
+- Suggestion order comes from the local index, or from Photon when the index has no match, and can change when either is rebuilt. Match an option by name instead of pressing `Enter` when the recipe needs a specific place.
 - Multiple OSM entries can share a landmark name (for example `Carleton University` campus vs `Metcalfe Street`). Use `--index 0` or the full option text when matching.
 - Clicking a text input selects its contents on focus, and blurring without picking discards unsaved draft text. Keep the dropdown open until you click the option or press `Enter`.

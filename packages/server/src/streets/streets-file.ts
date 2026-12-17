@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { type PlaceRecord, writePlaces } from '../places/place-index.ts';
 import type { StreetGraph } from './street-graph.ts';
 import { createStreets, type Streets } from './streets.ts';
 
@@ -12,8 +13,8 @@ export function streetsDbPath(): string {
   return process.env['OTTAWA_STREETS_DB'] || join(import.meta.dirname, '..', '..', 'data', 'streets.sqlite');
 }
 
-/** Writes next to `path` and renames, so a crash leaves the previous file intact. */
-export function writeStreetGraph(path: string, graph: StreetGraph): void {
+/** Writes the graph and the places `find_place` searches next to `path` and renames, so a crash leaves the previous file intact. */
+export function writeStreetGraph(path: string, graph: StreetGraph, places: Iterable<PlaceRecord> = []): void {
   mkdirSync(dirname(path), { recursive: true });
   const temp = `${path}.tmp-${process.pid}`;
   rmSync(temp, { force: true });
@@ -25,6 +26,7 @@ export function writeStreetGraph(path: string, graph: StreetGraph): void {
       for (const [name, { buffer, byteOffset, byteLength }] of Object.entries(graph)) {
         insert.run(name, new Uint8Array(buffer, byteOffset, byteLength));
       }
+      writePlaces(db, places);
     } finally {
       db.close();
     }
