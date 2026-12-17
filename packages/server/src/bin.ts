@@ -4,6 +4,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { gtfsDbPath } from './schedule/db-path.ts';
 import { type RefreshEvent, startGtfsRefresh } from './schedule/refresh.ts';
 import { createServer } from './server.ts';
+import { streetsDbPath } from './streets/streets-file.ts';
 import { createTrafficFeeds, fetchJson } from './traffic/feeds.ts';
 
 function logRefresh(event: RefreshEvent): void {
@@ -20,7 +21,7 @@ const traffic = createTrafficFeeds(fetchJson);
 if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
   startGtfsRefresh({ dbPath, onEvent: logRefresh });
 }
-serveStdio(() => createServer({ dbPath, traffic }));
+serveStdio(() => createServer({ dbPath, streetsPath: streetsDbPath(), traffic }));
 console.error(
   existsSync(dbPath)
     ? `ottawamcp on stdio, schedule database ${dbPath}`

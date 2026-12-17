@@ -1,8 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { ToolError, toolErrorText } from './errors.ts';
 import { createPhotonPlaceSearch, type PlaceSearch } from './places/geocoder.ts';
-import { type Schedule } from './schedule/schedule.ts';
+import { openSchedule, type Schedule } from './schedule/schedule.ts';
 import { createScheduleStore } from './schedule/store.ts';
+import { openStreets } from './streets/streets-file.ts';
+import type { Streets } from './streets/streets.ts';
 import type { TrafficFeeds } from './traffic/feeds.ts';
 import {
   commuteAdvice,
@@ -25,6 +27,8 @@ import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, r
 
 export type ServerOptions = {
   readonly dbPath: string;
+  /** The file built by `pnpm build:streets`. Walks are estimated without it. */
+  readonly streetsPath?: string | undefined;
   readonly traffic: TrafficFeeds;
   readonly places?: PlaceSearch | undefined;
 };
@@ -44,8 +48,10 @@ async function answer<T>(run: () => T | Promise<T>) {
   }
 }
 
-export function createServer({ dbPath, traffic, places = createPhotonPlaceSearch() }: ServerOptions): McpServer {
-  const store = createScheduleStore(dbPath);
+export function createServer({ dbPath, streetsPath, traffic, places = createPhotonPlaceSearch() }: ServerOptions): McpServer {
+  let streets: Streets | null = null;
+  const readStreets = () => (streets ??= streetsPath === undefined ? null : openStreets(streetsPath));
+  const store = createScheduleStore(dbPath, (path) => openSchedule(path, readStreets));
   // The City tools need the timetable only to look up a stop code, so a point search survives a missing or old database.
   const withScheduleFor = <T>(input: { stop_code?: string | undefined }, run: (schedule: Schedule | null) => Promise<T>) =>
     input.stop_code === undefined ? run(null) : store.withSchedule(run);
