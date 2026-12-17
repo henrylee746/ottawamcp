@@ -8,6 +8,7 @@ export const ToolErrorCodeSchema = z.enum([
   'OUT_OF_FEED_RANGE',
   'INVALID_INPUT',
   'UPSTREAM_UNAVAILABLE',
+  'NO_PLACE_INDEX',
 ]);
 export type ToolErrorCode = z.infer<typeof ToolErrorCodeSchema>;
 

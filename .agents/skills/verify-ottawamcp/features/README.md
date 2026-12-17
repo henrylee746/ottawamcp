@@ -24,7 +24,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - UI proof requires an ARIA snapshot and a PNG screenshot showing the heading, URL state, and visible results.
 - Stdio proof requires the `mcp call` JSON output file containing arguments, `isError`, `text`, and `structuredContent`.
 - Record the feature name and entry point with every artifact.
-- Report an unreachable path with the attempted command and unmet precondition, such as missing local `gtfs.sqlite` or offline Photon/City feeds. Do not mark a skipped path as verified through another entry point.
+- Report an unreachable path with the attempted command and unmet precondition, such as missing local `gtfs.sqlite` or offline City feeds. Do not mark a skipped path as verified through another entry point.
 
 ## Feature entry contract
 

@@ -1,5 +1,5 @@
 import * as z from 'zod/v4';
-import type { PlaceSearch } from '../places/geocoder.ts';
+import type { PlaceSearch } from '../places/place-index.ts';
 
 export const findPlaceInput = z.object({
   query: z
@@ -7,7 +7,7 @@ export const findPlaceInput = z.object({
     .trim()
     .min(2)
     .max(200)
-    .describe('An Ottawa or Gatineau street address, landmark, postal code or neighbourhood, e.g. "110 Laurier Ave W" or "Carleton University".'),
+    .describe('An Ottawa or Gatineau street address, landmark or neighbourhood, e.g. "110 Laurier Ave W" or "Carleton University". Spell it as written on a sign: misspellings and postal codes are not found.'),
   language: z.enum(['en', 'fr']).default('en').describe('Language of returned place names and addresses.'),
   limit: z.number().int().min(1).max(10).default(5).describe('Maximum number of places to return.'),
 });
@@ -26,7 +26,7 @@ export const findPlaceOutput = z.object({
 export type FindPlaceResult = z.infer<typeof findPlaceOutput>;
 
 export const findPlaceDescription =
-  'Find an Ottawa or Gatineau street address, landmark, postal code or neighbourhood and return its latitude and ' +
+  'Find an Ottawa or Gatineau street address, landmark or neighbourhood and return its latitude and ' +
   'longitude for commute_advice, road_events or park_and_ride. For OC Transpo stops or stations, use find_stop instead.';
 
 export async function findPlace(

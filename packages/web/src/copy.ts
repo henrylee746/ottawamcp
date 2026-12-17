@@ -164,13 +164,15 @@ const en = {
     UNKNOWN_ROUTE: 'That route does not serve this stop.',
     OUT_OF_FEED_RANGE: 'That date is outside the loaded timetable. Pick another date.',
     INVALID_INPUT: 'The request was not understood. Check the start, the destination and the time.',
-    UPSTREAM_UNAVAILABLE: 'The City traffic or address service did not answer.',
+    UPSTREAM_UNAVAILABLE: 'The City traffic service did not answer.',
+    NO_PLACE_INDEX: 'Address search needs the street file. Run bun run build:streets in the project folder, then restart the app.',
     INTERNAL: 'Something failed on the server. Its log has the details.',
     NETWORK: 'The app did not answer. Check that it is still running.',
     RATE_LIMITED: 'Too many requests from this connection. Wait a minute, then try again.',
     ...(HOSTED && {
       NO_DATABASE: 'The timetable is not available right now. Try again later.',
       OUTDATED_DATABASE: 'The timetable is not available right now. Try again later.',
+      NO_PLACE_INDEX: 'Address search is not available right now. Search by stop name or number, or click the map.',
       INTERNAL: 'Something failed on the server. Try again in a minute.',
       NETWORK: 'The site did not answer. Check your connection, then try again.',
     }),
@@ -178,7 +180,7 @@ const en = {
   credits: {
     data: 'OC Transpo and City of Ottawa data. Contains information licensed under the',
     licence: 'Open Government Licence – City of Ottawa',
-    addresses: 'Address search by',
+    addresses: 'Addresses and streets from',
   },
   feedRange: (start: string, end: string) => `The loaded timetable covers ${start} to ${end}. Pick a date in that range.`,
   mapControls: {
@@ -352,13 +354,15 @@ const fr: Copy = {
     UNKNOWN_ROUTE: 'Ce circuit ne dessert pas cet arrêt.',
     OUT_OF_FEED_RANGE: 'Cette date n’est pas couverte par l’horaire chargé. Choisissez une autre date.',
     INVALID_INPUT: 'La demande n’a pas été comprise. Vérifiez le départ, l’arrivée et l’heure.',
-    UPSTREAM_UNAVAILABLE: 'Le service de circulation ou d’adresse n’a pas répondu.',
+    UPSTREAM_UNAVAILABLE: 'Le service de circulation de la Ville n’a pas répondu.',
+    NO_PLACE_INDEX: 'La recherche d’adresses a besoin du fichier des rues. Lancez bun run build:streets dans le dossier du projet, puis redémarrez l’application.',
     INTERNAL: 'Une erreur s’est produite sur le serveur. Son journal donne les détails.',
     NETWORK: 'L’application n’a pas répondu. Vérifiez qu’elle est toujours en marche.',
     RATE_LIMITED: 'Trop de demandes depuis cette connexion. Attendez une minute, puis réessayez.',
     ...(HOSTED && {
       NO_DATABASE: 'L’horaire n’est pas disponible pour le moment. Réessayez plus tard.',
       OUTDATED_DATABASE: 'L’horaire n’est pas disponible pour le moment. Réessayez plus tard.',
+      NO_PLACE_INDEX: 'La recherche d’adresses n’est pas disponible pour le moment. Cherchez par nom ou numéro d’arrêt, ou cliquez sur la carte.',
       INTERNAL: 'Une erreur s’est produite sur le serveur. Réessayez dans une minute.',
       NETWORK: 'Le site n’a pas répondu. Vérifiez votre connexion, puis réessayez.',
     }),
@@ -366,7 +370,7 @@ const fr: Copy = {
   credits: {
     data: 'Données d’OC Transpo et de la Ville d’Ottawa. Contient des informations visées par la',
     licence: 'Licence du gouvernement ouvert – Ville d’Ottawa',
-    addresses: 'Recherche d’adresses par',
+    addresses: 'Adresses et rues d’après',
   },
   feedRange: (start, end) => `L’horaire chargé couvre du ${start} au ${end}. Choisissez une date dans cette période.`,
   mapControls: {

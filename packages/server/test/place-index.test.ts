@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import type { PlaceSearch } from '../src/places/geocoder.ts';
-import { createLocalPlaceSearch, readPlaces } from '../src/places/place-index.ts';
+import { ToolError } from '../src/errors.ts';
+import { createLocalPlaceSearch, type PlaceSearch, readPlaces } from '../src/places/place-index.ts';
 import { createServerFactory } from '../src/server.ts';
 import { readStreetGraph } from '../src/streets/street-graph.ts';
 import { writeStreetGraph } from '../src/streets/streets-file.ts';
@@ -60,25 +60,12 @@ function streetsFile(): string {
   return path;
 }
 
-/** Stands in for Photon and counts what reaches it. */
-function photon() {
-  const asked: string[] = [];
-  const search: PlaceSearch = {
-    async search(query) {
-      asked.push(query);
-      return [{ name: 'From Photon', address: null, latitude: 45.4, longitude: -75.7 }];
-    },
-  };
-  return { asked, search };
-}
-
 const find = (places: PlaceSearch, query: string, language: 'en' | 'fr' = 'en') =>
   findPlace({ places }, findPlaceInput.parse({ query, language })).then((result) => result.places);
 
 describe('find_place with the streets file', () => {
-  test('finds addresses, landmarks and streets there without asking Photon', async () => {
-    const fallback = photon();
-    const places = createLocalPlaceSearch(streetsFile(), fallback.search);
+  test('finds addresses, landmarks and streets', async () => {
+    const places = createLocalPlaceSearch(streetsFile());
 
     assert.deepEqual(await find(places, '110 Laurier Ave W'), [
       { name: 'Ottawa City Hall', address: '110 Laurier Avenue West', latitude: 45.4207, longitude: -75.6899 },
@@ -95,54 +82,50 @@ describe('find_place with the streets file', () => {
       { name: '3777 Strandherd Drive', address: null, latitude: 45.2677, longitude: -75.7491 },
     ]);
     assert.equal((await find(places, 'musee canadien de l', 'fr'))[0]?.name, "Musée canadien de l'histoire");
-    assert.deepEqual(fallback.asked, []);
   });
 
   test('puts the place called what was typed first, and the larger of two such places', async () => {
-    const places = createLocalPlaceSearch(streetsFile(), photon().search);
+    const places = createLocalPlaceSearch(streetsFile());
     assert.deepEqual((await find(places, 'Algonquin College')).map((place) => place.name), ['Algonquin College', 'Algonquin College Library']);
     assert.equal((await find(places, 'CHEO'))[0]?.name, "Children's Hospital of Eastern Ontario");
   });
 
   test('finds a place by its French name and shows that name on the French site', async () => {
-    const places = createLocalPlaceSearch(streetsFile(), photon().search);
+    const places = createLocalPlaceSearch(streetsFile());
     assert.equal((await find(places, 'Colline du Parlement', 'fr'))[0]?.name, 'Colline du Parlement');
     assert.equal((await find(places, 'Colline du Parlement'))[0]?.name, 'Parliament Hill');
     assert.equal((await find(places, 'Algonquin College', 'fr'))[0]?.name, 'Collège Algonquin');
   });
 
   test('drops the city only from an address, not from a name', async () => {
-    const fallback = photon();
-    const places = createLocalPlaceSearch(streetsFile(), fallback.search);
-    assert.deepEqual((await find(places, "Université d'Ottawa", 'fr')).map((place) => place.name), ['From Photon']);
+    const places = createLocalPlaceSearch(streetsFile());
+    assert.deepEqual(await find(places, "Université d'Ottawa", 'fr'), []);
     assert.equal((await find(places, '110 Laurier Avenue West, Ottawa, ON'))[0]?.name, 'Ottawa City Hall');
   });
 
   test('lists a place mapped twice nearby once', async () => {
-    const places = createLocalPlaceSearch(streetsFile(), photon().search);
+    const places = createLocalPlaceSearch(streetsFile());
     assert.deepEqual((await find(places, 'Rideau Centre')).map((place) => place.name), ['Rideau Centre']);
   });
 
-  test('asks Photon for what the file does not hold', async () => {
-    const fallback = photon();
-    const places = createLocalPlaceSearch(streetsFile(), fallback.search);
-    for (const query of ['Laurier / Elgin', 'Toronto City Hall', 'K1P 1J1']) {
-      assert.deepEqual((await find(places, query)).map((place) => place.name), ['From Photon'], query);
+  test('finds nothing for what the file does not hold', async () => {
+    const places = createLocalPlaceSearch(streetsFile());
+    for (const query of ['Laurier / Elgin', 'Toronto City Hall', 'K1P 1J1', 'Carelton University']) {
+      assert.deepEqual(await find(places, query), [], query);
     }
-    assert.deepEqual(fallback.asked, ['Laurier / Elgin', 'Toronto City Hall', 'K1P 1J1']);
   });
 
-  test('asks Photon while there is no file, and when the file was built before it held places', async () => {
-    const fallback = photon();
+  test('fails with NO_PLACE_INDEX while there is no file, and when the file was built before it held places', async () => {
+    const noIndex = (error: unknown) => error instanceof ToolError && error.code === 'NO_PLACE_INDEX';
+    await assert.rejects(find(createLocalPlaceSearch(undefined), '110 Laurier Ave W'), noIndex);
     const missing = join(mkdtempSync(join(tmpdir(), 'ottawamcp-places-')), 'streets.sqlite');
-    assert.equal((await find(createLocalPlaceSearch(missing, fallback.search), '110 Laurier Ave W'))[0]?.name, 'From Photon');
+    await assert.rejects(find(createLocalPlaceSearch(missing), '110 Laurier Ave W'), noIndex);
 
     const old = join(mkdtempSync(join(tmpdir(), 'ottawamcp-places-')), 'streets.sqlite');
     const db = new DatabaseSync(old);
     db.exec('PRAGMA user_version = 1; CREATE TABLE arrays (name TEXT PRIMARY KEY, data BLOB NOT NULL);');
     db.close();
-    assert.equal((await find(createLocalPlaceSearch(old, fallback.search), '110 Laurier Ave W'))[0]?.name, 'From Photon');
-    assert.equal(fallback.asked.length, 2);
+    await assert.rejects(find(createLocalPlaceSearch(old), '110 Laurier Ave W'), noIndex);
   });
 
   test('is what the server searches when it is given the file', async () => {
