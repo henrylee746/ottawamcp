@@ -4,7 +4,7 @@ Stdio MCP tools expose all six `ottawamcp` tools (`commute_advice`, `find_place`
 
 ## Sub-features
 
-- `mcp-list-tools` registers all six tools with titles and schemas.
+- `mcp-list-tools` registers all six tools with titles.
 - `mcp-transit-tools` answers `find_stop`, `next_departures`, and `commute_advice` from the loaded SQLite schedule.
 - `mcp-point-tools` answers `find_place`, `road_events`, and `park_and_ride` without needing a schedule database.
 - `mcp-no-database` returns structured `NO_DATABASE` errors for transit tools when `gtfs.sqlite` does not exist while keeping point-based `find_place`, `road_events`, and `park_and_ride` working.
@@ -18,7 +18,7 @@ Stdio MCP tools expose all six `ottawamcp` tools (`commute_advice`, `find_place`
 
 Preconditions:
 
-- Workspace is built (`packages/server/dist/bin.js` exists).
+- Workspace is built with `pnpm build`. `mcp` checks for both the server and the web build.
 - For real transit queries, a `--run <id>` with a copied `gtfs.sqlite` is launched (or pass `--db <path>`).
 
 - **List tools.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp list --run <id>`. Output lists `commute_advice`, `find_place`, `find_stop`, `next_departures`, `park_and_ride`, and `road_events`.
@@ -26,7 +26,8 @@ Preconditions:
 - **Next departures.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call next_departures '{"stop_code":"3011","limit":3}' --run <id> --out mcp/next-departures.json`. `isError` is `false` and `structuredContent.departures` lists up to 3 scheduled departures in Ottawa time.
 - **Find place.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_place '{"query":"110 Laurier Ave W","limit":3}' --run <id> --out mcp/find-place.json`. `isError` is `false` and `structuredContent.places` includes `Ottawa City Hall` coordinates.
 - **Commute advice.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call commute_advice '{"from":{"stop_code":"3011"},"to":{"stop_code":"3009"},"limit":2}' --run <id> --out mcp/commute-advice.json`. `isError` is `false`, `structuredContent.options` is non-empty (within the feed range), and `meta["ottawamcp/paths"]` holds encoded leg polylines.
-- **Verify missing-DB behavior.** Launch a run with `--no-db` (`launch --run no-db-check --no-db`), run `mcp call find_stop '{"query":"rideau"}' --run no-db-check` and `mcp call find_place '{"query":"Rideau Centre"}' --run no-db-check`, then run `cleanup --run no-db-check`. `find_stop` returns `isError: true` naming `NO_DATABASE` and `pnpm build:gtfs`, while `find_place` returns `isError: false`.
+- **City tools.** Run `mcp call road_events '{"latitude":45.4215,"longitude":-75.6972,"limit":3}' --run <id>` and the same arguments with `park_and_ride`. Both return `isError: false`.
+- **Verify missing-DB behavior.** Launch a run with `--no-db` (`launch --run no-db-check --no-db`), run `mcp call find_stop '{"query":"rideau"}' --run no-db-check` and `mcp call find_place '{"query":"Rideau Centre"}' --run no-db-check`, then run `cleanup --run no-db-check`. `find_stop` returns `isError: true` naming `NO_DATABASE` and `pnpm build:gtfs`, while `find_place` returns `isError: false`. With the same run, `road_events` and `park_and_ride` at a point return `isError: false`, and `road_events '{"stop_code":"3011"}'` returns `NO_DATABASE`.
 
 ## Gotchas
 

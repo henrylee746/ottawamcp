@@ -66,7 +66,11 @@ Stdio MCP example:
 .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_place '{"query":"110 Laurier Ave W","language":"en"}' --run <id> --out find-place.json
 ```
 
-If a browser `click` or `fill` needs a specific match among several options, pass `--index <n>` or `--exact`. For `datetime-local` inputs (`"Date and time in Ottawa"`), pass an ISO local value like `"2026-12-18T08:30"` to `browser fill --role textbox --name "Date and time in Ottawa"`.
+If a browser `click` or `fill` needs a specific match among several options, pass `--index <n>` or `--exact`. For `datetime-local` inputs (`"Date and time in Ottawa"`), pass an ISO local value like `"2026-12-18T08:30"` to `browser fill --role DateTime --name "Date and time in Ottawa"`. Chrome does not expose them as `textbox`.
+
+The map is a canvas with no accessible elements. Click it with `browser click --at <x>,<y>` in viewport pixels, after taking a screenshot to choose the point.
+
+`browser viewport <width> <height>` starts a background process that holds the size until `cleanup` or the next `viewport`. Set the size before `goto`, so the page and map lay out at that width. Run `browser viewport 1280 900` to return to desktop.
 
 ## Evidence
 
@@ -86,7 +90,7 @@ Stop only the Next.js and Chrome PIDs owned by that run and delete its `/tmp/ott
 .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs cleanup --run <id>
 ```
 
-Cleanup leaves `/tmp/ottawamcp-evidence/<id>/` intact so proof artifacts survive teardown.
+Cleanup leaves `/tmp/ottawamcp-evidence/<id>/` intact so proof artifacts survive teardown. It also stops the processes of a `launch` that was interrupted. `launch` and `cleanup` refuse a run directory that has files but no `state.json`, so `OTTAWA_VERIFY_DIR` cannot point them at an existing folder. If they refuse a leftover `/tmp/ottawamcp-verify-<id>`, check that nothing is running from it, then remove it by hand.
 
 ## Helpers
 

@@ -146,6 +146,11 @@ function readState(runId) {
   return { runDir, statePath, state: JSON.parse(readFileSync(statePath, 'utf8')) };
 }
 
+/** A run directory is ours to delete only if launch wrote state.json into it, or nothing is in it. */
+function isForeignDir(runDir, statePath) {
+  return existsSync(runDir) && !existsSync(statePath) && readdirSync(runDir).length > 0;
+}
+
 function ensureBuilt() {
   if (!existsSync(SERVER_BIN) || !existsSync(WEB_BUILD_ID)) {
     throw new Error('Built artifacts are missing. Run `pnpm build` in the repository root first.');
@@ -226,6 +231,9 @@ async function cmdLaunch(argv) {
     }
     rmSync(runDir, { recursive: true, force: true });
   }
+  if (isForeignDir(runDir, statePath)) {
+    throw new Error(`${runDir} is not empty and holds no state.json. Refusing to use it as a run directory.`);
+  }
 
   const modeFlags = [values.db !== undefined, Boolean(values.fixture), Boolean(values['no-db'])].filter(Boolean).length;
   if (modeFlags > 1) throw new Error('Specify at most one of --db, --fixture, or --no-db.');
@@ -236,7 +244,11 @@ async function cmdLaunch(argv) {
 
   let webProc = null;
   let chromeProc = null;
+  // Written before anything starts and after each spawn, so cleanup can stop an interrupted launch.
+  const state = { runId, evidenceDir };
+  const saveState = (fields) => writeFileSync(statePath, `${JSON.stringify(Object.assign(state, fields), null, 2)}\n`);
   try {
+    saveState({});
     let dbPath = join(runDir, 'gtfs.sqlite');
     let dbMode;
     if (values['no-db']) {
@@ -270,6 +282,7 @@ async function cmdLaunch(argv) {
     });
     closeSync(webLogFd);
     webProc.unref();
+    saveState({ webPid: webProc.pid });
 
     await waitForWebReady(url, webProc);
 
@@ -292,23 +305,19 @@ async function cmdLaunch(argv) {
     );
     closeSync(chromeLogFd);
     chromeProc.unref();
+    saveState({ chromePid: chromeProc.pid });
 
     await waitForCdpTarget(cdpPort, chromeProc);
 
-    const state = {
-      runId,
+    saveState({
       url,
       webPort,
       cdpPort,
       dbPath,
       dbMode,
-      evidenceDir,
-      webPid: webProc.pid,
-      chromePid: chromeProc.pid,
       gitSha: currentGitSha(),
       startedAt: new Date().toISOString(),
-    };
-    writeFileSync(statePath, JSON.stringify(state, null, 2) + '\n');
+    });
     console.log(JSON.stringify(state, null, 2));
   } catch (error) {
     if (chromeProc?.pid) await killPidGroup(chromeProc.pid);
@@ -379,7 +388,8 @@ async function cmdDoctor(argv) {
   } catch {}
 
   const dbCheckOk = state.dbMode === 'no-db' ? dbErrorCode === 'NO_DATABASE' : dbReady;
-  const healthy = webAlive && chromeAlive && builtServer && builtWeb && gitMatches && pageOk && toolsStatus === 200 && dbCheckOk && cdpOk;
+  const viewportHeld = !state.viewport || isAlive(state.viewportPid);
+  const healthy = viewportHeld && webAlive && chromeAlive && builtServer && builtWeb && gitMatches && pageOk && toolsStatus === 200 && dbCheckOk && cdpOk;
 
   console.log(
     JSON.stringify(
@@ -390,7 +400,7 @@ async function cmdDoctor(argv) {
         dbMode: state.dbMode,
         dbPath: state.dbPath,
         feedRange,
-        checks: { webAlive, chromeAlive, builtServer, builtWeb, gitMatches, pageStatus, pageOk, toolsStatus, dbReady, dbErrorCode, cdpOk },
+        checks: { viewportHeld, webAlive, chromeAlive, builtServer, builtWeb, gitMatches, pageStatus, pageOk, toolsStatus, dbReady, dbErrorCode, cdpOk },
       },
       null,
       2,
@@ -411,6 +421,32 @@ async function applyViewportOverride(cdp, viewport) {
     expression: 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))',
     awaitPromise: true,
   });
+}
+
+/**
+ * Chrome drops device emulation when the session that set it disconnects, so a background
+ * process keeps one session open. It exits by itself when Chrome closes the socket.
+ */
+async function cmdHoldViewport(argv) {
+  const { values } = parseArgs({ args: argv, options: { run: { type: 'string' } } });
+  const { state } = readState(sanitizeRunId(values.run));
+  const cdp = await connectCdp(state);
+  await applyViewportOverride(cdp, state.viewport);
+  process.stdout.write('held\n');
+}
+
+async function holdViewport(runId) {
+  const holder = spawn(process.execPath, [import.meta.filename, '__hold-viewport', '--run', runId], {
+    detached: true,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  await new Promise((done, fail) => {
+    holder.stdout.once('data', done);
+    holder.once('exit', (code) => fail(new Error(`Viewport holder exited early with code ${code}.`)));
+  });
+  holder.stdout.destroy();
+  holder.unref();
+  return holder.pid;
 }
 
 async function connectCdp(state) {
@@ -443,9 +479,6 @@ async function connectCdp(state) {
   await send('DOM.enable');
   await send('Runtime.enable');
   await send('Accessibility.enable');
-  if (state.viewport && Number.isInteger(state.viewport.width) && Number.isInteger(state.viewport.height)) {
-    await applyViewportOverride({ send }, state.viewport);
-  }
   return { send, close: () => ws.close() };
 }
 
@@ -602,6 +635,7 @@ async function cmdBrowser(argv) {
       name: { type: 'string' },
       exact: { type: 'boolean' },
       index: { type: 'string' },
+      at: { type: 'string' },
       value: { type: 'string' },
       key: { type: 'string' },
       text: { type: 'string' },
@@ -644,13 +678,24 @@ async function cmdBrowser(argv) {
           throw new Error('Usage: browser viewport <width> <height>');
         }
         const viewport = { width, height, mobile: width < 900 };
-        await applyViewportOverride(cdp, viewport);
+        if (state.viewportPid) await killPidGroup(state.viewportPid);
         state.viewport = viewport;
+        writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`);
+        state.viewportPid = await holdViewport(runId);
         writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`);
         console.log(JSON.stringify(viewport));
         return;
       }
       case 'click': {
+        if (values.at !== undefined) {
+          const [x, y] = values.at.split(',').map(Number);
+          if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Usage: browser click --at <x>,<y>');
+          await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+          await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+          await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+          console.log(JSON.stringify({ clickedAt: { x, y } }));
+          return;
+        }
         const { nodes } = await cdp.send('Accessibility.getFullAXTree');
         const matches = findAxMatches(nodes, { role: values.role, name: values.name, exact: Boolean(values.exact) });
         const idx = values.index ? Number(values.index) : 0;
@@ -877,8 +922,12 @@ async function cmdCleanup(argv) {
   if (existsSync(statePath)) {
     const state = JSON.parse(readFileSync(statePath, 'utf8'));
     evidence = state.evidenceDir || evidenceDir;
+    await killPidGroup(state.viewportPid);
     await killPidGroup(state.chromePid);
     await killPidGroup(state.webPid);
+  }
+  if (isForeignDir(runDir, statePath)) {
+    throw new Error(`${runDir} is not empty and holds no state.json. Leaving it alone.`);
   }
   rmSync(runDir, { recursive: true, force: true });
   console.log(
@@ -904,6 +953,9 @@ try {
       break;
     case 'mcp':
       await cmdMcp(rest);
+      break;
+    case '__hold-viewport':
+      await cmdHoldViewport(rest);
       break;
     case 'cleanup':
       await cmdCleanup(rest);
