@@ -1,4 +1,5 @@
 export { parseToolErrorText, type ToolErrorCode } from './errors.ts';
+export { createPhotonPlaceSearch, type GeocodedPlace, type PlaceSearch } from './places/geocoder.ts';
 export { gtfsDbPath } from './schedule/db-path.ts';
 export {
   GTFS_URL,
@@ -12,6 +13,7 @@ export {
 } from './schedule/refresh.ts';
 export { createServer, type ServerOptions } from './server.ts';
 export { commuteAdviceInput, commuteAdviceMeta, commuteAdviceOutput } from './tools/commute-advice.ts';
+export { findPlaceInput, findPlaceOutput } from './tools/find-place.ts';
 export { findStopInput, findStopOutput } from './tools/find-stop.ts';
 export { nextDeparturesInput, nextDeparturesOutput } from './tools/next-departures.ts';
 export { parkAndRideInput, parkAndRideOutput } from './tools/park-and-ride.ts';
