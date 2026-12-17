@@ -1,0 +1,83 @@
+import { McpServer } from '@modelcontextprotocol/server';
+import { ToolError } from './errors.ts';
+import { openSchedule, type Schedule } from './schedule/schedule.ts';
+import type { TrafficFeeds } from './traffic/feeds.ts';
+import { findStop, findStopDescription, findStopInput, findStopOutput, findStopText } from './tools/find-stop.ts';
+import {
+  nextDepartures,
+  nextDeparturesDescription,
+  nextDeparturesInput,
+  nextDeparturesOutput,
+  nextDeparturesText,
+} from './tools/next-departures.ts';
+import { parkAndRide, parkAndRideDescription, parkAndRideInput, parkAndRideOutput, parkAndRideText } from './tools/park-and-ride.ts';
+import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, roadEventsText } from './tools/road-events.ts';
+
+export type ServerOptions = {
+  readonly dbPath: string;
+  readonly traffic: TrafficFeeds;
+};
+
+/** Wraps a tool result as compact text plus structured content. Known tool errors become `isError` results. */
+async function answer<T extends Record<string, unknown>>(run: () => T | Promise<T>, text: (result: T) => string) {
+  try {
+    const result = await run();
+    return { content: [{ type: 'text' as const, text: text(result) }], structuredContent: result };
+  } catch (error) {
+    if (!(error instanceof ToolError)) throw error;
+    return { isError: true as const, content: [{ type: 'text' as const, text: `${error.code}: ${error.message}` }] };
+  }
+}
+
+export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
+  // Opened on first use and retried while missing, so `pnpm build:gtfs` takes effect without a restart.
+  let opened: Schedule | null = null;
+  const schedule = () => (opened ??= openSchedule(dbPath));
+
+  const server = new McpServer({ name: 'ottawamcp', version: '0.1.0' });
+  server.registerTool(
+    'find_stop',
+    {
+      title: 'Find OC Transpo stop',
+      description: findStopDescription,
+      inputSchema: findStopInput,
+      outputSchema: findStopOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (input) => answer(() => findStop({ schedule: schedule() }, input), findStopText),
+  );
+  server.registerTool(
+    'next_departures',
+    {
+      title: 'Next scheduled departures',
+      description: nextDeparturesDescription,
+      inputSchema: nextDeparturesInput,
+      outputSchema: nextDeparturesOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (input) => answer(() => nextDepartures({ schedule: schedule(), now: Temporal.Now.instant() }, input), nextDeparturesText),
+  );
+  server.registerTool(
+    'road_events',
+    {
+      title: 'Ottawa road events',
+      description: roadEventsDescription,
+      inputSchema: roadEventsInput,
+      outputSchema: roadEventsOutput,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    (input) => answer(() => roadEvents({ schedule: schedule(), traffic }, input), roadEventsText),
+  );
+  server.registerTool(
+    'park_and_ride',
+    {
+      title: 'Park & Ride lots',
+      description: parkAndRideDescription,
+      inputSchema: parkAndRideInput,
+      outputSchema: parkAndRideOutput,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    (input) => answer(() => parkAndRide({ schedule: schedule(), traffic }, input), parkAndRideText),
+  );
+  return server;
+}
