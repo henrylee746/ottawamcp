@@ -87,12 +87,14 @@ export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop:
                 </time>
                 <RouteBadge ride={departure} />
                 <span>
-                  {inLanguage(departure.headsign, language)}
+                  {departure.headsign === null ? copy.extraTrip : inLanguage(departure.headsign, language)}
                   {departure.platform && <span className="quiet">, {copy.platform(departure.platform)}</span>}{' '}
                   {departure.status === 'cancelled' ? (
                     <strong className="live live-off">{copy.cancelled}</strong>
                   ) : (
-                    <LiveStatus status={departure.status} scheduled={departure.scheduled_time} expected={departure.departure_time} />
+                    departure.scheduled_time !== null && (
+                      <LiveStatus status={departure.status} scheduled={departure.scheduled_time} expected={departure.departure_time} />
+                    )
                   )}
                 </span>
               </li>

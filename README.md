@@ -62,7 +62,7 @@ claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js
 | --- | --- |
 | `find_place` | Ottawa-Gatineau street addresses, landmarks, postal codes and neighbourhoods, returning `latitude` and `longitude` for `commute_advice`, `road_events` and `park_and_ride`. |
 | `find_stop` | Stops by 4-digit stop code or by name, ignoring case, accents and word order. One entry per stop code, with location, the routes that serve it and wheelchair boarding as OC Transpo publishes it. |
-| `next_departures` | Upcoming departures at a stop code across all its platforms, with route, headsign, live and scheduled time, minutes away and platform. Cancelled ones are marked. Optional `route` and `at`. |
+| `next_departures` | Upcoming departures at a stop code across all its platforms, with route, headsign, live and scheduled time, minutes away and platform. Cancelled ones are marked, and extra buses that are not in the timetable are listed with their predicted time once they report a position. Optional `route` and `at`. |
 | `commute_advice` | Trips between two places, each a stop code or a point, with up to three transfers. Leave at a time (default now) or arrive by one. It uses live bus times and leaves cancelled trips out. Each option lists its walks and rides, wheelchair access of each stop and vehicle, and the City road events on the streets its buses use. Optional `walk_limit_m` for a shorter or longer walk, and `park_and_ride` for one option that drives to a lot and takes transit from there. English or French event text. |
 | `live_buses` | Where buses are right now, with the nearest stop, direction and the time each was seen. Ask by the `trip_id` that `next_departures` and `commute_advice` return, by route, or for the whole city. |
 | `road_events` | Active construction, special events and incidents, nearest first around a stop code or a point, or city-wide by priority. English or French. |
@@ -84,7 +84,7 @@ Choose a start and a destination by stop name, 4-digit stop number, street addre
 
 ## Limits
 
-- OC Transpo's live feed covers buses for the next few hours. It has no O-Train predictions, so the O-Train always has timetable times. Extra buses that are not in the timetable are missing from departures and trips, and so are detours.
+- OC Transpo's live feed covers buses for the next few hours. It has no O-Train predictions, so the O-Train always has timetable times. Extra buses that are not in the timetable appear in departures once a bus reports its position on the trip, with the predicted time but no destination, because the feed gives only their route and stops. Trips are not planned on them. Detours are not shown.
 - Bus positions are usually 1 to 2 minutes old by the time you see them, because OC Transpo publishes them about once a minute and the page refreshes once a minute. Each position comes with the time the bus was there. A bus that has not reported for 5 minutes is left out, and a trip that has not started often has no bus yet. Extra buses that are not in the timetable do appear here.
 - Predictions are OC Transpo's own. After the last stop it predicts, a bus is assumed to stay as late as it was there. Before a trip is due to start, the feed often has it leaving several minutes early while the bus is still waiting, so a trip that has not started is never shown as early. A bus more than 2 hours late is not listed in `next_departures`.
 - Park & Ride shows total capacity only. The City feed has no live occupancy, so the server cannot tell you how many spaces are free.

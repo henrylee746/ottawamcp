@@ -194,7 +194,7 @@ async function loadStops(db: DatabaseSync, source: GtfsSource): Promise<Map<stri
   // GTFS: a platform that does not say inherits its station's value.
   const wheelchairOf = (stop: RawStop) => stop.wheelchair || (stations.get(stop.parent)?.wheelchair ?? 0);
 
-  const insertStop = db.prepare('INSERT INTO stops (id, code, name, platform, lat, lon, wheelchair) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const insertStop = db.prepare('INSERT INTO stops (id, gtfs_id, code, name, platform, lat, lon, wheelchair) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   const insertCode = db.prepare('INSERT INTO stop_codes (code, name, lat, lon, routes, wheelchair) VALUES (?, ?, ?, ?, ?, ?)');
   const loaded = new Map<string, LoadedStop>();
   const byCode = new Map<string, RawStop[]>();
@@ -204,7 +204,7 @@ async function loadStops(db: DatabaseSync, source: GtfsSource): Promise<Map<stri
     const code = isStopCode(stop.code) ? stop.code : null;
     const id = loaded.size + 1;
     loaded.set(stop.id, { id, point: { lat: stop.lat, lon: stop.lon } });
-    insertStop.run(id, code, stop.name, stop.platform || null, stop.lat, stop.lon, wheelchairOf(stop));
+    insertStop.run(id, stop.id, code, stop.name, stop.platform || null, stop.lat, stop.lon, wheelchairOf(stop));
     if (code !== null) byCode.set(code, [...(byCode.get(code) ?? []), stop]);
   }
   for (const [code, stops] of byCode) {

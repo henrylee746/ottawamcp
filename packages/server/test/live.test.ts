@@ -13,14 +13,22 @@ const instant = (clock: string) => Temporal.Instant.fromEpochMilliseconds(unix(c
 const feed = (updates: readonly Update[], madeAt = NOW) => createLiveFeed('key', async () => liveFeedBytes(madeAt, updates), () => unix(NOW) * 1000);
 const far = (km: number): Spot => [km * 1000, 0];
 
-async function board(city: TinyCity, stop: string, updates: readonly Update[], input: Record<string, unknown> = {}, now = NOW) {
+type Bus = Parameters<typeof vehicleFeedBytes>[1][number];
+const vehicles = (buses: readonly Bus[]) => createLiveFeed('key', async () => vehicleFeedBytes(NOW, buses), () => unix(NOW) * 1000).buses();
+
+async function board(city: TinyCity, stop: string, updates: readonly Update[], input: Record<string, unknown> = {}, now = NOW, buses: readonly Bus[] = []) {
   const live = await feed(updates).trips();
-  const result = nextDepartures({ schedule: city.schedule, live, now: instant(now) }, nextDeparturesInput.parse({ ...city.stop(stop), ...input }));
+  const query = nextDeparturesInput.parse({ ...city.stop(stop), ...input });
+  const result = nextDepartures({ schedule: city.schedule, live, buses: await vehicles(buses), now: instant(now) }, query);
   return nextDeparturesOutput.parse(result);
 }
-/** "08:04 (08:00) predicted" per departure. */
+/** "08:04 (08:00) predicted" per departure, and "08:07 extra 9" for an extra trip on route 9. */
 const rows = ({ departures }: Awaited<ReturnType<typeof board>>) =>
-  departures.map((row) => `${row.departure_time.slice(11, 16)} (${row.scheduled_time.slice(11, 16)}) ${row.status}`);
+  departures.map((row) =>
+    row.scheduled_time === null
+      ? `${row.departure_time.slice(11, 16)} ${row.status} ${row.route}`
+      : `${row.departure_time.slice(11, 16)} (${row.scheduled_time.slice(11, 16)}) ${row.status}`,
+  );
 
 async function advise(city: TinyCity, updates: readonly Update[], input: Record<string, unknown>) {
   const { result } = await commuteAdvice(
@@ -100,6 +108,47 @@ describe('next_departures with live data', () => {
     assert.deepEqual(rows(result), ['08:00 (08:00) scheduled', '08:21 (08:15) predicted', '08:30 (08:30) scheduled']);
   });
 
+  const extraBus = { trip: '-120', route: '9', number: '4608', ...place([3000, 0]), seen: '07:54' };
+
+  test('lists an extra bus at the stops still ahead of it, with the trip_id that finds its bus', async () => {
+    const city = await line();
+    const extra = { trip: '-120', extra: { route: '9' }, calls: [{ stop: 'B', arrive: '08:07' }, { stop: 'C', depart: '08:17' }] };
+    const result = await board(city, 'B', [extra], { limit: 3 }, NOW, [extraBus]);
+    assert.deepEqual(rows(result), ['08:00 (08:00) scheduled', '08:07 extra 9', '08:15 (08:15) scheduled']);
+    const row = result.departures[1]!;
+    assert.deepEqual([row.headsign, row.mode, row.minutes_away, row.trip_id], [null, 'bus', 12, '20270309:-120']);
+    assert.match(nextDeparturesText(result), /Route 9 \(extra trip\): 08:07 \(12 min, live, not in the timetable\)/);
+
+    const live = await vehicles([extraBus]);
+    const bus = liveBuses({ schedule: city.schedule, live }, liveBusesInput.parse({ trip_ids: [row.trip_id] })).buses[0];
+    assert.deepEqual([bus?.bus_number, bus?.near_stop, bus?.headsign], ['4608', 'B', null]);
+  });
+
+  test('leaves out an extra trip that no bus is running, as the feed adds copies of scheduled trips', async () => {
+    const city = await line();
+    const extra = { trip: '-120', extra: { route: '7' }, calls: [{ stop: 'B', arrive: '08:00' }] };
+    const quiet = { ...extraBus, seen: '07:45' };
+    const other = { ...extraBus, trip: 'trip0', route: '7' };
+    for (const buses of [[], [quiet], [other]]) assert.deepEqual(rows(await board(city, 'B', [extra], { limit: 1 }, NOW, buses)), ['08:00 (08:00) scheduled']);
+  });
+
+  test('leaves out an extra bus that has passed the stop, goes elsewhere or runs another route', async () => {
+    const city = await line();
+    const extra = { trip: '-120', extra: { route: '9' }, calls: [{ stop: 'B', arrive: '07:50' }, { stop: 'C', arrive: '08:01' }] };
+    const at = (stop: string, input: object) => board(city, stop, [extra], { limit: 1, ...input }, NOW, [extraBus]).then(rows);
+    assert.deepEqual(await at('B', {}), ['08:00 (08:00) scheduled']);
+    assert.deepEqual(await at('A', {}), ['08:05 (08:05) scheduled']);
+    assert.deepEqual(await at('C', {}), ['08:01 extra 9']);
+    assert.deepEqual(await at('C', { route: '7' }), ['08:10 (08:10) scheduled']);
+  });
+
+  test('an extra bus is not planned on, as its other stops are unknown', async () => {
+    const city = await line();
+    const extra = { trip: '-120', extra: { route: '7' }, calls: [{ stop: 'A', depart: '07:58' }, { stop: 'C', arrive: '08:06' }] };
+    const result = await advise(city, [extra], { from: city.stop('A'), to: city.stop('C'), limit: 1 });
+    assert.deepEqual(rides(result), ['A 08:05 - C 08:25']);
+  });
+
   test('an update for the same trip on another day changes nothing', async () => {
     const result = await board(await line(), 'B', [{ trip: 'trip0', date: '20270310', cancelled: true }], { limit: 1 });
     assert.deepEqual(rows(result), ['08:00 (08:00) scheduled']);
@@ -158,8 +207,7 @@ describe('live_buses', () => {
     { trip: 'trip2', route: '7', number: '4609', ...place([0, 0]), seen: '07:45' },
   ];
   const where = async (city: TinyCity, input: object) => {
-    const live = await createLiveFeed('key', async () => vehicleFeedBytes(NOW, buses), () => unix(NOW) * 1000).buses();
-    return liveBusesOutput.parse(liveBuses({ schedule: city.schedule, live }, liveBusesInput.parse(input)));
+    return liveBusesOutput.parse(liveBuses({ schedule: city.schedule, live: await vehicles(buses) }, liveBusesInput.parse(input)));
   };
 
   test('finds the bus of a departure and of a ride by their trip_id', async () => {
@@ -219,7 +267,7 @@ describe('the live feed', () => {
       const live = await broken.trips();
       assert.equal(live.status, 'unavailable');
       assert.ok(!JSON.stringify(live).includes('secret'));
-      const result = nextDepartures({ schedule: city.schedule, live, now: instant(NOW) }, nextDeparturesInput.parse({ ...city.stop('B'), limit: 1 }));
+      const result = nextDepartures({ schedule: city.schedule, live, buses: await vehicles([]), now: instant(NOW) }, nextDeparturesInput.parse({ ...city.stop('B'), limit: 1 }));
       assert.deepEqual(rows(result), ['08:00 (08:00) scheduled']);
       assert.match(result.note, /not live/);
     }

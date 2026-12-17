@@ -1,5 +1,5 @@
 /** Stored as `PRAGMA user_version`. Raise it whenever SCHEMA changes, so old files ask for a rebuild. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /**
  * Stop times are stored once, factored into what actually repeats. A pattern is an ordered list of
@@ -11,10 +11,10 @@ export const SCHEMA_VERSION = 4;
 export const SCHEMA = `
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE routes (id INTEGER PRIMARY KEY, short_name TEXT NOT NULL, long_name TEXT NOT NULL, mode TEXT NOT NULL);
--- code is the rider-facing 4-digit stop code, or NULL for the few stops without one.
+-- code is the rider-facing 4-digit stop code, or NULL for the few stops without one. gtfs_id is the feed's own stop_id, which live data refers to.
 -- wheelchair is 0 unknown, 1 yes, 2 no, as in GTFS. A stop code's is its platforms' when they all agree, else 0.
 CREATE TABLE stops (
-  id INTEGER PRIMARY KEY, code TEXT, name TEXT NOT NULL, platform TEXT, lat REAL NOT NULL, lon REAL NOT NULL, wheelchair INTEGER NOT NULL
+  id INTEGER PRIMARY KEY, gtfs_id TEXT NOT NULL, code TEXT, name TEXT NOT NULL, platform TEXT, lat REAL NOT NULL, lon REAL NOT NULL, wheelchair INTEGER NOT NULL
 );
 CREATE TABLE stop_codes (
   code TEXT PRIMARY KEY, name TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, routes TEXT NOT NULL, wheelchair INTEGER NOT NULL
