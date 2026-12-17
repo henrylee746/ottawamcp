@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { before, describe, test } from 'node:test';
+import { ToolError } from '../src/errors.ts';
+import type { Schedule } from '../src/schedule/schedule.ts';
+import { nextDepartures, nextDeparturesInput } from '../src/tools/next-departures.ts';
+import { fixtureSchedule } from './helpers.ts';
+
+let schedule: Schedule;
+before(async () => {
+  schedule = await fixtureSchedule();
+});
+
+const NOW = Temporal.Instant.from('2027-03-09T12:55:00Z'); // Tue 07:55 in Ottawa
+
+function departures(input: Record<string, unknown>, now = NOW) {
+  return nextDepartures({ schedule, now }, nextDeparturesInput.parse(input));
+}
+
+function times(input: Record<string, unknown>) {
+  return departures(input).departures.map((departure) => departure.departure_time);
+}
+
+function errorCode(run: () => unknown): string {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof ToolError) return error.code;
+    throw error;
+  }
+  assert.fail('expected a ToolError');
+}
+
+describe('next_departures', () => {
+  test('lists scheduled departures across every platform of a stop code, soonest first', () => {
+    const result = departures({ stop_code: '3009', limit: 2 });
+    assert.equal(result.stop_name, 'RIDEAU');
+    assert.equal(result.timing, 'scheduled');
+    assert.equal(result.reference_time, '2027-03-09T07:55:00-05:00');
+    assert.deepEqual(result.departures, [
+      {
+        route: '95',
+        mode: 'bus',
+        headsign: 'Barrhaven Centre',
+        departure_time: '2027-03-09T08:00:00-05:00',
+        minutes_away: 5,
+        platform: 'A',
+      },
+      {
+        route: '1',
+        mode: 'o-train',
+        headsign: 'Blair',
+        departure_time: '2027-03-09T08:05:00-05:00',
+        minutes_away: 10,
+        platform: '1',
+      },
+    ]);
+  });
+
+  test('`at` with an offset and without one (Ottawa local) mean the same instant', () => {
+    assert.deepEqual(times({ stop_code: '3009', at: '2027-03-09T12:55:00Z', limit: 1 }), ['2027-03-09T08:00:00-05:00']);
+    assert.deepEqual(times({ stop_code: '3009', at: '2027-03-09T07:55', limit: 1 }), ['2027-03-09T08:00:00-05:00']);
+  });
+
+  test('skips stop times where boarding is not allowed (pickup_type=1)', () => {
+    assert.deepEqual(times({ stop_code: '3009', at: '2027-03-09T08:55', limit: 1 }), ['2027-03-09T23:50:00-05:00']);
+  });
+
+  test('times past 24:00:00 fall on the next calendar day', () => {
+    assert.deepEqual(times({ stop_code: '3009', at: '2027-03-09T23:55', limit: 1 }), ['2027-03-10T01:10:00-05:00']);
+  });
+
+  test("includes the previous service day's trips still running after midnight", () => {
+    const result = departures({ stop_code: '3009', at: '2027-03-10T00:30', limit: 1 });
+    assert.equal(result.departures[0]?.departure_time, '2027-03-10T01:10:00-05:00');
+    assert.equal(result.departures[0]?.minutes_away, 40);
+  });
+
+  test('applies calendar_dates: a removed weekday service is gone and an added service runs', () => {
+    // Wed 2027-03-10: WK removed, HOL added. Next is Thursday's first WK trip.
+    assert.deepEqual(times({ stop_code: '3009', at: '2027-03-10T07:00', limit: 2 }), [
+      '2027-03-10T12:00:00-05:00',
+      '2027-03-11T08:00:00-05:00',
+    ]);
+  });
+
+  test('when service has ended, continues into the next service day, skipping days without it', () => {
+    const result = departures({ stop_code: '3009', route: '1', at: '2027-03-12T09:00', limit: 1 });
+    assert.equal(result.departures[0]?.departure_time, '2027-03-14T10:00:00-04:00');
+    assert.equal(result.departures[0]?.headsign, "Tunney's via Downtown");
+  });
+
+  test('filters by route short name across route_id variants', () => {
+    const result = departures({ stop_code: '3009', route: '1', at: '2027-03-09T07:00', limit: 1 });
+    assert.deepEqual(
+      result.departures.map((departure) => [departure.route, departure.departure_time]),
+      [['1', '2027-03-09T08:05:00-05:00']],
+    );
+  });
+
+  test('uses "noon minus 12h" on the spring-forward day', () => {
+    // Sun 2027-03-14: the service day starts at 23:00 EST on the 13th.
+    assert.deepEqual(times({ stop_code: '3009', at: '2027-03-13T23:00', limit: 2 }), [
+      '2027-03-14T00:30:00-05:00',
+      '2027-03-14T10:00:00-04:00',
+    ]);
+  });
+
+  test('uses "noon minus 12h" on the fall-back day', () => {
+    // Sun 2027-11-07: the service day starts at 01:00 EDT, so 01:30:00 is the second 01:30 (EST).
+    assert.deepEqual(times({ stop_code: '3009', at: '2027-11-07T00:00', limit: 2 }), [
+      '2027-11-07T01:30:00-05:00',
+      '2027-11-07T10:00:00-05:00',
+    ]);
+  });
+
+  test('a time outside the feed date range is an explicit error, not an empty list', () => {
+    assert.equal(errorCode(() => departures({ stop_code: '3009', at: '2027-03-01T08:00' })), 'OUT_OF_FEED_RANGE');
+    assert.equal(errorCode(() => departures({ stop_code: '3009', at: '2027-11-11T08:00' })), 'OUT_OF_FEED_RANGE');
+  });
+
+  test('defaults to the injected now', () => {
+    assert.equal(departures({ stop_code: '3009' }, Temporal.Instant.from('2027-03-09T13:00:00Z')).reference_time, '2027-03-09T08:00:00-05:00');
+  });
+
+  test('rejects unknown stops, unserved routes and unreadable times', () => {
+    assert.equal(errorCode(() => departures({ stop_code: '4444' })), 'UNKNOWN_STOP');
+    assert.equal(errorCode(() => departures({ stop_code: '3009', route: '7' })), 'UNKNOWN_ROUTE');
+    assert.equal(errorCode(() => departures({ stop_code: '3009', at: 'tomorrow' })), 'INVALID_INPUT');
+  });
+
+  test('without a schedule database, names the command that builds it', () => {
+    assert.throws(
+      () => nextDepartures({ schedule: null, now: NOW }, nextDeparturesInput.parse({ stop_code: '3009' })),
+      (error) => error instanceof ToolError && error.code === 'NO_DATABASE' && error.message.includes('pnpm build:gtfs'),
+    );
+  });
+});

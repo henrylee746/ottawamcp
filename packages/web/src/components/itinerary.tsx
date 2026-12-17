@@ -1,0 +1,109 @@
+'use client';
+
+import { clock, duration, minutesBetween } from '../ottawa-time.ts';
+import { routeColour } from '../route-colour.ts';
+import { stopName, inLanguage } from '../stop-name.ts';
+import { useCopy } from './locale.tsx';
+import { type Commute, metres, type Option } from './options.tsx';
+import { RouteBadge } from './route-badge.tsx';
+
+type Leg = Option['legs'][number];
+type Ride = Extract<Leg, { kind: 'ride' }>;
+export type OpenStop = (stop: { code: string; name: string; at: string | null }) => void;
+
+const DAY_MS = 24 * 60 * 60_000;
+
+export function Itinerary({ option, commute, destination, onOpenStop }: { option: Option; commute: Commute; destination: string; onOpenStop: OpenStop }) {
+  const { language, copy } = useCopy();
+  const rides = option.legs.filter((leg) => leg.kind === 'ride');
+  const hasEvents = rides.some((ride) => ride.road_events.length > 0);
+  const daysAhead = Date.parse(commute.request.time) - Date.now() > DAY_MS;
+  return (
+    <section className="itinerary" aria-labelledby="itinerary-title">
+      <h2 id="itinerary-title">{copy.details}</h2>
+      <ol>
+        {option.legs.map((leg, i) => {
+          const wait = i === 0 ? 0 : minutesBetween(option.legs[i - 1]!.arrive, leg.depart);
+          const minutes = minutesBetween(leg.depart, leg.arrive);
+          return leg.kind === 'walk' ? (
+            <li key={i} className="leg leg-walk">
+              {i === 0 && <time dateTime={leg.depart}>{clock(leg.depart, language)}</time>}
+              <p>
+                {copy.walkTo(metres(leg.metres), leg.to ? placeName(leg.to) : destination)}
+                {minutes > 0 && `, ${duration(minutes)}`}
+              </p>
+            </li>
+          ) : (
+            <RideLeg key={i} ride={leg} wait={wait} onOpenStop={onOpenStop} />
+          );
+        })}
+        {option.legs.at(-1)?.kind === 'walk' && (
+          <li className="leg leg-end">
+            <time dateTime={option.arrive_at}>{clock(option.arrive_at, language)}</time>
+            <p>
+              <strong>{copy.arrive}</strong>
+            </p>
+          </li>
+        )}
+      </ol>
+      {hasEvents && <p className="note">{copy.eventCaveat}</p>}
+      {rides.length > 0 && commute.road_check.status === 'unavailable' && <p className="note">{copy.eventsUnchecked}</p>}
+      {rides.length > 0 && commute.road_check.status === 'checked' && daysAhead && <p className="note">{copy.eventsPublishedNow}</p>}
+    </section>
+  );
+
+  function placeName(stop: NonNullable<Extract<Leg, { kind: 'walk' }>['to']>): string {
+    const name = stopName(stop.name, language);
+    return stop.platform ? `${name}, ${copy.platform(stop.platform)}` : name;
+  }
+}
+
+function RideLeg({ ride, wait, onOpenStop }: { ride: Ride; wait: number; onOpenStop: OpenStop }) {
+  const { language, copy } = useCopy();
+  const stopLine = (verb: string, stop: Ride['from'], at: string) => {
+    const name = stopName(stop.name, language);
+    const { stop_code: code } = stop;
+    return (
+      <p className="stop-line">
+        {verb}{' '}
+        {code ? (
+          <button type="button" className="stop-link" onClick={() => onOpenStop({ code, name: stop.name, at })}>
+            {name}
+          </button>
+        ) : (
+          <strong>{name}</strong>
+        )}
+        {stop.platform && `, ${copy.platform(stop.platform)}`}
+      </p>
+    );
+  };
+  return (
+    <li className="leg leg-ride" style={{ '--route': routeColour(ride) }}>
+      {wait > 0 && <p className="wait-line">{copy.wait(duration(wait))}</p>}
+      <time dateTime={ride.depart}>{clock(ride.depart, language)}</time>
+      <div>
+        <p className="ride-line">
+          <RouteBadge ride={ride} /> <span>{copy.toward(inLanguage(ride.headsign, language))}</span>
+        </p>
+        {stopLine(copy.getOn, ride.from, ride.depart)}
+        {ride.road_events.length > 0 && (
+          <ul className="leg-events">
+            {ride.road_events.map((event) => (
+              <li key={event.id}>
+                <details>
+                  <summary>
+                    <span className="diamond" aria-hidden="true" /> {event.headline}
+                  </summary>
+                  <p>{event.message}</p>
+                  <p className="quiet">{copy.timingOfRide[event.timing]}</p>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <time dateTime={ride.arrive}>{clock(ride.arrive, language)}</time>
+      {stopLine(copy.getOff, ride.to, ride.arrive)}
+    </li>
+  );
+}

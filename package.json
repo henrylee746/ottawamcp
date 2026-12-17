@@ -1,0 +1,14 @@
+{
+  "name": "ottawamcp",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "dev": "pnpm --filter @ottawamcp/server build && pnpm --filter @ottawamcp/web dev",
+    "build": "pnpm -r build",
+    "start": "pnpm --filter @ottawamcp/web start",
+    "build:gtfs": "pnpm --filter @ottawamcp/server build:gtfs",
+    "test": "pnpm --filter @ottawamcp/server build && pnpm -r test",
+    "typecheck": "pnpm --filter @ottawamcp/server build && pnpm -r typecheck"
+  }
+}

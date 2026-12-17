@@ -1,0 +1,115 @@
+import { McpServer } from '@modelcontextprotocol/server';
+import { ToolError, toolErrorText } from './errors.ts';
+import { openSchedule, type Schedule } from './schedule/schedule.ts';
+import type { TrafficFeeds } from './traffic/feeds.ts';
+import {
+  commuteAdvice,
+  commuteAdviceDescription,
+  commuteAdviceInput,
+  commuteAdviceOutput,
+  commuteAdviceText,
+} from './tools/commute-advice.ts';
+import { findStop, findStopDescription, findStopInput, findStopOutput, findStopText } from './tools/find-stop.ts';
+import {
+  nextDepartures,
+  nextDeparturesDescription,
+  nextDeparturesInput,
+  nextDeparturesOutput,
+  nextDeparturesText,
+} from './tools/next-departures.ts';
+import { parkAndRide, parkAndRideDescription, parkAndRideInput, parkAndRideOutput, parkAndRideText } from './tools/park-and-ride.ts';
+import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, roadEventsText } from './tools/road-events.ts';
+
+export type ServerOptions = {
+  readonly dbPath: string;
+  readonly traffic: TrafficFeeds;
+};
+
+/** Wraps a tool result as compact text plus structured content. */
+function reply<T extends Record<string, unknown>>(result: T, text: (result: T) => string) {
+  return { content: [{ type: 'text' as const, text: text(result) }], structuredContent: result };
+}
+
+/** Known tool errors become `isError` results. */
+async function answer<T>(run: () => T | Promise<T>) {
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof ToolError)) throw error;
+    return { isError: true as const, content: [{ type: 'text' as const, text: toolErrorText(error) }] };
+  }
+}
+
+export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
+  // Opened on first use and retried while missing, so `pnpm build:gtfs` takes effect without a restart.
+  let opened: Schedule | null = null;
+  const schedule = () => (opened ??= openSchedule(dbPath));
+  // The City tools need the timetable only to look up a stop code, so a point search survives a missing or old database.
+  const scheduleFor = (input: { stop_code?: string | undefined }) => (input.stop_code === undefined ? null : schedule());
+
+  const server = new McpServer({ name: 'ottawamcp', version: '0.1.0' });
+  server.registerTool(
+    'find_stop',
+    {
+      title: 'Find OC Transpo stop',
+      description: findStopDescription,
+      inputSchema: findStopInput,
+      outputSchema: findStopOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (input) => answer(() => reply(findStop({ schedule: schedule() }, input), findStopText)),
+  );
+  server.registerTool(
+    'next_departures',
+    {
+      title: 'Next scheduled departures',
+      description: nextDeparturesDescription,
+      inputSchema: nextDeparturesInput,
+      outputSchema: nextDeparturesOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (input) =>
+      answer(() => reply(nextDepartures({ schedule: schedule(), now: Temporal.Now.instant() }, input), nextDeparturesText)),
+  );
+  server.registerTool(
+    'road_events',
+    {
+      title: 'Ottawa road events',
+      description: roadEventsDescription,
+      inputSchema: roadEventsInput,
+      outputSchema: roadEventsOutput,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    (input) =>
+      answer(async () =>
+        reply(await roadEvents({ schedule: scheduleFor(input), traffic, now: Temporal.Now.instant() }, input), roadEventsText),
+      ),
+  );
+  server.registerTool(
+    'park_and_ride',
+    {
+      title: 'Park & Ride lots',
+      description: parkAndRideDescription,
+      inputSchema: parkAndRideInput,
+      outputSchema: parkAndRideOutput,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    (input) => answer(async () => reply(await parkAndRide({ schedule: scheduleFor(input), traffic }, input), parkAndRideText)),
+  );
+  server.registerTool(
+    'commute_advice',
+    {
+      title: 'Plan a transit trip',
+      description: commuteAdviceDescription,
+      inputSchema: commuteAdviceInput,
+      outputSchema: commuteAdviceOutput,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    (input) =>
+      answer(async () => {
+        const { result, meta } = await commuteAdvice({ schedule: schedule(), traffic, now: Temporal.Now.instant() }, input);
+        return { ...reply(result, commuteAdviceText), _meta: meta };
+      }),
+  );
+  return server;
+}

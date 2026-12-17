@@ -1,0 +1,327 @@
+'use client';
+
+import { decodePolyline } from '@ottawamcp/server/polyline';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import { clock, day, ottawaNow } from '../ottawa-time.ts';
+import { routeColour } from '../route-colour.ts';
+import { stopName } from '../stop-name.ts';
+import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
+import { useTool } from '../tools/client.ts';
+import { chosenPoint, devicePoint, optionKey, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
+import { CityLists } from './city-lists.tsx';
+import { Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
+import { Itinerary } from './itinerary.tsx';
+import { useCopy } from './locale.tsx';
+import { type Commute, Options } from './options.tsx';
+import { Problem } from './problem.tsx';
+import { StopField } from './stop-field.tsx';
+import { ToolLog } from './tool-log.tsx';
+import type { MapLeg } from './trip-map.tsx';
+import { WhenField } from './when-field.tsx';
+
+const TripMap = dynamic(() => import('./trip-map.tsx'), { ssr: false });
+
+const REFRESH_MS = 60_000;
+const EXAMPLE: Pick<Trip, 'from' | 'to'> = { from: { kind: 'stop', code: '3011' }, to: { kind: 'stop', code: '3009' } };
+
+type KnownStop = { readonly name: string; readonly latitude: number; readonly longitude: number };
+type End = 'from' | 'to';
+
+/** Goes up every minute while the page is visible, and on return to a page that was hidden for longer. */
+function useMinutes(running: boolean): number {
+  const [minutes, setMinutes] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    let last = Date.now();
+    const check = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < REFRESH_MS) return;
+      last = Date.now();
+      setMinutes((count) => count + 1);
+    };
+    const timer = setInterval(check, 5000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [running]);
+  return minutes;
+}
+
+const toolPlace = (place: Place) => (place.kind === 'stop' ? { stop_code: place.code } : { latitude: place.latitude, longitude: place.longitude });
+
+export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | null }) {
+  const { language, copy } = useCopy();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const trip = useMemo(() => readTrip(params), [params]);
+  const { from, to, when } = trip;
+
+  const [known, setKnown] = useState<Readonly<Record<string, KnownStop>>>({});
+  const [inspected, setInspected] = useState<Inspected | null>(null);
+  const [layers, setLayers] = useState({ events: true, lots: false });
+  const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
+
+  function go(change: Partial<Trip>, how: 'pushState' | 'replaceState' = 'pushState') {
+    window.history[how](null, '', `${pathname}${writeTrip({ ...trip, ...change })}`);
+  }
+  function setTrip(change: Partial<Trip>) {
+    setInspected(null);
+    go({ option: null, ...change });
+  }
+
+  const same = samePlace(from, to);
+  const request: ToolArguments<'commute_advice'> | null =
+    from && to && !same
+      ? { from: toolPlace(from), to: toolPlace(to), language, limit: 4, ...(when.kind !== 'now' && { [when.kind]: when.at }) }
+      : null;
+  const minutes = useMinutes(when.kind === 'now' && request !== null);
+  const plan = useTool('commute_advice', request, minutes);
+  const commute = plan.status === 'ready' ? plan.answer : null;
+  const events = useTool('road_events', { language, limit: 200 });
+  const lots = useTool('park_and_ride', { language, limit: 25 });
+
+  // A shared link names stops by number only. Planning the trip returns their names, so a lookup is needed for one stop alone.
+  const alone = request ? null : (from ?? to);
+  const unknown = alone?.kind === 'stop' && !known[alone.code] ? alone.code : null;
+  const lookup = useTool('find_stop', unknown ? { query: unknown, limit: 1 } : null);
+  const found = lookup.status === 'ready' ? lookup.answer.stops.find((stop) => stop.stop_code === unknown) : undefined;
+
+  function stopOf(end: End): KnownStop | null {
+    const place = trip[end];
+    if (place?.kind !== 'stop') return null;
+    const planned = commute?.[end];
+    if (planned?.stop_code === place.code && planned.stop_name) return { ...planned, name: planned.stop_name };
+    return known[place.code] ?? (found?.stop_code === place.code ? found : null);
+  }
+  const stops = { from: stopOf('from'), to: stopOf('to') };
+  function textOf(end: End): string {
+    const place = trip[end];
+    if (!place) return '';
+    if (place.kind === 'point') return copy.mapPoint(place.latitude, place.longitude);
+    const stop = stops[end];
+    return stop ? `${stopName(stop.name, language)} (${place.code})` : copy.stopNumber(place.code);
+  }
+  function positionOf(end: End): [number, number] | null {
+    const place = trip[end];
+    const spot = place?.kind === 'point' ? place : stops[end];
+    return spot ? [spot.longitude, spot.latitude] : null;
+  }
+  const [fromLongitude, fromLatitude] = positionOf('from') ?? [];
+  const [toLongitude, toLatitude] = positionOf('to') ?? [];
+  const fromPosition = useMemo((): [number, number] | null => (fromLongitude === undefined || fromLatitude === undefined ? null : [fromLongitude, fromLatitude]), [fromLongitude, fromLatitude]);
+  const toPosition = useMemo((): [number, number] | null => (toLongitude === undefined || toLatitude === undefined ? null : [toLongitude, toLatitude]), [toLongitude, toLatitude]);
+
+  const selected = commute ? Math.max(0, commute.options.findIndex((option) => optionKey(option) === trip.option)) : 0;
+  const option = commute?.options[selected];
+  const legs = useMemo(() => (commute ? mapLegs(commute, selected) : []), [commute, selected]);
+  const onRoute = useMemo(
+    () => new Set(option?.legs.flatMap((leg) => (leg.kind === 'ride' ? leg.road_events.map((event) => event.id) : []))),
+    [option],
+  );
+  const allEvents = events.status === 'ready' ? events.answer.events : NONE;
+  const allLots = lots.status === 'ready' ? lots.answer.lots : NONE;
+  // Events on the route stay visible when the others are turned off.
+  const shownEvents = useMemo(() => (layers.events ? allEvents : allEvents.filter((event) => onRoute.has(event.id))), [layers.events, allEvents, onRoute]);
+
+  function locate() {
+    setLocating('locating');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocating('idle');
+        setTrip({ from: devicePoint(coords.latitude, coords.longitude) });
+      },
+      () => setLocating('refused'),
+      { timeout: 10_000, maximumAge: 60_000 },
+    );
+  }
+
+  const field = (end: End, action: React.ReactNode) => (
+    <StopField
+      label={copy[end]}
+      value={textOf(end)}
+      action={action}
+      onPick={(stop) => {
+        setKnown((last) => ({ ...last, [stop.stop_code]: stop }));
+        setTrip({ [end]: { kind: 'stop', code: stop.stop_code } });
+      }}
+      onClear={() => setTrip({ [end]: null })}
+    />
+  );
+
+  return (
+    <div className="app">
+      <main className="panel">
+        <header>
+          <h1>{copy.title}</h1>
+          <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(trip)}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
+            {copy.otherLanguage}
+          </Link>
+        </header>
+        {databaseProblem && <Problem error={databaseProblem} />}
+        <form className="trip-form" onSubmit={(event) => event.preventDefault()}>
+          {field(
+            'from',
+            <button type="button" className="text-button" onClick={locate} disabled={locating === 'locating'}>
+              {locating === 'locating' ? copy.locating : copy.useMyLocation}
+            </button>,
+          )}
+          {locating === 'refused' && (
+            <p className="note" role="alert">
+              {copy.locationRefused}
+            </p>
+          )}
+          {field(
+            'to',
+            <button type="button" className="text-button" onClick={() => setTrip({ from: to, to: from })} disabled={!from && !to}>
+              {copy.swap}
+            </button>,
+          )}
+          <WhenField when={when} onChange={(next) => setTrip({ when: next })} />
+        </form>
+        <div className="answer">{answer()}</div>
+        <div className="footer">
+          <CityLists events={events} lots={lots} onInspect={setInspected} />
+          <ToolLog />
+        </div>
+      </main>
+      <section className="map-area" aria-label={copy.map}>
+        <TripMap
+          view={`${fromPosition} ${toPosition} ${option ? optionKey(option) : ''}`}
+          legs={legs}
+          from={legs[0]?.path[0] ?? fromPosition}
+          to={legs.at(-1)?.path.at(-1) ?? toPosition}
+          events={shownEvents}
+          onRoute={onRoute}
+          lots={layers.lots ? allLots : NONE}
+          inspected={inspected}
+          onInspect={setInspected}
+          onPick={(end, latitude, longitude) => setTrip({ [end]: chosenPoint(latitude, longitude) })}
+        />
+        <div className="layers">
+          <label>
+            <input type="checkbox" checked={layers.events} onChange={() => setLayers({ ...layers, events: !layers.events })} />
+            <span className="diamond" aria-hidden="true" /> {copy.roadEventsShort}
+          </label>
+          <label>
+            <input type="checkbox" checked={layers.lots} onChange={() => setLayers({ ...layers, lots: !layers.lots })} />
+            <span className="lot-mark" aria-hidden="true">
+              P
+            </span>{' '}
+            {copy.parkAndRide}
+          </label>
+          {layers.events && allEvents.some((event) => event.timing === 'not_in_effect') && (
+            <p>
+              <span className="diamond diamond-outlined" aria-hidden="true" /> {copy.outlined}
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+
+  function answer() {
+    if (inspected) return inspector(inspected, () => setInspected(null));
+    if (request) return trips();
+    if (same) return <p className="note">{copy.samePlace}</p>;
+    const only = alone?.kind === 'stop' ? { code: alone.code, stop: stops.from ?? stops.to } : null;
+    return (
+      <>
+        {!databaseProblem && (
+          <div className="invitation">
+            <p>{from ? copy.chooseEnd : to ? copy.chooseStart : copy.invitation}</p>
+            {!alone && (
+              <button type="button" onClick={() => setTrip(EXAMPLE)}>
+                {copy.example}
+              </button>
+            )}
+          </div>
+        )}
+        {only?.stop && inspector({ kind: 'stop', code: only.code, name: only.stop.name, at: null }, null)}
+      </>
+    );
+  }
+
+  function inspector(thing: Inspected, onClose: (() => void) | null) {
+    const shared = { onClose, backLabel: request ? copy.back : copy.close };
+    const startAt = ({ latitude, longitude }: { latitude: number; longitude: number }) => setTrip({ from: chosenPoint(latitude, longitude) });
+    const endAt = ({ latitude, longitude }: { latitude: number; longitude: number }) => setTrip({ to: chosenPoint(latitude, longitude) });
+    switch (thing.kind) {
+      case 'stop': {
+        const place: Place = { kind: 'stop', code: thing.code };
+        return (
+          <Departures
+            stop={thing}
+            onStart={onClose && !samePlace(from, place) ? () => setTrip({ from: place }) : null}
+            onEnd={onClose && !samePlace(to, place) ? () => setTrip({ to: place }) : null}
+            {...shared}
+          />
+        );
+      }
+      case 'event': {
+        const event = allEvents.find(({ id }) => id === thing.id);
+        return event && <EventDetails event={event} {...shared} />;
+      }
+      case 'lot': {
+        const lot = allLots.find(({ id }) => id === thing.id);
+        return lot && <LotDetails lot={lot} onStart={startAt} onEnd={endAt} {...shared} />;
+      }
+    }
+  }
+
+  function trips() {
+    if (databaseProblem) return null;
+    if (plan.status === 'failed') return <Problem error={plan.error} retry={plan.retry} />;
+    if (!commute) return <Loading label={copy.planning} />;
+    const { time, kind } = commute.request;
+    const { no_transit: noTransit, widened } = commute.search;
+    const explanation = noTransit
+      ? { no_stop_near_origin: copy.noStopNearStart, no_stop_near_destination: copy.noStopNearEnd, no_service: copy.noService }[noTransit]
+      : widened && (kind === 'depart_at' ? copy.widenedAfter : copy.widenedBefore);
+    const today = ottawaNow().slice(0, 10) === time.slice(0, 10);
+    const at = today ? clock(time, language) : `${clock(time, language)}, ${day(time, language)}`;
+    return (
+      <>
+        <h2>{kind === 'depart_at' ? copy.tripsLeaving(at) : copy.tripsArriving(at)}</h2>
+        {explanation && <p className="note">{explanation}</p>}
+        {commute.options.length > 0 && (
+          <>
+            <Options commute={commute} isNow={when.kind === 'now'} selected={selected} onSelect={(key) => go({ option: key }, 'replaceState')} />
+            <p className="quiet">
+              {copy.scheduled}
+              {plan.status === 'ready' && plan.stale && ` ${copy.notRefreshed}`}
+            </p>
+          </>
+        )}
+        {option && <Itinerary option={option} commute={commute} destination={stops.to ? stopName(stops.to.name, language) : copy.destination} onOpenStop={(stop) => setInspected({ kind: 'stop', ...stop })} />}
+        <p className="visually-hidden" role="status">
+          {copy.tripsFound(commute.options.length)}
+        </p>
+      </>
+    );
+  }
+}
+
+const NONE: readonly never[] = [];
+
+/** OC Transpo's bus shapes step a few metres to the curb and back at many stops, which draws as a row of bumps. */
+function withoutSpurs<P extends { lat: number; lon: number }>(path: readonly P[]): P[] {
+  return path.filter((_, i) => {
+    const before = path[i - 1];
+    const after = path[i + 1];
+    return !before || !after || before.lat !== after.lat || before.lon !== after.lon;
+  });
+}
+
+function mapLegs(commute: Commute, selected: number): MapLeg[] {
+  const option = commute.options[selected];
+  const paths = commute.paths[selected];
+  if (!option || !paths) return [];
+  return option.legs.map((leg, i) => {
+    const path = withoutSpurs(decodePolyline(paths[i] ?? '')).map(({ lat, lon }): [number, number] => [lon, lat]);
+    return leg.kind === 'walk' ? { kind: 'walk', route: '', colour: '', path } : { kind: 'ride', route: leg.route, colour: routeColour(leg), path };
+  });
+}

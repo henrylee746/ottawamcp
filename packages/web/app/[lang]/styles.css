@@ -1,0 +1,857 @@
+:root {
+  color-scheme: light;
+  --ground: #e9eef3;
+  --paper: #ffffff;
+  --ink: #14263a;
+  --quiet: #46596c;
+  --line: #c3ced8;
+  --edge: #6b7d8f;
+  --blue: #0057b8;
+  --orange: #f26b1d;
+  --gutter: 20px;
+
+  font-family: var(--overpass), system-ui, sans-serif;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--ground);
+  accent-color: var(--ink);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+fieldset {
+  min-inline-size: 0;
+  border: 0;
+}
+
+h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+time,
+.number,
+.tick-label,
+.option-duration {
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-block-size: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--ink);
+}
+
+button:disabled {
+  color: var(--quiet);
+  cursor: default;
+}
+
+a {
+  color: var(--blue);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible,
+label:has(:focus-visible) {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+h2:focus-visible {
+  outline: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+.note {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--edge);
+}
+
+.text-button,
+.language {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Layout: the map above the panel on a phone, beside it on a wide screen. */
+
+.app {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-area {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  order: -1;
+  block-size: 40dvh;
+  border-block-end: 1px solid var(--edge);
+}
+
+.map {
+  block-size: 100%;
+  font: inherit;
+}
+
+.panel {
+  padding: 12px var(--gutter) 40px;
+}
+
+.panel :is(button, a, input, summary, h2) {
+  scroll-margin-block: calc(40dvh + 16px) 16px;
+}
+
+/* An open list of stops needs the whole screen of a phone. */
+.app:has([role='combobox'][aria-expanded='true']) .map-area {
+  position: static;
+}
+
+.app:has([role='combobox'][aria-expanded='true']) .panel {
+  min-block-size: 150dvh;
+}
+
+@media (min-width: 900px) {
+  .app {
+    display: grid;
+    grid-template-columns: minmax(400px, 30vw) 1fr;
+    block-size: 100dvh;
+  }
+
+  .app:has([role='combobox'][aria-expanded='true']) .map-area,
+  .map-area {
+    position: relative;
+    order: 0;
+    block-size: auto;
+    border-block-end: 0;
+  }
+
+  .app:has([role='combobox'][aria-expanded='true']) .panel {
+    min-block-size: 0;
+  }
+
+  .panel {
+    overflow-y: auto;
+    border-inline-end: 1px solid var(--edge);
+  }
+
+  .panel :is(button, a, input, summary, h2) {
+    scroll-margin-block: 16px;
+  }
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* Trip form */
+
+.trip-form {
+  display: grid;
+  gap: 4px;
+}
+
+.field {
+  position: relative;
+  scroll-margin-block-start: 8px;
+}
+
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.field-head label,
+.time-input label {
+  font-weight: 600;
+}
+
+input[type='text'],
+input[type='datetime-local'] {
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  font-size: max(1rem, 16px);
+}
+
+input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+.suggestions {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 4px);
+  z-index: 2;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+[role='listbox'] {
+  max-block-size: min(60dvh, 420px);
+  overflow-y: auto;
+}
+
+.suggestions > :is(p, .problem) {
+  margin: 0;
+  padding: 12px;
+}
+
+[role='option'] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+[role='option'] + [role='option'] {
+  border-block-start: 1px solid var(--line);
+}
+
+[role='option']:hover {
+  background: var(--ground);
+}
+
+[role='option'][aria-selected='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.suggestion-name {
+  font-weight: 600;
+}
+
+.suggestion-code {
+  font-variant-numeric: tabular-nums;
+}
+
+.suggestion-routes {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+}
+
+.when {
+  margin-block-start: 12px;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+.modes label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding: 4px 6px;
+  text-align: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modes label + label {
+  border-inline-start: 1px solid var(--edge);
+}
+
+.modes label:has(:checked) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.time-input {
+  display: grid;
+  gap: 4px;
+  margin-block-start: 12px;
+}
+
+/* Answers */
+
+.answer {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 24px;
+}
+
+.invitation {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.loading {
+  display: grid;
+  gap: 8px;
+}
+
+progress {
+  inline-size: 100%;
+}
+
+.problem {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-block: 12px;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--ink);
+}
+
+.answer .problem {
+  margin-block: 0;
+}
+
+.command {
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  user-select: all;
+}
+
+/* The time ruler: one axis, and one strip per option under it. */
+
+.options {
+  margin-inline: calc(-1 * var(--gutter));
+}
+
+.axis {
+  padding-inline: var(--gutter);
+  border-block-end: 2px solid var(--ink);
+}
+
+.axis-scale {
+  position: relative;
+  block-size: 1.5rem;
+}
+
+.tick-label {
+  position: absolute;
+  translate: -50% 0;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  color: var(--quiet);
+}
+
+.requested-label {
+  position: absolute;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.option {
+  position: relative;
+  display: block;
+  padding: 10px var(--gutter) 12px;
+  border-block-end: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.option:hover {
+  background: color-mix(in srgb, var(--paper) 50%, transparent);
+}
+
+.option:has(:checked) {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.option:has(:focus-visible) {
+  outline-offset: -5px;
+}
+
+.option-times {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.option-times time {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.option-duration {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.option-day {
+  display: block;
+  font-weight: 600;
+}
+
+.strip {
+  position: relative;
+  display: block;
+  block-size: 28px;
+  margin-block: 4px;
+}
+
+.strip-hangs {
+  block-size: 52px;
+}
+
+.strip > span,
+.ride,
+.ride-label {
+  position: absolute;
+}
+
+.gridline {
+  inset-block: 0;
+  inline-size: 1px;
+  background: var(--line);
+}
+
+.requested-line {
+  inset-block: 0;
+  border-inline-start: 2px dashed var(--ink);
+}
+
+.walk {
+  inset-block-start: 12px;
+  border-block-start: 4px dotted var(--ink);
+}
+
+.wait {
+  display: none;
+}
+
+.ride,
+.ride-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ride {
+  inset-block-start: 1px;
+  block-size: 26px;
+  min-inline-size: 4px;
+  border-radius: 2px;
+}
+
+.ride-label {
+  inset-block-start: 31px;
+  block-size: 20px;
+  border-radius: 2px;
+}
+
+.option-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+/* Marks shared by the map, its legend and the lists */
+
+.diamond {
+  display: inline-block;
+  flex: none;
+  inline-size: 0.7em;
+  block-size: 0.7em;
+  margin-inline: 0.2em;
+  border: 2px solid var(--orange);
+  background: var(--orange);
+  rotate: 45deg;
+}
+
+.diamond-outlined {
+  background: var(--paper);
+}
+
+.lot-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.2em;
+  block-size: 1.2em;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.badge {
+  display: inline-block;
+  min-inline-size: 1.75rem;
+  padding: 3px 6px 1px;
+  border-radius: 2px;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* Itinerary */
+
+.itinerary {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 12px;
+}
+
+.leg {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.5rem 1fr;
+  gap: 12px 32px;
+  padding-block-end: 16px;
+}
+
+.leg > :is(p, div) {
+  grid-column: 2;
+}
+
+.leg > time {
+  font-weight: 700;
+}
+
+.leg::before {
+  content: '';
+  position: absolute;
+  inset-block: 6px -6px;
+  inset-inline-start: calc(3.5rem + 13px);
+  border-inline-start: 6px solid var(--route);
+}
+
+.leg-walk::before {
+  border-inline-start: 6px dotted var(--ink);
+}
+
+.leg-end::before {
+  inset-block: 4px auto;
+  inset-inline-start: calc(3.5rem + 9px);
+  block-size: 14px;
+  inline-size: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.leg:last-child {
+  padding-block-end: 0;
+}
+
+.leg-ride:last-child::before {
+  inset-block-end: 0;
+}
+
+.ride-line {
+  font-weight: 600;
+}
+
+.wait-line {
+  color: var(--quiet);
+}
+
+.stop-link {
+  min-block-size: 44px;
+  margin-block: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.leg-events {
+  margin-block-start: 8px;
+}
+
+.leg-events summary {
+  min-block-size: 44px;
+  padding-block: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.leg-events p {
+  padding-block-end: 8px;
+}
+
+/* What replaces the trips while a stop, an event or a lot is open */
+
+.inspector {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.buttons:empty {
+  display: none;
+}
+
+dl {
+  display: grid;
+  gap: 8px;
+}
+
+dt {
+  color: var(--quiet);
+}
+
+dd {
+  font-weight: 600;
+}
+
+.departures {
+  inline-size: 100%;
+}
+
+.departures li {
+  display: grid;
+  grid-template-columns: minmax(3.5rem, auto) 2.75rem 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding-block: 8px;
+  border-block-start: 1px solid var(--line);
+}
+
+.departures time {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+/* Lists at the foot of the panel */
+
+.footer {
+  margin-block-start: 32px;
+  border-block-end: 1px solid var(--line);
+}
+
+.more {
+  border-block-start: 1px solid var(--line);
+}
+
+.more > summary {
+  min-block-size: 44px;
+  padding-block: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.more > :not(summary) {
+  margin-block-end: 12px;
+}
+
+.things button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  inline-size: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding-inline: 0;
+  font-weight: 400;
+  text-align: start;
+}
+
+.things button:hover {
+  text-decoration: underline;
+}
+
+table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+th,
+td {
+  padding: 6px 8px 6px 0;
+  border-block-start: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+th.number,
+td.number {
+  padding-inline-end: 0;
+  text-align: end;
+}
+
+td + td code {
+  overflow-wrap: anywhere;
+}
+
+/* Over the map */
+
+.layers {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  padding: 2px 12px 2px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  font-size: 0.875rem;
+}
+
+.map-area:has([data-trouble='unsupported']) .layers {
+  display: none;
+}
+
+.layers label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+  cursor: pointer;
+}
+
+.layers input {
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+}
+
+.layers p {
+  padding-block: 2px 8px;
+}
+
+.map-trouble {
+  position: absolute;
+  inset-block-end: 36px;
+  inset-inline: 10px;
+  inline-size: fit-content;
+  padding: 10px 14px;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+.map-area .maplibregl-popup-content {
+  padding: 10px;
+  border-radius: 4px;
+  font-size: 1rem;
+}
+
+.map-area .maplibregl-ctrl-group button {
+  inline-size: 44px;
+  block-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border-radius: 0;
+}
+
+@media (max-width: 899px) {
+  .layers {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 16px;
+    max-inline-size: calc(100% - 72px);
+  }
+
+  .layers p {
+    display: none;
+  }
+}

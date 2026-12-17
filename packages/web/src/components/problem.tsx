@@ -1,0 +1,25 @@
+'use client';
+
+import { day } from '../ottawa-time.ts';
+import type { ToolFailure } from '../tools/caller.ts';
+import { useCopy } from './locale.tsx';
+
+const IMPORT_COMMAND = 'pnpm build:gtfs';
+
+/** Says what went wrong with a tool call and what to do about it. */
+export function Problem({ error, retry }: { error: ToolFailure; retry?: () => void }) {
+  const { language, copy } = useCopy();
+  const needsImport = error.code === 'NO_DATABASE' || error.code === 'OUTDATED_DATABASE';
+  const [start, end] = error.code === 'OUT_OF_FEED_RANGE' ? (error.message.match(/\d{4}-\d{2}-\d{2}/g) ?? []) : [];
+  return (
+    <div className="problem" role="alert">
+      <p>{start && end ? copy.feedRange(day(start, language), day(end, language)) : copy.errors[error.code]}</p>
+      {needsImport && <code className="command">{IMPORT_COMMAND}</code>}
+      {retry && (
+        <button type="button" onClick={retry}>
+          {copy.retry}
+        </button>
+      )}
+    </div>
+  );
+}

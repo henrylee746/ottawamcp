@@ -1,0 +1,23 @@
+/**
+ * GTFS times count from "noon minus 12 hours" on the service date, not from midnight, so they stay
+ * correct across daylight saving changes.
+ */
+export function serviceDayOrigin(date: Temporal.PlainDate, timeZone: string): Temporal.Instant {
+  return date.toZonedDateTime({ timeZone, plainTime: '12:00' }).toInstant().subtract({ hours: 12 });
+}
+
+export function toGtfsDate(date: Temporal.PlainDate): number {
+  return date.year * 10_000 + date.month * 100 + date.day;
+}
+
+/** SQL defining `active(service)`, the services that run on a date. Bind it with `serviceDateParams`. */
+export const ACTIVE_SERVICES = `active(service) AS (
+  SELECT service FROM calendar
+  WHERE start_date <= :date AND end_date >= :date AND (days & :dayBit) != 0
+  EXCEPT SELECT service FROM calendar_dates WHERE date = :date AND added = 0
+  UNION SELECT service FROM calendar_dates WHERE date = :date AND added = 1
+)`;
+
+export function serviceDateParams(date: Temporal.PlainDate) {
+  return { date: toGtfsDate(date), dayBit: 1 << (date.dayOfWeek - 1) };
+}

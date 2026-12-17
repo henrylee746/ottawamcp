@@ -1,0 +1,87 @@
+import * as z from 'zod/v4';
+import { type Schedule, RouteRefSchema, type StopSummary } from '../schedule/schedule.ts';
+import { isStopCode } from '../schedule/stop-code.ts';
+import { requireSchedule } from './require-schedule.ts';
+
+export const findStopInput = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .describe('A 4-digit stop code, or words from the stop or station name in any order, e.g. "Rideau Bank" or "Tunney\'s Pasture".'),
+  limit: z.number().int().min(1).max(25).default(5).describe('Maximum number of stops to return.'),
+});
+
+export const findStopOutput = z.object({
+  stops: z.array(
+    z.object({
+      stop_code: z.string(),
+      name: z.string(),
+      latitude: z.number(),
+      longitude: z.number(),
+      routes: z.array(RouteRefSchema),
+    }),
+  ),
+});
+
+export type FindStopResult = z.infer<typeof findStopOutput>;
+
+export const findStopDescription =
+  'Find OC Transpo stops by 4-digit stop code or by name. Returns one entry per rider-facing stop code ' +
+  '(a station with several platforms is one entry) with its name, coordinates and the routes scheduled to serve it. ' +
+  'Name matching ignores case, accents and word order. Use this first to get the stop_code that commute_advice, ' +
+  'next_departures, road_events and park_and_ride accept. Does not know about live vehicle positions or detours.';
+
+/** Lowercase, accent-free words. Apostrophes are dropped so "Tunney's" and "tunneys" match. */
+function words(text: string): string[] {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 0);
+}
+
+type Match = { stop: StopSummary; exactWords: number };
+
+function matchName(stop: StopSummary, queryWords: readonly string[]): Match | null {
+  const nameWords = words(stop.name);
+  let exactWords = 0;
+  for (const queryWord of queryWords) {
+    if (nameWords.includes(queryWord)) exactWords++;
+    else if (!nameWords.some((nameWord) => nameWord.startsWith(queryWord))) return null;
+  }
+  return { stop, exactWords };
+}
+
+export function findStop(deps: { schedule: Schedule | null }, input: z.output<typeof findStopInput>): FindStopResult {
+  const schedule = requireSchedule(deps.schedule);
+  const query = input.query;
+  const byCode = isStopCode(query) ? schedule.stop(query) : undefined;
+  const queryWords = words(query);
+  const byName = schedule.stops
+    .flatMap((stop) => matchName(stop, queryWords) ?? [])
+    .sort((a, b) => b.exactWords - a.exactWords || a.stop.name.length - b.stop.name.length || a.stop.code.localeCompare(b.stop.code))
+    .map((match) => match.stop);
+  const stops = [...(byCode ? [byCode] : []), ...byName.filter((stop) => stop !== byCode)].slice(0, input.limit);
+  return {
+    stops: stops.map((stop) => ({
+      stop_code: stop.code,
+      name: stop.name,
+      latitude: stop.location.lat,
+      longitude: stop.location.lon,
+      routes: [...stop.routes],
+    })),
+  };
+}
+
+export function findStopText(result: FindStopResult): string {
+  if (result.stops.length === 0) return 'No stops matched.';
+  return result.stops
+    .map((stop) => {
+      const routes = stop.routes.map((ref) => (ref.mode === 'o-train' ? `O-Train ${ref.route}` : ref.route)).join(', ');
+      return `${stop.stop_code} ${stop.name}: ${routes || 'no scheduled boardings'}`;
+    })
+    .join('\n');
+}
