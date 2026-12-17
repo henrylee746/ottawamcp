@@ -1,7 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { ToolError, toolErrorText } from './errors.ts';
-import { createPhotonPlaceSearch, type PlaceSearch } from './places/geocoder.ts';
-import { createLocalPlaceSearch } from './places/place-index.ts';
+import { createLocalPlaceSearch, type PlaceSearch } from './places/place-index.ts';
 import { createLiveFeed, type LiveFeed } from './live/live-feed.ts';
 import { openSchedule, type Schedule } from './schedule/schedule.ts';
 import { createScheduleStore } from './schedule/store.ts';
@@ -30,7 +29,7 @@ import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, r
 
 export type ServerOptions = {
   readonly dbPath: string;
-  /** The file built by `bun run build:streets`. Walks are estimated and every place search goes to Photon without it. */
+  /** The file built by `bun run build:streets`. Without it, walks are estimated and find_place cannot answer. */
   readonly streetsPath?: string | undefined;
   readonly traffic: TrafficFeeds;
   /** OC Transpo's live predictions and bus positions. All times are the timetable's without it. */
@@ -62,7 +61,7 @@ export function createServerFactory({
   streetsPath,
   traffic,
   live = createLiveFeed(undefined),
-  places = streetsPath === undefined ? createPhotonPlaceSearch() : createLocalPlaceSearch(streetsPath, createPhotonPlaceSearch()),
+  places = createLocalPlaceSearch(streetsPath),
 }: ServerOptions): ServerFactory {
   let streets: Streets | null = null;
   const readStreets = () => (streets ??= streetsPath === undefined ? null : openStreets(streetsPath));

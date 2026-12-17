@@ -202,7 +202,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           <ToolLog />
         </div>
         <p className="credits">
-          {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://photon.komoot.io">Photon</a>.
+          {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.
         </p>
       </main>
       <section className="map-area" aria-label={copy.map}>

@@ -7,7 +7,7 @@ When one server runs the site for everyone, MCP clients such as Claude connect t
 - `hosting-mcp-http` lists all seven tools and answers `find_stop` and `commute_advice` over Streamable HTTP at `/mcp`.
 - `hosting-limit` answers request 121 within a minute from one visitor with `429` and `Retry-After` on `/api/tools` and `/mcp`, while another visitor still gets `200`.
 - `hosting-errors` shows visitor wording without the `bun run build:gtfs` command when the site was built with `OTTAWA_HOSTED=1`.
-- `hosting-credits` shows the City of Ottawa licence line and the Photon credit under the side panel, in both languages.
+- `hosting-credits` shows the City of Ottawa licence line and the OpenStreetMap credit under the side panel, in both languages.
 
 ## How to get to it (user POV)
 
@@ -22,7 +22,7 @@ Preconditions:
 - Build with `OTTAWA_HOSTED=1 bun run build`. Rebuild without it before other recipes, because the flag is fixed at build time.
 
 - **MCP over HTTP and the limit.** Run `OTTAWA_CLIENT_IP_HEADER=x-test-ip .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs launch --run <id>`, then `.agents/skills/verify-ottawamcp/scripts/check-hosting.mjs <run url>`. It prints the seven tool names, a `find_stop` and a `commute_advice` answer, `first 429 at request 121`, `429` with `retry-after` for both routes, `200 200` for another visitor, and `200` for `no visitor header`.
-- **Credits.** Run `browser goto /fr --run <id>` and `browser eval 'document.querySelector(".credits").innerText' --run <id>`. It names the `Licence du gouvernement ouvert – Ville d’Ottawa` and Photon. `browser eval '[...document.querySelectorAll(".credits a")].map(a=>a.href)' --run <id>` returns the licence page on ottawa.ca and `https://photon.komoot.io/`.
+- **Credits.** Run `browser goto /fr --run <id>` and `browser eval 'document.querySelector(".credits").innerText' --run <id>`. It names the `Licence du gouvernement ouvert – Ville d’Ottawa` and OpenStreetMap. `browser eval '[...document.querySelectorAll(".credits a")].map(a=>a.href)' --run <id>` returns the licence page on ottawa.ca and `https://www.openstreetmap.org/copyright`.
 - **Visitor errors.** Run `launch --run <id> --no-db`, `browser goto /en --run <id>`, and `browser eval 'document.querySelector(".problem").innerText' --run <id>`. It reads `The timetable is not available right now. Try again later.` with no command.
 
 ## Gotchas

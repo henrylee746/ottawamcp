@@ -1,11 +1,11 @@
 # Street address and place search
 
-Street address and place search lets a rider type an Ottawa or Gatineau street address, landmark, postal code, or neighbourhood into `From (stop or address)` or `To (stop or address)`, pick a resolved place, plan a trip to or from it, and share or reload the named URL.
+Street address and place search lets a rider type an Ottawa or Gatineau street address, landmark, or neighbourhood into `From (stop or address)` or `To (stop or address)`, pick a resolved place, plan a trip to or from it, and share or reload the named URL.
 
 ## Sub-features
 
 - `address-candidates` displays grouped `Addresses & places` and `Stops & stations` suggestions after typing.
-- `address-ordering` puts `Addresses & places` first when typing a street number or postal code, and `Stops & stations` first for place names or stop names.
+- `address-ordering` puts `Addresses & places` first when typing a street number, and `Stops & stations` first for place names or stop names.
 - `address-trip` plans transit options between two geocoded places, naming the destination in walking instructions.
 - `address-url` persists `from_name` and `to_name` query parameters across reloads.
 - `address-tool-log` records `find_place` and `commute_advice` calls in `How this was answered`.
@@ -23,7 +23,7 @@ Street address and place search lets a rider type an Ottawa or Gatineau street a
 Preconditions:
 
 - Run is healthy (`doctor --run <id>` reports `"healthy": true`).
-- `packages/server/data/streets.sqlite` was built by `bun run build:streets`, so addresses and landmarks come from the local index. Queries it cannot match, such as postal codes or misspellings, need internet access to `https://photon.komoot.io/api`. Set `OTTAWA_STREETS_DB` on `mcp call` too when the index lives elsewhere, because it starts its own server.
+- `packages/server/data/streets.sqlite` was built by `bun run build:streets`, so addresses and landmarks come from the local index. Queries it cannot match, such as postal codes or misspellings, show no address suggestions. Without the file, address suggestions are replaced by `Address search is unavailable right now.` Set `OTTAWA_STREETS_DB` on `mcp call` too when the index lives elsewhere, because it starts its own server.
 
 - **Open start page.** Go to `/en`. Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`.
 - **Search start address.** Type `110 Laurier Ave W` into the start field. Run `browser fill --role combobox --name "From (stop or address)" --value "110 Laurier Ave W" --run <id>` and `browser wait --role option --name "Ottawa City Hall" --run <id>`. The suggestion dropdown opens with `Addresses & places` above `Ottawa City Hall`.
@@ -41,6 +41,6 @@ Preconditions:
 - Address search only triggers when the typed text is at least 3 characters and is not a 4-digit stop code.
 - Address requests wait for a 320 ms debounce while stop requests use 180 ms. Always `browser wait --role option` before clicking or snapping.
 - Group headings are upper-cased by CSS, so `browser wait --text "Addresses & places"` never matches. Check them in an ARIA snapshot or by `--role option`.
-- Suggestion order comes from the local index, or from Photon when the index has no match, and can change when either is rebuilt. Match an option by name instead of pressing `Enter` when the recipe needs a specific place.
+- Suggestion order comes from the local index and can change when it is rebuilt. Match an option by name instead of pressing `Enter` when the recipe needs a specific place.
 - Multiple OSM entries can share a landmark name (for example `Carleton University` campus vs `Metcalfe Street`). Use `--index 0` or the full option text when matching.
 - Clicking a text input selects its contents on focus, and blurring without picking discards unsaved draft text. Keep the dropdown open until you click the option or press `Enter`.

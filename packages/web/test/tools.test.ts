@@ -3,28 +3,22 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { before, describe, test } from 'node:test';
-import { createPhotonPlaceSearch, createServerFactory, createTrafficFeeds } from '@ottawamcp/server';
+import { createServerFactory, createTrafficFeeds, type PlaceSearch } from '@ottawamcp/server';
 import { connectTools, type ToolCaller } from '../src/tools/caller.ts';
 import { handleToolRequest } from '../src/tools/handle.ts';
 
 const LOT = { id: 7, name: 'Fallowfield', latitude: 45.29, longitude: -75.73, capacity: 1709 };
 
-/** The real tools, without a timetable, with a City service that only has Park & Ride lots and a mocked geocoder. */
+/** The real tools, without a timetable, with a City service that only has Park & Ride lots and a stand-in place search. */
 let tools: ToolCaller;
 before(async () => {
   const traffic = createTrafficFeeds(async (url) => {
     if (url.endsWith('/park_and_ride')) return { park_and_rides: [LOT] };
     throw new Error('ECONNREFUSED');
   });
-  const places = createPhotonPlaceSearch(async () => ({
-    features: [
-      {
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [-75.6902694, 45.4208017] },
-        properties: { name: 'Ottawa City Hall', housenumber: '110', street: 'Laurier Avenue West', city: 'Ottawa' },
-      },
-    ],
-  }));
+  const places: PlaceSearch = {
+    search: async () => [{ name: 'Ottawa City Hall', address: '110 Laurier Avenue West', latitude: 45.4208, longitude: -75.69027 }],
+  };
   tools = await connectTools(createServerFactory({ dbPath: join(mkdtempSync(join(tmpdir(), 'ottawamcp-web-')), 'missing.sqlite'), traffic, places }));
 });
 
@@ -48,7 +42,7 @@ describe('the tool route', () => {
     const placed = await call('find_place', { query: '110 Laurier Ave W', language: 'en' });
     assert.equal(placed.status, 200);
     assert.deepEqual(placed.reply.answer?.places, [
-      { name: 'Ottawa City Hall', address: '110 Laurier Avenue West, Ottawa', latitude: 45.4208, longitude: -75.69027 },
+      { name: 'Ottawa City Hall', address: '110 Laurier Avenue West', latitude: 45.4208, longitude: -75.69027 },
     ]);
   });
 

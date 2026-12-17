@@ -2,7 +2,51 @@ import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { readNodes, readWays } from '../streets/osm-pbf.ts';
 import type { Language } from '../traffic/feeds.ts';
-import { type GeocodedPlace, insideOttawaBbox, normalizeText, NOISY_OSM_VALUES, type PlaceSearch, roundCoord } from './geocoder.ts';
+import { ToolError } from '../errors.ts';
+
+
+export const OTTAWA_BBOX = { minLon: -76.36, minLat: 44.96, maxLon: -75.24, maxLat: 45.54 } as const;
+
+export const NOISY_OSM_VALUES = new Set([
+  'bus_stop',
+  'platform',
+  'stop_position',
+  'footway',
+  'steps',
+  'corridor',
+  'cycleway',
+  'path',
+  'service',
+  'track',
+]);
+
+export type GeocodedPlace = {
+  readonly name: string;
+  readonly address: string | null;
+  readonly latitude: number;
+  readonly longitude: number;
+};
+
+export type PlaceSearch = {
+  search(query: string, options: { language: Language; limit: number }): Promise<readonly GeocodedPlace[]>;
+};
+
+export function normalizeText(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+export function insideOttawaBbox(lat: number, lon: number): boolean {
+  return (
+    lon >= OTTAWA_BBOX.minLon &&
+    lon <= OTTAWA_BBOX.maxLon &&
+    lat >= OTTAWA_BBOX.minLat &&
+    lat <= OTTAWA_BBOX.maxLat
+  );
+}
+
+export function roundCoord(value: number): number {
+  return Number(value.toFixed(5));
+}
 
 /** One address or named place from OpenStreetMap. A street is a record with a name and no address. */
 export type PlaceRecord = {
@@ -149,18 +193,20 @@ function toGeocoded(record: PlaceRow, language: Language): GeocodedPlace {
   };
 }
 
+const NO_INDEX = 'Address search needs the street file. Run `bun run build:streets` in the ottawamcp repository, then retry.';
+
 /**
- * Searches the places in the file `bun run build:streets` writes, and asks `fallback` when they hold no match. Until that
- * file exists every search goes to `fallback`; a file built before it held places counts as none.
+ * Searches the places in the file `bun run build:streets` writes. Until that file exists, or while it is one built before
+ * it held places, every search fails with `NO_PLACE_INDEX`.
  */
-export function createLocalPlaceSearch(path: string, fallback: PlaceSearch): PlaceSearch {
+export function createLocalPlaceSearch(path: string | undefined): PlaceSearch {
   let index: DatabaseSync | null | undefined;
   const open = (): DatabaseSync | null => {
     if (index !== undefined) return index;
-    if (!existsSync(path)) return null;
+    if (path === undefined || !existsSync(path)) return null;
     index = new DatabaseSync(path, { readOnly: true });
     if (index.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'places'").get() === undefined) {
-      console.error(`${path} has no places, so find_place asks Photon. Rebuild it with bun run build:streets.`);
+      console.error(`${path} has no places, so find_place cannot answer. Rebuild it with bun run build:streets.`);
       index.close();
       index = null;
     }
@@ -202,11 +248,8 @@ export function createLocalPlaceSearch(path: string, fallback: PlaceSearch): Pla
   return {
     async search(query, options) {
       const opened = open();
-      if (opened) {
-        const found = find(opened, searchTerms(query), options.limit, options.language);
-        if (found.length > 0) return found;
-      }
-      return fallback.search(query, options);
+      if (!opened) throw new ToolError('NO_PLACE_INDEX', NO_INDEX);
+      return find(opened, searchTerms(query), options.limit, options.language);
     },
   };
 }
