@@ -1,0 +1,46 @@
+# Ottawamcp verification map
+
+This directory is the maintained source for verifying the user-facing behavior of `ottawamcp`. Read this index before driving the app, then follow the matching feature file.
+
+## Baseline preconditions
+
+- Build the workspace with `pnpm build`.
+- Launch an isolated run at `http://127.0.0.1:<port>` with `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs launch --run <id>`.
+- Unless a feature requires `--fixture` or `--no-db`, use the default copied `packages/server/data/gtfs.sqlite` database.
+- Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs doctor --run <id>` and confirm `"healthy": true` before driving.
+- Never drive a `next` or Chrome process that was not started by this verification run.
+
+## Driving conventions
+
+- Start each recipe at `/en` or `/fr` unless its preconditions specify a trip URL.
+- Target elements by ARIA role and accessible name (`combobox`, `button`, `option`, `radio`, `checkbox`, `link`, `textbox`) rather than coordinates or CSS selectors.
+- Run web actions through `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser`.
+- Run stdio MCP checks through `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp`.
+- Do not delete `/tmp/ottawamcp-evidence/<id>/` during cleanup.
+
+## Proof and skip reporting
+
+- Capture both intermediate user actions (such as open suggestion lists) and final settled states, not only the last screen.
+- UI proof requires an ARIA snapshot and a PNG screenshot showing the heading, URL state, and visible results.
+- Stdio proof requires the `mcp call` JSON output file containing arguments, `isError`, `text`, and `structuredContent`.
+- Record the feature name and entry point with every artifact.
+- Report an unreachable path with the attempted command and unmet precondition, such as missing local `gtfs.sqlite` or offline Photon/City feeds. Do not mark a skipped path as verified through another entry point.
+
+## Feature entry contract
+
+Each feature file begins with an H1 title and one short user-facing paragraph, followed by four H2 sections in order.
+
+1. `Sub-features` lists short IDs and one-line descriptions.
+2. `How to get to it (user POV)` lists every user entry point.
+3. `Driving it with control-ottawamcp` starts with `Preconditions:` and pairs each user action with an exact command and observable result.
+4. `Gotchas` lists real traps that break or mislead verification runs.
+
+Keep implementation internals out of feature files. Name only user actions, ARIA handles, URLs, commands, and observable results.
+
+## Features
+
+- [Plan a transit trip](./plan-trip.md) covers stop selection, example trip, time modes, swapping, map clicks, device location, URL reload, and phone layout.
+- [Street address and place search](./address-search.md) covers Ottawa and Gatineau address lookup, landmark formatting, `from_name` and `to_name` URLs, and stdio `find_place`.
+- [Stop departures inspector](./stop-departures.md) covers inspecting stops from itinerary links, single-stop links, and setting trip ends from the departure board.
+- [City road events, Park & Ride, and bilingual UI](./city-feeds-and-bilingual.md) covers map layer toggles, event and lot inspection, footer tool logs, and `/fr` switching.
+- [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all six tools over stdio, and `NO_DATABASE` vs missing-file behavior.
