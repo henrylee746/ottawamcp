@@ -2,6 +2,7 @@
 
 import { day } from '../ottawa-time.ts';
 import type { ToolFailure } from '../tools/caller.ts';
+import { HOSTED } from '../copy.ts';
 import { useCopy } from './locale.tsx';
 
 const IMPORT_COMMAND = 'bun run build:gtfs';
@@ -9,7 +10,7 @@ const IMPORT_COMMAND = 'bun run build:gtfs';
 /** Says what went wrong with a tool call and what to do about it. */
 export function Problem({ error, retry }: { error: ToolFailure; retry?: () => void }) {
   const { language, copy } = useCopy();
-  const needsImport = error.code === 'NO_DATABASE' || error.code === 'OUTDATED_DATABASE';
+  const needsImport = !HOSTED && (error.code === 'NO_DATABASE' || error.code === 'OUTDATED_DATABASE');
   const [start, end] = error.code === 'OUT_OF_FEED_RANGE' ? (error.message.match(/\d{4}-\d{2}-\d{2}/g) ?? []) : [];
   return (
     <div className="problem" role="alert">

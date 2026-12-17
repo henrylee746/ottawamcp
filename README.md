@@ -96,6 +96,15 @@ Choose a start and a destination by stop name, 4-digit stop number, street addre
 - Road events are what the City has published. Events without coordinates appear in city-wide results but not in searches around a location.
 - Known tradeoff for `find_place`. Address search relies on Komoot's external public Photon API (`photon.komoot.io`), which Komoot runs as a demo service with no uptime or availability guarantee and throttling under heavy traffic. This keeps Ottawa-Gatineau search working with no API key. For higher-traffic deployments, swap `PlaceSearch` in `packages/server/src/places/geocoder.ts` to a self-hosted Photon instance or a hosted geocoder with an SLA. Coverage also depends on OpenStreetMap address completeness, and if Photon is unreachable, stop search and map clicks still work.
 
+## Running it for others
+
+One server can run the web app and the MCP server for everyone, so nobody installs anything. Build the timetable and street files as above, put the OC Transpo key in `OC_TRANSPO_API_KEY`, and set:
+
+- `OTTAWA_HOSTED=1` before `bun run build`. Error messages then speak to visitors and stop naming commands.
+- `OTTAWA_CLIENT_IP_HEADER` to the header your host's proxy fills with the visitor's address, such as `fly-client-ip` on Fly.io. Each visitor may then make 120 tool requests a minute, from the page and over MCP together. Without it there is no limit. Never use `x-forwarded-for`, which a visitor can set.
+
+Then run `bun run build` and `bun run start`. People add `https://<your site>/mcp` to Claude or another MCP client, and `/en/mcp` explains how. Run a single instance: the live feed and its 30-second cache are shared by every visitor, so OC Transpo sees about four requests a minute however many people use the site. The page credits OC Transpo, the City of Ottawa and Photon, as the City's open data licence requires.
+
 ## Development
 
 ```sh

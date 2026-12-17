@@ -1,3 +1,5 @@
+// Serves the tools over HTTP. Re-exported so the web app uses this package's copy of the SDK.
+export { createMcpHandler } from '@modelcontextprotocol/server';
 export { parseToolErrorText, type ToolErrorCode } from './errors.ts';
 export { ocTranspoApiKey } from './live/api-key.ts';
 export { createLiveFeed } from './live/live-feed.ts';

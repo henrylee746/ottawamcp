@@ -49,7 +49,7 @@ const readAnswer = {
 } satisfies Record<ToolName, (result: CallToolResult) => unknown>;
 
 export type ToolAnswer<T extends ToolName> = ReturnType<(typeof readAnswer)[T]>;
-export type ToolFailure = { readonly code: ToolErrorCode | 'INTERNAL' | 'NETWORK'; readonly message: string };
+export type ToolFailure = { readonly code: ToolErrorCode | 'INTERNAL' | 'NETWORK' | 'RATE_LIMITED'; readonly message: string };
 export type ToolReply<T extends ToolName = ToolName> =
   | { readonly ok: true; readonly answer: ToolAnswer<T>; readonly ms: number }
   | { readonly ok: false; readonly error: ToolFailure; readonly ms: number };

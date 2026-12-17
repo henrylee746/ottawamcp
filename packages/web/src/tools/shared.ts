@@ -1,7 +1,8 @@
-import { createLiveFeed, createServerFactory, createTrafficFeeds, fetchJson, gtfsDbPath, ocTranspoApiKey, type RefreshEvent, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
+import { createLiveFeed, createMcpHandler, createServerFactory, createTrafficFeeds, fetchJson, gtfsDbPath, ocTranspoApiKey, type RefreshEvent, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
 import { connectTools, type ToolCaller } from './caller.ts';
 
-type SharedServer = { readonly tools: Promise<ToolCaller>; stop(): void };
+type McpHandler = ReturnType<typeof createMcpHandler>;
+type SharedServer = { readonly tools: Promise<ToolCaller>; readonly mcp: McpHandler; stop(): void };
 
 // On globalThis because Next.js loads this module separately for the page and for the tool route.
 declare global {
@@ -27,6 +28,11 @@ export function sharedTools(): Promise<ToolCaller> {
   return (globalThis.ottawaServer ??= startServer()).tools;
 }
 
+/** The same tools for MCP clients over HTTP. */
+export function sharedMcp(): McpHandler {
+  return (globalThis.ottawaServer ??= startServer()).mcp;
+}
+
 function startServer(): SharedServer {
   const dbPath = gtfsDbPath();
   const refresh = process.env['OTTAWA_GTFS_AUTO_REFRESH'] === '0' ? null : startGtfsRefresh({ dbPath, onEvent: logRefresh });
@@ -36,6 +42,5 @@ function startServer(): SharedServer {
     traffic: createTrafficFeeds(fetchJson),
     live: createLiveFeed(ocTranspoApiKey()),
   });
-  const tools = connectTools(createServer);
-  return { tools, stop: () => refresh?.stop() };
+  return { tools: connectTools(createServer), mcp: createMcpHandler(createServer), stop: () => refresh?.stop() };
 }

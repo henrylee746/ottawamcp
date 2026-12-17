@@ -1,0 +1,33 @@
+# Hosted site and MCP over HTTP
+
+When one server runs the site for everyone, MCP clients such as Claude connect to `/mcp` with nothing installed, each visitor gets 120 tool requests a minute, error messages stop naming commands, and the page credits its data sources.
+
+## Sub-features
+
+- `hosting-mcp-http` lists all seven tools and answers `find_stop` and `commute_advice` over Streamable HTTP at `/mcp`.
+- `hosting-limit` answers request 121 within a minute from one visitor with `429` and `Retry-After` on `/api/tools` and `/mcp`, while another visitor still gets `200`.
+- `hosting-errors` shows visitor wording without the `bun run build:gtfs` command when the site was built with `OTTAWA_HOSTED=1`.
+- `hosting-credits` shows the City of Ottawa licence line and the Photon credit under the side panel, in both languages.
+
+## How to get to it (user POV)
+
+- Add `https://<site>/mcp` as a custom connector in Claude, or as an HTTP server in another MCP client.
+- Use the site from one connection quickly enough to pass the limit.
+- Open `/en` or `/fr` on a site built with `OTTAWA_HOSTED=1`.
+
+## Driving it with control-ottawamcp
+
+Preconditions:
+
+- Build with `OTTAWA_HOSTED=1 bun run build`. Rebuild without it before other recipes, because the flag is fixed at build time.
+
+- **MCP over HTTP and the limit.** Run `OTTAWA_CLIENT_IP_HEADER=x-test-ip .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs launch --run <id>`, then `.agents/skills/verify-ottawamcp/scripts/check-hosting.mjs <run url>`. It prints the seven tool names, a `find_stop` and a `commute_advice` answer, `first 429 at request 121`, `429` with `retry-after` for both routes, `200 200` for another visitor, and `200` for `no visitor header`.
+- **Credits.** Run `browser goto /fr --run <id>` and `browser eval 'document.querySelector(".credits").innerText' --run <id>`. It names the `Licence du gouvernement ouvert – Ville d’Ottawa` and Photon. `browser eval '[...document.querySelectorAll(".credits a")].map(a=>a.href)' --run <id>` returns the licence page on ottawa.ca and `https://photon.komoot.io/`.
+- **Visitor errors.** Run `launch --run <id> --no-db`, `browser goto /en --run <id>`, and `browser eval 'document.querySelector(".problem").innerText' --run <id>`. It reads `The timetable is not available right now. Try again later.` with no command.
+
+## Gotchas
+
+- Without `OTTAWA_CLIENT_IP_HEADER` there is no limit, so the limit check needs it on `launch`.
+- A request without the configured header is not limited. On a real host the proxy always sets it.
+- In a worktree without `packages/server/data`, `launch` falls back to the test timetable and trips fail with a date range error. Pass `--db` with the real `gtfs.sqlite`.
+- The limit counts `/api/tools` and `/mcp` together, and the page makes several calls per trip.
