@@ -1,5 +1,5 @@
 /** Stored as `PRAGMA user_version`. Raise it whenever SCHEMA changes, so old files ask for a rebuild. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /**
  * Stop times are stored once, factored into what actually repeats. A pattern is an ordered list of
@@ -19,10 +19,12 @@ CREATE TABLE calendar_dates (service TEXT NOT NULL, date INTEGER NOT NULL, added
 -- points is written by encodeShape.
 CREATE TABLE shapes (id INTEGER PRIMARY KEY, points BLOB NOT NULL);
 CREATE TABLE patterns (id INTEGER PRIMARY KEY, shape INTEGER);
+-- sequence is the feed's own stop_sequence, which live data refers to. It can have gaps, unlike seq.
 -- shape_metres is how far along the pattern's shape the stop lies, or NULL without a shape.
 CREATE TABLE pattern_stops (
   pattern INTEGER NOT NULL, seq INTEGER NOT NULL, stop INTEGER NOT NULL,
   can_board INTEGER NOT NULL, can_alight INTEGER NOT NULL, headsign TEXT, shape_metres REAL,
+  sequence INTEGER NOT NULL,
   PRIMARY KEY (pattern, seq)
 ) WITHOUT ROWID;
 CREATE TABLE timings (id INTEGER PRIMARY KEY, pattern INTEGER NOT NULL);
@@ -30,8 +32,9 @@ CREATE TABLE timing_stops (
   timing INTEGER NOT NULL, seq INTEGER NOT NULL, arrive INTEGER NOT NULL, depart INTEGER NOT NULL,
   PRIMARY KEY (timing, seq)
 ) WITHOUT ROWID;
+-- gtfs_id is the feed's own trip_id, which live data refers to.
 CREATE TABLE trips (
-  id INTEGER PRIMARY KEY, timing INTEGER NOT NULL, service TEXT NOT NULL, start INTEGER NOT NULL,
+  id INTEGER PRIMARY KEY, gtfs_id TEXT NOT NULL, timing INTEGER NOT NULL, service TEXT NOT NULL, start INTEGER NOT NULL,
   route INTEGER NOT NULL, headsign TEXT NOT NULL
 );
 `;
@@ -42,5 +45,6 @@ CREATE INDEX calendar_dates_by_date ON calendar_dates (date);
 CREATE INDEX pattern_stops_by_stop ON pattern_stops (stop, can_board);
 CREATE INDEX timings_by_pattern ON timings (pattern);
 CREATE INDEX trips_by_timing ON trips (timing, service, start);
+CREATE INDEX trips_by_gtfs_id ON trips (gtfs_id);
 CREATE INDEX trips_by_service ON trips (service);
 `;
