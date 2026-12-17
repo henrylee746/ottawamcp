@@ -17,11 +17,17 @@ export type ImportSummary = {
   readonly departures: number;
 };
 
+const RESERVED_META_KEYS = new Set(['timezone', 'feed_start', 'feed_end']);
+
 /**
  * Builds the schedule database at `outPath`. Writes to a temp file next to it and renames
  * over the old database, so a crash leaves the previous database intact and a rerun converges.
  */
-export async function importGtfs(source: GtfsSource, outPath: string): Promise<ImportSummary> {
+export async function importGtfs(
+  source: GtfsSource,
+  outPath: string,
+  extraMeta?: Readonly<Record<string, string>>,
+): Promise<ImportSummary> {
   removeStaleTempFiles(outPath);
   const tempPath = `${outPath}.tmp-${process.pid}`;
   const db = new DatabaseSync(tempPath);
@@ -29,7 +35,7 @@ export async function importGtfs(source: GtfsSource, outPath: string): Promise<I
     db.exec('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION};`);
     db.exec(SCHEMA);
-    const summary = await load(db, source);
+    const summary = await load(db, source, extraMeta);
     db.exec(INDEXES);
     attachRoutesToStopCodes(db);
     db.exec('ANALYZE;');
@@ -52,7 +58,11 @@ function removeStaleTempFiles(outPath: string): void {
   }
 }
 
-async function load(db: DatabaseSync, source: GtfsSource): Promise<ImportSummary> {
+async function load(
+  db: DatabaseSync,
+  source: GtfsSource,
+  extraMeta?: Readonly<Record<string, string>>,
+): Promise<ImportSummary> {
   const timezone = await readTimezone(source);
   const routeIds = await loadRoutes(db, source);
   const stops = await loadStops(db, source);
@@ -66,6 +76,9 @@ async function load(db: DatabaseSync, source: GtfsSource): Promise<ImportSummary
   setMeta.run('timezone', timezone);
   setMeta.run('feed_start', String(feedRange.start));
   setMeta.run('feed_end', String(feedRange.end));
+  for (const [key, value] of Object.entries(extraMeta ?? {})) {
+    if (!RESERVED_META_KEYS.has(key)) setMeta.run(key, value);
+  }
 
   const stopCodes = db.prepare('SELECT count(*) AS n FROM stop_codes').get()?.['n'];
   return {

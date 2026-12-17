@@ -14,7 +14,9 @@ pnpm build          # compiles packages/server/dist and the web app
 pnpm build:gtfs     # downloads the OC Transpo GTFS export and builds packages/server/data/gtfs.sqlite
 ```
 
-`pnpm build:gtfs --zip <path>` imports a zip you already have instead of downloading one. On a recent laptop the import takes about 10 seconds and produces a database of about 30 MB. Set `OTTAWA_GTFS_DB` to keep the database somewhere else; the server reads the same variable, so in a client config put it under `env`. Rerun the import when OC Transpo publishes a new timetable, or when a transit tool replies `OUTDATED_DATABASE` after you update this repository. Without the database, the road and Park & Ride tools still work, and the transit tools reply with an error that names the import command.
+`pnpm build:gtfs` checks OC Transpo's `ETag` and `Last-Modified` headers and skips rebuilding when the export has not changed; pass `pnpm build:gtfs --force` to rebuild anyway, or `pnpm build:gtfs --zip <path>` to import a zip you already have. On a recent laptop the import takes about 10 seconds and produces a database of about 30 MB. Set `OTTAWA_GTFS_DB` to keep the database somewhere else; the server reads the same variable, so in a client config put it under `env`.
+
+Running stdio and web servers check OC Transpo once a day in the background (when the database was built from the remote URL) and hot-reload replaced databases without a restart, keeping in-flight requests on the old database until they finish. Set `OTTAWA_GTFS_AUTO_REFRESH=0` in `env` to turn off the background check. For refreshes between stdio sessions, you can also run `pnpm build:gtfs` from `cron` or `launchd`; a lock file next to the database prevents overlapping downloads with a running server. When a transit tool replies `OUTDATED_DATABASE` after you update this repository, rerun `pnpm build:gtfs`. Without the database, the road and Park & Ride tools still work, and the transit tools reply with an error that names the import command.
 
 ## Connect a client
 

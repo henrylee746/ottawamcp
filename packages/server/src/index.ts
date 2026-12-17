@@ -1,5 +1,15 @@
 export { parseToolErrorText, type ToolErrorCode } from './errors.ts';
 export { gtfsDbPath } from './schedule/db-path.ts';
+export {
+  GTFS_URL,
+  type RefreshEvent,
+  type RefreshHandle,
+  type RefreshOptions,
+  type RefreshResult,
+  type RefreshSchedulerOptions,
+  refreshGtfs,
+  startGtfsRefresh,
+} from './schedule/refresh.ts';
 export { createServer, type ServerOptions } from './server.ts';
 export { commuteAdviceInput, commuteAdviceMeta, commuteAdviceOutput } from './tools/commute-advice.ts';
 export { findStopInput, findStopOutput } from './tools/find-stop.ts';

@@ -2,11 +2,24 @@
 import { existsSync } from 'node:fs';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { gtfsDbPath } from './schedule/db-path.ts';
+import { type RefreshEvent, startGtfsRefresh } from './schedule/refresh.ts';
 import { createServer } from './server.ts';
 import { createTrafficFeeds, fetchJson } from './traffic/feeds.ts';
 
+function logRefresh(event: RefreshEvent): void {
+  if (event.kind === 'updated') {
+    const { feedStart, feedEnd, timezone, trips } = event.summary;
+    console.error(`ottawamcp refreshed timetable: feed ${feedStart}-${feedEnd} (${timezone}), ${trips} trips.`);
+  } else if (event.kind === 'error') {
+    console.error('ottawamcp timetable refresh failed:', event.error);
+  }
+}
+
 const dbPath = gtfsDbPath();
 const traffic = createTrafficFeeds(fetchJson);
+if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
+  startGtfsRefresh({ dbPath, onEvent: logRefresh });
+}
 serveStdio(() => createServer({ dbPath, traffic }));
 console.error(
   existsSync(dbPath)

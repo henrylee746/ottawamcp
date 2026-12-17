@@ -9,7 +9,7 @@ const client = new Client({ name: 'stdio-test', version: '0.0.0' });
 
 before(async () => {
   const env = Object.fromEntries(
-    Object.entries({ ...process.env, OTTAWA_GTFS_DB: await buildFixtureDb() }).filter(
+    Object.entries({ ...process.env, OTTAWA_GTFS_DB: await buildFixtureDb(), OTTAWA_GTFS_AUTO_REFRESH: '0' }).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   );
