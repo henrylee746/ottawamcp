@@ -1,8 +1,10 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import { ModeSchema, type Schedule, type ScheduledDeparture } from '../schedule/schedule.ts';
+import { serviceDayOrigin } from '../schedule/service-day.ts';
 import { StopCodeSchema } from '../schedule/stop-code.ts';
 import { requireSchedule } from './require-schedule.ts';
+import { isoTime, parseTime, requireFeedDate } from './time.ts';
 
 export const nextDeparturesInput = z.object({
   stop_code: StopCodeSchema.describe('4-digit stop code from find_stop, e.g. "3009". Covers every platform with that code.'),
@@ -46,27 +48,6 @@ export const nextDeparturesDescription =
 const SCHEDULED_NOTE = 'Scheduled times from the OC Transpo timetable, not live arrival predictions.';
 const SEARCH_DAYS_AHEAD = 7;
 
-/**
- * GTFS times count from "noon minus 12 hours" on the service date, not from midnight, so they stay
- * correct across daylight saving changes.
- */
-function serviceDayOrigin(date: Temporal.PlainDate, timeZone: string): Temporal.Instant {
-  return date.toZonedDateTime({ timeZone, plainTime: '12:00' }).toInstant().subtract({ hours: 12 });
-}
-
-function parseAt(at: string | undefined, now: Temporal.Instant, timeZone: string): Temporal.Instant {
-  if (at === undefined) return now;
-  try {
-    return Temporal.Instant.from(at);
-  } catch {
-    try {
-      return Temporal.PlainDateTime.from(at).toZonedDateTime(timeZone).toInstant();
-    } catch {
-      throw new ToolError('INVALID_INPUT', `"${at}" is not an ISO 8601 date-time, e.g. 2026-12-18T08:00.`);
-    }
-  }
-}
-
 type Found = ScheduledDeparture & { at: Temporal.Instant };
 
 export function nextDepartures(
@@ -83,16 +64,9 @@ export function nextDepartures(
     throw new ToolError('UNKNOWN_ROUTE', `Route ${route} is not scheduled at stop ${stop.code}. Routes there: ${served}.`);
   }
 
-  const reference = parseAt(input.at, deps.now, timezone);
-  const today = reference.toZonedDateTimeISO(timezone).toPlainDate();
-  const { feedStart, feedEnd } = schedule;
-  if (Temporal.PlainDate.compare(today, feedStart) < 0 || Temporal.PlainDate.compare(today, feedEnd) > 0) {
-    throw new ToolError(
-      'OUT_OF_FEED_RANGE',
-      `The loaded timetable covers ${feedStart} to ${feedEnd}; ${today} is outside it. ` +
-        'Pick a time in that range, or rebuild with `pnpm build:gtfs` for a newer timetable.',
-    );
-  }
+  const reference = input.at === undefined ? deps.now : parseTime(input.at, timezone);
+  const today = requireFeedDate(schedule, reference);
+  const { feedEnd } = schedule;
 
   // Yesterday's service day can still run after midnight (times past 24:00:00), so start there.
   let found: Found[] = [];
@@ -109,12 +83,10 @@ export function nextDepartures(
     found = [...found, ...day].sort((a, b) => Temporal.Instant.compare(a.at, b.at)).slice(0, input.limit);
   }
 
-  const iso = (instant: Temporal.Instant) =>
-    instant.toZonedDateTimeISO(timezone).toString({ timeZoneName: 'never', smallestUnit: 'second' });
   return {
     stop_code: stop.code,
     stop_name: stop.name,
-    reference_time: iso(reference),
+    reference_time: isoTime(reference, timezone),
     timing: 'scheduled',
     note:
       found.length > 0
@@ -124,7 +96,7 @@ export function nextDepartures(
       route: departure.route,
       mode: departure.mode,
       headsign: departure.headsign,
-      departure_time: iso(departure.at),
+      departure_time: isoTime(departure.at, timezone),
       minutes_away: Math.floor(departure.at.since(reference).total('minutes')),
       platform: departure.platform,
     })),
