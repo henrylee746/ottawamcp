@@ -30,11 +30,27 @@ const OTTAWA = osmFile(
     [10, 45.4199, -75.6960],
     [11, 45.4196, -75.6950],
     [12, 45.4192, -75.6940],
+    [13, 45.3496, -75.7576, { name: 'Algonquin College Library', amenity: 'library' }],
+    [14, 45.3480, -75.7600],
+    [15, 45.3510, -75.7600],
+    [16, 45.3510, -75.7550],
+    [17, 45.3480, -75.7550],
+    [18, 45.4012, -75.6517, { name: 'CHEO Helipad', aeroway: 'helipad' }],
+    [19, 45.4000, -75.6530],
+    [20, 45.4020, -75.6500],
+    [21, 45.4237, -75.7009, { name: 'Parliament Hill', 'name:fr': 'Colline du Parlement' }],
+    [22, 45.4228, -75.7386, { name: 'Université du Québec en Outaouais', amenity: 'university' }],
+    [23, 45.4253, -75.6918, { name: 'Rideau Centre', shop: 'mall' }],
+    [24, 45.4250, -75.6925],
+    [25, 45.4257, -75.6910],
   ],
   [
     { refs: [1, 2, 3, 4, 1], tags: { name: 'Ottawa City Hall', amenity: 'townhall', building: 'yes', ...LAURIER } },
     { refs: [10, 11], tags: { name: 'Laurier Avenue West', highway: 'secondary' } },
     { refs: [10, 11, 12], tags: { name: 'Laurier Avenue West', highway: 'secondary' } },
+    { refs: [14, 15, 16, 17, 14], tags: { name: 'Algonquin College', 'name:fr': 'Collège Algonquin', amenity: 'college' } },
+    { refs: [19, 20], tags: { name: "Children's Hospital of Eastern Ontario", alt_name: 'CHEO', amenity: 'hospital' } },
+    { refs: [24, 25], tags: { name: 'Rideau Centre', shop: 'mall', 'addr:housenumber': '50', 'addr:street': 'Rideau Street' } },
   ],
 );
 
@@ -80,6 +96,31 @@ describe('find_place with the streets file', () => {
     ]);
     assert.equal((await find(places, 'musee canadien de l', 'fr'))[0]?.name, "Musée canadien de l'histoire");
     assert.deepEqual(fallback.asked, []);
+  });
+
+  test('puts the place called what was typed first, and the larger of two such places', async () => {
+    const places = createLocalPlaceSearch(streetsFile(), photon().search);
+    assert.deepEqual((await find(places, 'Algonquin College')).map((place) => place.name), ['Algonquin College', 'Algonquin College Library']);
+    assert.equal((await find(places, 'CHEO'))[0]?.name, "Children's Hospital of Eastern Ontario");
+  });
+
+  test('finds a place by its French name and shows that name on the French site', async () => {
+    const places = createLocalPlaceSearch(streetsFile(), photon().search);
+    assert.equal((await find(places, 'Colline du Parlement', 'fr'))[0]?.name, 'Colline du Parlement');
+    assert.equal((await find(places, 'Colline du Parlement'))[0]?.name, 'Parliament Hill');
+    assert.equal((await find(places, 'Algonquin College', 'fr'))[0]?.name, 'Collège Algonquin');
+  });
+
+  test('drops the city only from an address, not from a name', async () => {
+    const fallback = photon();
+    const places = createLocalPlaceSearch(streetsFile(), fallback.search);
+    assert.deepEqual((await find(places, "Université d'Ottawa", 'fr')).map((place) => place.name), ['From Photon']);
+    assert.equal((await find(places, '110 Laurier Avenue West, Ottawa, ON'))[0]?.name, 'Ottawa City Hall');
+  });
+
+  test('lists a place mapped twice nearby once', async () => {
+    const places = createLocalPlaceSearch(streetsFile(), photon().search);
+    assert.deepEqual((await find(places, 'Rideau Centre')).map((place) => place.name), ['Rideau Centre']);
   });
 
   test('asks Photon for what the file does not hold', async () => {
