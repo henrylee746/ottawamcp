@@ -66,7 +66,7 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       outputSchema: roadEventsOutput,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    (input) => answer(() => roadEvents({ schedule: schedule(), traffic }, input), roadEventsText),
+    (input) => answer(() => roadEvents({ schedule: schedule(), traffic, now: Temporal.Now.instant() }, input), roadEventsText),
   );
   server.registerTool(
     'park_and_ride',

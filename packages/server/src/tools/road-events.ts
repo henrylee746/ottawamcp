@@ -35,6 +35,10 @@ export const roadEventsOutput = z.object({
       cross_streets: z.array(z.string()),
       lanes: z.string().nullable(),
       schedule: z.array(z.object({ start: z.string(), end: z.string().nullable() })),
+      in_effect_now: z
+        .boolean()
+        .nullable()
+        .describe('Whether a scheduled window covers the current time. null when the City published no schedule.'),
       latitude: z.number().nullable(),
       longitude: z.number().nullable(),
       distance_m: z.number().int().nullable(),
@@ -47,12 +51,22 @@ export type RoadEventsResult = z.infer<typeof roadEventsOutput>;
 
 export const roadEventsDescription =
   'Active road events in Ottawa from the City of Ottawa traffic feed: construction, special events and incidents, ' +
-  'with headline, message, streets, lane impact and schedule. Give a stop_code (from find_stop) or latitude and ' +
+  'with headline, message, streets, lane impact and schedule. The City lists some events as active before their ' +
+  'scheduled window, so check in_effect_now before saying a road is affected right now. Give a stop_code (from find_stop) or latitude and ' +
   'longitude to get events within radius_m, nearest first; without a location, returns city-wide events, highest ' +
   'priority first. Reflects what the City has published (refreshed about every minute); it does not include OC ' +
   'Transpo detours or traffic speed.';
 
 const PRIORITY_RANK = { HIGH: 0, MEDIUM: 1, LOW: 2, UNKNOWN: 3 } as const;
+
+function inEffect(schedule: RoadEvent['schedule'], now: Temporal.Instant): boolean | null {
+  if (schedule.length === 0) return null;
+  return schedule.some(
+    ({ start, end }) =>
+      Temporal.Instant.compare(Temporal.Instant.from(start), now) <= 0 &&
+      (end === null || Temporal.Instant.compare(now, Temporal.Instant.from(end)) <= 0),
+  );
+}
 
 type Located = { event: RoadEvent; point: LatLon | null; distance: number | null };
 
@@ -67,7 +81,7 @@ function locate(event: RoadEvent, from: LatLon | null): Located {
 }
 
 export async function roadEvents(
-  deps: { schedule: Schedule | null; traffic: TrafficFeeds },
+  deps: { schedule: Schedule | null; traffic: TrafficFeeds; now: Temporal.Instant },
   input: z.output<typeof roadEventsInput>,
 ): Promise<RoadEventsResult> {
   const origin = resolveOrigin(deps.schedule, input);
@@ -98,6 +112,7 @@ export async function roadEvents(
       cross_streets: [...event.crossStreets],
       lanes: event.lanes,
       schedule: event.schedule.map((entry) => ({ ...entry })),
+      in_effect_now: inEffect(event.schedule, deps.now),
       latitude: point?.lat ?? null,
       longitude: point?.lon ?? null,
       distance_m: distance === null ? null : Math.round(distance),
@@ -113,7 +128,8 @@ export function roadEventsText(result: RoadEventsResult): string {
   if (result.events.length === 0) return `No active road events${where}.`;
   const lines = result.events.map((event) => {
     const distance = event.distance_m === null ? '' : ` (${event.distance_m} m)`;
-    return `[${event.type} ${event.priority}] ${event.headline}${distance}: ${event.message}`;
+    const timing = event.in_effect_now === false ? ', NOT in effect right now' : '';
+    return `[${event.type} ${event.priority}${timing}] ${event.headline}${distance}: ${event.message}`;
   });
   return [`Active road events${where}:`, ...lines].join('\n');
 }

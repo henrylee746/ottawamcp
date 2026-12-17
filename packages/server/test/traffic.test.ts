@@ -12,6 +12,7 @@ before(async () => {
   schedule = await fixtureSchedule();
 });
 
+const NOW = Temporal.Instant.from('2026-12-17T09:30-05:00');
 const RIDEAU = { latitude: 45.426257, longitude: -75.691585 };
 const BASELINE = { latitude: 45.3462, longitude: -75.7598 };
 
@@ -20,9 +21,22 @@ async function rejectsWith(promise: Promise<unknown>, code: string) {
 }
 
 describe('road_events', () => {
+  test('says whether an event is within its scheduled window, since the City marks future events active', async () => {
+    const { traffic } = fixtureTraffic();
+    const at = async (time: string) => {
+      const now = Temporal.Instant.from(time);
+      const result = await roadEvents({ schedule, traffic, now }, roadEventsInput.parse({ limit: 50 }));
+      return result.events.find((event) => event.id === 26267)?.in_effect_now;
+    };
+    assert.equal(await at('2026-03-23T05:59-04:00'), false);
+    assert.equal(await at('2026-03-23T06:00-04:00'), true);
+    assert.equal(await at('2026-12-18T19:00-05:00'), true);
+    assert.equal(await at('2026-12-18T19:01-05:00'), false);
+  });
+
   test('near a point: active events within the radius, nearest first, measured to the nearest vertex', async () => {
     const { traffic } = fixtureTraffic();
-    const result = await roadEvents({ schedule, traffic }, roadEventsInput.parse({ ...RIDEAU, radius_m: 1000 }));
+    const result = await roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ ...RIDEAU, radius_m: 1000 }));
     assert.deepEqual(
       result.events.map((event) => event.id),
       [900001, 900002],
@@ -35,14 +49,14 @@ describe('road_events', () => {
 
   test('a stop code is searched around the stop', async () => {
     const { traffic } = fixtureTraffic();
-    const result = await roadEvents({ schedule, traffic }, roadEventsInput.parse({ stop_code: '3009', radius_m: 1000 }));
+    const result = await roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ stop_code: '3009', radius_m: 1000 }));
     assert.equal(result.origin?.stop_name, 'RIDEAU');
     assert.deepEqual(result.events.map((event) => event.id), [900001, 900002]);
   });
 
   test('a malformed event is skipped and counted without dropping the feed; closed events are left out', async () => {
     const { traffic } = fixtureTraffic();
-    const result = await roadEvents({ schedule, traffic }, roadEventsInput.parse({ limit: 50 }));
+    const result = await roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ limit: 50 }));
     assert.equal(result.skipped_malformed, 1);
     assert.equal(result.active_total, 6);
     assert.deepEqual(result.events.map((event) => event.id).sort(), [26267, 28695, 30520, 900001, 900002, 900005]);
@@ -50,24 +64,24 @@ describe('road_events', () => {
 
   test('an event published without coordinates is listed city-wide but not in a distance search', async () => {
     const { traffic } = fixtureTraffic();
-    const all = await roadEvents({ schedule, traffic }, roadEventsInput.parse({ limit: 50 }));
+    const all = await roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ limit: 50 }));
     const unplaced = all.events.find((event) => event.id === 900005);
     assert.deepEqual([unplaced?.latitude, unplaced?.longitude, unplaced?.distance_m], [null, null, null]);
-    const near = await roadEvents({ schedule, traffic }, roadEventsInput.parse({ ...RIDEAU, radius_m: 50_000, limit: 50 }));
+    const near = await roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ ...RIDEAU, radius_m: 50_000, limit: 50 }));
     assert.ok(!near.events.some((event) => event.id === 900005));
   });
 
   test('without a location, the highest priority comes first; type filters', async () => {
     const { traffic } = fixtureTraffic();
-    const all = await roadEvents({ schedule, traffic }, roadEventsInput.parse({}));
+    const all = await roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({}));
     assert.equal(all.events[0]?.priority, 'HIGH');
-    const incidents = await roadEvents({ schedule, traffic }, roadEventsInput.parse({ type: 'INCIDENT' }));
+    const incidents = await roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ type: 'INCIDENT' }));
     assert.deepEqual(incidents.events.map((event) => event.type), ['INCIDENT']);
   });
 
   test('converts City local times to ISO 8601 with the Ottawa offset', async () => {
     const { traffic } = fixtureTraffic();
-    const result = await roadEvents({ schedule, traffic }, roadEventsInput.parse({ limit: 50 }));
+    const result = await roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ limit: 50 }));
     const clare = result.events.find((event) => event.id === 26267);
     assert.deepEqual(clare?.schedule, [{ start: '2026-03-23T06:00-04:00', end: '2026-12-18T19:00-05:00' }]);
   });
@@ -77,14 +91,14 @@ describe('road_events', () => {
     const { traffic, requested } = fixtureTraffic({
       'events-fr': { events: [{ ...firstEvent(french), headline: 'Clare entre Churchill et Kirkwood' }] },
     });
-    const result = await roadEvents({ schedule, traffic }, roadEventsInput.parse({ language: 'fr' }));
+    const result = await roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ language: 'fr' }));
     assert.equal(result.events[0]?.headline, 'Clare entre Churchill et Kirkwood');
     assert.ok(requested.every((url) => url.endsWith('accept-language=fr')));
   });
 
   test('reuses the feed for about a minute, then refetches', async () => {
     const { traffic, requested, advance } = fixtureTraffic();
-    const run = () => roadEvents({ schedule, traffic }, roadEventsInput.parse({}));
+    const run = () => roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({}));
     await run();
     advance(30_000);
     await run();
@@ -98,20 +112,20 @@ describe('road_events', () => {
     const traffic = createTrafficFeeds(async () => {
       throw new Error('ECONNREFUSED');
     });
-    await rejectsWith(roadEvents({ schedule, traffic }, roadEventsInput.parse({})), 'UPSTREAM_UNAVAILABLE');
+    await rejectsWith(roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({})), 'UPSTREAM_UNAVAILABLE');
   });
 
   test('location input must be a stop code or a full point', async () => {
     const { traffic } = fixtureTraffic();
-    await rejectsWith(roadEvents({ schedule, traffic }, roadEventsInput.parse({ stop_code: '3009', ...RIDEAU })), 'INVALID_INPUT');
-    await rejectsWith(roadEvents({ schedule, traffic }, roadEventsInput.parse({ latitude: 45.4 })), 'INVALID_INPUT');
+    await rejectsWith(roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ stop_code: '3009', ...RIDEAU })), 'INVALID_INPUT');
+    await rejectsWith(roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ latitude: 45.4 })), 'INVALID_INPUT');
   });
 
   test('works without a schedule database when given a point, and names the build command for a stop code', async () => {
     const { traffic } = fixtureTraffic();
-    const result = await roadEvents({ schedule: null, traffic }, roadEventsInput.parse({ ...RIDEAU, radius_m: 1000 }));
+    const result = await roadEvents({ schedule: null, traffic, now: NOW }, roadEventsInput.parse({ ...RIDEAU, radius_m: 1000 }));
     assert.equal(result.events.length, 2);
-    await rejectsWith(roadEvents({ schedule: null, traffic }, roadEventsInput.parse({ stop_code: '3009' })), 'NO_DATABASE');
+    await rejectsWith(roadEvents({ schedule: null, traffic, now: NOW }, roadEventsInput.parse({ stop_code: '3009' })), 'NO_DATABASE');
   });
 });
 
