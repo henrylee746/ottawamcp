@@ -1,15 +1,19 @@
 'use client';
 
+import Link from 'next/link';
 import { useToolCalls } from '../tools/client.ts';
 import { useCopy } from './locale.tsx';
 
 export function ToolLog() {
-  const { copy } = useCopy();
+  const { language, copy } = useCopy();
   const calls = useToolCalls();
   return (
     <details className="more">
       <summary>{copy.howAnswered}</summary>
-      <p className="quiet">{copy.howAnsweredIntro}</p>
+      <p className="quiet">
+        {copy.howAnsweredIntro}{' '}
+        <Link href={`/${language}/mcp`}>{copy.connectAiTools}</Link>
+      </p>
       <table>
         <thead>
           <tr>

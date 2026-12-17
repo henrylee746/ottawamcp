@@ -223,6 +223,12 @@ header {
   gap: 16px;
 }
 
+.header-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
 /* Trip form */
 
 .trip-form {
