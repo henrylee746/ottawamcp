@@ -1,0 +1,4 @@
+route_id,agency_id,route_short_name,route_long_name,route_type
+1-373,1,1,Blair <> Tunney's Pasture,0
+1-373-1-1,1,1,Blair <> Tunney's Pasture,0
+95,1,95,Barrhaven Centre <> Trim,3
