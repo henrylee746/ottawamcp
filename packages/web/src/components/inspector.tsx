@@ -96,8 +96,8 @@ export function EventDetails({ event, ...shared }: Shared & { event: CityEvent }
   return (
     <Panel title={event.headline} {...shared}>
       <p>
-        <span className={event.in_effect_now === false ? 'diamond diamond-outlined' : 'diamond'} aria-hidden="true" /> {copy.eventTypes[event.type]}
-        {event.in_effect_now !== null && `, ${(event.in_effect_now ? copy.inEffect : copy.notInEffect).toLocaleLowerCase(language)}`}
+        <span className={event.timing === 'not_in_effect' ? 'diamond diamond-outlined' : 'diamond'} aria-hidden="true" /> {copy.eventTypes[event.type]}
+        {event.timing !== 'unknown' && `, ${copy.timingNow[event.timing].toLocaleLowerCase(language)}`}
       </p>
       <p>{event.message}</p>
       <dl>

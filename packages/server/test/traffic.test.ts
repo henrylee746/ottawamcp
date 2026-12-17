@@ -21,17 +21,49 @@ async function rejectsWith(promise: Promise<unknown>, code: string) {
 }
 
 describe('road_events', () => {
+  test('says when work inside its dates happens only part of the time, in either language', async () => {
+    const schedule = [{ startDateTime: '2026-12-10T21:00', endDateTime: '2026-12-18T06:00' }];
+    const messages = [
+      'Highway 417 Eastbound - Nightly Construction.',
+      'Travaux de construction nocturnes.',
+      'Booth - off-peak lane reduction.',
+      'Booth - réduction de voies hors-pointe.',
+      'Beckwith reduced to 1 lane between 8:00am and 5:00pm.',
+      'Beckwith réduit à 1 voie entre 8h00 et 17h00.',
+    ];
+    const event = (message: string, id: number) => ({
+      id,
+      eventType: 'CONSTRUCTION',
+      status: 'ACTIVE',
+      headline: 'Road work',
+      message,
+      schedule,
+      geodata: { type: 'POINT', coordinates: '[-75.69, 45.42]' },
+      updated: '2026-12-10 12:00:00',
+    });
+    const { traffic } = fixtureTraffic({
+      'events-en': { events: [...messages, 'Closed between Eden and Edgewood until December 18th 7:00pm.'].map(event) },
+    });
+    const timings = async (now: string) => {
+      const input = roadEventsInput.parse({ limit: 50 });
+      const result = await roadEvents({ schedule: null, traffic, now: Temporal.Instant.from(now) }, input);
+      return result.events.toSorted((a, b) => a.id - b.id).map((found) => found.timing);
+    };
+    assert.deepEqual(await timings('2026-12-17T10:49-05:00'), [...messages.map(() => 'part_time'), 'in_effect']);
+    assert.deepEqual(await timings('2026-12-19T10:49-05:00'), Array(7).fill('not_in_effect'));
+  });
+
   test('says whether an event is within its scheduled window, since the City marks future events active', async () => {
     const { traffic } = fixtureTraffic();
     const at = async (time: string) => {
       const now = Temporal.Instant.from(time);
       const result = await roadEvents({ schedule, traffic, now }, roadEventsInput.parse({ limit: 50 }));
-      return result.events.find((event) => event.id === 26267)?.in_effect_now;
+      return result.events.find((event) => event.id === 26267)?.timing;
     };
-    assert.equal(await at('2026-03-23T05:59-04:00'), false);
-    assert.equal(await at('2026-03-23T06:00-04:00'), true);
-    assert.equal(await at('2026-12-18T19:00-05:00'), true);
-    assert.equal(await at('2026-12-18T19:01-05:00'), false);
+    assert.equal(await at('2026-03-23T05:59-04:00'), 'not_in_effect');
+    assert.equal(await at('2026-03-23T06:00-04:00'), 'in_effect');
+    assert.equal(await at('2026-12-18T19:00-05:00'), 'in_effect');
+    assert.equal(await at('2026-12-18T19:01-05:00'), 'not_in_effect');
   });
 
   test('near a point: active events within the radius, nearest first, measured to the nearest vertex', async () => {

@@ -5,6 +5,9 @@ import { ottawaTime } from './ottawa-time.ts';
 export const EventTypeSchema = z.enum(['CONSTRUCTION', 'SPECIAL_EVENT', 'INCIDENT']);
 export const PrioritySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'UNKNOWN']);
 
+export const EventTimingSchema = z.enum(['in_effect', 'part_time', 'not_in_effect', 'unknown']);
+export type EventTiming = z.infer<typeof EventTimingSchema>;
+
 export type RoadEvent = {
   readonly id: number;
   readonly type: z.infer<typeof EventTypeSchema>;
@@ -98,10 +101,22 @@ export function parseRoadEvents(json: unknown): RoadEventFeed {
   return { events, skipped: feed.events.length - events.length };
 }
 
-/** Whether any scheduled window overlaps [from, to], or null when the City published no schedule. */
-export function scheduledDuring(schedule: RoadEvent['schedule'], from: Temporal.Instant, to: Temporal.Instant): boolean | null {
-  if (schedule.length === 0) return null;
-  return schedule.some(
+/**
+ * Words the City uses, in either language, for work that stops and starts inside its published dates:
+ * "nightly", "off-peak", "periodic", "between 8:00am and 5:00pm".
+ */
+const PART_TIME =
+  /\b(nightly|overnight|daily|off-peak|periodic|intermittent)\b|between \d{1,2}(:\d\d)? ?[ap]m|nocturne|de nuit|quotidien|hors[- ]pointe|périodique|intermittent|entre \d{1,2} ?h/i;
+
+/**
+ * Whether `event` applies at some moment in [from, to]. The schedule gives only the first and last moment
+ * of part-time work, so being inside it does not mean that work is under way.
+ */
+export function timingDuring(event: RoadEvent, from: Temporal.Instant, to: Temporal.Instant): EventTiming {
+  const overlaps = event.schedule.some(
     ({ start, end }) => Temporal.Instant.compare(start, to) <= 0 && (end === null || Temporal.Instant.compare(from, end) <= 0),
   );
+  if (event.schedule.length > 0 && !overlaps) return 'not_in_effect';
+  if (PART_TIME.test(event.headline) || PART_TIME.test(event.message)) return 'part_time';
+  return overlaps ? 'in_effect' : 'unknown';
 }

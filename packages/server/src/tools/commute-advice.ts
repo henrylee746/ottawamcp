@@ -51,8 +51,11 @@ const roadEventOutput = z.object({
   lanes: z.string().nullable(),
   distance_m: z.number().int().describe('Distance from the event to the path of this bus.'),
   timing: z
-    .enum(['in_effect', 'unknown'])
-    .describe('in_effect: scheduled while this bus is on this leg. unknown: the City published no schedule for it.'),
+    .enum(['in_effect', 'part_time', 'unknown'])
+    .describe(
+      'in_effect: scheduled while this bus is on this leg. part_time: within its dates, but the work happens only at certain hours or ' +
+        'on and off, so it may not be under way; the message may say when. unknown: the City published no schedule for it.',
+    ),
 });
 
 const rideLegOutput = z.object({
@@ -391,7 +394,11 @@ function legLines(leg: LegResult, clock: (time: string) => string): string[] {
   return [
     `   ${clock(leg.depart)} ${route} to ${leg.headsign} from ${stopName(leg.from)}, off at ${stopName(leg.to)} ${clock(leg.arrive)}`,
     ...leg.road_events.map((event) => {
-      const timing = event.timing === 'in_effect' ? 'scheduled during this ride' : 'no schedule published';
+      const timing = {
+        in_effect: 'scheduled during this ride',
+        part_time: 'at certain hours only, may not be under way',
+        unknown: 'no schedule published',
+      }[event.timing];
       return `      ${event.type} ${event.priority}, ${event.distance_m} m from the route, ${timing}: ${event.headline}. ${event.message}`;
     }),
   ];

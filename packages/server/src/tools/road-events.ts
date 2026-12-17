@@ -1,7 +1,7 @@
 import * as z from 'zod/v4';
 import { distanceMeters, type LatLon } from '../geo.ts';
 import type { Schedule } from '../schedule/schedule.ts';
-import { EventTypeSchema, PrioritySchema, type RoadEvent, scheduledDuring } from '../traffic/events.ts';
+import { EventTimingSchema, EventTypeSchema, PrioritySchema, type RoadEvent, timingDuring } from '../traffic/events.ts';
 import type { TrafficFeeds } from '../traffic/feeds.ts';
 import { originOutput, originPoint, placeInput, resolveOrigin } from './place.ts';
 
@@ -35,10 +35,10 @@ export const roadEventsOutput = z.object({
       cross_streets: z.array(z.string()),
       lanes: z.string().nullable(),
       schedule: z.array(z.object({ start: z.string(), end: z.string().nullable() })),
-      in_effect_now: z
-        .boolean()
-        .nullable()
-        .describe('Whether a scheduled window covers the current time. null when the City published no schedule.'),
+      timing: EventTimingSchema.describe(
+        'At this moment. in_effect: within its scheduled dates. part_time: within its dates, but the work happens only at certain ' +
+          'hours or on and off; the message may say when. not_in_effect: outside its dates. unknown: no schedule published.',
+      ),
       latitude: z.number().nullable(),
       longitude: z.number().nullable(),
       distance_m: z.number().int().nullable(),
@@ -52,7 +52,7 @@ export type RoadEventsResult = z.infer<typeof roadEventsOutput>;
 export const roadEventsDescription =
   'Active road events in Ottawa from the City of Ottawa traffic feed: construction, special events and incidents, ' +
   'with headline, message, streets, lane impact and schedule. The City lists some events as active before their ' +
-  'scheduled window, so check in_effect_now before saying a road is affected right now. Give a stop_code (from find_stop) or latitude and ' +
+  'scheduled window, so check timing before saying a road is affected right now. Give a stop_code (from find_stop) or latitude and ' +
   'longitude to get events within radius_m, nearest first; without a location, returns city-wide events, highest ' +
   'priority first. Reflects what the City has published (refreshed about every minute); it does not include OC ' +
   'Transpo detours or traffic speed.';
@@ -103,7 +103,7 @@ export async function roadEvents(
       cross_streets: [...event.crossStreets],
       lanes: event.lanes,
       schedule: event.schedule.map((entry) => ({ ...entry })),
-      in_effect_now: scheduledDuring(event.schedule, deps.now, deps.now),
+      timing: timingDuring(event, deps.now, deps.now),
       latitude: point?.lat ?? null,
       longitude: point?.lon ?? null,
       distance_m: distance === null ? null : Math.round(distance),
@@ -119,7 +119,7 @@ export function roadEventsText(result: RoadEventsResult): string {
   if (result.events.length === 0) return `No active road events${where}.`;
   const lines = result.events.map((event) => {
     const distance = event.distance_m === null ? '' : ` (${event.distance_m} m)`;
-    const timing = event.in_effect_now === false ? ', NOT in effect right now' : '';
+    const timing = { in_effect: '', unknown: '', part_time: ', at certain hours only', not_in_effect: ', NOT in effect right now' }[event.timing];
     return `[${event.type} ${event.priority}${timing}] ${event.headline}${distance}: ${event.message}`;
   });
   return [`Active road events${where}:`, ...lines].join('\n');

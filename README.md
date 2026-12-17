@@ -73,6 +73,7 @@ Choose a start and a destination by stop name or number, by clicking the map, or
 - `find_stop` and `next_departures` only know stops with a 4-digit stop code. Some stops in the feed have no code or a code in another format (such as `NO351`). `commute_advice` can still route through them.
 - `commute_advice` estimates walking from straight-line distance (times 1.3, at 1.2 m/s). It looks for stops within 800 m of each end, allows walks of up to 300 m in a straight line between vehicles, and needs at least 2 minutes for a change.
 - `commute_advice` lists a road event when it is within 40 m of the path of a bus and scheduled during that ride. The event may affect only the other direction. The tool does not estimate delays, and it does not know about OC Transpo detours. For a trip on a later day, the City feed only shows the events published now.
+- Much road work is nightly, off-peak or on and off, but the City gives only its first and last dates. These events are marked `part_time`, from the wording of the event. The tools do not work out the exact hours.
 - Road events are what the City has published. Events without coordinates appear in city-wide results but not in searches around a location.
 
 ## Development

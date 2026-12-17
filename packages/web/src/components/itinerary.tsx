@@ -95,7 +95,7 @@ function RideLeg({ ride, wait, onOpenStop }: { ride: Ride; wait: number; onOpenS
                     <span className="diamond" aria-hidden="true" /> {event.headline}
                   </summary>
                   <p>{event.message}</p>
-                  <p className="quiet">{event.timing === 'in_effect' ? copy.duringRide : copy.noSchedule}</p>
+                  <p className="quiet">{copy.timingOfRide[event.timing]}</p>
                 </details>
               </li>
             ))}

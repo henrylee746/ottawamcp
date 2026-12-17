@@ -22,10 +22,10 @@ export function CityLists({ events, lots, onInspect }: { events: ToolState<'road
             {events.answer.events.map((event) => (
               <li key={event.id}>
                 <button type="button" onClick={() => onInspect({ kind: 'event', id: event.id })}>
-                  <span className={event.in_effect_now === false ? 'diamond diamond-outlined' : 'diamond'} aria-hidden="true" />
+                  <span className={event.timing === 'not_in_effect' ? 'diamond diamond-outlined' : 'diamond'} aria-hidden="true" />
                   <span>
                     {event.headline}
-                    {event.in_effect_now === false && <span className="quiet">, {copy.notInEffect.toLocaleLowerCase()}</span>}
+                    {event.timing === 'not_in_effect' && <span className="quiet">, {copy.timingNow.not_in_effect.toLocaleLowerCase()}</span>}
                   </span>
                 </button>
               </li>

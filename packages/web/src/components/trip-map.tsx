@@ -111,7 +111,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, i
     if (!map) return;
     const placed = events.flatMap((event) => {
       if (event.latitude === null || event.longitude === null) return [];
-      const icon = onRoute.has(event.id) ? 'event-on-route' : event.in_effect_now === false ? 'event-outlined' : 'event';
+      const icon = onRoute.has(event.id) ? 'event-on-route' : event.timing === 'not_in_effect' ? 'event-outlined' : 'event';
       const size = hasTrip && icon !== 'event-on-route' ? 0.7 : 1;
       return [point([event.longitude, event.latitude], { id: event.id, icon, size, rank: icon === 'event-on-route' ? 2 : icon === 'event' ? 1 : 0 })];
     });

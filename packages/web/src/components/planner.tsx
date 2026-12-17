@@ -213,7 +213,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             </span>{' '}
             {copy.parkAndRide}
           </label>
-          {layers.events && allEvents.some((event) => event.in_effect_now === false) && (
+          {layers.events && allEvents.some((event) => event.timing === 'not_in_effect') && (
             <p>
               <span className="diamond diamond-outlined" aria-hidden="true" /> {copy.outlined}
             </p>
