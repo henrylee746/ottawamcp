@@ -1,6 +1,7 @@
 import type { Pattern, StopWalk } from './network.ts';
-import { RULES, type WalkEstimate } from './rules.ts';
+import { RULES } from './rules.ts';
 import type { Journey, Trip } from './search.ts';
+import type { Walk } from './walking.ts';
 
 export type Ride = {
   readonly kind: 'ride';
@@ -13,14 +14,14 @@ export type Ride = {
 };
 
 /** `fromStop` is null when the walk starts at the origin, `toStop` when it ends at the destination. */
-export type Walk = WalkEstimate & {
+export type WalkLeg = Walk & {
   readonly kind: 'walk';
   readonly fromStop: number | null;
   readonly toStop: number | null;
   readonly depart: number;
 };
 
-export type Leg = Ride | Walk;
+export type Leg = Ride | WalkLeg;
 
 /** A way of being at a stop at `time` having walked `metres` so far. */
 type Reached = { readonly time: number; readonly metres: number; readonly via: Step };
@@ -123,7 +124,7 @@ function keep(ways: Map<number, Reached[]>, stop: number, way: Reached): void {
 function toLegs(end: Reached, lastWalk: StopWalk): Leg[] {
   const legs: Leg[] = [];
   const addWalk = (walk: StopWalk, fromStop: number | null, toStop: number | null, depart: number) => {
-    if (walk.metres > 0) legs.push({ kind: 'walk', fromStop, toStop, depart, metres: walk.metres, seconds: walk.seconds });
+    if (walk.metres > 0) legs.push({ kind: 'walk', fromStop, toStop, depart, metres: walk.metres, seconds: walk.seconds, estimated: walk.estimated });
   };
   addWalk(lastWalk, lastWalk.stop, null, end.time);
   for (let reached: Reached | null = end; reached; ) {

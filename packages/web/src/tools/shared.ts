@@ -1,4 +1,4 @@
-import { createTrafficFeeds, fetchJson, gtfsDbPath, type RefreshEvent, startGtfsRefresh } from '@ottawamcp/server';
+import { createTrafficFeeds, fetchJson, gtfsDbPath, type RefreshEvent, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
 import { connectTools, type ToolCaller } from './caller.ts';
 
 // On globalThis because Next.js evaluates modules again after an edit in development.
@@ -21,7 +21,7 @@ export function sharedTools(): Promise<ToolCaller> {
     if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
       startGtfsRefresh({ dbPath, onEvent: logRefresh });
     }
-    globalThis.ottawaTools = connectTools({ dbPath, traffic: createTrafficFeeds(fetchJson) });
+    globalThis.ottawaTools = connectTools({ dbPath, streetsPath: streetsDbPath(), traffic: createTrafficFeeds(fetchJson) });
   }
   return globalThis.ottawaTools;
 }

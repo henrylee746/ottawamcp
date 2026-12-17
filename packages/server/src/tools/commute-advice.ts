@@ -1,9 +1,10 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
-import { distanceMeters, type LatLon } from '../geo.ts';
+import type { LatLon } from '../geo.ts';
 import type { Leg } from '../planner/itinerary.ts';
 import { type Option, type Plan, planJourneys, type When } from '../planner/plan.ts';
 import { RULES } from '../planner/rules.ts';
+import type { Walk } from '../planner/walking.ts';
 import { encodePolyline } from '../polyline.ts';
 import { ModeSchema } from '../schedule/mode.ts';
 import type { Schedule } from '../schedule/schedule.ts';
@@ -102,7 +103,7 @@ export const commuteAdviceOutput = z.object({
 
 /**
  * Sent as the tool result's `_meta`: what a client needs to draw and phrase the answer, and a model does not.
- * `paths[o][l]` is the encoded polyline of `options[o].legs[l]`, in the direction of travel. A walk is a straight line.
+ * `paths[o][l]` is the encoded polyline of `options[o].legs[l]`, in the direction of travel. A walk follows the streets, or is a straight line where none are mapped.
  */
 export const commuteAdviceMeta = z.object({
   'ottawamcp/paths': z.array(z.array(z.string())),
@@ -167,7 +168,7 @@ export async function commuteAdvice(
     const paths = option.legs.map((leg) => legPath(leg, timetable, from.points, to.points));
     return { option: describeOption(option, paths, timetable, roads.events, iso), paths };
   });
-  if (plan.walkOnly) planned.push({ option: describeWalkOnly(plan.walkOnly, when, iso), paths: [straightWalk(from.points, to.points)] });
+  if (plan.walkOnly) planned.push({ option: describeWalkOnly(plan.walkOnly.walk, when, iso), paths: [plan.walkOnly.path()] });
   planned.sort(({ option: a }, { option: b }) =>
     kind === 'depart_at' ? compareTimes(a.arrive_at, b.arrive_at) : compareTimes(b.leave_at, a.leave_at),
   );
@@ -196,16 +197,7 @@ type Path = readonly LatLon[];
 
 function legPath(leg: Leg, timetable: Timetable, from: Path, to: Path): Path {
   if (leg.kind === 'ride') return timetable.path(leg.pattern.id, leg.fromPosition, leg.toPosition);
-  return straightWalk(
-    leg.fromStop === null ? from : [timetable.platform(leg.fromStop).location],
-    leg.toStop === null ? to : [timetable.platform(leg.toStop).location],
-  );
-}
-
-/** The shortest line between two places, each of which may have several points. */
-function straightWalk(from: Path, to: Path): Path {
-  const lines = from.flatMap((a) => to.map((b) => ({ line: [a, b], metres: distanceMeters(a, b) })));
-  return lines.reduce((best, next) => (next.metres < best.metres ? next : best)).line;
+  return timetable.network.walkPath(leg.fromStop ?? from, leg.toStop ?? to);
 }
 
 function resolvePlace(schedule: Schedule, name: 'from' | 'to', input: z.output<typeof commuteAdviceInput>['from']): Place {
@@ -296,7 +288,7 @@ function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonl
   };
 }
 
-function describeWalkOnly(walk: NonNullable<Plan['walkOnly']>, when: When, iso: Iso): OptionResult {
+function describeWalkOnly(walk: Walk, when: When, iso: Iso): OptionResult {
   const leave = when.kind === 'depart_at' ? when.time : when.time - walk.seconds;
   const times = { leave_at: iso(leave), arrive_at: iso(leave + walk.seconds) };
   const metres = Math.round(walk.metres);
@@ -333,10 +325,10 @@ function notesFor(plan: Plan, when: When, schedule: Schedule, now: Temporal.Inst
   const side = when.kind === 'depart_at' ? 'after' : 'before';
   switch (plan.noTransit) {
     case 'no_stop_near_origin':
-      notes.unshift(`No transit trip: no OC Transpo stop with service within ${RULES.accessRadius} m of the start.`);
+      notes.unshift(`No transit trip: no OC Transpo stop with service within ${RULES.accessRadius} m of the start can be reached on foot.`);
       break;
     case 'no_stop_near_destination':
-      notes.unshift(`No transit trip: no OC Transpo stop with service within ${RULES.accessRadius} m of the destination.`);
+      notes.unshift(`No transit trip: no OC Transpo stop with service within ${RULES.accessRadius} m of the destination can be reached on foot.`);
       break;
     case 'no_service':
       notes.unshift(
@@ -360,7 +352,9 @@ function notesFor(plan: Plan, when: When, schedule: Schedule, now: Temporal.Inst
         notes.push('This trip is more than a day ahead. The City feed only shows the events published now.');
       }
   }
-  if (plan.options.length > 0 || plan.walkOnly) notes.push('Walking distances and times are estimated from straight-line distance.');
+  const walks = [...plan.options.flatMap((option) => option.legs.filter((leg) => leg.kind === 'walk')), ...(plan.walkOnly ? [plan.walkOnly.walk] : [])];
+  if (walks.some((walk) => walk.estimated)) notes.push('Walks inside a station, or where no streets are mapped, are estimated from straight-line distance.');
+  if (walks.some((walk) => !walk.estimated)) notes.push('Walks follow streets and paths from OpenStreetMap, at an average walking speed.');
   return notes;
 }
 

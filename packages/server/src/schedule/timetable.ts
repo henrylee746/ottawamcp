@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import * as z from 'zod/v4';
 import { type LatLon, slicePath } from '../geo.ts';
 import { buildNetwork, type Network, type Pattern } from '../planner/network.ts';
+import { createWalking } from '../planner/walking.ts';
+import type { Streets } from '../streets/streets.ts';
 import { buildServiceDay, type DayTrip, type ServiceDay, type Timing } from '../planner/service-day.ts';
 import { ModeSchema } from './mode.ts';
 import { ACTIVE_SERVICES, serviceDateParams, serviceDayOrigin, toGtfsDate } from './service-day.ts';
@@ -47,7 +49,7 @@ const ShapeRow = z.object({ points: z.instanceof(Uint8Array) });
 /** Two requests a day apart need four service days. */
 const CACHED_DAYS = 5;
 
-export function readTimetable(db: DatabaseSync, timeZone: string): Timetable {
+export function readTimetable(db: DatabaseSync, timeZone: string, streets: Streets | null): Timetable {
   const platforms = new Map<number, Platform>();
   const platformRows = db.prepare(`
     SELECT s.id, s.code, coalesce(c.name, s.name) AS name, s.platform, s.lat, s.lon
@@ -63,7 +65,7 @@ export function readTimetable(db: DatabaseSync, timeZone: string): Timetable {
     return found;
   };
 
-  const network = buildNetwork(new Map([...platforms].map(([id, { location }]) => [id, location])), readPatterns(db));
+  const network = buildNetwork(platforms, readPatterns(db), createWalking(streets));
   const timings = readTimings(db);
 
   const tripsOn = db.prepare(`

@@ -7,6 +7,7 @@ import { type Mode, ModeSchema } from './mode.ts';
 import { SCHEMA_VERSION } from './schema.ts';
 import { ACTIVE_SERVICES, serviceDateParams } from './service-day.ts';
 import { type StopCode, StopCodeSchema } from './stop-code.ts';
+import type { Streets } from '../streets/streets.ts';
 import { readTimetable, type Timetable } from './timetable.ts';
 
 export const RouteRefSchema = z.object({ route: z.string(), mode: ModeSchema });
@@ -83,8 +84,11 @@ function fromGtfsDate(value: string): Temporal.PlainDate {
   return Temporal.PlainDate.from({ year: Math.floor(n / 10_000), month: Math.floor(n / 100) % 100, day: n % 100 });
 }
 
-/** Opens the database built by `pnpm build:gtfs`, or returns null when it does not exist. Throws when its format is old. */
-export function openSchedule(path: string): Schedule | null {
+/**
+ * Opens the database built by `pnpm build:gtfs`, or returns null when it does not exist. Throws when its format is old.
+ * `streets` is asked for when the first trip is planned. Without streets, walks are estimated.
+ */
+export function openSchedule(path: string, streets: () => Streets | null = () => null): Schedule | null {
   if (!existsSync(path)) return null;
   const db = new DatabaseSync(path, { readOnly: true });
   if (db.prepare('PRAGMA user_version').get()?.['user_version'] !== SCHEMA_VERSION) {
@@ -132,7 +136,7 @@ export function openSchedule(path: string): Schedule | null {
       });
       return rows.map((row) => DepartureRow.parse(row));
     },
-    timetable: () => (timetable ??= readTimetable(db, timezone)),
+    timetable: () => (timetable ??= readTimetable(db, timezone, streets())),
     close: () => db.close(),
   };
 }

@@ -12,11 +12,14 @@ Requires Node 26 or later and pnpm.
 pnpm install
 pnpm build          # compiles packages/server/dist and the web app
 pnpm build:gtfs     # downloads the OC Transpo GTFS export and builds packages/server/data/gtfs.sqlite
+pnpm build:streets  # optional: downloads OpenStreetMap streets and builds packages/server/data/streets.sqlite
 ```
 
 `pnpm build:gtfs` checks OC Transpo's `ETag` and `Last-Modified` headers and skips rebuilding when the export has not changed; pass `pnpm build:gtfs --force` to rebuild anyway, or `pnpm build:gtfs --zip <path>` to import a zip you already have. On a recent laptop the import takes about 10 seconds and produces a database of about 30 MB. Set `OTTAWA_GTFS_DB` to keep the database somewhere else; the server reads the same variable, so in a client config put it under `env`.
 
 Running stdio and web servers check OC Transpo once a day in the background (when the database was built from the remote URL) and hot-reload replaced databases without a restart, keeping in-flight requests on the old database until they finish. Set `OTTAWA_GTFS_AUTO_REFRESH=0` in `env` to turn off the background check. For refreshes between stdio sessions, you can also run `pnpm build:gtfs` from `cron` or `launchd`; a lock file next to the database prevents overlapping downloads with a running server. When a transit tool replies `OUTDATED_DATABASE` after you update this repository, rerun `pnpm build:gtfs`. Without the database, the road and Park & Ride tools still work, and the transit tools reply with an error that names the import command.
+
+`pnpm build:streets` makes `commute_advice` walk along real streets and paths. Without it, walks are estimated from straight-line distance. It downloads about 50 MB and writes a file of about 27 MB. Streets change slowly and nothing refreshes them in the background, so rerun it every few months and then restart the server. Pass `--pbf <path>` to use an OpenStreetMap extract you already have, or set `OTTAWA_STREETS_DB` to keep the file somewhere else.
 
 ## Connect a client
 
@@ -73,7 +76,8 @@ Choose a start and a destination by stop name, 4-digit stop number, street addre
 - Departures are timetable times, not live predictions. Delays, cancellations and detours are not reflected.
 - Park & Ride shows total capacity only. The City feed has no live occupancy, so the server cannot tell you how many spaces are free.
 - `find_stop` and `next_departures` only know stops with a 4-digit stop code. Some stops in the feed have no code or a code in another format (such as `NO351`). `commute_advice` can still route through them.
-- `commute_advice` estimates walking from straight-line distance (times 1.3, at 1.2 m/s). It looks for stops within 800 m of each end, allows walks of up to 300 m in a straight line between vehicles, and needs at least 2 minutes for a change.
+- `commute_advice` assumes a walking speed of 1.2 m/s. It does not count time at traffic lights, stairs, hills or snow. It looks for stops within 800 m of each end in a straight line, allows walks of up to 300 m in a straight line between vehicles, and needs at least 2 minutes for a change. A walk along streets may be up to twice those limits.
+- The street map covers Ottawa and Gatineau but not the outer rural areas, where about 3% of stops are. There, and at places more than 200 m from any street, walks are estimated as the straight line times 1.3. Between platforms of one station the estimate is also used when it is shorter than the mapped way, because crossings inside stations are often missing from the map. A station where you must go around, by a bridge for example, can take longer than shown.
 - `commute_advice` lists a road event when it is within 40 m of the path of a bus and scheduled during that ride. The event may affect only the other direction. The tool does not estimate delays, and it does not know about OC Transpo detours. For a trip on a later day, the City feed only shows the events published now.
 - Much road work is nightly, off-peak or on and off, but the City gives only its first and last dates. These events are marked `part_time`, from the wording of the event. The tools do not work out the exact hours.
 - Road events are what the City has published. Events without coordinates appear in city-wide results but not in searches around a location.
@@ -88,6 +92,6 @@ pnpm typecheck
 
 ## Data
 
-Map background: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Address search: [Photon](https://photon.komoot.io), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+Map background: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Address search: [Photon](https://photon.komoot.io), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Walking routes: data from [OpenStreetMap](https://www.openstreetmap.org/copyright), extracted by [BBBike](https://download.bbbike.org/osm/).
 
 Transit data: OC Transpo GTFS export, from OC Transpo, City of Ottawa. Road events and Park & Ride data: City of Ottawa traffic service (traffic.ottawa.ca). This project is not affiliated with OC Transpo or the City of Ottawa.

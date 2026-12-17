@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { importGtfs } from '../src/schedule/import.ts';
 import { openSchedule, type Schedule } from '../src/schedule/schedule.ts';
 import { directorySource } from '../src/schedule/sources.ts';
+import { buildStreetGraph, type StreetGraph } from '../src/streets/street-graph.ts';
+import { createStreets } from '../src/streets/streets.ts';
 
 /** Metres east and north of the middle of town. */
 export type Spot = readonly [east: number, north: number];
@@ -20,17 +22,39 @@ type City = {
   /** Stops get codes 1001, 1002, ... in order, except those listed in `uncoded`. */
   stops: Record<string, Spot>;
   uncoded?: string[];
+  /** Stops that share the code of another, as the platforms of a station do. */
+  platformOf?: Record<string, string>;
+  /** Without streets, walks are estimated. */
+  streets?: Spot[][];
   trips: { route: string; calls: Call[]; service?: 'daily' | 'tuesday'; along?: Spot[] }[];
 };
 
 export type TinyCity = { dbPath: string; schedule: Schedule; stop(name: string): { stop_code: string } };
 
+/** Streets that cross join only where both have a point at the same spot. */
+export function streetGraph(streets: Spot[][]): StreetGraph {
+  const ids = new Map<string, number>();
+  const places = new Map<number, readonly [number, number]>();
+  const ways = streets.map((spots) => ({
+    nodes: spots.map((spot) => {
+      const id = ids.get(String(spot)) ?? ids.size + 1;
+      ids.set(String(spot), id);
+      const { latitude, longitude } = place(spot);
+      places.set(id, [latitude, longitude]);
+      return id;
+    }),
+  }));
+  return buildStreetGraph(ways, places);
+}
+
 /** Imports a timetable small enough to read in the test. Routes starting with L are O-Train lines. */
-export async function tinyCity({ stops, uncoded = [], trips }: City): Promise<TinyCity> {
+export async function tinyCity({ stops, uncoded = [], platformOf = {}, streets, trips }: City): Promise<TinyCity> {
   const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-city-'));
   const write = (name: string, rows: (string | number)[][]) =>
     writeFileSync(join(dir, `${name}.txt`), rows.map((row) => row.join(',')).join('\n'));
   const codes = new Map(Object.keys(stops).map((name, i) => [name, String(1001 + i)]));
+
+  for (const [platform, station] of Object.entries(platformOf)) codes.set(platform, codes.get(station)!);
 
   write('agency', [['agency_timezone'], ['America/Toronto']]);
   write('feed_info', [['feed_start_date', 'feed_end_date'], [20270308, 20270331]]);
@@ -73,7 +97,7 @@ export async function tinyCity({ stops, uncoded = [], trips }: City): Promise<Ti
 
   const dbPath = join(dir, 'gtfs.sqlite');
   await importGtfs(directorySource(dir), dbPath);
-  const schedule = openSchedule(dbPath);
+  const schedule = openSchedule(dbPath, () => (streets ? createStreets(streetGraph(streets)) : null));
   if (!schedule) throw new Error('tiny city database was not built');
   return { dbPath, schedule, stop: (name) => ({ stop_code: codes.get(name)! }) };
 }

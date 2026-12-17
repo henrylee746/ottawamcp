@@ -1,9 +1,10 @@
-import { distanceMeters, type LatLon } from '../geo.ts';
+import type { LatLon } from '../geo.ts';
 import { leastWalkingLegs, type Leg } from './itinerary.ts';
 import type { Network } from './network.ts';
-import { estimateWalk, RULES, type WalkEstimate } from './rules.ts';
+import { RULES } from './rules.ts';
 import { createSearch, type Journey, type Trip } from './search.ts';
 import type { ServiceDay } from './service-day.ts';
+import type { Route } from './walking.ts';
 
 /** Unix seconds. `depart_at` looks for journeys after the time, `arrive_by` for journeys before it. */
 export type When = { readonly kind: 'depart_at' | 'arrive_by'; readonly time: number };
@@ -26,29 +27,24 @@ export type Plan = {
   /** Why `options` is empty, or null when it is not. */
   readonly noTransit: 'no_stop_near_origin' | 'no_stop_near_destination' | 'no_service' | null;
   /** Walking all the way, when the places are close enough. */
-  readonly walkOnly: WalkEstimate | null;
+  readonly walkOnly: Route | null;
   readonly widened: boolean;
 };
 
 export function planJourneys({ network, days, from, to, when, limit }: PlanRequest): Plan {
-  const walkOnly = directWalk(from, to);
+  const walkOnly = network.directWalk(from, to);
   const trip: Trip = { network, days, access: network.stopsNear(from), egress: network.stopsNear(to) };
   const none = { options: [], walkOnly, widened: false };
   if (trip.access.length === 0) return { ...none, noTransit: 'no_stop_near_origin' };
   if (trip.egress.length === 0) return { ...none, noTransit: 'no_stop_near_destination' };
 
   // Walking can start at any time, so it beats every ride that takes at least as long.
-  const worthRiding = ({ leave, arrive }: Journey) => !walkOnly || arrive - leave < walkOnly.seconds;
+  const worthRiding = ({ leave, arrive }: Journey) => !walkOnly || arrive - leave < walkOnly.walk.seconds;
   const search = when.kind === 'depart_at' ? leavingAfter : arrivingBefore;
   const { journeys, widened } = search(trip, when.time, worthRiding, walkOnly !== null);
   if (journeys.length === 0) return { ...none, widened, noTransit: 'no_service' };
   const options = choose(journeys, when.kind, limit).map((journey) => ({ ...journey, legs: leastWalkingLegs(trip, journey) }));
   return { options, noTransit: null, walkOnly, widened };
-}
-
-function directWalk(from: readonly LatLon[], to: readonly LatLon[]): WalkEstimate | null {
-  const distance = Math.min(...from.flatMap((a) => to.map((b) => distanceMeters(a, b))));
-  return distance <= RULES.walkOnlyRadius ? estimateWalk(distance) : null;
 }
 
 type Found = { readonly journeys: readonly Journey[]; readonly widened: boolean };

@@ -8,6 +8,7 @@
     "build": "pnpm -r build",
     "start": "pnpm --filter @ottawamcp/web start",
     "build:gtfs": "pnpm --filter @ottawamcp/server build:gtfs",
+    "build:streets": "pnpm --filter @ottawamcp/server build:streets",
     "test": "pnpm --filter @ottawamcp/server build && pnpm -r test",
     "typecheck": "pnpm --filter @ottawamcp/server build && pnpm -r typecheck"
   }
