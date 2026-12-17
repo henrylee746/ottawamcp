@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { ToolError } from '../src/errors.ts';
 import { importGtfs } from '../src/schedule/import.ts';
 import { openSchedule } from '../src/schedule/schedule.ts';
 import { directorySource } from '../src/schedule/sources.ts';
@@ -32,4 +34,16 @@ test('a failed import keeps the previous database', async () => {
 
   assert.deepEqual(readdirSync(dir), ['gtfs.sqlite']);
   assert.equal(openSchedule(dbPath)?.stops.length, 3);
+});
+
+test('a database built by an older version asks for a rebuild instead of failing in SQL', () => {
+  const dbPath = join(mkdtempSync(join(tmpdir(), 'ottawamcp-import-')), 'gtfs.sqlite');
+  const old = new DatabaseSync(dbPath);
+  old.exec('CREATE TABLE meta (key TEXT, value TEXT); CREATE TABLE departures (stop INTEGER, secs INTEGER);');
+  old.close();
+
+  assert.throws(
+    () => openSchedule(dbPath),
+    (error) => error instanceof ToolError && error.code === 'OUTDATED_DATABASE' && error.message.includes('pnpm build:gtfs'),
+  );
 });

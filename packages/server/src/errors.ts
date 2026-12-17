@@ -1,5 +1,6 @@
 export type ToolErrorCode =
   | 'NO_DATABASE'
+  | 'OUTDATED_DATABASE'
   | 'UNKNOWN_STOP'
   | 'UNKNOWN_ROUTE'
   | 'OUT_OF_FEED_RANGE'

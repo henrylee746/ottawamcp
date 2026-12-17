@@ -2,6 +2,9 @@ import { existsSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parse } from 'csv-parse';
+import type { LatLon } from '../geo.ts';
+import { INDEXES, SCHEMA, SCHEMA_VERSION } from './schema.ts';
+import { encodeShape, stopsAlongShape } from './shape.ts';
 import type { GtfsSource } from './sources.ts';
 import { isStopCode } from './stop-code.ts';
 
@@ -14,25 +17,6 @@ export type ImportSummary = {
   readonly departures: number;
 };
 
-const SCHEMA = `
-CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE routes (id INTEGER PRIMARY KEY, short_name TEXT NOT NULL, long_name TEXT NOT NULL, mode TEXT NOT NULL);
-CREATE TABLE stops (id INTEGER PRIMARY KEY, code TEXT NOT NULL, platform TEXT);
-CREATE TABLE stop_codes (code TEXT PRIMARY KEY, name TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, routes TEXT NOT NULL);
-CREATE TABLE trips (id INTEGER PRIMARY KEY, route INTEGER NOT NULL, service TEXT NOT NULL, headsign TEXT NOT NULL);
-CREATE TABLE calendar (service TEXT NOT NULL, days INTEGER NOT NULL, start_date INTEGER NOT NULL, end_date INTEGER NOT NULL);
-CREATE TABLE calendar_dates (service TEXT NOT NULL, date INTEGER NOT NULL, added INTEGER NOT NULL);
--- Boardable departures only: rows with pickup_type=1 are dropped at import.
--- secs counts from the GTFS service-day origin (noon minus 12h) and may exceed 24h.
-CREATE TABLE departures (stop INTEGER NOT NULL, secs INTEGER NOT NULL, trip INTEGER NOT NULL, headsign TEXT);
-`;
-
-const INDEXES = `
-CREATE INDEX departures_by_stop_time ON departures (stop, secs);
-CREATE INDEX stops_by_code ON stops (code);
-CREATE INDEX calendar_dates_by_date ON calendar_dates (date);
-`;
-
 /**
  * Builds the schedule database at `outPath`. Writes to a temp file next to it and renames
  * over the old database, so a crash leaves the previous database intact and a rerun converges.
@@ -43,6 +27,7 @@ export async function importGtfs(source: GtfsSource, outPath: string): Promise<I
   const db = new DatabaseSync(tempPath);
   try {
     db.exec('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;');
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION};`);
     db.exec(SCHEMA);
     const summary = await load(db, source);
     db.exec(INDEXES);
@@ -70,11 +55,12 @@ function removeStaleTempFiles(outPath: string): void {
 async function load(db: DatabaseSync, source: GtfsSource): Promise<ImportSummary> {
   const timezone = await readTimezone(source);
   const routeIds = await loadRoutes(db, source);
-  const stopIds = await loadStops(db, source);
+  const stops = await loadStops(db, source);
   const calendarRange = await loadCalendar(db, source);
   const feedRange = (await readFeedRange(source)) ?? calendarRange;
-  const tripIds = await loadTrips(db, source, routeIds);
-  const departures = await loadDepartures(db, source, stopIds, tripIds);
+  const shapes = await loadShapes(db, source);
+  const rawTrips = await readTrips(source, routeIds, shapes);
+  const { trips, departures } = await loadStopTimes(db, source, stops, rawTrips);
 
   const setMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
   setMeta.run('timezone', timezone);
@@ -87,7 +73,7 @@ async function load(db: DatabaseSync, source: GtfsSource): Promise<ImportSummary
     feedEnd: feedRange.end,
     timezone,
     stopCodes: typeof stopCodes === 'number' ? stopCodes : 0,
-    trips: tripIds.size,
+    trips,
     departures,
   };
 }
@@ -170,8 +156,10 @@ type RawStop = {
   platform: string;
 };
 
-/** Loads boardable stops that carry a rider-facing 4-digit code, and one stop_codes row per code. */
-async function loadStops(db: DatabaseSync, source: GtfsSource): Promise<Map<string, number>> {
+type LoadedStop = { id: number; point: LatLon };
+
+/** Loads every boardable stop, and one stop_codes row per rider-facing 4-digit code. */
+async function loadStops(db: DatabaseSync, source: GtfsSource): Promise<Map<string, LoadedStop>> {
   const all: RawStop[] = [];
   const required = ['stop_id', 'stop_name', 'stop_lat', 'stop_lon'];
   for await (const row of readRows(source, 'stops.txt', required)) {
@@ -187,23 +175,21 @@ async function loadStops(db: DatabaseSync, source: GtfsSource): Promise<Map<stri
     });
   }
   const stations = new Map(all.filter((stop) => stop.locationType === '1').map((stop) => [stop.id, stop]));
-  const byCode = new Map<string, RawStop[]>();
-  for (const stop of all) {
-    const boardable = stop.locationType === '' || stop.locationType === '0';
-    if (!boardable || !isStopCode(stop.code)) continue;
-    byCode.set(stop.code, [...(byCode.get(stop.code) ?? []), stop]);
-  }
 
-  const insertStop = db.prepare('INSERT INTO stops (id, code, platform) VALUES (?, ?, ?)');
+  const insertStop = db.prepare('INSERT INTO stops (id, code, name, platform, lat, lon) VALUES (?, ?, ?, ?, ?, ?)');
   const insertCode = db.prepare('INSERT INTO stop_codes (code, name, lat, lon, routes) VALUES (?, ?, ?, ?, ?)');
-  const ids = new Map<string, number>();
+  const loaded = new Map<string, LoadedStop>();
+  const byCode = new Map<string, RawStop[]>();
   db.exec('BEGIN');
+  for (const stop of all) {
+    if (stop.locationType !== '' && stop.locationType !== '0') continue;
+    const code = isStopCode(stop.code) ? stop.code : null;
+    const id = loaded.size + 1;
+    loaded.set(stop.id, { id, point: { lat: stop.lat, lon: stop.lon } });
+    insertStop.run(id, code, stop.name, stop.platform || null, stop.lat, stop.lon);
+    if (code !== null) byCode.set(code, [...(byCode.get(code) ?? []), stop]);
+  }
   for (const [code, stops] of byCode) {
-    for (const stop of stops) {
-      const id = ids.size + 1;
-      ids.set(stop.id, id);
-      insertStop.run(id, code, stop.platform || null);
-    }
     const station = stops.map((stop) => stations.get(stop.parent)).find((found) => found !== undefined);
     const place = station ?? {
       name: stops[0]?.name ?? code,
@@ -213,7 +199,7 @@ async function loadStops(db: DatabaseSync, source: GtfsSource): Promise<Map<stri
     insertCode.run(code, place.name, place.lat, place.lon, '[]');
   }
   db.exec('COMMIT');
-  return ids;
+  return loaded;
 }
 
 function average(values: readonly number[]): number {
@@ -254,19 +240,49 @@ async function loadCalendar(db: DatabaseSync, source: GtfsSource): Promise<DateR
   return range;
 }
 
-async function loadTrips(db: DatabaseSync, source: GtfsSource, routeIds: Map<string, number>): Promise<Map<string, number>> {
-  const insert = db.prepare('INSERT INTO trips (id, route, service, headsign) VALUES (?, ?, ?, ?)');
-  const ids = new Map<string, number>();
+type Shape = { id: number; points: LatLon[] };
+
+async function loadShapes(db: DatabaseSync, source: GtfsSource): Promise<Map<string, Shape>> {
+  const shapes = new Map<string, Shape>();
+  if (!(await hasFile(source, 'shapes.txt'))) return shapes;
+  const raw = new Map<string, (LatLon & { seq: number })[]>();
+  for await (const row of readRows(source, 'shapes.txt', ['shape_id', 'shape_pt_lat', 'shape_pt_lon', 'shape_pt_sequence'])) {
+    const point = { seq: Number(row.get('shape_pt_sequence')), lat: Number(row.get('shape_pt_lat')), lon: Number(row.get('shape_pt_lon')) };
+    const points = raw.get(row.get('shape_id'));
+    if (points) points.push(point);
+    else raw.set(row.get('shape_id'), [point]);
+  }
+  const insert = db.prepare('INSERT INTO shapes (id, points) VALUES (?, ?)');
   db.exec('BEGIN');
+  for (const [shapeId, points] of raw) {
+    if (points.length < 2) continue;
+    const shape = { id: shapes.size + 1, points: points.sort((a, b) => a.seq - b.seq) };
+    shapes.set(shapeId, shape);
+    insert.run(shape.id, encodeShape(shape.points));
+  }
+  db.exec('COMMIT');
+  return shapes;
+}
+
+type RawTrip = { route: number; service: string; headsign: string; shape: Shape | null };
+
+async function readTrips(
+  source: GtfsSource,
+  routeIds: Map<string, number>,
+  shapes: Map<string, Shape>,
+): Promise<Map<string, RawTrip>> {
+  const trips = new Map<string, RawTrip>();
   for await (const row of readRows(source, 'trips.txt', ['route_id', 'service_id', 'trip_id'])) {
     const route = routeIds.get(row.get('route_id'));
     if (route === undefined) continue;
-    const id = ids.size + 1;
-    ids.set(row.get('trip_id'), id);
-    insert.run(id, route, row.get('service_id'), row.get('trip_headsign'));
+    trips.set(row.get('trip_id'), {
+      route,
+      service: row.get('service_id'),
+      headsign: row.get('trip_headsign'),
+      shape: shapes.get(row.get('shape_id')) ?? null,
+    });
   }
-  db.exec('COMMIT');
-  return ids;
+  return trips;
 }
 
 const GTFS_TIME = /^(\d+):(\d{2}):(\d{2})$/;
@@ -277,40 +293,122 @@ function gtfsSeconds(time: string): number | null {
   return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
 }
 
-async function loadDepartures(
+type RawStopTime = {
+  seq: number;
+  stop: LoadedStop;
+  arrive: number;
+  depart: number;
+  canBoard: boolean;
+  canAlight: boolean;
+  headsign: string | null;
+};
+
+async function loadStopTimes(
   db: DatabaseSync,
   source: GtfsSource,
-  stopIds: Map<string, number>,
-  tripIds: Map<string, number>,
-): Promise<number> {
-  const insert = db.prepare('INSERT INTO departures (stop, secs, trip, headsign) VALUES (?, ?, ?, ?)');
-  const required = ['trip_id', 'stop_id', 'departure_time'];
-  let count = 0;
+  stops: Map<string, LoadedStop>,
+  rawTrips: Map<string, RawTrip>,
+): Promise<{ trips: number; departures: number }> {
+  const factor = tripFactorer(db);
+  const done = new Set<string>();
+  let departures = 0;
+  let tripId: string | null = null;
+  let stopTimes: RawStopTime[] = [];
+  const finishTrip = () => {
+    if (tripId === null) return;
+    done.add(tripId);
+    const trip = rawTrips.get(tripId);
+    if (trip && stopTimes.length > 0) factor.add(trip, stopTimes.sort((a, b) => a.seq - b.seq));
+    stopTimes = [];
+  };
+
   db.exec('BEGIN');
-  for await (const row of readRows(source, 'stop_times.txt', required)) {
-    if (row.get('pickup_type') === '1') continue;
-    const stop = stopIds.get(row.get('stop_id'));
-    const trip = tripIds.get(row.get('trip_id'));
-    const secs = gtfsSeconds(row.get('departure_time') || row.get('arrival_time'));
-    if (stop === undefined || trip === undefined || secs === null) continue;
-    insert.run(stop, secs, trip, row.get('stop_headsign') || null);
-    count++;
+  for await (const row of readRows(source, 'stop_times.txt', ['trip_id', 'stop_id', 'stop_sequence', 'departure_time'])) {
+    if (row.get('trip_id') !== tripId) {
+      finishTrip();
+      tripId = row.get('trip_id');
+      if (done.has(tripId)) throw new Error(`stop_times.txt is not grouped by trip: ${tripId} appears in two places`);
+    }
+    const stop = stops.get(row.get('stop_id'));
+    const depart = gtfsSeconds(row.get('departure_time') || row.get('arrival_time'));
+    if (stop === undefined || depart === null) continue;
+    const canBoard = row.get('pickup_type') !== '1';
+    if (canBoard && rawTrips.has(tripId)) departures++;
+    stopTimes.push({
+      seq: Number(row.get('stop_sequence')),
+      stop,
+      arrive: gtfsSeconds(row.get('arrival_time')) ?? depart,
+      depart,
+      canBoard,
+      canAlight: row.get('drop_off_type') !== '1',
+      headsign: row.get('stop_headsign') || null,
+    });
   }
+  finishTrip();
   db.exec('COMMIT');
-  return count;
+  return { trips: factor.trips(), departures };
+}
+
+/** Writes trips as pattern + timing + start, adding a pattern or timing only the first time it occurs. */
+function tripFactorer(db: DatabaseSync) {
+  const insertPattern = db.prepare('INSERT INTO patterns (id, shape) VALUES (?, ?)');
+  const insertPatternStop = db.prepare(
+    'INSERT INTO pattern_stops (pattern, seq, stop, can_board, can_alight, headsign, shape_metres) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  );
+  const insertTiming = db.prepare('INSERT INTO timings (id, pattern) VALUES (?, ?)');
+  const insertTimingStop = db.prepare('INSERT INTO timing_stops (timing, seq, arrive, depart) VALUES (?, ?, ?, ?)');
+  const insertTrip = db.prepare('INSERT INTO trips (id, timing, service, start, route, headsign) VALUES (?, ?, ?, ?, ?, ?)');
+  const patterns = new Map<string, number>();
+  const timings = new Map<string, number>();
+  let trips = 0;
+
+  return {
+    trips: () => trips,
+    add(trip: RawTrip, stopTimes: readonly RawStopTime[]): void {
+      const patternKey = JSON.stringify([
+        trip.shape?.id,
+        stopTimes.map((st) => [st.stop.id, st.canBoard, st.canAlight, st.headsign]),
+      ]);
+      let pattern = patterns.get(patternKey);
+      if (pattern === undefined) {
+        pattern = patterns.size + 1;
+        patterns.set(patternKey, pattern);
+        insertPattern.run(pattern, trip.shape?.id ?? null);
+        const along = trip.shape && stopsAlongShape(trip.shape.points, stopTimes.map((st) => st.stop.point));
+        for (const [seq, st] of stopTimes.entries()) {
+          insertPatternStop.run(pattern, seq, st.stop.id, Number(st.canBoard), Number(st.canAlight), st.headsign, along?.[seq] ?? null);
+        }
+      }
+
+      const start = stopTimes[0]?.depart ?? 0;
+      const offsets = stopTimes.map((st) => [st.arrive - start, st.depart - start] as const);
+      const timingKey = `${pattern}:${offsets.join(';')}`;
+      let timing = timings.get(timingKey);
+      if (timing === undefined) {
+        timing = timings.size + 1;
+        timings.set(timingKey, timing);
+        insertTiming.run(timing, pattern);
+        for (const [seq, [arrive, depart]] of offsets.entries()) insertTimingStop.run(timing, seq, arrive, depart);
+      }
+      insertTrip.run(++trips, timing, trip.service, start, trip.route, trip.headsign);
+    },
+  };
 }
 
 function attachRoutesToStopCodes(db: DatabaseSync): void {
   db.exec(`
+    CREATE TEMP TABLE pattern_routes AS
+      SELECT DISTINCT tm.pattern, r.short_name, r.mode
+      FROM trips t JOIN timings tm ON tm.id = t.timing JOIN routes r ON r.id = t.route;
+    CREATE INDEX temp.pattern_routes_by_pattern ON pattern_routes (pattern);
     UPDATE stop_codes SET routes = (
       SELECT json_group_array(json_object('route', short_name, 'mode', mode)) FROM (
-        SELECT DISTINCT r.short_name, r.mode
+        SELECT DISTINCT pr.short_name, pr.mode
         FROM stops s
-        JOIN departures d ON d.stop = s.id
-        JOIN trips t ON t.id = d.trip
-        JOIN routes r ON r.id = t.route
+        JOIN pattern_stops ps ON ps.stop = s.id AND ps.can_board = 1
+        JOIN pattern_routes pr ON pr.pattern = ps.pattern
         WHERE s.code = stop_codes.code
-        ORDER BY r.mode = 'bus', length(r.short_name), r.short_name
+        ORDER BY pr.mode = 'bus', length(pr.short_name), pr.short_name
       )
     );
   `);

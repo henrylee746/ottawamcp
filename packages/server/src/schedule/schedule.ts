@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import * as z from 'zod/v4';
+import { ToolError } from '../errors.ts';
 import type { LatLon } from '../geo.ts';
+import { SCHEMA_VERSION } from './schema.ts';
 import { type StopCode, StopCodeSchema } from './stop-code.ts';
 
 export const ModeSchema = z.enum(['o-train', 'bus', 'other']);
@@ -66,15 +68,16 @@ WITH active(service) AS (
   EXCEPT SELECT service FROM calendar_dates WHERE date = :date AND added = 0
   UNION SELECT service FROM calendar_dates WHERE date = :date AND added = 1
 )
-SELECT d.secs, r.short_name AS route, r.mode, coalesce(d.headsign, t.headsign) AS headsign, s.platform
+SELECT t.start + ts.depart AS secs, r.short_name AS route, r.mode, coalesce(ps.headsign, t.headsign) AS headsign, s.platform
 FROM stops s
-JOIN departures d ON d.stop = s.id AND d.secs >= :fromSecs
-JOIN trips t ON t.id = d.trip
+JOIN pattern_stops ps ON ps.stop = s.id AND ps.can_board = 1
+JOIN timings tm ON tm.pattern = ps.pattern
+JOIN timing_stops ts ON ts.timing = tm.id AND ts.seq = ps.seq
+JOIN trips t ON t.timing = tm.id AND t.service IN (SELECT service FROM active) AND t.start >= :fromSecs - ts.depart
 JOIN routes r ON r.id = t.route
 WHERE s.code = :code
-  AND t.service IN (SELECT service FROM active)
   AND (:route IS NULL OR r.short_name = :route)
-ORDER BY d.secs
+ORDER BY secs
 LIMIT :limit
 `;
 
@@ -87,10 +90,17 @@ function fromGtfsDate(value: string): Temporal.PlainDate {
   return Temporal.PlainDate.from({ year: Math.floor(n / 10_000), month: Math.floor(n / 100) % 100, day: n % 100 });
 }
 
-/** Opens the database built by `pnpm build:gtfs`, or returns null when it does not exist. */
+/** Opens the database built by `pnpm build:gtfs`, or returns null when it does not exist. Throws when its format is old. */
 export function openSchedule(path: string): Schedule | null {
   if (!existsSync(path)) return null;
   const db = new DatabaseSync(path, { readOnly: true });
+  if (db.prepare('PRAGMA user_version').get()?.['user_version'] !== SCHEMA_VERSION) {
+    db.close();
+    throw new ToolError(
+      'OUTDATED_DATABASE',
+      `The schedule database at ${path} was built by another version of ottawamcp. Rebuild with \`pnpm build:gtfs\`, then retry.`,
+    );
+  }
   const meta = new Map(db.prepare('SELECT key, value FROM meta').all().map((row) => {
     const { key, value } = MetaRow.parse(row);
     return [key, value] as const;

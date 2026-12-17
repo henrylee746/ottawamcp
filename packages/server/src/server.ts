@@ -33,6 +33,8 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
   // Opened on first use and retried while missing, so `pnpm build:gtfs` takes effect without a restart.
   let opened: Schedule | null = null;
   const schedule = () => (opened ??= openSchedule(dbPath));
+  // The City tools need the timetable only to look up a stop code, so a point search survives a missing or old database.
+  const scheduleFor = (input: { stop_code?: string | undefined }) => (input.stop_code === undefined ? null : schedule());
 
   const server = new McpServer({ name: 'ottawamcp', version: '0.1.0' });
   server.registerTool(
@@ -66,7 +68,7 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       outputSchema: roadEventsOutput,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    (input) => answer(() => roadEvents({ schedule: schedule(), traffic, now: Temporal.Now.instant() }, input), roadEventsText),
+    (input) => answer(() => roadEvents({ schedule: scheduleFor(input), traffic, now: Temporal.Now.instant() }, input), roadEventsText),
   );
   server.registerTool(
     'park_and_ride',
@@ -77,7 +79,7 @@ export function createServer({ dbPath, traffic }: ServerOptions): McpServer {
       outputSchema: parkAndRideOutput,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    (input) => answer(() => parkAndRide({ schedule: schedule(), traffic }, input), parkAndRideText),
+    (input) => answer(() => parkAndRide({ schedule: scheduleFor(input), traffic }, input), parkAndRideText),
   );
   return server;
 }
