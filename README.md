@@ -60,7 +60,7 @@ claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js
 
 ### With npx
 
-`packages/server` is set up to publish as `@ottawamcp/server`, which needs no clone. It is not on npm yet. `npm pack` in `packages/server` makes the tarball, and `npm publish` from there puts it on npm under the `@ottawamcp` scope, which needs an npm login that owns the scope. Once published:
+`@ottawamcp/server` is on npm. It needs no clone. Publish a new version from `packages/server` with `npm publish` after bumping `version`, when the server code changes. Timetable updates do not need a new release. The running package downloads those itself.
 
 ```sh
 claude mcp add ottawa -- npx -y @ottawamcp/server

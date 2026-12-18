@@ -159,19 +159,19 @@ function buildClients(language: Language, url: string): readonly ClientSetup[] {
         id: 'local-stdio',
         label: 'Exécuter en local (stdio)',
         transport: 'stdio',
-        summary: 'Exécutez ottawamcp sur votre ordinateur pour planifier avec un horaire local ou une configuration stdio.',
+        summary: 'Installez le serveur publié avec npx. Le premier lancement télécharge l’horaire.',
         steps: [
-          'Clonez ottawamcp (Node 26+ et Bun requis), puis exécutez bun install, bun run build et bun run build:gtfs.',
-          'Remplacez /path/to/ottawamcp ci-dessous par le chemin absolu de votre dépôt.',
+          'Il faut Node 26 ou plus récent. Aucun clone.',
           'Ajoutez l’entrée dans Claude Desktop (claude_desktop_config.json) ou enregistrez-la dans Claude Code.',
+          'Le premier lancement télécharge les horaires d’OC Transpo et de la STO et prend environ une minute. La recherche d’adresse reste inactive.',
         ],
         snippet: {
           label: 'claude_desktop_config.json',
-          code: '{\n  "mcpServers": {\n    "ottawa": {\n      "command": "node",\n      "args": ["/path/to/ottawamcp/packages/server/dist/bin.js"]\n    }\n  }\n}',
+          code: '{\n  "mcpServers": {\n    "ottawa": {\n      "command": "npx",\n      "args": ["-y", "@ottawamcp/server"]\n    }\n  }\n}',
         },
         secondarySnippet: {
           label: 'Claude Code (stdio)',
-          code: 'claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js',
+          code: 'claude mcp add ottawa -- npx -y @ottawamcp/server',
         },
       },
     ];
@@ -220,19 +220,19 @@ function buildClients(language: Language, url: string): readonly ClientSetup[] {
       id: 'local-stdio',
       label: 'Run locally (stdio)',
       transport: 'stdio',
-      summary: 'Run ottawamcp on your own machine when you want a local timetable database or stdio config.',
+      summary: 'Install the published server with npx. The first run downloads the timetable.',
       steps: [
-        'Clone ottawamcp (requires Node 26+ and Bun), then run bun install, bun run build, and bun run build:gtfs.',
-        'Replace /path/to/ottawamcp below with the absolute path to your checkout.',
-        'Add the entry to Claude Desktop (claude_desktop_config.json) or register it in Claude Code.',
+        'You need Node 26 or newer. No clone.',
+        'Add the entry to Claude Desktop (claude_desktop_config.json), or register it in Claude Code.',
+        'The first run downloads the OC Transpo and STO timetables and takes about a minute. Address search stays off.',
       ],
       snippet: {
         label: 'claude_desktop_config.json',
-        code: '{\n  "mcpServers": {\n    "ottawa": {\n      "command": "node",\n      "args": ["/path/to/ottawamcp/packages/server/dist/bin.js"]\n    }\n  }\n}',
+        code: '{\n  "mcpServers": {\n    "ottawa": {\n      "command": "npx",\n      "args": ["-y", "@ottawamcp/server"]\n    }\n  }\n}',
       },
       secondarySnippet: {
         label: 'Claude Code (stdio)',
-        code: 'claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js',
+        code: 'claude mcp add ottawa -- npx -y @ottawamcp/server',
       },
     },
   ];

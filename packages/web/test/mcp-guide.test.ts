@@ -153,8 +153,8 @@ describe('buildMcpGuide', () => {
         if (client.transport === 'http') {
           assert.ok(client.snippet.code.includes(hosted.url), `${client.id} snippet should include endpoint URL`);
         } else {
-          assert.ok(client.snippet.code.includes('packages/server/dist/bin.js'));
-          assert.ok(client.secondarySnippet?.code.includes('claude mcp add ottawa -- node'));
+          assert.ok(client.snippet.code.includes('@ottawamcp/server'));
+          assert.ok(client.secondarySnippet?.code.includes('npx -y @ottawamcp/server'));
         }
       }
 

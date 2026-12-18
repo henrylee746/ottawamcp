@@ -14,7 +14,7 @@ Stdio MCP tools expose all eight `ottawamcp` tools (`commute_advice`, `find_plac
 ## How to get to it (user POV)
 
 - Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp list` or `mcp call <tool> '<json>'`.
-- Configure Claude Desktop or Claude Code to execute `node <repo>/packages/server/dist/bin.js`.
+- Add `@ottawamcp/server` with `npx -y @ottawamcp/server`, or from a checkout run `node <repo>/packages/server/dist/bin.js`.
 
 ## Driving it with control-ottawamcp
 
