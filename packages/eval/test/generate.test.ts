@@ -128,6 +128,7 @@ test('a short count still reaches every tool, and a failed tool is named without
   });
   assert.deepEqual(generated.set.questions.map((question) => question.category), ['get_pet', 'list_pets']);
   assert.equal(generated.perTool[2]?.error, 'claude timed out');
+  assert.deepEqual(generated.perTool.map((outcome) => outcome.written), [3, 3, 0]);
 });
 
 test('when every tool fails the run fails', async () => {

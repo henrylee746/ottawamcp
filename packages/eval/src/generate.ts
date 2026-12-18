@@ -107,7 +107,7 @@ export function screen(candidates: Candidate[], toolResults: string[], count: nu
   return { questions, dropped };
 }
 
-export type ToolOutcome = { tool: string; kept: number; dropped: Dropped[]; malformed: number; toolCalls: number; error?: string };
+export type ToolOutcome = { tool: string; written: number; kept: number; dropped: Dropped[]; malformed: number; toolCalls: number; error?: string };
 export type Generated = { set: QuestionSet; dropped: Dropped[]; malformed: number; toolCalls: number; perTool: ToolOutcome[] };
 
 /**
@@ -141,9 +141,9 @@ export async function generateSet({ ask, tools, count, server, about, concurrenc
         const screened = screen(parsed.candidates, evidence, share);
         kept.set(tool.name, screened.questions);
         subjects.push(parsed.about);
-        outcome = { tool: tool.name, kept: screened.questions.length, dropped: screened.dropped, malformed: parsed.malformed, toolCalls: reply.toolCalls.length };
+        outcome = { tool: tool.name, written: parsed.candidates.length, kept: screened.questions.length, dropped: screened.dropped, malformed: parsed.malformed, toolCalls: reply.toolCalls.length };
       } catch (error) {
-        outcome = { tool: tool.name, kept: 0, dropped: [], malformed: 0, toolCalls: 0, error: error instanceof Error ? error.message : String(error) };
+        outcome = { tool: tool.name, written: 0, kept: 0, dropped: [], malformed: 0, toolCalls: 0, error: error instanceof Error ? error.message : String(error) };
       }
       perTool[index] = outcome;
       onTool?.(outcome);

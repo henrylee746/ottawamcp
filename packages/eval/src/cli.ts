@@ -100,9 +100,9 @@ if (command === 'tools') {
     server: target.name,
     about: values.about,
     concurrency: Number(values.concurrency),
-    onTool: (outcome) => console.log(`  ${outcome.tool}: ${outcome.error === undefined ? `${outcome.kept} kept, ${outcome.dropped.length} dropped` : `failed (${outcome.error.slice(0, 120)})`}`),
+    onTool: (outcome) => console.log(`  ${outcome.tool}: ${outcome.error === undefined ? outcome.written === 0 ? 'wrote no questions (the model found nothing with a fixed answer)' : `wrote ${outcome.written}, kept ${outcome.kept}, dropped ${outcome.dropped.length}` : `failed (${outcome.error.slice(0, 120)})`}`),
   });
-  if (set.questions.length === 0) throw new Error(`Every candidate was dropped. First reasons: ${dropped.slice(0, 3).map((item) => item.reason).join('; ') || `${malformed} malformed`}.`);
+  if (set.questions.length === 0) throw new Error(perTool.every((outcome) => outcome.written === 0) ? 'The model wrote no questions. The tools may return only live data, which has no fixed answer to check.' : `Every candidate was dropped. First reasons: ${dropped.slice(0, 3).map((item) => item.reason).join('; ') || `${malformed} malformed`}.`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'questions.json'), `${JSON.stringify(set, null, 2)}\n`);
   console.log(`Kept ${set.questions.length} of ${count} questions after ${toolCalls} tool calls. Dropped ${dropped.length} unchecked and ${malformed} malformed.`);
