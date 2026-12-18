@@ -33,3 +33,5 @@ It needs Node 26 or newer. On its first run it downloads the OC Transpo and STO 
 Address search and street-level walking need a street file that takes about 1.3 GB of memory to build, so the npx install skips them. Walks are estimated and `find_place` says it needs the street file. The repository has `bun run build:streets` for it.
 
 The tools, a hosted copy and the source are at https://github.com/henrylee746/ottawamcp.
+
+The MCP Registry listing is `server.json` in this directory. Its name, `io.github.henrylee746/ottawamcp`, matches `mcpName` above. Publish this package first, then publish the listing with `npx mcp-publisher publish` after `npx mcp-publisher login github`. The hosted endpoint in that file is `https://ottawa-trip-planner.fly.dev/mcp`.

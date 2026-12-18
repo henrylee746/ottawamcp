@@ -6,7 +6,7 @@ Stdio MCP tools expose all eight `ottawamcp` tools (`commute_advice`, `find_plac
 
 - `mcp-list-tools` registers all eight tools with titles.
 - `mcp-transit-tools` answers `find_stop`, `find_route`, `next_departures`, and `commute_advice` from the loaded SQLite schedule.
-- `mcp-departures-board` serves the HTML page that MCP Apps clients show for `next_departures`.
+- `mcp-departures-board` serves the HTML page that MCP Apps clients show for `next_departures`. The page contains no URL. It has a Refresh button and a map titled Where the buses are.
 - `mcp-live-buses` answers where a bus is from the `trip_id` of a departure or ride.
 - `mcp-point-tools` answers `find_place`, `road_events`, and `park_and_ride` without needing a schedule database.
 - `mcp-no-database` returns structured `NO_DATABASE` errors for transit tools when `gtfs.sqlite` does not exist while keeping point-based `find_place`, `road_events`, and `park_and_ride` working.
@@ -27,7 +27,7 @@ Preconditions:
 - **Find stop.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_stop '{"query":"tunneys pasture","limit":2}' --run <id> --out mcp/find-stop.json`. `isError` is `false` and `structuredContent.stops` includes stop code `3011`.
 - **Find route.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_route '{"query":"7"}' --run <id> --out mcp/find-route.json`. `isError` is `false` and `structuredContent.routes` has an OC Transpo route 7 named `Carleton <> St-Laurent`. This needs the real timetable. The fixture timetable has routes 1 and 95 only.
 - **Next departures.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call next_departures '{"stop_code":"3011","limit":3}' --run <id> --out mcp/next-departures.json`. `isError` is `false` and `structuredContent.departures` lists up to 3 departures in Ottawa time, plus any cancelled ones. `live_check.status` is `checked` with an API key and `unavailable` without one.
-- **Departures board.** From `packages/server`, run the command below. It prints `ui://ottawamcp/next-departures.html text/html;profile=mcp-app true`.
+- **Departures board.** From `packages/server`, run the command below. It prints `ui://ottawamcp/next-departures.html text/html;profile=mcp-app true`. The page contains no URL. It has a Refresh button and a map titled Where the buses are.
 
   ```sh
   node --input-type=module -e "

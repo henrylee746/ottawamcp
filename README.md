@@ -33,7 +33,7 @@ For Claude Desktop, a local clone, live bus times and street-accurate walks, see
 | `road_events` | Construction, events and incidents near a point |
 | `park_and_ride` | Park & Ride lots near a point |
 
-In a client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude Desktop, `next_departures` also shows a departures board.
+In a client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude Desktop, `next_departures` also shows a departures board. [Tools](docs/tools.md) describes the refresh and the map.
 
 ## Web app
 
@@ -49,7 +49,8 @@ Pick a start and destination by name, address, stop number, map click or your lo
 - [Tools](docs/tools.md): what each tool answers, in full
 - [Limits](docs/limits.md): what the data does and does not cover
 - [Running it for others](docs/hosting.md): hosting the web app and a shared `/mcp` endpoint
-- [Server package](packages/server/README.md): the npm package
+- [Server package](packages/server/README.md): the npm package and the MCP Registry listing
+- [With tools and without](packages/eval/post.md): how Claude scored on 30 questions. The site shows the same numbers at `/en/eval`.
 
 ## Development
 

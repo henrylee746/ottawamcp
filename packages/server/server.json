@@ -1,0 +1,38 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.henrylee746/ottawamcp",
+  "title": "Ottawa transit",
+  "description": "OC Transpo and STO timetables, live buses, Ottawa road events and Park & Ride.",
+  "websiteUrl": "https://ottawa-trip-planner.fly.dev",
+  "repository": {
+    "url": "https://github.com/henrylee746/ottawamcp",
+    "source": "github"
+  },
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@ottawamcp/server",
+      "version": "0.1.1",
+      "runtimeHint": "npx",
+      "runtimeArguments": [{ "type": "positional", "value": "-y" }],
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "OC_TRANSPO_API_KEY",
+          "description": "Optional OC Transpo live-feed key. Without it, answers use the timetable.",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://ottawa-trip-planner.fly.dev/mcp"
+    }
+  ]
+}

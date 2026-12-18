@@ -68,3 +68,4 @@ This package is the combination: generated questions with answers grounded in th
 - Timetable answers count departures on the calendar day, so a trip from the night before that leaves after midnight counts.
 - The stop-code, stop-name and routes questions read the importer's `stop_codes` table, and the route-ends questions read its `routes` table, which `find_route` also reads. A bug in the importer would shift both the answer and the tool.
 - Not covered yet: live positions and road events, which have no fixed answer, and trip planning.
+- [post.md](post.md) is the short write-up of the two saved runs with tools and the two without.
