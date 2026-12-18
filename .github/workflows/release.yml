@@ -2,13 +2,15 @@ name: Release
 
 # release-please reads the conventional commit titles on main (feat:, fix:, feat!:) and keeps one release PR open per
 # package. That PR bumps the version, writes the changelog and, for the server, updates the MCP Registry version in
-# server.json. Merging it tags a GitHub release, and the publish job below sends that package to npm.
+# server.json. Merging it tags a GitHub release, and the publish job below sends that package to npm. After a server
+# release, the registry job lists the new version in the MCP Registry. Running the workflow by hand lists the current
+# version if the registry does not have it.
 #
 # Two credentials, neither of them an npm token:
 # - RELEASE_PLEASE_TOKEN, a personal access token. A PR opened with the built-in token does not trigger other
 #   workflows, so ci.yml would never run on the release PR.
 # - npm trusted publishing. Each package trusts this file on npmjs.com, and npm accepts the short-lived identity
-#   GitHub gives the job. That also attaches provenance to every release.
+#   GitHub gives the job. That also attaches provenance to every release. The MCP Registry accepts the same identity.
 
 on:
   push:
@@ -81,3 +83,40 @@ jobs:
           for dir in $(node -p 'JSON.parse(process.env.PATHS_RELEASED).join(" ")'); do
             .github/scripts/publish-if-new.sh "$dir"
           done
+
+  registry:
+    needs: [release-please, publish]
+    # publish is skipped on a manual run, so only a failed or cancelled publish stops this job.
+    if: >-
+      !cancelled() && needs.release-please.result == 'success' &&
+      (needs.publish.result == 'success' || needs.publish.result == 'skipped') &&
+      (github.event_name == 'workflow_dispatch' || contains(needs.release-please.outputs.paths_released, '"packages/server"'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets mcp-publisher prove which GitHub repository this is
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.37
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base="https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION"
+          curl --fail --location --silent --show-error --remote-name "$base/$archive" --remote-name "$base/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$MCP_PUBLISHER_VERSION" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: List the server in the MCP Registry
+        run: .github/scripts/list-in-registry.sh
