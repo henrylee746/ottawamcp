@@ -11,6 +11,7 @@ import {
   commuteAdviceText,
 } from '../src/tools/commute-advice.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
+import { readFixture } from './helpers.ts';
 import { place, type Spot, tinyCity, type TinyCity } from './tiny-city.ts';
 
 const NOW = Temporal.Instant.from('2027-03-09T07:30-05:00'); // a Tuesday
@@ -379,7 +380,21 @@ describe('commute_advice wheelchair access', () => {
 describe('commute_advice Park & Ride', () => {
   // Nothing within walking distance of home. Lots: one behind it, one on the way, one next to work.
   const HOME = place([0, 0]);
-  const lot = (id: number, name: string, spot: Spot) => ({ id, name, ...place(spot), capacity: 100 });
+  const lot = (id: number, name: string, spot: Spot, fields: Record<string, unknown> = {}) => ({
+    id,
+    name,
+    ...place(spot),
+    capacity: 100,
+    ...fields,
+  });
+  const fixtureLot = (name: string) => {
+    const { park_and_rides } = readFixture('park_and_ride.json') as {
+      park_and_rides: { name: string; notes: string; permits_required: boolean }[];
+    };
+    const found = park_and_rides.find((item) => item.name === name);
+    if (!found) throw new Error(`no fixture lot ${name}`);
+    return found;
+  };
   const LOTS = [lot(1, 'Behind', [-2000, 0]), lot(2, 'On the way', [5000, 0]), lot(3, 'Next to work', [11_000, 0])];
   const cityWithLots = (lots: unknown) =>
     createTrafficFeeds(async (url) => {
@@ -438,6 +453,81 @@ describe('commute_advice Park & Ride', () => {
     assert.match(behind.notes.join(), /No Park & Ride option/);
     const down = await advise(city, { ...ends, park_and_ride: true }, cityWithLots(null));
     assert.match(down.notes.join(), /Park & Ride lots could not be read/);
+  });
+
+  test('drives to the lot on the trip, not one 76 degrees off it', async () => {
+    // Three lots sit 76° off the straight trip and closer to home than the lot at the destination.
+    const offTrip = (metres: number): Spot => [
+      Math.round(metres * Math.cos((76 * Math.PI) / 180)),
+      Math.round(metres * Math.sin((76 * Math.PI) / 180)),
+    ];
+    const aside = offTrip(4_000);
+    const city = await tinyCity({
+      stops: { A: [aside[0], aside[1] + 100], D: [22_000, 100], W: [24_000, 0] },
+      trips: [
+        { route: '1', calls: ['A 08:00', 'W 08:25'] },
+        { route: '2', calls: ['D 08:00', 'W 08:08'] },
+      ],
+    });
+    const lots = [
+      lot(1, 'Off to the side', aside),
+      lot(2, 'Also off', offTrip(5_500)),
+      lot(3, 'Still off', offTrip(7_000)),
+      lot(4, 'At the destination', [22_000, 0]),
+    ];
+    const result = await advise(city, { from: HOME, to: city.stop('W'), park_and_ride: true }, cityWithLots(lots));
+    assert.equal(result.options.find((option) => option.park_and_ride)?.park_and_ride?.name, 'At the destination');
+  });
+
+  test('does not use a lot past the destination', async () => {
+    const city = await tinyCity({
+      stops: { P: [14_000, 100], W: far(12) },
+      trips: [{ route: '1', calls: ['P 08:00', 'W 08:10'] }],
+    });
+    const result = await advise(city, { from: HOME, to: city.stop('W'), park_and_ride: true }, cityWithLots([lot(1, 'Past the destination', [14_000, 0])]));
+    assert.equal(result.options.some((option) => option.park_and_ride), false);
+    assert.match(result.notes.join(), /No Park & Ride option/);
+  });
+
+  test('says the City permit note on a weekday morning trip to Baseline', async () => {
+    const baseline = fixtureLot('Baseline');
+    const city = await tinyCity({
+      stops: { S: [5000, 100], Baseline: far(12) },
+      trips: [{ route: '9', calls: ['S 08:00', 'Baseline 08:20'] }],
+    });
+    const result = await advise(
+      city,
+      { from: HOME, to: city.stop('Baseline'), park_and_ride: true },
+      cityWithLots([{ ...baseline, ...place([5000, 0]) }]),
+    );
+    const parked = result.options.find((option) => option.park_and_ride)?.park_and_ride;
+    assert.equal(parked?.name, 'Baseline');
+    assert.equal(baseline.notes, 'Permits are required to park in this lot on weekdays before 11 am.');
+    assert.equal(parked?.notes, baseline.notes);
+    assert.equal(parked?.permits_required, baseline.permits_required);
+    assert.match(commuteAdviceText(result), /Permits are required to park in this lot on weekdays before 11 am/);
+  });
+
+  test('says when the City note says free parking ended', async () => {
+    const city = await tinyCity({
+      stops: { S: [5000, 100], W: far(12) },
+      trips: [{ route: '9', calls: ['S 19:10', 'W 19:30'] }],
+    });
+    const result = await advise(
+      city,
+      { from: HOME, to: city.stop('W'), park_and_ride: true, depart_at: '2027-03-09T19:00' },
+      cityWithLots([
+        lot(4, 'Evening lot', [5000, 0], {
+          permits_required: false,
+          free_parking_available: false,
+          notes: 'Free parking ended at 18:30.',
+        }),
+      ]),
+    );
+    const parked = result.options.find((option) => option.park_and_ride)?.park_and_ride;
+    assert.equal(parked?.notes, 'Free parking ended at 18:30.');
+    assert.equal(parked?.free_parking_available, false);
+    assert.match(commuteAdviceText(result), /Free parking ended at 18:30/);
   });
 });
 
