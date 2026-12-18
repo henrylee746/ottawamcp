@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { readNodes, readWays } from '../streets/osm-pbf.ts';
 import type { Language } from '../traffic/feeds.ts';
@@ -70,35 +70,104 @@ const SHORT_WORDS: Readonly<Record<string, string>> = {
   avenue: 'ave', street: 'st', road: 'rd', drive: 'dr', boulevard: 'blvd', crescent: 'cres', court: 'crt',
   place: 'pl', lane: 'ln', parkway: 'pkwy', terrace: 'terr', circle: 'circ', private: 'pvt', highway: 'hwy',
   square: 'sq', west: 'w', east: 'e', north: 'n', south: 's', saint: 'st', sainte: 'ste', boul: 'blvd', chemin: 'ch',
+  ouest: 'w', est: 'e', nord: 'n', sud: 's',
 };
+const SHORT_KEYS = Object.keys(SHORT_WORDS);
+/** A single letter after a housenumber is part of that number, unless it is a direction. */
+const DIRECTIONS = new Set(['n', 'e', 's', 'w']);
 /** Words people add to an address that OpenStreetMap keeps elsewhere. */
 const AREA_WORDS = new Set(['ottawa', 'gatineau', 'ontario', 'on', 'quebec', 'qc', 'canada']);
+const UNIT_WORD = 'unit';
 
-const SAME_PLACE_METRES = 500;
+/** A building and a point on it share a name and sit within this distance. A second shop 400 m away does not. */
+const SAME_PLACE_METRES = 200;
+
+function metresApart(latA: number, lonA: number, latB: number, lonB: number): number {
+  const north = (latA - latB) * 111_320;
+  const east = (lonA - lonB) * 111_320 * Math.cos((latA * Math.PI) / 180);
+  return Math.hypot(north, east);
+}
 
 function metres(a: GeocodedPlace, b: GeocodedPlace): number {
-  const north = (a.latitude - b.latitude) * 111_320;
-  const east = (a.longitude - b.longitude) * 111_320 * Math.cos((a.latitude * Math.PI) / 180);
-  return Math.hypot(north, east);
+  return metresApart(a.latitude, a.longitude, b.latitude, b.longitude);
 }
 
 /**
  * OpenStreetMap keeps the city out of a street address, so "110 Laurier Ave W, Ottawa" loses its trailing city.
- * Only an address does: in a name such as "Université d'Ottawa" the city is part of what was asked.
+ * A postal code and a unit are not part of that address either.
+ * A name such as "Université d'Ottawa" keeps the city. A city after a comma is the trailing one, not part of the name.
  */
 function searchTerms(query: string): string[] {
-  const terms = words(query);
+  const terms = words(dropLocality(query));
   if (!/^\d/.test(terms[0] ?? '')) return terms;
   let end = terms.length;
-  while (end > 1 && AREA_WORDS.has(terms[end - 1]!)) end--;
+  while (end > 1 && trailingNoise(terms[end - 1]!, terms[end - 2])) end--;
   return terms.slice(0, end);
 }
 
+function dropLocality(query: string): string {
+  const parts = query.split(',');
+  while (parts.length > 1 && locality(parts[parts.length - 1]!)) parts.pop();
+  return parts.join(',');
+}
+
+function locality(part: string): boolean {
+  const tokens = words(part);
+  return tokens.every((word, i) => noise(word) || unitNumber(word, tokens[i - 1]));
+}
+
+function trailingNoise(word: string, previous: string | undefined): boolean {
+  return noise(word) || unitNumber(word, previous);
+}
+
+function noise(word: string): boolean {
+  return AREA_WORDS.has(word) || word === UNIT_WORD || postal(word);
+}
+
+function unitNumber(word: string, previous: string | undefined): boolean {
+  return previous === UNIT_WORD && (/^\d+$/.test(word) || word.length === 1);
+}
+
+function postal(word: string): boolean {
+  return /^[a-z]\d[a-z]$/.test(word) || /^\d[a-z]\d$/.test(word) || /^[a-z]\d[a-z]\d[a-z]\d$/.test(word);
+}
+
+/** Apostrophes are dropped so "McDonald's" and "McDonalds" are the same word. */
 function words(text: string): string[] {
-  return normalizeText(text)
+  const parts = normalizeText(text)
+    .replace(/['’]/g, '')
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word !== '')
-    .map((word) => SHORT_WORDS[word] ?? word);
+    .map(shortWord);
+  const terms: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const word = parts[i]!;
+    const next = parts[i + 1];
+    if (next && /^\d+$/.test(word) && /^[a-z]$/.test(next) && !DIRECTIONS.has(next)) {
+      terms.push(word + next);
+      i++;
+    } else terms.push(word);
+  }
+  return terms;
+}
+
+/**
+ * "Ave" is stored as "ave", so a prefix star matches "av". "Street" is stored as "st", and "str" does not prefix that.
+ * A unique prefix of one long form becomes the short token when the star cannot see it.
+ */
+function shortWord(word: string): string {
+  const exact = SHORT_WORDS[word];
+  if (exact) return exact;
+  if (word.length < 2) return word;
+  let key: string | undefined;
+  for (const candidate of SHORT_KEYS) {
+    if (!candidate.startsWith(word)) continue;
+    if (key !== undefined) return word;
+    key = candidate;
+  }
+  if (key === undefined) return word;
+  const short = SHORT_WORDS[key]!;
+  return short.startsWith(word) ? word : short;
 }
 
 const ALIAS_KEYS = ['name:en', 'alt_name', 'short_name', 'official_name'];
@@ -124,25 +193,56 @@ function range(values: readonly number[]): [min: number, max: number] {
   return [Math.min(...values), Math.max(...values)];
 }
 
+function knownPositions(
+  nodes: readonly number[],
+  positions: ReadonlyMap<number, readonly [number, number]>,
+): (readonly [number, number])[] {
+  return nodes.flatMap((id) => {
+    const position = positions.get(id);
+    return position ? [position] : [];
+  });
+}
+
+function wayLength(nodes: readonly number[], positions: ReadonlyMap<number, readonly [number, number]>): number {
+  const known = knownPositions(nodes, positions);
+  let length = 0;
+  for (let i = 1; i < known.length; i++) {
+    const [latA, lonA] = known[i - 1]!;
+    const [latB, lonB] = known[i]!;
+    length += metresApart(latA, lonA, latB, lonB);
+  }
+  return length;
+}
+
+/** The middle node when the way has one. Otherwise the midpoint of a segment that is still there. */
+function pointOnWay(
+  nodes: readonly number[],
+  positions: ReadonlyMap<number, readonly [number, number]>,
+): readonly [number, number] | null {
+  const known = knownPositions(nodes, positions);
+  if (known.length === 0) return null;
+  if (known.length === 1) return known[0]!;
+  if (known.length === nodes.length && known.length % 2 === 1) return known[known.length >> 1]!;
+  const right = known.length >> 1;
+  const [latA, lonA] = known[right - 1]!;
+  const [latB, lonB] = known[right]!;
+  return [(latA + latB) / 2, (lonA + lonB) / 2];
+}
+
 /** Every address, named place and named street in an OpenStreetMap extract, inside the Ottawa-Gatineau box. */
 export function readPlaces(osmFile: Uint8Array): PlaceRecord[] {
   const found: PlaceRecord[] = [];
   const keep = (record: PlaceRecord) => void (insideOttawaBbox(record.lat, record.lon) && found.push(record));
 
   const ways: { place: PlaceTags; nodes: readonly number[] }[] = [];
-  /** A street is mapped as many ways: keep the longest one of each name. */
-  const streets = new Map<string, { place: PlaceTags; nodes: readonly number[] }>();
+  const streetWays: { place: PlaceTags; nodes: readonly number[] }[] = [];
   for (const way of readWays(osmFile, (tags) => placeOf(tags) !== null)) {
     const place = placeOf(way.tags)!;
-    if (way.tags.has('highway') && place.name && !place.housenumber) {
-      const key = normalizeText(place.name);
-      if ((streets.get(key)?.nodes.length ?? 0) < way.nodes.length) streets.set(key, { place, nodes: way.nodes });
-    } else {
-      ways.push({ place, nodes: way.nodes });
-    }
+    if (way.tags.has('highway') && place.name && !place.housenumber) streetWays.push({ place, nodes: way.nodes });
+    else ways.push({ place, nodes: way.nodes });
   }
 
-  const wanted = new Set([...ways.flatMap((way) => way.nodes), ...[...streets.values()].map(({ nodes }) => nodes[nodes.length >> 1]!)]);
+  const wanted = new Set([...ways, ...streetWays].flatMap((way) => way.nodes));
   const positions = new Map<number, readonly [lat: number, lon: number]>();
   readNodes(osmFile, (id, lat, lon, tags) => {
     if (wanted.has(id)) positions.set(id, [lat, lon]);
@@ -157,9 +257,16 @@ export function readPlaces(osmFile: Uint8Array): PlaceRecord[] {
     const [west, east] = range(known.map(([, lon]) => lon));
     keep({ ...place, lat: (south + north) / 2, lon: (west + east) / 2, size: (north - south) * (east - west) });
   }
+  /** A street is mapped as many ways: keep the longest one of each name. */
+  const streets = new Map<string, { place: PlaceTags; nodes: readonly number[]; length: number }>();
+  for (const way of streetWays) {
+    const key = normalizeText(way.place.name!);
+    const length = wayLength(way.nodes, positions);
+    if (length > (streets.get(key)?.length ?? -1)) streets.set(key, { place: way.place, nodes: way.nodes, length });
+  }
   for (const { place, nodes } of streets.values()) {
-    const middle = positions.get(nodes[nodes.length >> 1]!);
-    if (middle) keep({ ...place, lat: middle[0], lon: middle[1], size: 0 });
+    const point = pointOnWay(nodes, positions);
+    if (point) keep({ ...place, lat: point[0], lon: point[1], size: 0 });
   }
   // Search breaks ties in this order: an address itself, then the largest thing mapped there, such as the
   // building rather than a shop inside it.
@@ -197,20 +304,29 @@ const NO_INDEX = 'Address search needs the street file. Run `bun run build:stree
 
 /**
  * Searches the places in the file `bun run build:streets` writes. Until that file exists, or while it is one built before
- * it held places, every search fails with `NO_PLACE_INDEX`.
+ * it held places, every search fails with `NO_PLACE_INDEX`. The next search opens the file again when it has changed.
  */
 export function createLocalPlaceSearch(path: string | undefined): PlaceSearch {
-  let index: DatabaseSync | null | undefined;
+  let cached: { readonly key: string; readonly db: DatabaseSync | null } | undefined;
   const open = (): DatabaseSync | null => {
-    if (index !== undefined) return index;
-    if (path === undefined || !existsSync(path)) return null;
-    index = new DatabaseSync(path, { readOnly: true });
-    if (index.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'places'").get() === undefined) {
-      console.error(`${path} has no places, so find_place cannot answer. Rebuild it with bun run build:streets.`);
-      index.close();
-      index = null;
+    if (path === undefined) return null;
+    const stat = statSync(path, { throwIfNoEntry: false });
+    const key = stat ? `${stat.dev}:${stat.ino}:${stat.mtimeMs}:${stat.size}` : '';
+    if (cached?.key === key) return cached.db;
+    cached?.db?.close();
+    if (!stat) {
+      cached = { key, db: null };
+      return null;
     }
-    return index;
+    const db = new DatabaseSync(path, { readOnly: true });
+    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'places'").get() === undefined) {
+      console.error(`${path} has no places, so find_place cannot answer. Rebuild it with bun run build:streets.`);
+      db.close();
+      cached = { key, db: null };
+      return null;
+    }
+    cached = { key, db };
+    return db;
   };
 
   const find = (db: DatabaseSync, terms: readonly string[], limit: number, language: Language): GeocodedPlace[] => {
