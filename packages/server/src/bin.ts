@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { ocTranspoApiKey } from './live/api-key.ts';
 import { createLiveFeed } from './live/live-feed.ts';
 import { createServiceAlertFeed } from './live/service-alerts.ts';
 import { gtfsDbPath } from './schedule/db-path.ts';
-import { type RefreshEvent, startGtfsRefresh } from './schedule/refresh.ts';
+import { type RefreshEvent, refreshGtfs, startGtfsRefresh } from './schedule/refresh.ts';
 import { createServerFactory } from './server.ts';
 import { streetsDbPath } from './streets/streets-file.ts';
 import { createTrafficFeeds, fetchJson } from './traffic/feeds.ts';
@@ -22,12 +23,23 @@ function logRefresh(event: RefreshEvent): void {
 const dbPath = gtfsDbPath();
 const traffic = createTrafficFeeds(fetchJson);
 const live = createLiveFeed(ocTranspoApiKey());
+let downloading = false;
 if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
+  // The refresh below only keeps a timetable up to date. With none yet, as on a first run from npx, download it now.
+  if (!existsSync(dbPath)) {
+    downloading = true;
+    console.error(`ottawamcp is downloading the timetable to ${dbPath}. Transit tools are ready in a minute.`);
+    mkdirSync(dirname(dbPath), { recursive: true });
+    refreshGtfs({ dbPath }).then(
+      (result) => result.status === 'updated' && logRefresh({ kind: 'updated', summary: result.summary }),
+      (error: unknown) => logRefresh({ kind: 'error', error }),
+    );
+  }
   startGtfsRefresh({ dbPath, onEvent: logRefresh });
 }
 serveStdio(createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts: createServiceAlertFeed() }));
 console.error(
-  existsSync(dbPath)
+  existsSync(dbPath) || downloading
     ? `ottawamcp on stdio, schedule database ${dbPath}`
     : `ottawamcp on stdio. No schedule database at ${dbPath}: transit tools will ask you to run \`bun run build:gtfs\`.`,
 );

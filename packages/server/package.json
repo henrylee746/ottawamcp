@@ -1,7 +1,24 @@
 {
   "name": "@ottawamcp/server",
   "version": "0.1.0",
-  "private": true,
+  "description": "MCP server for Ottawa transit: OC Transpo and STO timetables and live buses, City road events and Park & Ride. Run it with npx.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/henrylee746/ottawamcp.git",
+    "directory": "packages/server"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ottawa",
+    "oc-transpo",
+    "transit",
+    "gtfs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "engines": {
     "node": ">=26"
@@ -9,6 +26,9 @@
   "bin": {
     "ottawamcp": "dist/bin.js"
   },
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -26,7 +46,8 @@
     "build:streets": "node src/streets/build-streets.ts",
     "start": "node src/bin.ts",
     "test": "node --test 'test/**/*.test.ts'",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "prepack": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0",

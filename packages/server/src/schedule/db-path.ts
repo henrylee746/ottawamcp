@@ -1,6 +1,7 @@
 import { join } from 'node:path';
+import { defaultDataDir } from '../data-dir.ts';
 
-/** `OTTAWA_GTFS_DB`, else `packages/server/data/gtfs.sqlite` (same path from `src/` and `dist/`). */
+/** `OTTAWA_GTFS_DB`, else `gtfs.sqlite` in the data folder (`packages/server/data` in a checkout). */
 export function gtfsDbPath(): string {
-  return process.env['OTTAWA_GTFS_DB'] || join(import.meta.dirname, '..', '..', 'data', 'gtfs.sqlite');
+  return process.env['OTTAWA_GTFS_DB'] || join(defaultDataDir(), 'gtfs.sqlite');
 }

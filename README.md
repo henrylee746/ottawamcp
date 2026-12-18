@@ -58,6 +58,16 @@ Claude Code:
 claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js
 ```
 
+### With npx
+
+`packages/server` is set up to publish as `@ottawamcp/server`, which needs no clone. It is not on npm yet. `npm pack` in `packages/server` makes the tarball, and `npm publish` from there puts it on npm under the `@ottawamcp` scope, which needs an npm login that owns the scope. Once published:
+
+```sh
+claude mcp add ottawa -- npx -y @ottawamcp/server
+```
+
+On its first run it downloads the timetable into `~/.local/share/ottawamcp` (about 20 seconds), then keeps it current. It has no street file, so address search is off and walks are estimated. [packages/server/README.md](packages/server/README.md) has the details.
+
 ## Tools
 
 | Tool | What it answers |
