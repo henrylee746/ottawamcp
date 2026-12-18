@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { inspectServer, safeName, usableTools, type ServerConfig, type ToolInfo } from '../src/mcp-server.ts';
+import packageJson from '../package.json' with { type: 'json' };
+import { inspectServer, safeName, usableTools, VERSION, type ServerConfig, type ToolInfo } from '../src/mcp-server.ts';
 
 export const fixture: ServerConfig = { command: process.execPath, args: [join(import.meta.dirname, 'fixture-server.ts')], env: {} };
 
@@ -26,4 +27,8 @@ test('only tools marked read-only may be called, unless the author names the one
 test('a server name becomes a label Claude can use in a tool name', () => {
   assert.equal(safeName('My Server (beta)'), 'My-Server-beta');
   assert.equal(safeName('???'), 'server');
+});
+
+test('the version given to servers is the version of the package', () => {
+  assert.equal(VERSION, packageJson.version);
 });

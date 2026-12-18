@@ -15,7 +15,8 @@
     },
     "packages/eval": {
       "release-type": "node",
-      "component": "eval"
+      "component": "eval",
+      "extra-files": [{ "type": "generic", "path": "src/mcp-server.ts" }]
     }
   }
 }
