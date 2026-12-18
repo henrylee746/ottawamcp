@@ -115,6 +115,7 @@ describe('buildMcpGuide', () => {
   const EXPECTED_TOOLS = [
     'find_place',
     'find_stop',
+    'find_route',
     'next_departures',
     'commute_advice',
     'live_buses',
@@ -123,7 +124,7 @@ describe('buildMcpGuide', () => {
   ];
   const EXPECTED_CLIENTS = ['claude', 'claude-code', 'other-http', 'local-stdio'];
 
-  test('returns complete bilingual guide with all 4 clients, 4 prompts, and 7 tools', () => {
+  test('returns complete bilingual guide with all 4 clients, 4 prompts, and 8 tools', () => {
     const hosted = { url: 'https://ottawa.example.com/mcp', isLocalhost: false };
     const en = buildMcpGuide('en', hosted);
     const fr = buildMcpGuide('fr', hosted);

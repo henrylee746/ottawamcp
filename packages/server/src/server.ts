@@ -16,6 +16,7 @@ import {
   commuteAdviceText,
 } from './tools/commute-advice.ts';
 import { findPlace, findPlaceDescription, findPlaceInput, findPlaceOutput, findPlaceText } from './tools/find-place.ts';
+import { findRoute, findRouteDescription, findRouteInput, findRouteOutput, findRouteText } from './tools/find-route.ts';
 import { findStop, findStopDescription, findStopInput, findStopOutput, findStopText } from './tools/find-stop.ts';
 import { liveBuses, liveBusesDescription, liveBusesInput, liveBusesOutput, liveBusesText } from './tools/live-buses.ts';
 import {
@@ -97,6 +98,17 @@ export function createServerFactory({
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       (input) => answer(() => store.withSchedule((schedule) => reply(findStop({ schedule }, input), findStopText))),
+    );
+    server.registerTool(
+      'find_route',
+      {
+        title: 'Find OC Transpo or STO route',
+        description: findRouteDescription,
+        inputSchema: findRouteInput,
+        outputSchema: findRouteOutput,
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      (input) => answer(() => store.withSchedule((schedule) => reply(findRoute({ schedule }, input), findRouteText))),
     );
     server.registerTool(
       'next_departures',
