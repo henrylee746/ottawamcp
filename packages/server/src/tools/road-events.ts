@@ -36,7 +36,7 @@ export const roadEventsOutput = z.object({
       lanes: z.string().nullable(),
       schedule: z.array(z.object({ start: z.string(), end: z.string().nullable() })),
       timing: EventTimingSchema.describe(
-        'At this moment. in_effect: within its scheduled dates. part_time: within its dates, but the work happens only at certain ' +
+        'At this moment. in_effect: within its scheduled dates, and inside a daily clock when the message states one. part_time: within its dates, but the work happens only at certain ' +
           'hours or on and off; the message may say when. not_in_effect: outside its dates. unknown: no schedule published.',
       ),
       latitude: z.number().nullable(),

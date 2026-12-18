@@ -28,7 +28,9 @@ It needs Node 26 or newer. On its first run it downloads the OC Transpo and STO 
 | --- | --- |
 | `OTTAWA_GTFS_DB` | Where the timetable file lives. |
 | `OTTAWA_GTFS_AUTO_REFRESH=0` | Do not download or refresh the timetable. |
-| `OC_TRANSPO_API_KEY` | OC Transpo's live feed key. Without it every answer comes from the timetable. |
+| `OC_TRANSPO_API_KEY` | OC Transpo's live feed key. Without it, OC Transpo times come from the timetable. |
+| `STO_PUBLIC_KEY` | STO's public GTFS-realtime key. Both STO keys are required for live STO times. |
+| `STO_PRIVATE_KEY` | STO's private key. It signs each download and is not sent. |
 
 Address search and street-level walking need a street file that takes about 1.3 GB of memory to build, so the npx install skips them. Walks are estimated and `find_place` says it needs the street file. The repository has `bun run build:streets` for it.
 

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { createLiveFeed } from '../src/live/live-feed.ts';
+import { createLiveFeed, mergeLiveFeeds } from '../src/live/live-feed.ts';
+import { createStoLiveFeed, stoRequestUrl } from '../src/live/sto-feed.ts';
+import { liveFeedBytes, unix } from './live-feed-bytes.ts';
 import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
 import { importGtfs } from '../src/schedule/import.ts';
 import { openSchedule, type Schedule } from '../src/schedule/schedule.ts';
@@ -68,4 +71,31 @@ test('plans a trip that changes from the O-Train to an STO bus a short walk away
     'walk',
   ]);
   assert.match(commuteAdviceText(advice), /08:20 STO Route 15 to Gatineau from BANK\/SOMERSET, off at PORTAGE\/LAURIER 08:35/);
+});
+
+test('an STO live update uses the timetable trip id, even when OC Transpo has no key', async () => {
+  const schedule = await scheduleOf([OC, STO]);
+  const traffic = createTrafficFeeds(async () => ({ events: [] }));
+  const now = Temporal.Instant.from('2027-03-09T07:30:00-05:00');
+  const bytes = liveFeedBytes('07:30', [{ trip: 'wk-0800', calls: [{ sequence: 1, arrive: '08:28' }] }]);
+  const sto = createStoLiveFeed(undefined, async () => bytes, () => unix('07:30') * 1000);
+  const live = mergeLiveFeeds([createLiveFeed(undefined), sto]);
+  const input = commuteAdviceInput.parse({ from: { stop_code: '3009' }, to: { latitude: 45.4292, longitude: -75.7185 } });
+  const { result } = await commuteAdvice({ schedule, live, alerts: NO_SERVICE_ALERTS, traffic, now }, input);
+  const advice = commuteAdviceOutput.parse(result);
+  const stoRide = advice.options[0]?.legs.find((leg) => leg.kind === 'ride' && leg.agency === 'sto');
+  assert.equal(stoRide && stoRide.kind === 'ride' ? stoRide.depart.slice(11, 16) : '', '08:28');
+  assert.equal(stoRide && stoRide.kind === 'ride' ? stoRide.status : '', 'predicted');
+});
+
+test('the STO download signs the private key and does not send it', () => {
+  const secret = 'test-private-key';
+  const url = new URL(stoRequestUrl('trip', 'public-test-key', secret, new Date('2019-12-04T19:18:45Z')));
+  const hash = createHash('sha256').update(`${secret}20191204T1918Z`).digest('hex').toUpperCase();
+  assert.equal(`${url.origin}${url.pathname}`, 'https://gtfs.sto.ca/download.php');
+  assert.equal(url.searchParams.get('file'), 'trip');
+  assert.equal(url.searchParams.get('key'), 'PUBLIC-TEST-KEY');
+  assert.equal(url.searchParams.get('hash'), hash);
+  assert.equal(url.searchParams.has('stream'), false);
+  assert.equal(url.href.includes(secret), false);
 });

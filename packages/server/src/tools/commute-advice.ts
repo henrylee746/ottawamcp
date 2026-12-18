@@ -80,7 +80,7 @@ const roadEventOutput = z.object({
   timing: z
     .enum(['in_effect', 'part_time', 'unknown'])
     .describe(
-      'in_effect: scheduled while this bus is on this leg. part_time: within its dates, but the work happens only at certain hours or ' +
+      'in_effect: scheduled while this bus is on this leg, including a daily clock the message states. part_time: within its dates, but the work happens only at certain hours the message does not pin down, or ' +
         'on and off, so it may not be under way; the message may say when. unknown: the City published no schedule for it.',
     ),
 });
@@ -184,8 +184,8 @@ export const commuteAdviceDescription =
   'the streets its buses use. Use it for "how do I get from A to B", "when should I leave" or "what could affect my ' +
   'commute". Give depart_at (default now) or arrive_by. Each place is a stop_code or a latitude and longitude: call ' +
   'find_stop first for a stop or station name, or find_place for a street address or landmark. Buses in the next few hours run at ' +
-  'OC Transpo’s live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train, STO and later ' +
-  'trips use the timetable. Stops and rides say whether they take a wheelchair when the feed publishes it. Set ' +
+  'OC Transpo and STO live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train and later ' +
+  'trips use the timetable. A feed that did not answer leaves that agency on the timetable. Stops and rides say whether they take a wheelchair when the feed publishes it. Set ' +
   'walk_limit_m for a shorter or longer walk, and park_and_ride for one option that drives to a lot first. Each ride lists ' +
   'the OC Transpo alerts that name its route or stops, but trip times do not account for them. A road event on the route does not say whether or how long a bus will be held up.';
 
@@ -538,7 +538,9 @@ function notesFor(
             : `The latest trip that arrives in time leaves more than ${WINDOW_MINUTES} minutes before the requested time.`,
         );
       }
-      notes.push('Road events are City events near the route. They may affect only one direction.');
+      notes.push(
+        'Road events are City events near the route. A closure that names one direction is left off a bus going the opposite way. One that names no direction may still be the other way.',
+      );
       if (alertsChecked) notes.push('OC Transpo alerts are shown on the rides they name. Trip times do not account for detours.');
       if (when.time - unixSeconds(now) > 24 * 3600) {
         notes.push('This trip is more than a day ahead. The City feed only shows the events published now.');

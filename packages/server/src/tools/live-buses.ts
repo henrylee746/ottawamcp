@@ -40,7 +40,7 @@ export const liveBusesOutput = z.object({
 export type LiveBusesResult = z.infer<typeof liveBusesOutput>;
 
 export const liveBusesDescription =
-  'Where OC Transpo buses are right now, from their GPS. Use it for "where is my bus": get the trip_id of a departure from ' +
+  'Where OC Transpo and STO buses are right now, from their GPS. Use it for "where is my bus": get the trip_id of a departure from ' +
   'next_departures or of a ride from commute_advice, then ask for that trip. Or give a route for all of its buses. Positions are ' +
   'usually 1 to 2 minutes old, so say when the bus was seen. A trip that has not started often has no bus yet. The O-Train is not included. ' +
   'For when a bus will arrive, use next_departures.';

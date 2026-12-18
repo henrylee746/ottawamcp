@@ -53,7 +53,7 @@ const en = {
   tripsFound: (count: number) => (count === 1 ? '1 trip found' : `${count} trips found`),
   scheduled: 'Scheduled times, not live: delays and cancellations are not known. Walking times are estimates.',
   live: (time: string) =>
-    `Times marked live are OC Transpo’s predictions from ${time}. Other times, and all O-Train and STO times, are scheduled. Cancelled trips are left out. Walking times are estimates.`,
+    `Times marked live are OC Transpo and STO predictions from ${time}, for each feed that answered. O-Train times stay on the timetable. Cancelled trips are left out. Walking times are estimates.`,
   onTime: 'Live, on time',
   late: (minutes: number) => `Live, ${minutes} min late`,
   early: (minutes: number) => `Live, ${minutes} min early`,
@@ -253,7 +253,7 @@ const fr: Copy = {
   tripsFound: (count) => (count === 1 ? '1 trajet trouvé' : `${count} trajets trouvés`),
   scheduled: 'Heures prévues à l’horaire, pas en temps réel : les retards et les annulations ne sont pas connus. Les temps de marche sont estimés.',
   live: (time) =>
-    `Les heures en temps réel sont les prévisions d’OC Transpo de ${time}. Les autres, et toutes celles de l’O-Train et de la STO, sont à l’horaire. Les trajets annulés sont exclus. Les temps de marche sont estimés.`,
+    `Les heures en temps réel sont les prévisions d’OC Transpo et de la STO de ${time}, pour chaque flux qui a répondu. L’O-Train reste à l’horaire. Les trajets annulés sont exclus. Les temps de marche sont estimés.`,
   onTime: 'En temps réel, à l’heure',
   late: (minutes) => `En temps réel, ${minutes} min de retard`,
   early: (minutes) => `En temps réel, ${minutes} min d’avance`,

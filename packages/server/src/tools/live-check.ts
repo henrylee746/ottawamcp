@@ -16,7 +16,7 @@ export function liveCheck(reading: LiveReading<{ readonly at: number }>, timezon
 }
 
 export const LIVE_NOTES = {
-  checked: 'Predicted times come from OC Transpo’s live feed and can change. Other times, and all O-Train and STO times, are from the timetable.',
+  checked: 'Predicted times come from the OC Transpo and STO live feeds that answered, and can change. O-Train times are from the timetable.',
   unavailable: 'Scheduled times from the timetable, not live predictions. Delays and cancellations are not known.',
 } as const;
 

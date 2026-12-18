@@ -1,5 +1,5 @@
 import { cached } from '../cached.ts';
-import { type LiveTrips, readTripUpdates } from './trip-updates.ts';
+import { type LiveTrip, type LiveTrips, readTripUpdates } from './trip-updates.ts';
 import { type LiveBuses, readVehicles } from './vehicles.ts';
 
 export type LiveReading<T = LiveTrips> =
@@ -34,22 +34,69 @@ export const fetchLive: FetchLive = async (kind, apiKey) => {
   return new Uint8Array(await response.arrayBuffer());
 };
 
-/** One copy of each feed, shared by every request and fetched at most twice a minute. Failures are kept as long, so an outage slows few requests. */
-export function createLiveFeed(apiKey: string | undefined, fetchFeed: FetchLive = fetchLive, clock: () => number = Date.now): LiveFeed {
-  function reader<T extends { readonly at: number }>(kind: keyof typeof PATHS, parse: (bytes: Uint8Array) => T): () => Promise<LiveReading<T>> {
-    if (!apiKey) return async () => ({ status: 'unavailable', reason: 'No OC Transpo API key is set up on this server.' });
-    return cached(TTL_MS, clock, async (): Promise<LiveReading<T>> => {
-      try {
-        const feed = parse(await fetchFeed(kind, apiKey));
-        if (clock() / 1000 - feed.at > MAX_AGE_SECONDS) {
-          return { status: 'unavailable', reason: `OC Transpo has not updated its live feed since ${new Date(feed.at * 1000).toISOString()}.` };
-        }
-        return { status: 'checked', feed };
-      } catch (error) {
-        console.error(`ottawamcp live ${kind} feed failed:`, error);
-        return { status: 'unavailable', reason: 'OC Transpo’s live feed did not answer.' };
+/**
+ * One copy of each feed, shared by every request and fetched at most twice a minute. A resolved failure is kept for
+ * that long, so an outage slows few requests. A thrown load is not kept.
+ */
+export function cachedLiveReading<T extends { readonly at: number }>(
+  label: string,
+  absent: string | null,
+  load: () => Promise<T>,
+  clock: () => number,
+): () => Promise<LiveReading<T>> {
+  if (absent !== null) return async () => ({ status: 'unavailable', reason: absent });
+  return cached(TTL_MS, clock, async (): Promise<LiveReading<T>> => {
+    try {
+      const feed = await load();
+      if (clock() / 1000 - feed.at > MAX_AGE_SECONDS) {
+        return { status: 'unavailable', reason: `${label} has not updated its live feed since ${new Date(feed.at * 1000).toISOString()}.` };
       }
-    });
+      return { status: 'checked', feed };
+    } catch (error) {
+      console.error(`ottawamcp live ${label} feed failed:`, error);
+      return { status: 'unavailable', reason: `${label}’s live feed did not answer.` };
+    }
+  });
+}
+
+/** One copy of each OC Transpo feed, shared by every request and fetched at most twice a minute. */
+export function createLiveFeed(apiKey: string | undefined, fetchFeed: FetchLive = fetchLive, clock: () => number = Date.now): LiveFeed {
+  const absent = apiKey ? null : 'No OC Transpo API key is set up on this server.';
+  return {
+    trips: cachedLiveReading('OC Transpo', absent, () => fetchFeed('trips', apiKey!).then(readTripUpdates), clock),
+    buses: cachedLiveReading('OC Transpo', absent, () => fetchFeed('buses', apiKey!).then(readVehicles), clock),
+  };
+}
+
+/** One live feed made from several. A feed that did not answer is left out. All of them down is unavailable. */
+export function mergeLiveFeeds(feeds: readonly LiveFeed[]): LiveFeed {
+  const reading = async <T>(read: (feed: LiveFeed) => Promise<LiveReading<T>>, merge: (feeds: readonly T[]) => T): Promise<LiveReading<T>> => {
+    const readings = await Promise.all(feeds.map(read));
+    const checked = readings.flatMap((item) => (item.status === 'checked' ? [item.feed] : []));
+    if (checked.length === 0) {
+      const reason = readings.map((item) => (item.status === 'unavailable' ? item.reason : '')).filter(Boolean).join(' ');
+      return { status: 'unavailable', reason: reason || 'No live feed is set up on this server.' };
+    }
+    return { status: 'checked', feed: checked.length === 1 ? checked[0]! : merge(checked) };
+  };
+  return {
+    trips: () => reading((feed) => feed.trips(), mergeTrips),
+    buses: () => reading((feed) => feed.buses(), mergeBuses),
+  };
+}
+
+function mergeTrips(feeds: readonly LiveTrips[]): LiveTrips {
+  const byDate = new Map<number, Map<string, LiveTrip>>();
+  for (const feed of feeds) {
+    for (const [date, trips] of feed.byDate) {
+      const bucket = byDate.get(date) ?? new Map();
+      byDate.set(date, bucket);
+      for (const [id, trip] of trips) bucket.set(id, trip);
+    }
   }
-  return { trips: reader('trips', readTripUpdates), buses: reader('buses', readVehicles) };
+  return { at: Math.min(...feeds.map((feed) => feed.at)), byDate, extras: feeds.flatMap((feed) => feed.extras) };
+}
+
+function mergeBuses(feeds: readonly LiveBuses[]): LiveBuses {
+  return { at: Math.min(...feeds.map((feed) => feed.at)), buses: feeds.flatMap((feed) => feed.buses) };
 }

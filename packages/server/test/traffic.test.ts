@@ -5,6 +5,7 @@ import type { Schedule } from '../src/schedule/schedule.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { parkAndRide, parkAndRideInput } from '../src/tools/park-and-ride.ts';
 import { roadEvents, roadEventsInput } from '../src/tools/road-events.ts';
+import { parseRoadEvents } from '../src/traffic/events.ts';
 import { fixtureSchedule, fixtureTraffic, readFixture } from './helpers.ts';
 
 let schedule: Schedule;
@@ -49,8 +50,72 @@ describe('road_events', () => {
       const result = await roadEvents({ schedule: null, traffic, now: Temporal.Instant.from(now) }, input);
       return result.events.toSorted((a, b) => a.id - b.id).map((found) => found.timing);
     };
-    assert.deepEqual(await timings('2026-12-17T10:49-05:00'), [...messages.map(() => 'part_time'), 'in_effect']);
+    assert.deepEqual(await timings('2026-12-17T10:49-05:00'), ['part_time', 'part_time', 'part_time', 'part_time', 'in_effect', 'in_effect', 'in_effect']);
+    assert.deepEqual(await timings('2026-12-17T20:00-05:00'), [
+      'part_time',
+      'part_time',
+      'part_time',
+      'part_time',
+      'not_in_effect',
+      'not_in_effect',
+      'in_effect',
+    ]);
     assert.deepEqual(await timings('2026-12-19T10:49-05:00'), Array(7).fill('not_in_effect'));
+  });
+
+  test('reads a one-way field, an E/B headline, a both-ways phrase, and a French clock', () => {
+    const feed = parseRoadEvents({
+      events: [
+        {
+          id: 1,
+          eventType: 'CONSTRUCTION',
+          status: 'ACTIVE',
+          headline: 'Highway 417',
+          message: 'Daily construction.',
+          direction: 'Eastbound',
+          geodata: { type: 'POINT', coordinates: '[-75.7, 45.4]' },
+          updated: '2026-12-10 12:00:00',
+        },
+        {
+          id: 2,
+          eventType: 'CONSTRUCTION',
+          status: 'ACTIVE',
+          headline: 'Clare E/B between Churchill and Kirkwood',
+          message: 'Closed.',
+          geodata: { type: 'POINT', coordinates: '[-75.7, 45.4]' },
+          updated: '2026-12-10 12:00:00',
+        },
+        {
+          id: 3,
+          eventType: 'CONSTRUCTION',
+          status: 'ACTIVE',
+          headline: 'Bank',
+          message: 'Lane reductions in each direction.',
+          direction: 'Eastbound',
+          geodata: { type: 'POINT', coordinates: '[-75.7, 45.4]' },
+          updated: '2026-12-10 12:00:00',
+        },
+        {
+          id: 4,
+          eventType: 'CONSTRUCTION',
+          status: 'ACTIVE',
+          headline: 'Beckwith',
+          message: 'Beckwith réduit à 1 voie entre 8h00 et 17h00.',
+          direction: 'direction Est',
+          geodata: { type: 'POINT', coordinates: '[-75.7, 45.4]' },
+          updated: '2026-12-10 12:00:00',
+        },
+      ],
+    });
+    assert.deepEqual(
+      feed.events.map((event) => [event.id, event.direction, event.dailyHours]),
+      [
+        [1, 'east', null],
+        [2, 'east', null],
+        [3, null, null],
+        [4, 'east', { start: 8 * 60, end: 17 * 60 }],
+      ],
+    );
   });
 
   test('says whether an event is within its scheduled window, since the City marks future events active', async () => {
