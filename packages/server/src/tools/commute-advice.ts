@@ -3,6 +3,7 @@ import { ToolError } from '../errors.ts';
 import { distanceMeters, type LatLon } from '../geo.ts';
 import { tripRun } from '../live/feed-message.ts';
 import type { LiveFeed, LiveReading } from '../live/live-feed.ts';
+import { alertsFor, type ServiceAlert, type ServiceAlertFeed } from '../live/service-alerts.ts';
 import type { Leg } from '../planner/itinerary.ts';
 import type { Network } from '../planner/network.ts';
 import { type Option, type Plan, planJourneys, type When } from '../planner/plan.ts';
@@ -18,7 +19,7 @@ import { eventsAlongPath } from '../traffic/along-path.ts';
 import { EventTypeSchema, PrioritySchema, type RoadEvent } from '../traffic/events.ts';
 import type { Language, TrafficFeeds } from '../traffic/feeds.ts';
 import type { ParkAndRide } from '../traffic/park-and-ride.ts';
-import { LIVE_NOTES, lateness, liveCheck, liveCheckOutput } from './live-check.ts';
+import { alertCheckOutput, alertLine, LIVE_NOTES, lateness, liveCheck, liveCheckOutput, serviceAlertOutput, serviceAlertResult } from './live-check.ts';
 import { type Origin, originOutput, originPoint, placeInput, resolveOrigin } from './place.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime, parseTime, requireFeedDate } from './time.ts';
@@ -31,7 +32,7 @@ export const commuteAdviceInput = z.object({
   to: z.object(placeInput).describe('Where the trip ends: either stop_code, or latitude and longitude.'),
   depart_at: z.string().optional().describe(`Leave at or after this time. ${TIME_FORMAT} Defaults to now. Not with arrive_by.`),
   arrive_by: z.string().optional().describe(`Arrive at or before this time. ${TIME_FORMAT} Not with depart_at.`),
-  language: z.enum(['en', 'fr']).default('en').describe('Language of road event headlines and messages.'),
+  language: z.enum(['en', 'fr']).default('en').describe('Language of road event and OC Transpo alert text.'),
   limit: z.number().int().min(1).max(5).default(3).describe('Maximum number of transit options to return.'),
   walk_limit_m: z
     .number()
@@ -100,6 +101,9 @@ const rideLegOutput = z.object({
   scheduled_arrive: z.string(),
   wheelchair_accessible: WheelchairSchema.describe('Whether this vehicle takes a wheelchair, as OC Transpo publishes it. unknown when it does not say.'),
   road_events: z.array(roadEventOutput).describe('City road events on this part of the route. Only looked up for buses.'),
+  service_alerts: z
+    .array(serviceAlertOutput)
+    .describe('OC Transpo notices (detours, stop moves, O-Train disruptions, replacement buses) that name this route or the stop where you get on or off.'),
 });
 
 const LabelSchema = z.enum(['earliest_arrival', 'latest_departure', 'fewest_transfers', 'no_road_events']);
@@ -140,6 +144,7 @@ export const commuteAdviceOutput = z.object({
     change_walk_limit_m: z.number().int().describe('The straight-line walk between vehicles that was searched.'),
   }),
   live_check: liveCheckOutput,
+  alert_check: alertCheckOutput,
   options: z.array(optionOutput),
   road_check: z.discriminatedUnion('status', [
     z.object({
@@ -175,14 +180,14 @@ export const commuteAdviceDescription =
   'find_stop first for a stop or station name, or find_place for a street address or landmark. Buses in the next few hours run at ' +
   'OC Transpo’s live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train, STO and later ' +
   'trips use the timetable. Stops and rides say whether they take a wheelchair when the feed publishes it. Set ' +
-  'walk_limit_m for a shorter or longer walk, and park_and_ride for one option that drives to a lot first. This tool ' +
-  'cannot see OC Transpo detours, and a road event on the route does not say whether or how long a bus will be held up.';
+  'walk_limit_m for a shorter or longer walk, and park_and_ride for one option that drives to a lot first. Each ride lists ' +
+  'the OC Transpo alerts that name its route or stops, but trip times do not account for them. A road event on the route does not say whether or how long a bus will be held up.';
 
 type Place = { readonly origin: NonNullable<Origin>; readonly points: readonly LatLon[] };
 type RoadFeed = { readonly check: CommuteAdviceResult['road_check']; readonly events: readonly RoadEvent[] };
 
 export async function commuteAdvice(
-  deps: { schedule: Schedule | null; live: LiveFeed; traffic: TrafficFeeds; now: Temporal.Instant },
+  deps: { schedule: Schedule | null; live: LiveFeed; alerts: ServiceAlertFeed; traffic: TrafficFeeds; now: Temporal.Instant },
   input: z.output<typeof commuteAdviceInput>,
 ): Promise<{ result: CommuteAdviceResult; meta: CommuteAdviceMeta }> {
   const schedule = requireSchedule(deps.schedule);
@@ -201,11 +206,13 @@ export async function commuteAdvice(
     throw new ToolError('INVALID_INPUT', 'from and to are the same place.');
   }
 
-  const [live, roads, lots] = await Promise.all([
+  const [live, alertFeed, roads, lots] = await Promise.all([
     deps.live.trips(),
+    deps.alerts.alerts(input.language),
     readRoadEvents(deps.traffic, input.language),
     input.park_and_ride ? readLots(deps.traffic) : null,
   ]);
+  const alerts = alertFeed.status === 'checked' ? alertFeed.feed.alerts : [];
   const trips = live.status === 'checked' ? live.feed : null;
   const timetable = schedule.timetable();
   const network = timetable.network.walkingUpTo(walkLimits(input.walk_limit_m));
@@ -216,9 +223,10 @@ export async function commuteAdvice(
   const plan = planJourneys({ network, days, from: from.points, to: to.points, when, limit: input.limit });
 
   const iso = (seconds: number) => isoTime(instantOf(seconds), timezone);
+  const context: LegContext = { timetable, events: roads.events, alerts, timezone, iso };
   const describe = (option: Option, start: Path, lot: ParkAndRide | null) => {
     const paths = option.legs.map((leg) => legPath(leg, timetable, network, start, to.points));
-    return { option: describeOption(option, paths, timetable, roads.events, iso, lot && lotOutput(lot, from.origin)), paths };
+    return { option: describeOption(option, paths, context, lot && lotOutput(lot, from.origin)), paths };
   };
   const planned = plan.options.map((option) => describe(option, from.points, null));
   if (plan.walkOnly) planned.push({ option: describeWalkOnly(plan.walkOnly.walk, when, iso), paths: [plan.walkOnly.path()] });
@@ -240,9 +248,14 @@ export async function commuteAdvice(
       to: to.origin,
       request: { kind, time: isoTime(time, timezone), walk_limit_m: network.limits.access, change_walk_limit_m: network.limits.change },
       live_check: liveCheck(live, timezone),
+      alert_check: liveCheck(alertFeed, timezone),
       options,
       road_check: roads.check,
-      notes: [...notesFor(plan, network, when, live, schedule, deps.now), ...parkAndRideNotes(lots, parked), ...wheelchairNotes(options)],
+      notes: [
+        ...notesFor(plan, network, when, live, alertFeed.status === 'checked', schedule, deps.now),
+        ...parkAndRideNotes(lots, parked),
+        ...wheelchairNotes(options),
+      ],
     },
     meta: {
       'ottawamcp/paths': planned.map(({ paths }) => paths.map(encodePolyline)),
@@ -344,15 +357,21 @@ function compareTimes(a: string, b: string): number {
 }
 
 type Iso = (seconds: number) => string;
+type LegContext = {
+  readonly timetable: Timetable;
+  readonly events: readonly RoadEvent[];
+  readonly alerts: readonly ServiceAlert[];
+  readonly timezone: string;
+  readonly iso: Iso;
+};
 
 function describeOption(
   option: Option,
   paths: readonly Path[],
-  timetable: Timetable,
-  events: readonly RoadEvent[],
-  iso: Iso,
+  context: LegContext,
   parkAndRide: OptionResult['park_and_ride'],
 ): OptionResult {
+  const { iso } = context;
   const walked = option.legs.reduce((sum, leg) => (leg.kind === 'walk' ? sum + leg.metres : sum), 0);
   return {
     park_and_ride: parkAndRide,
@@ -362,11 +381,11 @@ function describeOption(
     transfers: option.rides - 1,
     walk_metres: Math.round(walked),
     labels: [],
-    legs: option.legs.map((leg, i) => describeLeg(leg, paths[i]!, timetable, events, iso)),
+    legs: option.legs.map((leg, i) => describeLeg(leg, paths[i]!, context)),
   };
 }
 
-function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonly RoadEvent[], iso: Iso): LegResult {
+function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone, iso }: LegContext): LegResult {
   const stop = (id: number) => {
     const { code, name, platform, wheelchair } = timetable.platform(id);
     return { stop_code: code, name, platform, wheelchair_boarding: wheelchair };
@@ -383,6 +402,9 @@ function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonl
   }
   const { pattern, fromPosition, toPosition } = leg;
   const trip = timetable.trip(leg.trip.id);
+  const from = stop(pattern.stops[fromPosition]!);
+  const to = stop(pattern.stops[toPosition]!);
+  const codes = [from.stop_code, to.stop_code].filter((code) => code !== null);
   const onPath =
     trip.mode === 'bus'
       ? eventsAlongPath(events, path, instantOf(leg.depart), instantOf(leg.arrive))
@@ -394,8 +416,8 @@ function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonl
     mode: trip.mode,
     headsign: timetable.headsignAt(pattern.id, fromPosition) ?? trip.headsign,
     trip_id: tripRun(leg.trip.date, trip.gtfs_id),
-    from: stop(pattern.stops[fromPosition]!),
-    to: stop(pattern.stops[toPosition]!),
+    from,
+    to,
     status: leg.trip.live ? 'predicted' : 'scheduled',
     depart: iso(leg.depart),
     arrive: iso(leg.arrive),
@@ -412,6 +434,7 @@ function describeLeg(leg: Leg, path: Path, timetable: Timetable, events: readonl
       distance_m: Math.round(distance),
       timing,
     })),
+    service_alerts: alertsFor(alerts, [trip.route], codes).map((alert) => serviceAlertResult(alert, timezone)),
   };
 }
 
@@ -451,7 +474,15 @@ function withLabels(options: readonly OptionResult[], roadsChecked: boolean): Op
 const WINDOW_MINUTES = RULES.windowSeconds / 60;
 const SEARCH_HOURS = RULES.maxSearchSeconds / 3600;
 
-function notesFor(plan: Plan, network: Network, when: When, live: LiveReading, schedule: Schedule, now: Temporal.Instant): string[] {
+function notesFor(
+  plan: Plan,
+  network: Network,
+  when: When,
+  live: LiveReading,
+  alertsChecked: boolean,
+  schedule: Schedule,
+  now: Temporal.Instant,
+): string[] {
   const notes = [live.status === 'checked' ? `${LIVE_NOTES.checked} Cancelled trips are left out.` : LIVE_NOTES.unavailable];
   const side = when.kind === 'depart_at' ? 'after' : 'before';
   switch (plan.noTransit) {
@@ -476,9 +507,8 @@ function notesFor(plan: Plan, network: Network, when: When, live: LiveReading, s
             : `The latest trip that arrives in time leaves more than ${WINDOW_MINUTES} minutes before the requested time.`,
         );
       }
-      notes.push(
-        'Road events are City events near the route. They may affect only one direction, and OC Transpo detours are not included.',
-      );
+      notes.push('Road events are City events near the route. They may affect only one direction.');
+      if (alertsChecked) notes.push('OC Transpo alerts are shown on the rides they name. Trip times do not account for detours.');
       if (when.time - unixSeconds(now) > 24 * 3600) {
         notes.push('This trip is more than a day ahead. The City feed only shows the events published now.');
       }
@@ -516,6 +546,7 @@ export function commuteAdviceText(result: CommuteAdviceResult): string {
     for (const leg of option.legs) lines.push(...legLines(leg, clock));
   }
   if (result.road_check.status === 'unavailable') lines.push(`Road events could not be checked: ${result.road_check.reason}`);
+  if (result.alert_check.status === 'unavailable') lines.push(`OC Transpo alerts could not be checked: ${result.alert_check.reason}`);
   return [...lines, ...result.notes].join('\n');
 }
 
@@ -541,5 +572,6 @@ function legLines(leg: LegResult, clock: (time: string) => string): string[] {
       }[event.timing];
       return `      ${event.type} ${event.priority}, ${event.distance_m} m from the route, ${timing}: ${event.headline}. ${event.message}`;
     }),
+    ...leg.service_alerts.map((alert) => `      ${alertLine(alert)}`),
   ];
 }

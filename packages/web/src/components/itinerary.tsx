@@ -8,6 +8,7 @@ import { LiveStatus } from './live-status.tsx';
 import { useCopy } from './locale.tsx';
 import { type Commute, kilometres, metres, type Option } from './options.tsx';
 import { RouteBadge } from './route-badge.tsx';
+import { ServiceAlerts } from './service-alerts.tsx';
 
 type Leg = Option['legs'][number];
 type Ride = Extract<Leg, { kind: 'ride' }>;
@@ -29,6 +30,7 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
   const { language, copy } = useCopy();
   const rides = option.legs.filter((leg) => leg.kind === 'ride');
   const hasEvents = rides.some((ride) => ride.road_events.length > 0);
+  const hasAlerts = rides.some((ride) => ride.service_alerts.length > 0);
   const daysAhead = Date.parse(commute.request.time) - Date.now() > DAY_MS;
   const accessUnknown = rides.some((ride) => ride.from.wheelchair_boarding === 'unknown' || ride.to.wheelchair_boarding === 'unknown');
   const lot = option.park_and_ride;
@@ -70,6 +72,8 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
       </ol>
       {hasEvents && <p className="note">{copy.eventCaveat}</p>}
       {accessUnknown && <p className="note">{copy.stopsAccessUnknown}</p>}
+      {hasAlerts && <p className="note">{copy.alertCaveat}</p>}
+      {rides.length > 0 && commute.alert_check.status === 'unavailable' && <p className="note">{copy.alertsUnchecked}</p>}
       {rides.length > 0 && commute.road_check.status === 'unavailable' && <p className="note">{copy.eventsUnchecked}</p>}
       {rides.length > 0 && commute.road_check.status === 'checked' && daysAhead && <p className="note">{copy.eventsPublishedNow}</p>}
     </section>
@@ -117,6 +121,7 @@ function RideLeg({ ride, wait, bus, onOpenStop, onOpenBus }: { ride: Ride; wait:
           </button>
         )}
         {stopLine(copy.getOn, ride.from, ride.depart)}
+        <ServiceAlerts alerts={ride.service_alerts} />
         {ride.road_events.length > 0 && (
           <ul className="leg-events">
             {ride.road_events.map((event) => (

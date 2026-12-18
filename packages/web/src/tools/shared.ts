@@ -1,4 +1,4 @@
-import { createLiveFeed, createMcpHandler, createServerFactory, createTrafficFeeds, fetchJson, gtfsDbPath, ocTranspoApiKey, type RefreshEvent, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
+import { createLiveFeed, createMcpHandler, createServerFactory, createServiceAlertFeed, createTrafficFeeds, fetchJson, gtfsDbPath, ocTranspoApiKey, type RefreshEvent, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
 import { connectTools, type ToolCaller } from './caller.ts';
 
 type McpHandler = ReturnType<typeof createMcpHandler>;
@@ -41,6 +41,7 @@ function startServer(): SharedServer {
     streetsPath: streetsDbPath(),
     traffic: createTrafficFeeds(fetchJson),
     live: createLiveFeed(ocTranspoApiKey()),
+    alerts: createServiceAlertFeed(),
   });
   return { tools: connectTools(createServer), mcp: createMcpHandler(createServer), stop: () => refresh?.stop() };
 }

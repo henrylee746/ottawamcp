@@ -1,0 +1,149 @@
+import { cached } from '../cached.ts';
+import type { Language } from '../traffic/feeds.ts';
+import type { LiveReading } from './live-feed.ts';
+
+/**
+ * A notice OC Transpo staff post about a detour, a stop closure, a replacement bus or an O-Train disruption. OC Transpo
+ * publishes these only as RSS: its GTFS-realtime API has no alerts feed.
+ */
+export type ServiceAlert = {
+  /** The same number in both languages. */
+  readonly id: string;
+  readonly header: string;
+  /** The opening paragraphs, which say what changes and when, as plain text. */
+  readonly description: string;
+  /** Route short names, as the timetable writes them. */
+  readonly routes: readonly string[];
+  /** 4-digit stop codes. */
+  readonly stops: readonly string[];
+  /** When OC Transpo posted it, in Unix seconds. The feed has no end time: a notice stays listed while it applies. */
+  readonly published: number;
+  readonly url: string;
+};
+
+export type ServiceAlerts = {
+  /** When the feed was read, in Unix seconds. */
+  readonly at: number;
+  readonly alerts: readonly ServiceAlert[];
+};
+
+export type ServiceAlertFeed = { alerts(language: Language): Promise<LiveReading<ServiceAlerts>> };
+
+export type FetchText = (url: string) => Promise<string>;
+
+const TTL_MS = 60_000;
+const TIMEOUT_MS = 5_000;
+const DESCRIPTION_CHARS = 400;
+
+export const fetchText: FetchText = async (url) => {
+  const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.text();
+};
+
+export const NO_SERVICE_ALERTS: ServiceAlertFeed = {
+  alerts: async () => ({ status: 'unavailable', reason: 'OC Transpo’s alerts are not read on this server.' }),
+};
+
+/**
+ * Neither language rejects: without alerts every other answer still works. Routes and stops always come from the English
+ * feed, because the French one leaves out some of the stop tables.
+ */
+export function createServiceAlertFeed(fetchFeed: FetchText = fetchText, clock: () => number = Date.now): ServiceAlertFeed {
+  const reader = (language: Language) =>
+    cached(TTL_MS, clock, async (): Promise<LiveReading<ServiceAlerts>> => {
+      try {
+        const xml = await fetchFeed(`https://www.octranspo.com/${language}/feeds/updates-${language}/`);
+        return { status: 'checked', feed: { at: Math.floor(clock() / 1000), alerts: readServiceAlerts(xml) } };
+      } catch (error) {
+        console.error(`ottawamcp OC Transpo ${language} alerts feed failed:`, error);
+        return { status: 'unavailable', reason: 'OC Transpo’s alerts feed did not answer.' };
+      }
+    });
+  const english = reader('en');
+  const french = reader('fr');
+  return {
+    alerts: async (language) => {
+      if (language === 'en') return english();
+      const [en, fr] = await Promise.all([english(), french()]);
+      if (en.status === 'unavailable' || fr.status === 'unavailable') return en.status === 'unavailable' ? en : fr;
+      const texts = new Map(fr.feed.alerts.map((alert) => [alert.id, alert]));
+      const alerts = en.feed.alerts.map((alert) => {
+        const translated = texts.get(alert.id);
+        return translated ? { ...alert, header: translated.header, description: translated.description, url: translated.url } : alert;
+      });
+      return { status: 'checked', feed: { at: en.feed.at, alerts } };
+    },
+  };
+}
+
+/** Alerts that name one of `routes` or one of `stops`. */
+export function alertsFor(alerts: readonly ServiceAlert[], routes: Iterable<string>, stops: Iterable<string>): ServiceAlert[] {
+  const routeSet = new Set(routes);
+  const stopSet = new Set(stops);
+  return alerts.filter((alert) => alert.routes.some((route) => routeSet.has(route)) || alert.stops.some((stop) => stopSet.has(stop)));
+}
+
+/** Reads OC Transpo's "Live Updates" RSS feed. Throws when it is not that feed. */
+export function readServiceAlerts(xml: string): ServiceAlert[] {
+  if (!/<rss[\s>]/.test(xml) || !xml.includes('<channel>')) throw new Error('not an RSS feed');
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, item]) => readItem(item!));
+}
+
+function readItem(item: string): ServiceAlert {
+  const field = (name: string) => [...item.matchAll(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, 'g'))].map(([, value]) => cdata(value!));
+  const header = text(field('title')[0] ?? '');
+  const url = field('link')[0]?.trim() || field('guid')[0]?.trim() || '';
+  const id = /(\d+)\/?$/.exec(url)?.[1];
+  const published = Date.parse(field('pubDate')[0] ?? '');
+  if (!header || !id || Number.isNaN(published)) throw new Error(`an alert has no title, id or date: ${item.slice(0, 200)}`);
+  const html = field('description')[0] ?? '';
+  const named = field('category').flatMap((category) => /^affectedRoutes-(.*)$/.exec(category.trim())?.[1]?.split(',') ?? []);
+  return {
+    id,
+    header,
+    description: summary(html, header),
+    routes: unique([...named.map((route) => route.trim()).filter(Boolean), ...trainLines(header)]),
+    stops: unique([...`${header} ${text(html)}`.matchAll(/(?:#|n°|\bno)\s?(\d{4})(?!\d)/g)].map(([, code]) => code!)),
+    published: published / 1000,
+    url,
+  };
+}
+
+/** "Line 1", "Ligne 1" and the R1 buses that replace it all affect riders of route 1. */
+function trainLines(header: string): string[] {
+  return [...header.matchAll(/\b(?:Line|Ligne)\s+(\d)\b|\bR(\d)\b/g)].map(([, line, replacement]) => (line ?? replacement)!);
+}
+
+/** The paragraphs before the first heading, or the whole notice when it starts with one, without the date OC Transpo puts in front. */
+function summary(html: string, header: string): string {
+  const undated = html.replace(/^\s*(?:\p{L}+ \d{1,2}|\d{1,2} \p{L}+),? \d{4} -/u, '');
+  const intro = text(undated.split(/<h\d/)[0]!) || text(undated).replace(header, '').trim();
+  if (intro.length <= DESCRIPTION_CHARS) return intro;
+  return `${intro.slice(0, intro.lastIndexOf(' ', DESCRIPTION_CHARS))}…`;
+}
+
+const cdata = (value: string) => value.replace(/^\s*<!\[CDATA\[([\s\S]*)\]\]>\s*$/, '$1');
+
+function text(html: string): string {
+  return decodeEntities(html.replace(/<!--[\s\S]*?(?:-->|$)/g, ' ').replace(/<[^>]*>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .replace(/ ([.,;:)])/g, '$1')
+    .trim();
+}
+
+const ENTITIES: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', ndash: '–', mdash: '—',
+  hellip: '…', laquo: '«', raquo: '»', deg: '°', eacute: 'é', Eacute: 'É', egrave: 'è', Egrave: 'È', ecirc: 'ê', euml: 'ë',
+  agrave: 'à', Agrave: 'À', acirc: 'â', ccedil: 'ç', Ccedil: 'Ç', icirc: 'î', iuml: 'ï', ocirc: 'ô', ucirc: 'û', ugrave: 'ù',
+};
+
+function decodeEntities(value: string): string {
+  return value.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
+    if (name.startsWith('#x') || name.startsWith('#X')) return String.fromCodePoint(Number.parseInt(name.slice(2), 16));
+    if (name.startsWith('#')) return String.fromCodePoint(Number(name.slice(1)));
+    return ENTITIES[name] ?? whole;
+  });
+}
+
+const unique = (values: readonly string[]) => [...new Set(values)];

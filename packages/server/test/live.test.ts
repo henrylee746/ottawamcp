@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { createLiveFeed } from '../src/live/live-feed.ts';
+import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
 import { commuteAdvice, commuteAdviceInput, commuteAdviceOutput, commuteAdviceText } from '../src/tools/commute-advice.ts';
 import { liveBuses, liveBusesInput, liveBusesOutput, liveBusesText } from '../src/tools/live-buses.ts';
 import { nextDepartures, nextDeparturesInput, nextDeparturesOutput, nextDeparturesText } from '../src/tools/next-departures.ts';
@@ -12,6 +13,7 @@ const NOW = '07:55';
 const instant = (clock: string) => Temporal.Instant.fromEpochMilliseconds(unix(clock) * 1000);
 const feed = (updates: readonly Update[], madeAt = NOW) => createLiveFeed('key', async () => liveFeedBytes(madeAt, updates), () => unix(NOW) * 1000);
 const far = (km: number): Spot => [km * 1000, 0];
+const OFF = { status: 'unavailable', reason: 'off' } as const;
 
 type Bus = Parameters<typeof vehicleFeedBytes>[1][number];
 const vehicles = (buses: readonly Bus[]) => createLiveFeed('key', async () => vehicleFeedBytes(NOW, buses), () => unix(NOW) * 1000).buses();
@@ -19,7 +21,7 @@ const vehicles = (buses: readonly Bus[]) => createLiveFeed('key', async () => ve
 async function board(city: TinyCity, stop: string, updates: readonly Update[], input: Record<string, unknown> = {}, now = NOW, buses: readonly Bus[] = []) {
   const live = await feed(updates).trips();
   const query = nextDeparturesInput.parse({ ...city.stop(stop), ...input });
-  const result = nextDepartures({ schedule: city.schedule, live, buses: await vehicles(buses), now: instant(now) }, query);
+  const result = nextDepartures({ schedule: city.schedule, live, buses: await vehicles(buses), alerts: OFF, now: instant(now) }, query);
   return nextDeparturesOutput.parse(result);
 }
 /** "08:04 (08:00) predicted" per departure, and "08:07 extra 9" for an extra trip on route 9. */
@@ -32,7 +34,7 @@ const rows = ({ departures }: Awaited<ReturnType<typeof board>>) =>
 
 async function advise(city: TinyCity, updates: readonly Update[], input: Record<string, unknown>) {
   const { result } = await commuteAdvice(
-    { schedule: city.schedule, live: feed(updates), traffic: createTrafficFeeds(async () => ({ events: [] })), now: instant(NOW) },
+    { schedule: city.schedule, live: feed(updates), alerts: NO_SERVICE_ALERTS, traffic: createTrafficFeeds(async () => ({ events: [] })), now: instant(NOW) },
     commuteAdviceInput.parse(input),
   );
   return commuteAdviceOutput.parse(result);
@@ -267,7 +269,10 @@ describe('the live feed', () => {
       const live = await broken.trips();
       assert.equal(live.status, 'unavailable');
       assert.ok(!JSON.stringify(live).includes('secret'));
-      const result = nextDepartures({ schedule: city.schedule, live, buses: await vehicles([]), now: instant(NOW) }, nextDeparturesInput.parse({ ...city.stop('B'), limit: 1 }));
+      const result = nextDepartures(
+        { schedule: city.schedule, live, buses: await vehicles([]), alerts: OFF, now: instant(NOW) },
+        nextDeparturesInput.parse({ ...city.stop('B'), limit: 1 }),
+      );
       assert.deepEqual(rows(result), ['08:00 (08:00) scheduled']);
       assert.match(result.note, /not live/);
     }

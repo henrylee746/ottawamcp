@@ -1,5 +1,6 @@
 import * as z from 'zod/v4';
 import type { LiveReading } from '../live/live-feed.ts';
+import type { ServiceAlert } from '../live/service-alerts.ts';
 import { isoTime } from './time.ts';
 
 export const liveCheckOutput = z
@@ -27,3 +28,24 @@ export function lateness(status: 'predicted' | 'scheduled', scheduled: string, e
   if (late === 0) return 'live, on time';
   return `live, ${Math.abs(late)} min ${late > 0 ? 'late' : 'early'}`;
 }
+
+export const alertCheckOutput = liveCheckOutput.describe('Whether OC Transpo’s alerts feed was read for this answer. as_of is when it was read.');
+
+export const serviceAlertOutput = z.object({
+  id: z.string(),
+  header: z.string(),
+  description: z.string().describe('The start of OC Transpo’s notice. The full notice, with stop tables and maps, is at url.'),
+  routes: z.array(z.string()).describe('Route short names the notice names.'),
+  stops: z.array(z.string()).describe('Stop codes the notice names.'),
+  published: z.string().describe('When OC Transpo posted it. The notice itself says when the change starts and ends.'),
+  url: z.string(),
+});
+
+export type ServiceAlertResult = z.infer<typeof serviceAlertOutput>;
+
+export function serviceAlertResult(alert: ServiceAlert, timezone: string): ServiceAlertResult {
+  const { published, ...rest } = alert;
+  return { ...rest, routes: [...alert.routes], stops: [...alert.stops], published: isoTime(Temporal.Instant.fromEpochMilliseconds(published * 1000), timezone) };
+}
+
+export const alertLine = (alert: ServiceAlertResult) => `OC Transpo alert: ${alert.header.replace(/[.!?]$/, '')}. ${alert.description} ${alert.url}`;

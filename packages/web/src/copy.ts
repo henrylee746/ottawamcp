@@ -95,6 +95,10 @@ const en = {
   stoBus: (route: string) => `STO bus ${route}`,
   eventCaveat: 'The City lists these events near the route. They may affect one direction only, and their effect on this trip is not known.',
   eventsUnchecked: 'Road events could not be checked for this trip.',
+  alertCaveat: 'OC Transpo posted these notices about this route or stop. Trip times do not account for them.',
+  alertsUnchecked: 'OC Transpo’s notices could not be checked.',
+  serviceAlerts: 'OC Transpo notices',
+  fullNotice: 'Full notice on octranspo.com',
   eventsPublishedNow: 'This trip is more than a day away. Only events the City has published so far are checked.',
   timingOfRide: {
     in_effect: 'Scheduled during this ride',
@@ -285,6 +289,10 @@ const fr: Copy = {
   stoBus: (route) => `Autobus de la STO ${route}`,
   eventCaveat: 'La Ville signale ces perturbations près du parcours. Elles peuvent toucher une seule direction, et leur effet sur ce trajet n’est pas connu.',
   eventsUnchecked: 'Les perturbations routières n’ont pas pu être vérifiées pour ce trajet.',
+  alertCaveat: 'OC Transpo a publié ces avis sur ce circuit ou cet arrêt. Les heures du trajet n’en tiennent pas compte.',
+  alertsUnchecked: 'Les avis d’OC Transpo n’ont pas pu être vérifiés.',
+  serviceAlerts: 'Avis d’OC Transpo',
+  fullNotice: 'Avis complet sur octranspo.com',
   eventsPublishedNow: 'Ce trajet a lieu dans plus d’une journée. Seules les perturbations déjà publiées par la Ville sont vérifiées.',
   timingOfRide: {
     in_effect: 'Prévue pendant ce parcours',

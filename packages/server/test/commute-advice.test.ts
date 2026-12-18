@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { ToolError } from '../src/errors.ts';
 import { createLiveFeed } from '../src/live/live-feed.ts';
+import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
 import {
   commuteAdvice,
   commuteAdviceInput,
@@ -38,7 +39,7 @@ function eventAt(id: number, spot: Spot, window?: { start: string; end: string }
 }
 
 async function advise(city: TinyCity, input: Record<string, unknown>, traffic = cityReporting()) {
-  const { result } = await commuteAdvice({ schedule: city.schedule, live: createLiveFeed(undefined), traffic, now: NOW }, commuteAdviceInput.parse(input));
+  const { result } = await commuteAdvice({ schedule: city.schedule, live: createLiveFeed(undefined), alerts: NO_SERVICE_ALERTS, traffic, now: NOW }, commuteAdviceInput.parse(input));
   return commuteAdviceOutput.parse(result);
 }
 
@@ -93,6 +94,7 @@ describe('commute_advice trips', () => {
             scheduled_arrive: '2027-03-09T08:10:00-05:00',
             wheelchair_accessible: 'unknown',
             road_events: [],
+            service_alerts: [],
           },
         ],
       },
@@ -399,7 +401,7 @@ describe('commute_advice Park & Ride', () => {
   test('adds one option that drives to the nearest lot on the way and rides from there', async () => {
     const city = await commute();
     const { result, meta } = await commuteAdvice(
-      { schedule: city.schedule, live: createLiveFeed(undefined), traffic: cityWithLots(LOTS), now: NOW },
+      { schedule: city.schedule, live: createLiveFeed(undefined), alerts: NO_SERVICE_ALERTS, traffic: cityWithLots(LOTS), now: NOW },
       commuteAdviceInput.parse({ from: HOME, to: city.stop('W'), park_and_ride: true }),
     );
     const parsed = commuteAdviceOutput.parse(result);

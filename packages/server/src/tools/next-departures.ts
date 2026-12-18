@@ -2,6 +2,7 @@ import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import { tripRun } from '../live/feed-message.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
+import { alertsFor, type ServiceAlerts } from '../live/service-alerts.ts';
 import { predict } from '../live/predict.ts';
 import type { LiveTrips } from '../live/trip-updates.ts';
 import type { LiveBuses } from '../live/vehicles.ts';
@@ -9,7 +10,7 @@ import { type Mode, ModeSchema } from '../schedule/mode.ts';
 import type { Schedule, ScheduledDeparture } from '../schedule/schedule.ts';
 import { serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
 import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
-import { LIVE_NOTES, lateness, liveCheck, liveCheckOutput } from './live-check.ts';
+import { alertCheckOutput, alertLine, LIVE_NOTES, lateness, liveCheck, liveCheckOutput, serviceAlertOutput, serviceAlertResult } from './live-check.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime, parseTime, requireFeedDate } from './time.ts';
 
@@ -24,6 +25,7 @@ export const nextDeparturesInput = z.object({
       'Start time as ISO 8601. With an offset ("2026-12-18T08:00-05:00") it is exact; without one ("2026-12-18T08:00") ' +
         'it is Ottawa local time. Defaults to now.',
     ),
+  language: z.enum(['en', 'fr']).default('en').describe('Language of OC Transpo alerts.'),
 });
 
 export const nextDeparturesOutput = z.object({
@@ -31,6 +33,10 @@ export const nextDeparturesOutput = z.object({
   stop_name: z.string(),
   reference_time: z.string().describe('The time departures are counted from, ISO 8601 with Ottawa offset.'),
   live_check: liveCheckOutput,
+  alert_check: alertCheckOutput,
+  service_alerts: z
+    .array(serviceAlertOutput)
+    .describe('OC Transpo notices (detours, stop moves, O-Train disruptions) that name this stop or a route listed here. Times above do not account for them.'),
   note: z.string(),
   departures: z.array(
     z.object({
@@ -58,7 +64,7 @@ export const nextDeparturesDescription =
   'Upcoming OC Transpo departures (bus and O-Train) at a stop code, across all of its platforms. Buses have live ' +
   'predictions and cancellations for the next few hours when live_check is "checked", and extra buses that are not in the ' +
   'timetable; the O-Train and later departures have timetable times. Returns route, headsign, status, departure time with Ottawa offset, minutes away and platform. ' +
-  'Detours are not reflected. ' +
+  'Times do not reflect detours, but service_alerts lists OC Transpo’s notices for this stop and the routes listed. '
   'Call find_stop first if you only have a stop name. When service has ended for the day, the next service day is searched.';
 
 const SEARCH_DAYS_AHEAD = 7;
@@ -83,7 +89,7 @@ type Found = {
 };
 
 export function nextDepartures(
-  deps: { schedule: Schedule | null; live: LiveReading; buses: LiveReading<LiveBuses>; now: Temporal.Instant },
+  deps: { schedule: Schedule | null; live: LiveReading; buses: LiveReading<LiveBuses>; alerts: LiveReading<ServiceAlerts>; now: Temporal.Instant },
   input: z.output<typeof nextDeparturesInput>,
 ): NextDeparturesResult {
   const schedule = requireSchedule(deps.schedule);
@@ -128,11 +134,15 @@ export function nextDepartures(
   if (last) found = found.slice(0, found.indexOf(last) + 1);
 
   const note = LIVE_NOTES[deps.live.status];
+  const routes = route === null ? found.map((departure) => departure.route) : [route];
+  const alerts = deps.alerts.status === 'checked' ? alertsFor(deps.alerts.feed.alerts, routes, [stop.code]) : [];
   return {
     stop_code: stop.code,
     stop_name: stop.name,
     reference_time: isoTime(reference, timezone),
     live_check: liveCheck(deps.live, timezone),
+    alert_check: liveCheck(deps.alerts, timezone),
+    service_alerts: alerts.map((alert) => serviceAlertResult(alert, timezone)),
     note:
       found.length > 0
         ? note
@@ -202,5 +212,6 @@ export function nextDeparturesText(result: NextDeparturesResult): string {
         : lateness(departure.status, departure.scheduled_time!, departure.departure_time);
     return `${name} (${departure.minutes_away} min${platform}, ${live})`;
   });
-  return [header, ...lines, result.note].join('\n');
+  const alerts = result.alert_check.status === 'checked' ? result.service_alerts.map(alertLine) : [`OC Transpo alerts could not be checked: ${result.alert_check.reason}`];
+  return [header, ...lines, ...alerts, result.note].join('\n');
 }

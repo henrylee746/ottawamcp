@@ -3,6 +3,7 @@ export { createMcpHandler } from '@modelcontextprotocol/server';
 export { parseToolErrorText, type ToolErrorCode } from './errors.ts';
 export { ocTranspoApiKey } from './live/api-key.ts';
 export { createLiveFeed } from './live/live-feed.ts';
+export { createServiceAlertFeed } from './live/service-alerts.ts';
 export { createLocalPlaceSearch, type GeocodedPlace, type PlaceSearch } from './places/place-index.ts';
 export { gtfsDbPath } from './schedule/db-path.ts';
 export {

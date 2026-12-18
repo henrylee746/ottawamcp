@@ -14,7 +14,7 @@ const NO_LIVE = { status: 'unavailable', reason: 'off' } as const;
 const NOW = Temporal.Instant.from('2027-03-09T12:55:00Z'); // Tue 07:55 in Ottawa
 
 function departures(input: Record<string, unknown>, now = NOW) {
-  return nextDepartures({ schedule, live: NO_LIVE, buses: NO_LIVE, now }, nextDeparturesInput.parse(input));
+  return nextDepartures({ schedule, live: NO_LIVE, buses: NO_LIVE, alerts: NO_LIVE, now }, nextDeparturesInput.parse(input));
 }
 
 function times(input: Record<string, unknown>) {
@@ -137,7 +137,7 @@ describe('next_departures', () => {
 
   test('without a schedule database, names the command that builds it', () => {
     assert.throws(
-      () => nextDepartures({ schedule: null, live: NO_LIVE, buses: NO_LIVE, now: NOW }, nextDeparturesInput.parse({ stop_code: '3009' })),
+      () => nextDepartures({ schedule: null, live: NO_LIVE, buses: NO_LIVE, alerts: NO_LIVE, now: NOW }, nextDeparturesInput.parse({ stop_code: '3009' })),
       (error) => error instanceof ToolError && error.code === 'NO_DATABASE' && error.message.includes('bun run build:gtfs'),
     );
   });
