@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chosenPoint, devicePoint, namedPoint, optionKey, readTrip, samePlace, type Trip, writeTrip } from '../src/trip-url.ts';
+import { assignLanguage, chosenPoint, devicePoint, namedPoint, optionKey, pointLabel, readTrip, samePlace, type Trip, writeTrip } from '../src/trip-url.ts';
 
 const read = (query: string) => readTrip(new URLSearchParams(query));
 
@@ -39,6 +39,40 @@ test('named points ignore orphan names, cap labels at 120 chars, and compare coo
   const a = namedPoint(45.4208, -75.69027, 'Ottawa City Hall');
   const b = chosenPoint(45.4208, -75.69027);
   assert.equal(samePlace(a, b), true);
+});
+
+test('a place name follows the page language and the trip keeps its coordinates', () => {
+  const at = (from: Trip['from']): Trip => ({ from, to: null, when: { kind: 'now' }, walk: null, parkAndRide: false, option: null });
+  const both = namedPoint(45.4237, -75.7009, { en: 'Parliament Hill', fr: 'Colline du Parlement' });
+  assert.equal(pointLabel(both, 'fr'), 'Colline du Parlement');
+  assert.equal(pointLabel(both, 'en'), 'Parliament Hill');
+
+  const storedQuery = writeTrip(at(both));
+  const stored = read(storedQuery).from;
+  assert.equal(stored?.kind, 'point');
+  assert.equal(stored?.kind === 'point' ? stored.latitude : undefined, 45.4237);
+  assert.equal(stored?.kind === 'point' ? stored.longitude : undefined, -75.7009);
+  assert.match(storedQuery, /from=45\.4237,-75\.7009/);
+  assert.equal(stored && pointLabel(stored, 'fr'), 'Colline du Parlement');
+  assert.equal(stored && pointLabel(stored, 'en'), 'Parliament Hill');
+
+  const english = namedPoint(45.4237, -75.7009, { en: 'Parliament Hill' });
+  assert.equal(pointLabel(english, 'en'), 'Parliament Hill');
+  assert.equal(pointLabel(english, 'fr'), undefined);
+  const linkedQuery = writeTrip(assignLanguage(at(english), 'en'));
+  const linked = read(linkedQuery).from;
+  assert.match(linkedQuery, /from=45\.4237,-75\.7009/);
+  assert.equal(linked?.kind === 'point' ? linked.latitude : undefined, 45.4237);
+  assert.equal(linked?.kind === 'point' ? linked.longitude : undefined, -75.7009);
+  assert.equal(linked && pointLabel(linked, 'fr'), undefined);
+  assert.equal(linked && pointLabel(linked, 'en'), 'Parliament Hill');
+
+  const legacyQuery = writeTrip(assignLanguage(at(namedPoint(45.4237, -75.7009, 'Parliament Hill')), 'en'));
+  const legacy = read(legacyQuery).from;
+  assert.match(legacyQuery, /from=45\.4237,-75\.7009/);
+  assert.equal(legacy?.kind === 'point' ? legacy.latitude : undefined, 45.4237);
+  assert.equal(legacy && pointLabel(legacy, 'fr'), undefined);
+  assert.equal(legacy && pointLabel(legacy, 'en'), 'Parliament Hill');
 });
 
 test("the device's own location is rounded to about 100 m before it can reach the URL", () => {

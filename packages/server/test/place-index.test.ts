@@ -68,12 +68,13 @@ describe('find_place with the streets file', () => {
     const places = createLocalPlaceSearch(streetsFile());
 
     assert.deepEqual(await find(places, '110 Laurier Ave W'), [
-      { name: 'Ottawa City Hall', address: '110 Laurier Avenue West', latitude: 45.4207, longitude: -75.6899 },
-      { name: 'BeaverTails', address: '110 Laurier Avenue West', latitude: 45.42119, longitude: -75.6904 },
+      { name: 'Ottawa City Hall', name_en: 'Ottawa City Hall', address: '110 Laurier Avenue West', latitude: 45.4207, longitude: -75.6899 },
+      { name: 'BeaverTails', name_en: 'BeaverTails', address: '110 Laurier Avenue West', latitude: 45.42119, longitude: -75.6904 },
     ]);
     assert.equal((await find(places, '110 Laurier Ave W, Ottawa'))[0]?.name, 'Ottawa City Hall');
     assert.deepEqual((await find(places, 'Laurier Avenue West'))[0], {
       name: 'Laurier Avenue West',
+      name_en: 'Laurier Avenue West',
       address: null,
       latitude: 45.4196,
       longitude: -75.695,
@@ -92,8 +93,15 @@ describe('find_place with the streets file', () => {
 
   test('finds a place by its French name and shows that name on the French site', async () => {
     const places = createLocalPlaceSearch(streetsFile());
-    assert.equal((await find(places, 'Colline du Parlement', 'fr'))[0]?.name, 'Colline du Parlement');
-    assert.equal((await find(places, 'Colline du Parlement'))[0]?.name, 'Parliament Hill');
+    const french = (await find(places, 'Colline du Parlement', 'fr'))[0];
+    const english = (await find(places, 'Colline du Parlement'))[0];
+    assert.equal(french?.name, 'Colline du Parlement');
+    assert.equal(french?.name_fr, 'Colline du Parlement');
+    assert.equal(english?.name, 'Parliament Hill');
+    assert.equal(english?.name_en, 'Parliament Hill');
+    assert.equal(english?.name_fr, 'Colline du Parlement');
+    assert.equal(french?.latitude, english?.latitude);
+    assert.equal(french?.longitude, english?.longitude);
     assert.equal((await find(places, 'Algonquin College', 'fr'))[0]?.name, 'Collège Algonquin');
   });
 
@@ -141,7 +149,7 @@ describe('find_place with the streets file', () => {
     const reply = await client.callTool({ name: 'find_place', arguments: { query: 'Ottawa City Hall', limit: 1 } });
     await client.close();
     assert.deepEqual(findPlaceOutput.parse(reply.structuredContent).places, [
-      { name: 'Ottawa City Hall', address: '110 Laurier Avenue West', latitude: 45.4207, longitude: -75.6899 },
+      { name: 'Ottawa City Hall', name_en: 'Ottawa City Hall', address: '110 Laurier Avenue West', latitude: 45.4207, longitude: -75.6899 },
     ]);
   });
 });
