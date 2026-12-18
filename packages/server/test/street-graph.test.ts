@@ -46,6 +46,35 @@ test('reads an OpenStreetMap file into one connected graph', () => {
   assert.ok(Math.abs(graph.metres[0]! - 111.2) < 0.1);
 });
 
+test('keeps a far hairpin and leaves out a near one and a two-node footway', () => {
+  const avenue = Array.from({ length: 8 }, (_, i) => [i + 1, 45.4, -75.7 + i * 0.001] as [number, number, number]);
+  const far = [
+    [11, 45.45, -75.7],
+    [12, 45.45, -75.69],
+    [13, 45.451, -75.695],
+  ] as [number, number, number][];
+  const near = [
+    [21, 45.4004, -75.7],
+    [22, 45.4004, -75.699],
+    [23, 45.401, -75.6995],
+  ] as [number, number, number][];
+  const footway = [
+    [31, 45.46, -75.7],
+    [32, 45.4601, -75.7],
+  ] as [number, number, number][];
+  const graph = readStreetGraph(
+    osmFile([...avenue, ...far, ...near, ...footway], [
+      { refs: avenue.map(([id]) => id), tags: { highway: 'residential' } },
+      { refs: [11, 12, 13], tags: { highway: 'footway' } },
+      { refs: [21, 22, 23], tags: { highway: 'footway' } },
+      { refs: [31, 32], tags: { highway: 'footway' } },
+    ]),
+  );
+  assert.equal(graph.lat.length, avenue.length + far.length);
+  assert.ok([...graph.lat].some((lat) => lat > 45.44));
+  assert.ok([...graph.lat].every((lat) => Math.abs(lat - 45.4004) > 0.0002 && lat < 45.46));
+});
+
 test('refuses a file that was cut short', () => {
   const file = osmFile([[1, 45.4, -75.7], [2, 45.401, -75.7]], [{ refs: [1, 2], tags: { highway: 'residential' } }]);
   assert.throws(() => readStreetGraph(file.subarray(0, file.length - 10)), /cut short/);
