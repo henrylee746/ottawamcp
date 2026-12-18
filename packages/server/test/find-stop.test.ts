@@ -82,6 +82,13 @@ describe('find_stop', () => {
     assert.deepEqual(codes('Bronson Laurier West', stops), [laurier]);
     assert.deepEqual(codes('Laurier W', stops), [laurier]);
     assert.deepEqual(codes('Laurier O', stops), [laurier]);
+    const elsewhere = withStops([
+      ['1003', 'WOODROFFE'],
+      ['1004', 'STREET'],
+    ]);
+    assert.deepEqual(codes('west', elsewhere), []);
+    assert.deepEqual(codes('saint', elsewhere), []);
+    assert.deepEqual(codes('east'), []);
   });
 
   test('finds a stop from its code plus its own name, and station does not hide it', () => {

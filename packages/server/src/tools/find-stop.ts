@@ -59,8 +59,7 @@ function words(text: string): string[] {
     .toLowerCase()
     .replace(/['’]/g, '')
     .split(/[^a-z0-9]+/)
-    .filter((word) => word.length > 0)
-    .map((word) => SHORT_WORDS[word] ?? word);
+    .filter((word) => word.length > 0);
 }
 
 type Match = { stop: StopSummary; exactWords: number };
@@ -70,7 +69,9 @@ function matchName(stop: StopSummary, queryWords: readonly string[]): Match | nu
   let exactWords = 0;
   let matched = 0;
   for (const queryWord of queryWords) {
-    if (queryWord === stop.code || nameWords.includes(queryWord)) {
+    // The short form counts as that printed token. It is not a prefix, or "west" would match every word that starts with w.
+    const short = SHORT_WORDS[queryWord];
+    if (queryWord === stop.code || nameWords.includes(queryWord) || (short !== undefined && nameWords.includes(short))) {
       exactWords++;
       matched++;
     } else if (nameWords.some((nameWord) => nameWord.startsWith(queryWord))) {
