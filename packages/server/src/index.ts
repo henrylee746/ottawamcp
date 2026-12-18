@@ -27,6 +27,7 @@ export { findPlaceInput, findPlaceOutput } from './tools/find-place.ts';
 export { findRouteInput, findRouteOutput } from './tools/find-route.ts';
 export { findStopInput, findStopOutput } from './tools/find-stop.ts';
 export { liveBusesInput, liveBusesOutput } from './tools/live-buses.ts';
+export { NEXT_DEPARTURES_APP_URI, nextDeparturesAppHtml } from './tools/next-departures-app.ts';
 export { nextDeparturesInput, nextDeparturesOutput } from './tools/next-departures.ts';
 export { parkAndRideInput, parkAndRideOutput } from './tools/park-and-ride.ts';
 export { roadEventsInput, roadEventsOutput } from './tools/road-events.ts';

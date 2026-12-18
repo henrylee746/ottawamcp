@@ -165,6 +165,7 @@ test('the board lists both routes, maps the bus, and refreshes from the stored i
     const stop = svg?.querySelector('.stop');
     const bus = svg?.querySelector('.bus');
     assert.equal(svg?.getAttribute('role'), 'img');
+    assert.equal(svg?.hasAttribute('hidden'), false);
     assert.match(svg?.getAttribute('aria-label') ?? '', /1 bus/);
     assert.ok(stop && bus);
     assert.equal(svg?.querySelectorAll('.bus').length, 1);
@@ -224,6 +225,32 @@ test('without server tools the table stays and no tool is called', async () => {
     assert.equal((page.frame.document.querySelector('table') as Shown | null)?.hidden, false);
     assert.equal(toolCalls(page.messages).length, 0);
     assert.match(element(page.frame, 'map-note')?.textContent ?? '', /cannot ask the server for bus positions/);
+  } finally {
+    await page.host.happyDOM.abort();
+  }
+});
+
+test('unavailable live positions are not described as off the road', async () => {
+  const page = await loadPage();
+  try {
+    deliver(page.frame, { jsonrpc: '2.0', id: 1, result: { hostCapabilities: { serverTools: {} } } });
+    deliver(page.frame, { jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: INPUT } });
+    deliver(page.frame, {
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: { structuredContent: board([departure({ route: '95', status: 'scheduled', trip_id: 't-95' })]) },
+    });
+    await page.host.happyDOM.waitUntilComplete();
+    const find = toolCalls(page.messages, 'find_stop')[0];
+    const live = toolCalls(page.messages, 'live_buses')[0];
+    deliver(page.frame, { jsonrpc: '2.0', id: find?.id, result: { structuredContent: { stops: [{ stop_code: '1234', name: 'BANK / RIDEAU', latitude: 45.42, longitude: -75.7 }] } } });
+    deliver(page.frame, {
+      jsonrpc: '2.0',
+      id: live?.id,
+      result: { structuredContent: { live_check: { status: 'unavailable', reason: 'No key' }, total: 0, buses: [] } },
+    });
+    assert.doesNotMatch(routeRow(page.frame, '95')?.textContent ?? '', /Not on the road/);
+    assert.equal(page.frame.document.querySelectorAll('.stop').length, 1);
   } finally {
     await page.host.happyDOM.abort();
   }

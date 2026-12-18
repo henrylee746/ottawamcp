@@ -218,6 +218,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   }
 
   function roadStatus(view, tripId) {
+    if (view.live === 'unavailable') return null;
     if (view.map !== 'ready' && view.map !== 'no-stop') return null;
     if (typeof tripId !== 'string' || !tripId) return null;
     var seen = 0;
@@ -299,6 +300,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
       board: field(patch, 'board', view.board),
       place: field(patch, 'place', view.place),
       buses: field(patch, 'buses', view.buses),
+      live: field(patch, 'live', view.live),
       selected: field(patch, 'selected', view.selected),
       map: field(patch, 'map', view.map),
       refreshing: field(patch, 'refreshing', view.refreshing),
@@ -362,9 +364,9 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     var svg = byId('map');
     if (view.map === 'ready' && view.place) {
       drawMap(svg, view);
-      svg.hidden = false;
+      svg.removeAttribute('hidden');
     } else {
-      svg.hidden = true;
+      svg.setAttribute('hidden', '');
       svg.replaceChildren();
       svg.setAttribute('aria-label', '0 buses');
     }
@@ -400,7 +402,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     sendCall('find_stop', { query: board.stop_code, limit: 1 });
     var ids = tripIds(board);
     if (ids.length) sendCall('live_buses', { trip_ids: ids });
-    else flights[generation].buses = { ok: true, buses: [] };
+    else flights[generation].buses = { ok: true, buses: [], live: 'checked' };
   }
   function syncMap() {
     if (state.view.kind === 'board' && state.tools) {
@@ -420,6 +422,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
       board: board,
       place: null,
       buses: [],
+      live: null,
       selected: null,
       map: state.tools ? 'pending' : 'unsupported',
       refreshing: false,
@@ -442,7 +445,8 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   }
   function readBuses(content) {
     if (!content || !Array.isArray(content.buses)) return { ok: false };
-    return { ok: true, buses: content.buses };
+    var live = content.live_check && content.live_check.status === 'unavailable' ? 'unavailable' : 'checked';
+    return { ok: true, buses: content.buses, live: live };
   }
   function callFailed(message) {
     return !!(message.error || !message.result || message.result.isError === true);
@@ -462,6 +466,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     state.view = patchBoard({
       place: place.ok && place.place ? place.place : null,
       buses: buses.ok ? buses.buses : [],
+      live: buses.ok ? buses.live : null,
       map: !place.ok || !buses.ok ? 'failed' : place.place ? 'ready' : 'no-stop'
     });
     render();

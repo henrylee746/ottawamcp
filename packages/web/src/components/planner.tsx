@@ -214,6 +214,9 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
         <header>
           <h1>{copy.title}</h1>
           <nav className="header-links" aria-label={copy.headerNav}>
+            <Link className="language" href={`/${language}/departures`}>
+              {copy.departuresLink}
+            </Link>
             <Link className="language" href={`/${language}/mcp`}>
               {copy.useWithAi}
             </Link>
