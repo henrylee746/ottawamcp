@@ -15,10 +15,22 @@ export function clock(iso: string, language: Language): string {
   return language === 'fr' ? `${Number(hour)} h ${minute}` : `${hour}:${minute}`;
 }
 
-/** The moment `time` as ISO text, read on a clock with the same offset as `iso`. */
-export function atOffsetOf(iso: string, time: number): string {
-  const offset = iso.slice(19);
-  return new Date(time - Date.parse(`1970-01-01T00:00:00${offset}`)).toISOString().slice(0, 19) + offset;
+/** The moment `time` as ISO text on Ottawa's clock. */
+export function inOttawa(time: number): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+    timeZoneName: 'longOffset',
+  }).formatToParts(time);
+  const part = (type: string) => parts.find((entry) => entry.type === type)?.value;
+  const offset = part('timeZoneName')?.replace('GMT', '');
+  return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}:${part('second')}${offset}`;
 }
 
 /** "Friday, December 18" for the date part of an ISO time. */
