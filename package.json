@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "bun run --filter @ottawamcp/server build && bun run --parallel --filter @ottawamcp/server --filter @ottawamcp/web dev",
-    "build": "bun run --workspaces build",
+    "build": "bun run --workspaces --if-present build",
     "start": "bun run --filter @ottawamcp/web start",
     "build:gtfs": "bun run --filter @ottawamcp/server build:gtfs",
     "build:streets": "bun run --filter @ottawamcp/server build:streets",
