@@ -37,7 +37,7 @@ export function createWalking(streets: Streets | null): Walking {
         if (!streets || !end || starts.length === 0) return estimatedRoute(from, to);
         const { start, straight } = nearest(from, to);
         // Nearer to each other than to the street, so nobody would walk to the street and back.
-        if (straight <= (join(start)?.offset ?? 0) + end.offset) return { walk: walkOf(straight, false), path: () => [start, to] };
+        if (straight <= Math.min(join(start)?.offset ?? 0, end.offset)) return { walk: walkOf(straight, false), path: () => [start, to] };
         reach ??= streets.walksFrom(starts, straightLimit * RULES.maxDetour);
         const metres = reach.metresTo(end);
         const found = reach;
