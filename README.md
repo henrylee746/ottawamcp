@@ -32,6 +32,7 @@ For Claude Desktop, a local clone, live bus times and street-accurate walks, see
 | `live_buses` | Where buses are right now |
 | `road_events` | Construction, events and incidents near a point |
 | `park_and_ride` | Park & Ride lots near a point |
+| `service_status` | OC Transpo detours and disruptions by route, such as whether Line 1 is running normally |
 
 In a client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude Desktop, `next_departures` also shows a departures board. [Tools](docs/tools.md) describes the refresh and the map.
 
