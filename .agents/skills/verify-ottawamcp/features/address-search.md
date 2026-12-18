@@ -42,7 +42,8 @@ Preconditions:
 - Address requests wait for a 320 ms debounce while stop requests use 180 ms. Always `browser wait --role option` before clicking or snapping.
 - Group headings are upper-cased by CSS and use `role="presentation"`, so `browser wait --text "Addresses & places"` never matches and `--role option` matches the rows, not the heading. Check the heading in an ARIA snapshot.
 - French direction words match the English abbreviations. `110 avenue Laurier Ouest` is the same address as `110 Laurier Ave W`.
-- A name stored for one language is hidden on the other page, and that field falls back to `Point on the map (lat, lon)`. A place with both names shows the name for the current page.
+- A name stored for one language is hidden on the other page. The English field then reads `Point on the map (lat, lon)` and the French field reads `Point sur la carte (lat, lon)`. A place with both names shows the name for the current page.
+- Without `packages/server/data/streets.sqlite`, the combobox says `Address search is unavailable right now.` and `find_place` cannot answer. The street index is not in the repo.
 - Suggestion order comes from the local index and can change when it is rebuilt. Match an option by name instead of pressing `Enter` when the recipe needs a specific place.
 - Multiple OSM entries can share a landmark name (for example `Carleton University` campus vs `Metcalfe Street`). Use `--index 0` or the full option text when matching.
 - Clicking a text input selects its contents on focus, and blurring without picking discards unsaved draft text. Keep the dropdown open until you click the option or press `Enter`.
