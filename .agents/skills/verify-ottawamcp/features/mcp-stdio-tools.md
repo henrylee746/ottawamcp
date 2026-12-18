@@ -5,7 +5,7 @@ Stdio MCP tools expose all eight `ottawamcp` tools (`commute_advice`, `find_plac
 ## Sub-features
 
 - `mcp-list-tools` registers all eight tools with titles.
-- `mcp-transit-tools` answers `find_stop`, `next_departures`, and `commute_advice` from the loaded SQLite schedule.
+- `mcp-transit-tools` answers `find_stop`, `find_route`, `next_departures`, and `commute_advice` from the loaded SQLite schedule.
 - `mcp-departures-board` serves the HTML page that MCP Apps clients show for `next_departures`.
 - `mcp-live-buses` answers where a bus is from the `trip_id` of a departure or ride.
 - `mcp-point-tools` answers `find_place`, `road_events`, and `park_and_ride` without needing a schedule database.
@@ -51,7 +51,7 @@ Preconditions:
 
 ## Gotchas
 
-- `next_departures` and `commute_advice` fail with `OUT_OF_FEED_RANGE` if the queried date falls outside the loaded database's `feedStart` to `feedEnd`. Pass an explicit `at` or `depart_at` inside `feedRange` when verifying against a fixture database or after January 23, 2027.
+- `next_departures` and `commute_advice` fail with `OUT_OF_FEED_RANGE` if the queried date falls outside the loaded database's `feedStart` to `feedEnd`. `doctor` prints that range as `feedRange`. Pass an explicit `at` or `depart_at` inside it. The fixture timetable runs from 2027-03-08 through 2027-11-10.
 - Point-only `road_events` and `park_and_ride` queries succeed with `--no-db`, while passing `stop_code` fails with `NO_DATABASE`.
 - `control-ottawamcp.mjs mcp` sets `OTTAWA_GTFS_AUTO_REFRESH=0` so short verification calls never trigger a 37 MB GTFS download.
-- **Packed install (npx).** In `packages/server` run `npm pack --pack-destination <tmp>/pack`, then in an empty `<tmp>/install` run `npm init -y` and `npm install <tmp>/pack/*.tgz`. Start `<tmp>/install/node_modules/@ottawamcp/server/dist/bin.js` over stdio with `HOME=<tmp>/home`, `XDG_DATA_HOME=<tmp>/home/share`, no `OTTAWA_GTFS_DB` and an empty `OC_TRANSPO_API_KEY`. `find_stop` first returns `NO_DATABASE` that mentions npx. About 20 seconds later it answers `3011 TUNNEY'S PASTURE`, and `<tmp>/home/share/ottawamcp/gtfs.sqlite` exists. This needs the network.
+- **Packed install (npx).** In `packages/server` run `npm pack --pack-destination <tmp>/pack`, then in an empty `<tmp>/install` run `npm init -y` and `npm install <tmp>/pack/*.tgz`. Start `<tmp>/install/node_modules/@ottawamcp/server/dist/bin.js` over stdio with `HOME=<tmp>/home`, `XDG_DATA_HOME=<tmp>/home/share`, no `OTTAWA_GTFS_DB` and an empty `OC_TRANSPO_API_KEY`. `find_stop` first returns `NO_DATABASE` that mentions npx. The server says the download takes about a minute. Wait until `find_stop` answers `3011 TUNNEY'S PASTURE` and `<tmp>/home/share/ottawamcp/gtfs.sqlite` exists, rather than a fixed delay. This needs the network.
