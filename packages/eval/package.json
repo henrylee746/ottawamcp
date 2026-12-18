@@ -1,6 +1,6 @@
 {
   "name": "@ottawamcp/eval",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Point it at an MCP server. It writes questions from the tools, asks a model each one with and without them, and reports the difference.",
   "license": "MIT",
   "repository": {
