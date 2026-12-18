@@ -97,6 +97,7 @@ function keptNodes(
   const kept = [...main];
   for (const part of parts) {
     if (part === main || oneSegment(part)) continue;
+    // A place can snap to any street within MAX_JOIN_METRES, so a nearer component would steal that snap.
     if (gapMetres(mainBox, boxOf(part, places)) <= MAX_JOIN_METRES * 2) continue;
     kept.push(...part);
   }
