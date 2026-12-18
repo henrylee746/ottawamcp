@@ -30,6 +30,6 @@ Preconditions:
 
 ## Gotchas
 
-- `Timetable to <date>` is the current-timetable wording. Within 14 days of the feed end it says `Timetable ends <date>`. A missing or outdated file says `Timetable unavailable`.
+- `Timetable to <date>` is the current-timetable wording. Within 14 days of the feed end it says `Timetable ends <date> (<n> day or <n> days)`. A feed that has ended says `Timetable ended <date>`. One that has not started says `Timetable starts <date>`. A missing or outdated file says `Timetable unavailable`.
 - `Carleton <> St-Laurent` needs the copied real timetable. A `--fixture` run does not have route 7.
 - On the playground the feed list starts open. Clicking the summary collapses it. On the planner the same summary starts closed.
