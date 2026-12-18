@@ -4,7 +4,7 @@
  * without them, and reports the difference. Every model call goes through `claude -p`, so it bills the logged-in plan.
  *
  *   mcp-eval tools    [server]                  what the server offers, and which tools a run may call
- *   mcp-eval generate [server] [--count 20]     explore the server and write <dir>/questions.json
+ *   mcp-eval generate [server] [--count 20]     write questions about each tool into <dir>/questions.json
  *   mcp-eval run      [server] [--arm both]     ask every question and write <dir>/results/*.json
  *   mcp-eval report   [--model M]               compare the runs already in <dir>
  *
@@ -91,17 +91,25 @@ if (command === 'tools') {
   const { target, inspection, allowed } = await connect();
   const dir = dirFor(target);
   const count = Number(values.count);
-  console.log(`Exploring ${target.name} (${allowed.length} of ${inspection.tools.length} tools) to write ${count} questions. This takes a few minutes.`);
+  console.log(`Writing ${count} questions about ${target.name}, one session per tool (${allowed.length} of ${inspection.tools.length} tools, ${values.concurrency} at a time). This takes a few minutes.`);
   const ask = claudeCliAsk({ model, system: GENERATOR_SYSTEM, tools: { target, allowed, all: inspection.tools }, timeoutMs: 1_800_000 });
-  const { set, dropped, malformed, toolCalls } = await generateSet({ ask, tools: allowed, count, server: target.name, about: values.about });
+  const { set, dropped, malformed, toolCalls, perTool } = await generateSet({
+    ask,
+    tools: allowed,
+    count,
+    server: target.name,
+    about: values.about,
+    concurrency: Number(values.concurrency),
+    onTool: (outcome) => console.log(`  ${outcome.tool}: ${outcome.error === undefined ? `${outcome.kept} kept, ${outcome.dropped.length} dropped` : `failed (${outcome.error.slice(0, 120)})`}`),
+  });
   if (set.questions.length === 0) throw new Error(`Every candidate was dropped. First reasons: ${dropped.slice(0, 3).map((item) => item.reason).join('; ') || `${malformed} malformed`}.`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'questions.json'), `${JSON.stringify(set, null, 2)}\n`);
   console.log(`Kept ${set.questions.length} of ${count} questions after ${toolCalls} tool calls. Dropped ${dropped.length} unchecked and ${malformed} malformed.`);
   for (const item of dropped) console.log(`  dropped (${item.reason}): ${item.question}`);
-  const perTool = set.questions.reduce<Record<string, number>>((tally, question) => ({ ...tally, [question.category]: (tally[question.category] ?? 0) + 1 }), {});
-  const untouched = allowed.map((tool) => tool.name).filter((name) => perTool[name] === undefined);
-  console.log(`Questions per tool: ${Object.entries(perTool).map(([name, n]) => `${name} ${n}`).join(', ')}.${untouched.length > 0 ? ` No question uses: ${untouched.join(', ')}.` : ''}`);
+  const tally = set.questions.reduce<Record<string, number>>((counts, question) => ({ ...counts, [question.category]: (counts[question.category] ?? 0) + 1 }), {});
+  const untouched = perTool.filter((outcome) => tally[outcome.tool] === undefined).map((outcome) => outcome.tool);
+  console.log(`Questions per tool: ${Object.entries(tally).map(([name, n]) => `${name} ${n}`).join(', ')}.${untouched.length > 0 ? ` No question uses: ${untouched.join(', ')}. Those tools stay untested, so read their rows in the report with that in mind.` : ''}`);
   if (set.questions.length < count) console.log(`Fewer than ${count} survived. Run generate again, or raise --count.`);
   console.log(`Wrote ${join(dir, 'questions.json')}. Read the questions before trusting a score from them: the answers were copied from the server's own output.`);
 } else if (command === 'run') {
