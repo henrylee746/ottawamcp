@@ -185,6 +185,7 @@ const en = {
     data: 'OC Transpo and City of Ottawa data. Contains information licensed under the',
     licence: 'Open Government Licence – City of Ottawa',
     addresses: 'Addresses and streets from',
+    disclaimer: 'Not affiliated with OC Transpo or the City of Ottawa.',
   },
   feedRange: (start: string, end: string) => `The loaded timetable covers ${start} to ${end}. Pick a date in that range.`,
   mapControls: {
@@ -379,6 +380,7 @@ const fr: Copy = {
     data: 'Données d’OC Transpo et de la Ville d’Ottawa. Contient des informations visées par la',
     licence: 'Licence du gouvernement ouvert – Ville d’Ottawa',
     addresses: 'Adresses et rues d’après',
+    disclaimer: 'Pas affilié à OC Transpo ni à la Ville d’Ottawa.',
   },
   feedRange: (start, end) => `L’horaire chargé couvre du ${start} au ${end}. Choisissez une date dans cette période.`,
   mapControls: {
