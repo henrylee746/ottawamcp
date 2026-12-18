@@ -5,6 +5,14 @@
     "": {
       "name": "ottawamcp",
     },
+    "packages/eval": {
+      "name": "@ottawamcp/eval",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/node": "^26.6.12",
+        "typescript": "^7.0.2",
+      },
+    },
     "packages/server": {
       "name": "@ottawamcp/server",
       "version": "0.1.0",
@@ -168,6 +176,8 @@
     "@next/swc-win32-x64-msvc": ["@next/swc-win32-x64-msvc@16.5.2", "", { "os": "win32", "cpu": "x64" }, "sha512-2iGciBX7tkc7DxJ4VsqDVt7QcmY4F7fUc7Rtgx8IhPpWEF6ghnxUjQdNqZ1TyHnKdHmrzW3b81LSlijwzPtfmA=="],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.9.1", "", {}, "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="],
+
+    "@ottawamcp/eval": ["@ottawamcp/eval@workspace:packages/eval"],
 
     "@ottawamcp/server": ["@ottawamcp/server@workspace:packages/server"],
 

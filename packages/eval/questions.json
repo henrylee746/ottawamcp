@@ -1,0 +1,371 @@
+{
+  "feed": {
+    "timetableImportedAt": "2026-12-18T00:00:13.370Z",
+    "timetableLastModified": "Fri, 11 Dec 2026 04:11:53 GMT",
+    "serviceDate": "2027-01-19",
+    "parkAndRideFetchedAt": "2026-12-18T09:32:18.426Z"
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "category": "stop-code",
+      "language": "en",
+      "question": "What is the OC Transpo stop code of the station called TUNNEY'S PASTURE? Give the 4-digit code.",
+      "expected": {
+        "kind": "exact",
+        "value": "3011"
+      },
+      "source": "stop_codes table of the timetable database, name = TUNNEY'S PASTURE"
+    },
+    {
+      "id": "q02",
+      "category": "stop-code",
+      "language": "en",
+      "question": "What is the OC Transpo stop code of the station called HURDMAN? Give the 4-digit code.",
+      "expected": {
+        "kind": "exact",
+        "value": "3023"
+      },
+      "source": "stop_codes table of the timetable database, name = HURDMAN"
+    },
+    {
+      "id": "q03",
+      "category": "stop-code",
+      "language": "en",
+      "question": "What is the OC Transpo stop code of the station called LIMEBANK? Give the 4-digit code.",
+      "expected": {
+        "kind": "exact",
+        "value": "3068"
+      },
+      "source": "stop_codes table of the timetable database, name = LIMEBANK"
+    },
+    {
+      "id": "q04",
+      "category": "stop-code",
+      "language": "fr",
+      "question": "Quel est le code d’arrêt OC Transpo de la station BAYVIEW? Donnez le code à 4 chiffres.",
+      "expected": {
+        "kind": "exact",
+        "value": "3060"
+      },
+      "source": "stop_codes table of the timetable database, name = BAYVIEW"
+    },
+    {
+      "id": "q05",
+      "category": "stop-name",
+      "language": "en",
+      "question": "What is the name of OC Transpo stop 3000? Give the name exactly as OC Transpo prints it on the stop.",
+      "expected": {
+        "kind": "exact",
+        "value": "MACKENZIE KING"
+      },
+      "source": "stop_codes table of the timetable database, code = 3000"
+    },
+    {
+      "id": "q06",
+      "category": "stop-name",
+      "language": "en",
+      "question": "What is the name of OC Transpo stop 3021? Give the name exactly as OC Transpo prints it on the stop.",
+      "expected": {
+        "kind": "exact",
+        "value": "UOTTAWA"
+      },
+      "source": "stop_codes table of the timetable database, code = 3021"
+    },
+    {
+      "id": "q07",
+      "category": "stop-name",
+      "language": "en",
+      "question": "What is the name of OC Transpo stop 1546? Give the name exactly as OC Transpo prints it on the stop.",
+      "expected": {
+        "kind": "exact",
+        "value": "SOMERSET W / LYON"
+      },
+      "source": "stop_codes table of the timetable database, code = 1546"
+    },
+    {
+      "id": "q08",
+      "category": "stop-name",
+      "language": "fr",
+      "question": "Quel est le nom de l’arrêt OC Transpo 3062? Donnez le nom tel qu’OC Transpo l’affiche.",
+      "expected": {
+        "kind": "exact",
+        "value": "CARLETON"
+      },
+      "source": "stop_codes table of the timetable database, code = 3062"
+    },
+    {
+      "id": "q09",
+      "category": "routes",
+      "language": "en",
+      "question": "Which OC Transpo routes serve stop 1030 (MERIVALE / CARLING) in the current timetable? Give the route numbers as a comma-separated list.",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "53",
+          "80"
+        ]
+      },
+      "source": "stop_codes table of the timetable database, code = 1030"
+    },
+    {
+      "id": "q10",
+      "category": "routes",
+      "language": "en",
+      "question": "Which OC Transpo routes serve stop 1041 (STONEHAVEN / KINGHAVEN) in the current timetable? Give the route numbers as a comma-separated list.",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "110",
+          "168"
+        ]
+      },
+      "source": "stop_codes table of the timetable database, code = 1041"
+    },
+    {
+      "id": "q11",
+      "category": "routes",
+      "language": "en",
+      "question": "Which OC Transpo routes serve stop 1075 (LONGFIELDS / MOUNTSHANNON) in the current timetable? Give the route numbers as a comma-separated list.",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "73",
+          "673"
+        ]
+      },
+      "source": "stop_codes table of the timetable database, code = 1075"
+    },
+    {
+      "id": "q12",
+      "category": "routes",
+      "language": "en",
+      "question": "Which O-Train lines stop at Bayview station (stop 3060)? Give the line numbers as a comma-separated list.",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "1",
+          "2"
+        ]
+      },
+      "source": "stop_codes table of the timetable database, code = 3060, mode = o-train"
+    },
+    {
+      "id": "q13",
+      "category": "routes",
+      "language": "fr",
+      "question": "Quelles routes OC Transpo desservent l’arrêt 1087 (WALKLEY / HEATHERINGTON) dans l’horaire actuel? Donnez les numéros de route séparés par des virgules.",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "44",
+          "92"
+        ]
+      },
+      "source": "stop_codes table of the timetable database, code = 1087"
+    },
+    {
+      "id": "q14",
+      "category": "route",
+      "language": "en",
+      "question": "What are the two ends of OC Transpo route 85 in the current timetable? Give both place names.",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Lees",
+          "Bayshore"
+        ]
+      },
+      "source": "routes table, route 85"
+    },
+    {
+      "id": "q15",
+      "category": "route",
+      "language": "en",
+      "question": "What are the two ends of OC Transpo route 99 in the current timetable? Give both place names.",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Barrhaven Centre",
+          "Limebank"
+        ]
+      },
+      "source": "routes table, route 99"
+    },
+    {
+      "id": "q16",
+      "category": "route",
+      "language": "en",
+      "question": "What are the two ends of STO route 97 in the current timetable? Give both place names.",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "MASSON-ANGERS",
+          "BUCKINGHAM"
+        ]
+      },
+      "source": "routes table, STO route 97"
+    },
+    {
+      "id": "q17",
+      "category": "route",
+      "language": "en",
+      "question": "Which numbers do the O-Train lines in the OC Transpo timetable have? Give them as a comma-separated list.",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "1",
+          "2",
+          "4"
+        ]
+      },
+      "source": "routes table, mode = o-train"
+    },
+    {
+      "id": "q18",
+      "category": "route",
+      "language": "fr",
+      "question": "Quelles sont les deux extrémités de la route OC Transpo 7 dans l’horaire actuel? Donnez les deux noms de lieux.",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Carleton",
+          "St-Laurent"
+        ]
+      },
+      "source": "routes table, route 7"
+    },
+    {
+      "id": "q19",
+      "category": "timetable",
+      "language": "en",
+      "question": "On Tuesday, January 19, 2027, what is the first scheduled departure of route 80 from stop 1030 (MERIVALE / CARLING)? Answer in 24-hour HH:MM.",
+      "expected": {
+        "kind": "exact",
+        "value": "00:09"
+      },
+      "source": "timetable, stop 1030, route 80, 2027-01-19, earliest boarding"
+    },
+    {
+      "id": "q20",
+      "category": "timetable",
+      "language": "en",
+      "question": "On Tuesday, January 19, 2027, what is the first scheduled departure of route 73 from stop 1075 (LONGFIELDS / MOUNTSHANNON)? Answer in 24-hour HH:MM.",
+      "expected": {
+        "kind": "exact",
+        "value": "05:33"
+      },
+      "source": "timetable, stop 1075, route 73, 2027-01-19, earliest boarding"
+    },
+    {
+      "id": "q21",
+      "category": "timetable",
+      "language": "en",
+      "question": "On Tuesday, January 19, 2027, what is the first scheduled departure of route 1 from stop 3023 (HURDMAN)? Answer in 24-hour HH:MM.",
+      "expected": {
+        "kind": "exact",
+        "value": "00:00"
+      },
+      "source": "timetable, stop 3023, route 1, 2027-01-19, earliest boarding"
+    },
+    {
+      "id": "q22",
+      "category": "timetable",
+      "language": "fr",
+      "question": "Pour le mardi 19 janvier 2027, quelle est la première heure de départ prévue de la route 73 à l’arrêt 1075 (LONGFIELDS / MOUNTSHANNON)? Répondez en format 24 heures HH:MM.",
+      "expected": {
+        "kind": "exact",
+        "value": "05:33"
+      },
+      "source": "timetable, stop 1075, route 73, 2027-01-19, earliest boarding"
+    },
+    {
+      "id": "q23",
+      "category": "timetable",
+      "language": "en",
+      "question": "On Tuesday, January 19, 2027, what is the last scheduled departure of route 110 from stop 1041 (STONEHAVEN / KINGHAVEN)? Answer in 24-hour HH:MM.",
+      "expected": {
+        "kind": "exact",
+        "value": "20:56"
+      },
+      "source": "timetable, stop 1041, route 110, 2027-01-19, latest boarding"
+    },
+    {
+      "id": "q24",
+      "category": "timetable",
+      "language": "en",
+      "question": "On Tuesday, January 19, 2027, what is the last scheduled departure of route 73 from stop 1075 (LONGFIELDS / MOUNTSHANNON)? Answer in 24-hour HH:MM.",
+      "expected": {
+        "kind": "exact",
+        "value": "22:29"
+      },
+      "source": "timetable, stop 1075, route 73, 2027-01-19, latest boarding"
+    },
+    {
+      "id": "q25",
+      "category": "timetable",
+      "language": "en",
+      "question": "On Tuesday, January 19, 2027, how many scheduled departures does route 80 have from stop 1030 (MERIVALE / CARLING)? Answer with a number.",
+      "expected": {
+        "kind": "exact",
+        "value": "63"
+      },
+      "source": "timetable, stop 1030, route 80, 2027-01-19, count of boardings"
+    },
+    {
+      "id": "q26",
+      "category": "timetable",
+      "language": "en",
+      "question": "On Tuesday, January 19, 2027, how many scheduled departures does route 110 have from stop 1041 (STONEHAVEN / KINGHAVEN)? Answer with a number.",
+      "expected": {
+        "kind": "exact",
+        "value": "28"
+      },
+      "source": "timetable, stop 1041, route 110, 2027-01-19, count of boardings"
+    },
+    {
+      "id": "q27",
+      "category": "park-and-ride",
+      "language": "en",
+      "question": "How many parking spaces does the Terry Fox Park & Ride lot have in total? Answer with a number.",
+      "expected": {
+        "kind": "exact",
+        "value": "537"
+      },
+      "source": "City park_and_ride feed, Terry Fox capacity"
+    },
+    {
+      "id": "q28",
+      "category": "park-and-ride",
+      "language": "fr",
+      "question": "Combien de places de stationnement le parc-o-bus Fallowfield compte-t-il au total? Répondez par un nombre.",
+      "expected": {
+        "kind": "exact",
+        "value": "1709"
+      },
+      "source": "City park_and_ride feed, Fallowfield capacity"
+    },
+    {
+      "id": "q29",
+      "category": "park-and-ride",
+      "language": "en",
+      "question": "Which OC Transpo Park & Ride lot has the most parking spaces? Give its name.",
+      "expected": {
+        "kind": "exact",
+        "value": "Fallowfield"
+      },
+      "source": "City park_and_ride feed, largest capacity"
+    },
+    {
+      "id": "q30",
+      "category": "park-and-ride",
+      "language": "en",
+      "question": "Does the Baseline Park & Ride lot require a permit to park there? Answer yes or no.",
+      "expected": {
+        "kind": "exact",
+        "value": "yes"
+      },
+      "source": "City park_and_ride feed, Baseline permits_required"
+    }
+  ]
+}
