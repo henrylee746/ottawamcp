@@ -67,7 +67,7 @@ bun run typecheck
 
 ## Releasing
 
-Write PR titles as conventional commits: `feat(eval): ...` for a new feature, `fix(server): ...` for a fix, `feat!: ...` for a breaking change. `docs`, `chore`, `ci` and `test` do not release anything. Squash merges keep the title as the commit.
+Write PR titles as conventional commits: `feat(eval): ...` for a new feature, `fix(server): ...` for a fix, `feat!: ...` for a breaking change. `docs`, `chore`, `ci` and `test` do not release anything. The `pr-title` check refuses any other title, and squash merges keep the title as the commit.
 
 [release-please](https://github.com/googleapis/release-please) reads those commits on `main` and keeps one release PR open per package (`@ottawamcp/server`, `@ottawamcp/eval`). The PR bumps the version, writes the changelog and, for the server, updates the two versions in `packages/server/server.json` for the MCP Registry. Merge it to release: [release.yml](.github/workflows/release.yml) tags a GitHub release, runs the typecheck and tests, and publishes that package to npm. While a package is below 1.0, a breaking change bumps the minor version.
 

@@ -1,0 +1,16 @@
+# Working in this repository
+
+## Commits and PR titles
+
+Write every commit and PR title as a conventional commit: `type(scope): subject`. The `pr-title` check fails on any other title. PRs are squashed, so the PR title becomes the commit on `main`.
+
+The type decides what is released to npm, so pick it by what changes for the package's users:
+
+- `feat`: they can do something new. Minor release.
+- `fix`: something they use was broken. Patch release.
+- `feat!` or `fix!`: their setup has to change. Minor release while the package is below 1.0, major after that.
+- `docs`, `chore`, `ci`, `test`, `refactor`, `style`, `build`: nothing changes for them. No release.
+
+release-please goes by the files a commit touches, not by the scope. A `feat(web)` commit that also edits `packages/server` releases the server. Put the two in separate PRs when the server change is not a feature of its own.
+
+Do not edit a version or a `CHANGELOG.md` by hand. The release PR does that. See "Releasing" in [README.md](README.md).
