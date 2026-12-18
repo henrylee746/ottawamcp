@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import packageJson from '../package.json' with { type: 'json' };
 import { buildFixtureDb } from './helpers.ts';
 
 const client = new Client({ name: 'stdio-test', version: '0.0.0' });
@@ -18,6 +19,10 @@ before(async () => {
 });
 
 after(() => client.close());
+
+test('the server tells clients the version of its package', () => {
+  assert.equal(client.getServerVersion()?.version, packageJson.version);
+});
 
 test('the stdio server lists its tools and answers find_stop', async () => {
   const { tools } = await client.listTools();

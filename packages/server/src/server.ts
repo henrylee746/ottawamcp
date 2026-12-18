@@ -78,7 +78,7 @@ export function createServerFactory({
     input.stop_code === undefined ? run(null) : store.withSchedule(run);
 
   return () => {
-    const server = new McpServer({ name: 'ottawamcp', version: '0.1.0' });
+    const server = new McpServer({ name: 'ottawamcp', version: '0.3.0' }); // x-release-please-version
     server.registerTool(
       'find_place',
       {
