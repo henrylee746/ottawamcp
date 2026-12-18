@@ -11,17 +11,23 @@ Plan a transit trip lets a rider pick a start and destination stop or map point,
 - `plan-swap-and-url` swaps endpoints and preserves the trip across a page reload.
 - `plan-map-pick` sets either end by clicking the map.
 - `plan-location` sets the start from the device location.
+- `plan-walk-and-park` sets the longest walk and asks for a Park & Ride option. The example button keeps both.
+- `plan-panel-width` changes the panel width on a window at least 900px wide. The width stays between 320px and half the window.
+- `plan-more-map` hides the search form on a phone and grows the map from 52dvh to 70dvh.
 - `plan-responsive` keeps the page free of horizontal overflow at phone width (`390x844`).
 
 ## How to get to it (user POV)
 
 - Click `Show Tunney's Pasture to Rideau` on the empty `/en` home view.
-- Type stop names or 4-digit codes in `From (stop or address)` and `To (stop or address)`.
+- Type stop names, 4-digit codes, or a street address in `From (stop or address)` and `To (stop or address)`. Address suggestions are covered in [address-search.md](./address-search.md).
 - Choose `Leave now`, `Leave at`, or `Arrive by` and set `Date and time in Ottawa`.
 - Click `Swap` to reverse start and destination.
 - Click a transit option row to highlight its legs on the map and show its itinerary.
 - Click the map to set `Leave from here` or `Go here` at a coordinate point.
 - Click `Use my location` above the start field.
+- Choose `400 m`, `800 m`, or `1,200 m`, and check `Also show Park & Ride: drive to a lot, then take transit`.
+- On a phone, click `More map`. Click `Show search` to bring the form back.
+- On a wide window, focus `Trip panel width` and press Left or Right.
 - Open a shared URL directly with `?from=...&to=...`.
 
 ## Driving it with control-ottawamcp
@@ -33,14 +39,16 @@ Preconditions:
 
 - **Open home page.** Go to `/en`. Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>` and `browser wait --role button --name "Show Tunney's Pasture to Rideau" --run <id>`. The heading `Plan an Ottawa trip` and the example button are visible.
 - **Trigger example trip.** Click the example button. Run `browser click --role button --name "Show Tunney's Pasture to Rideau" --run <id>` and `browser wait --text "Trip in detail" --run <id>`. Both fields populate with `Tunney's Pasture (3011)` and `Rideau (3009)`, the URL updates with `from=3011&to=3009`, and options plus the `Trip in detail` section render.
-- **Switch to Arrive by.** Choose `Arrive by` and set a timetable date. Run `browser click --role radio --name "Arrive by" --run <id>`, `browser fill --role DateTime --name "Date and time in Ottawa" --value "2026-12-18T09:00" --run <id>`, and `browser wait --url "arrive=2026-12-18T09:00" --run <id>`. The heading updates to `Trips arriving by 09:00` with the date, and no option arrives after `09:00`.
+- **Switch to Arrive by.** Choose `Arrive by` and set a timetable date. Run `browser click --role radio --name "Arrive by" --run <id>`, `browser fill --role DateTime --name "Date and time in Ottawa" --value "2026-12-18T09:00" --run <id>`, and `browser wait --url "arrive=2026-12-18T09:00" --run <id>`. On Ottawa's current day the heading is `Trips arriving by 09:00`. On any other Ottawa day it is `Trips arriving by 09:00, Friday, December 18`. No option arrives after `09:00`.
 - **Compare options.** Choose the second option. Run `browser click --role radio --name " to " --index 1 --run <id>` and `browser wait --url "option=" --run <id>`. `Trip in detail` shows that option.
 - **Swap endpoints.** Choose `Swap`. Run `browser click --role button --name "Swap" --run <id>` and `browser wait --url "from=3009&to=3011" --run <id>`. `From (stop or address)` reads `Rideau (3009)` and `To (stop or address)` reads `Tunney's Pasture (3011)`.
 - **Reload shared URL.** Read the URL and open it again. Run `browser url --run <id>`, navigate to the returned URL with `browser goto <url> --run <id>`, and `browser wait --text "Trip in detail" --run <id>`. The same endpoints, time mode, and options return.
 - **Pick stops by code and name.** Run `browser goto /en --run <id>`, `browser fill --role combobox --name "From (stop or address)" --value "3011" --run <id>`, `browser wait --role option --name "3011" --run <id>`, `browser click --role option --name "3011" --run <id>`, `browser fill --role combobox --name "To (stop or address)" --value "rideau" --run <id>`, `browser wait --role option --name "3009" --run <id>`, and `browser press --key Enter --run <id>`. The URL reads `from=3011&to=3009`.
 - **Use the device location.** Headless Chrome has no location, so stub the browser API, then click the real button. Run `browser eval "navigator.geolocation.getCurrentPosition = (ok) => ok({coords:{latitude:45.4231,longitude:-75.6831}}); true" --run <id>`, `browser click --role button --name "Use my location" --run <id>`, and `browser wait --url "from=45.423,-75.683" --run <id>`. The point is rounded to 3 decimals.
-- **Pick a point on the map.** Run `browser goto /en --run <id>`, take `browser screenshot --path plan-trip/map.png --run <id>`, pick a spot with no road event within 12 pixels, and run `browser click --at <x>,<y> --run <id>`, `browser click --role button --name "Go here" --run <id>`, and `browser wait --url "to=45." --run <id>`. `To (stop or address)` reads `Point on the map (...)`.
-- **Check mobile layout.** Switch to phone viewport (`390x844`), load a trip at that size, and check overflow. Run `browser viewport 390 844 --run <id>`, `browser goto "/en?from=3011&to=3009" --run <id>`, `browser wait --text "Trip in detail" --run <id>`, `browser eval "document.documentElement.scrollWidth <= window.innerWidth" --run <id>`, `browser snapshot --aria --path plan-trip/mobile.aria.txt --run <id>`, and `browser screenshot --path plan-trip/mobile.png --run <id>`. `eval` returns `true` and the screenshot shows the stacked map above the form, with both ends of the trip clear of the layer checkboxes.
+- **Pick a point on the map.** Run `browser goto /en --run <id>`, take `browser screenshot --path plan-trip/map.png --run <id>`, pick a spot at least 12 pixels from a road event, a Park & Ride marker, and a bus, and run `browser click --at <x>,<y> --run <id>`, `browser click --role button --name "Go here" --run <id>`, and `browser wait --url "to=45." --run <id>`. `To (stop or address)` reads `Point on the map (...)`. Lots and buses are off until their checkboxes are on.
+- **Change the panel width.** On a `1280x900` window, run `browser eval "localStorage.removeItem('ottawamcp-panel-width'); true" --run <id>` after `/en` has loaded, then `browser goto /en --run <id>`. `More map` is in the page and its display is `none`. Focus the handle with `browser eval "document.querySelector('.panel-resize').focus(); document.activeElement.className" --run <id>` (the class is `panel-resize`; a click does not drag). Run `browser press --key ArrowRight --run <id>`. `--panel-width` and `localStorage['ottawamcp-panel-width']` are the same pixel count, at least 320 and at most half the app width.
+- **Check mobile layout.** Switch to phone viewport (`390x844`), load a trip at that size, and check overflow. Run `browser viewport 390 844 --run <id>`, `browser goto "/en?from=3011&to=3009" --run <id>`, `browser wait --text "Trip in detail" --run <id>`, `browser eval "document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('.panel-resize').offsetParent === null" --run <id>`, `browser snapshot --aria --path plan-trip/mobile.aria.txt --run <id>`, and `browser screenshot --path plan-trip/mobile.png --run <id>`. `eval` returns `true`. The screenshot shows the stacked map above the form. The width handle is not shown.
+- **Hide the search.** Run `browser click --role button --name "More map" --run <id>` and `browser wait --role button --name "Show search" --run <id>`. The form is hidden and the map's block size is `70dvh`. `Trip in detail` stays. Run `browser click --role button --name "Show search" --run <id>` and `browser wait --role button --name "More map" --run <id>`.
 - **Proof.** Restore desktop viewport `1280 900` and capture `plan-trip/desktop.aria.txt` and `plan-trip/desktop.png`.
 
 ## Gotchas
@@ -48,5 +56,8 @@ Preconditions:
 - With an API key, buses in the next few hours run at live times, so two reads a minute apart can differ. Test fixed expectations on a later day, where every time is scheduled.
 - `TimeInput` debounces `datetime-local` edits for 600 ms. Wait for the URL parameter (`arrive=` or `depart=`) before reading results.
 - A date outside `feedRange` (shown by `doctor`) replaces the options with `The loaded timetable covers … Pick a date in that range.`
-- `Show Tunney's Pasture to Rideau` fills the two ends and keeps the current time mode. Late at night, switch to `Leave at` on a weekday morning.
+- `Show Tunney's Pasture to Rideau` fills the two ends and keeps the current time mode, walk limit, and Park & Ride checkbox. Late at night, switch to `Leave at` on a weekday morning.
+- `browser click` cannot drag the panel. Use `ArrowLeft` and `ArrowRight` on `Trip panel width`. Below 900px the handle is hidden and a drag does nothing.
+- On a phone, opening either combobox unpins the map and stretches the panel to at least 150dvh.
+- `400 m` and `1,200 m` write `walk=`. `800 m` is the default and stays out of the URL. The Park & Ride checkbox writes `park=1`. Changing either one clears `option=`.
 - The `Leave now`, `Leave at` and `Arrive by` radios are visually hidden 1x1 inputs inside labels. Use `control-ottawamcp.mjs browser click --role radio --name ...` so the helper clicks the enclosing label.

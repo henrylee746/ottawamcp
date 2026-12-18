@@ -29,5 +29,8 @@ const api = await post('/api/tools', 'busy', tool);
 out('api over limit', `${api.status} retry-after=${api.headers.get('retry-after')} ${JSON.stringify(await api.json())}`);
 const mcp = await post('/mcp', 'busy', ping);
 out('mcp over limit', `${mcp.status} retry-after=${mcp.headers.get('retry-after')}`);
+const status = await fetch(new URL('/api/status', base), { headers: { 'x-test-ip': 'busy' } });
+out('status over limit', `${status.status} retry-after=${status.headers.get('retry-after')} ${status.status === 429 ? JSON.stringify(await status.json()) : ''}`);
+if (status.status !== 429) throw new Error('GET /api/status was not limited for the visitor who filled the bucket');
 out('another visitor', `${(await post('/api/tools', 'other', tool)).status} ${(await post('/mcp', 'other', ping)).status}`);
 out('no visitor header', (await fetch(new URL('/api/tools', base), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(tool) })).status);
