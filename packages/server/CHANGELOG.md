@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.2.0...server-v0.3.0) (2026-12-18)
+
+
+### Features
+
+* **server:** name extra buses and credit STO ([2d9219c](https://github.com/henrylee746/ottawamcp/commit/2d9219cac4af99f30bad312ca2a1a3330e72cb6e))
+
 ## [0.2.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.1.1...server-v0.2.0) (2026-12-18)
 
 
