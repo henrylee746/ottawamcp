@@ -1,28 +1,34 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SYSTEM_PROMPT, type Ask, type Reply, type ToolCall } from './baseline.ts';
+import type { Ask, Reply, ToolCall, ToolResult } from './baseline.ts';
+import type { Target, ToolInfo } from './mcp-server.ts';
 
-export type Tools = 'none' | 'ottawa';
-
-const SERVER_BIN = join(import.meta.dirname, '..', '..', 'server', 'dist', 'bin.js');
-const MCP_NAME = 'ottawa';
+type ContentBlock = { type: string; id?: string; tool_use_id?: string; name?: string; input?: unknown; content?: string | { type: string; text?: string }[] };
 
 type StreamLine = {
   type: string;
-  message?: { content?: { type: string; name?: string; input?: unknown }[] };
+  mcp_servers?: { name: string; status: string }[];
+  message?: { content?: ContentBlock[] };
   is_error?: boolean;
   result?: string;
   usage?: { input_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number; output_tokens: number };
 };
 
-/** Reads `claude -p --output-format stream-json`: the tool calls the model made and its final reply. */
+const blocks = (line: StreamLine, type: string, role: string) => (line.type === role ? (line.message?.content ?? []).filter((block) => block.type === type) : []);
+
+const resultText = (content: ContentBlock['content']) => (typeof content === 'string' ? content : (content ?? []).map((part) => part.text ?? '').join('\n'));
+
+/** Reads `claude -p --output-format stream-json`: the tool calls the model made, what they returned, and its final reply. */
 export function parseStream(stdout: string): Reply {
   const lines = stdout.split('\n').filter((line) => line.trim() !== '').map((line) => JSON.parse(line) as StreamLine);
-  const toolCalls: ToolCall[] = lines.flatMap((line) =>
-    line.type === 'assistant' ? (line.message?.content ?? []).filter((block) => block.type === 'tool_use').map((block) => ({ name: block.name ?? '', input: block.input })) : [],
-  );
+  const toolCalls: ToolCall[] = lines.flatMap((line) => blocks(line, 'tool_use', 'assistant').map((block) => ({ name: block.name ?? '', input: block.input })));
+  const nameOf = new Map(lines.flatMap((line) => blocks(line, 'tool_use', 'assistant')).map((block) => [block.id, block.name ?? ''] as const));
+  const toolResults: ToolResult[] = lines.flatMap((line) => blocks(line, 'tool_result', 'user').map((block) => ({ tool: nameOf.get(block.tool_use_id) ?? '', text: resultText(block.content) })));
+  // A server that failed to start leaves the model with no tools and no error, which would score as tools that do not help.
+  const failed = lines.flatMap((line) => line.mcp_servers ?? []).filter((server) => server.status !== 'connected');
+  if (failed.length > 0) throw new Error(`MCP server ${failed.map((server) => `${server.name} (${server.status})`).join(', ')} did not start under claude.`);
   const result = lines.find((line) => line.type === 'result');
   if (!result?.usage || result.result === undefined) throw new Error(`claude ended without a result: ${stdout.slice(-300)}`);
   if (result.is_error) throw new Error(`claude reported an error: ${result.result}`);
@@ -30,18 +36,21 @@ export function parseStream(stdout: string): Reply {
   return {
     text: result.result,
     toolCalls,
+    toolResults,
     inputTokens: usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens,
     outputTokens: usage.output_tokens,
   };
 }
 
+export type Tools = { target: Target; allowed: ToolInfo[]; all: ToolInfo[] };
+
 /**
  * Sends each question to `claude -p`, so a run bills the logged-in account's plan and not an API key.
- * It starts in an empty folder with none of Claude Code's own tools, no settings and no skills. With
- * `tools: 'ottawa'` the only tools are this repository's server, started over stdio from its built `dist`.
+ * It starts in an empty folder with none of Claude Code's own tools, no settings and no skills. With `tools`
+ * the only tools are the server's `allowed` ones. Without, there are none, which is the baseline.
  */
-export function claudeCliAsk({ model, tools }: { model: string; tools: Tools }): Ask {
-  const cwd = mkdtempSync(join(tmpdir(), 'ottawamcp-run-'));
+export function claudeCliAsk({ model, system, tools, timeoutMs = 300_000 }: { model: string; system: string; tools?: Tools; timeoutMs?: number }): Ask {
+  const cwd = mkdtempSync(join(tmpdir(), 'mcp-eval-run-'));
   const args = [
     '-p',
     '--model', model,
@@ -52,18 +61,19 @@ export function claudeCliAsk({ model, tools }: { model: string; tools: Tools }):
     '--no-session-persistence',
     '--output-format', 'stream-json',
     '--verbose',
-    '--system-prompt', SYSTEM_PROMPT,
+    '--system-prompt', system,
   ];
-  if (tools === 'ottawa') {
-    if (!existsSync(SERVER_BIN)) throw new Error(`${SERVER_BIN} is missing. Run \`bun run build\` first.`);
+  if (tools !== undefined) {
     const config = join(cwd, 'servers.json');
-    // A refresh would swap the timetable under a run, and the answers are for one timetable.
-    writeFileSync(config, JSON.stringify({ mcpServers: { [MCP_NAME]: { command: 'node', args: [SERVER_BIN], env: { OTTAWA_GTFS_AUTO_REFRESH: '0' } } } }));
-    args.push('--mcp-config', config, '--allowedTools', `mcp__${MCP_NAME}`);
+    writeFileSync(config, JSON.stringify({ mcpServers: { [tools.target.name]: tools.target.config } }));
+    const qualified = (list: ToolInfo[]) => list.map((tool) => `mcp__${tools.target.name}__${tool.name}`);
+    const refused = tools.all.filter((tool) => !tools.allowed.includes(tool));
+    args.push('--mcp-config', config, '--allowedTools', qualified(tools.allowed).join(','));
+    if (refused.length > 0) args.push('--disallowedTools', qualified(refused).join(','));
   }
   const once = (question: string) =>
     new Promise<Reply>((resolve, reject) => {
-      const child = execFile('claude', [...args, '--', question], { cwd, timeout: 300_000, maxBuffer: 50_000_000 }, (error, stdout, stderr) => {
+      const child = execFile('claude', [...args, '--', question], { cwd, timeout: timeoutMs, maxBuffer: 50_000_000 }, (error, stdout, stderr) => {
         if (error) return reject(new Error(`claude exited with an error: ${stderr.trim() || error.message}`));
         try {
           resolve(parseStream(stdout));

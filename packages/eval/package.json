@@ -1,19 +1,50 @@
 {
   "name": "@ottawamcp/eval",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.1.1",
+  "description": "Point it at an MCP server. It writes questions from the tools, asks a model each one with and without them, and reports the difference.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/henrylee746/ottawamcp.git",
+    "directory": "packages/eval"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "eval",
+    "evaluation",
+    "llm",
+    "benchmark"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "engines": {
-    "node": ">=26"
+    "node": ">=24"
   },
+  "bin": {
+    "mcp-eval": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "build:questions": "node src/build-questions.ts",
-    "baseline": "node src/run.ts",
+    "eval": "node src/cli.ts",
+    "ottawa": "node src/cli.ts run --dir . --name ottawa --env OTTAWA_GTFS_AUTO_REFRESH=0 -- node ../server/dist/bin.js",
     "test": "node --test 'test/**/*.test.ts'",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "prepack": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.5.0"
   },
   "devDependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
     "@types/node": "^26.6.12",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "zod": "^4.6.7"
   }
 }
