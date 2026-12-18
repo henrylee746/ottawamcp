@@ -19,14 +19,14 @@ export type BoardBus = {
 };
 
 /** Street map of one stop and the buses from the departures board. */
-export function BoardMap({ place, buses, label }: { place: BoardPlace | null; buses: readonly BoardBus[]; label: string }) {
+export function BoardMap({ place, buses, label, controls }: { place: BoardPlace | null; buses: readonly BoardBus[]; label: string; controls: Record<string, string> }) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
 
   useEffect(() => {
     const node = container.current;
     if (!node) return;
-    const created = new MapLibre({ container: node, style: STYLE, center: [-75.697, 45.421], zoom: 13, dragRotate: false, pitchWithRotate: false });
+    const created = new MapLibre({ container: node, style: STYLE, center: [-75.697, 45.421], zoom: 13, locale: controls, dragRotate: false, pitchWithRotate: false });
     created.touchZoomRotate.disableRotation();
     created.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     created.on('style.load', () => {

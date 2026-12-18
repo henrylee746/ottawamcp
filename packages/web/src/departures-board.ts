@@ -9,7 +9,7 @@ export function isBoardTool(name: string): name is BoardTool {
 }
 
 /** The MCP Apps tool result the board already understands. */
-export function toBoardResult(reply: ToolReply): { structuredContent: unknown } | { isError: true; content: [{ type: 'text'; text: string }] } {
+export function toBoardResult(reply: ToolReply, messages?: Readonly<Record<string, string>>): { structuredContent: unknown } | { isError: true; content: [{ type: 'text'; text: string }] } {
   if (reply.ok) return { structuredContent: reply.answer };
-  return { isError: true, content: [{ type: 'text', text: reply.error.message }] };
+  return { isError: true, content: [{ type: 'text', text: messages?.[reply.error.code] ?? reply.error.message }] };
 }

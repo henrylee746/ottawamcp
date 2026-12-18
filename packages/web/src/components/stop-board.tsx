@@ -17,9 +17,9 @@ function fitFrame(frame: HTMLIFrameElement, contentHeight: number) {
   else if (contentHeight > 0) frame.style.height = `${Math.ceil(contentHeight)}px`;
 }
 
-async function callBoardTool(name: string, args: unknown): Promise<ReturnType<typeof toBoardResult>> {
+async function callBoardTool(language: Language, name: string, args: unknown): Promise<ReturnType<typeof toBoardResult>> {
   if (!isBoardTool(name) || args === null || typeof args !== 'object' || Array.isArray(args)) {
-    return { isError: true, content: [{ type: 'text', text: 'That tool is not available on this page.' }] };
+    return { isError: true, content: [{ type: 'text', text: COPY[language].boardToolUnavailable }] };
   }
   const response = await fetch('/api/tools', {
     method: 'POST',
@@ -27,7 +27,7 @@ async function callBoardTool(name: string, args: unknown): Promise<ReturnType<ty
     body: JSON.stringify({ tool: name, arguments: args }),
   });
   const reply = (await response.json()) as ToolReply;
-  return toBoardResult(reply);
+  return toBoardResult(reply, language === 'en' ? undefined : COPY[language].errors);
 }
 
 function record(name: string, result: ReturnType<typeof toBoardResult>, stop: string, setPlace: (place: BoardPlace) => void, setBuses: (buses: BoardBus[]) => void) {
@@ -120,14 +120,14 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
         );
         frame.contentWindow.postMessage({ jsonrpc: '2.0', method: 'ottawamcp/host-map' }, '*');
         frame.contentWindow.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: input } }, '*');
-        void callBoardTool('next_departures', input).then((result) => {
+        void callBoardTool(language, 'next_departures', input).then((result) => {
           frame.contentWindow?.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: result }, '*');
         });
         return;
       }
       if (message.method === 'tools/call' && typeof message.id === 'number') {
         const name = message.params?.name ?? '';
-        void callBoardTool(name, message.params?.arguments).then((result) => {
+        void callBoardTool(language, name, message.params?.arguments).then((result) => {
           record(name, result, stop, setPlace, setBuses);
           frame.contentWindow?.postMessage({ jsonrpc: '2.0', id: message.id, result }, '*');
         });
@@ -138,7 +138,7 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
     const wide = window.matchMedia(WIDE_SCREEN);
     wide.addEventListener('change', onWideChange);
     window.addEventListener('message', onMessage);
-    frame.src = '/api/departures-board';
+    frame.src = `/api/departures-board?lang=${language}`;
     return () => {
       wide.removeEventListener('change', onWideChange);
       window.removeEventListener('message', onMessage);
@@ -149,7 +149,7 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
   const stageStyle: CSSProperties | undefined = panelWidth === null ? undefined : ({ '--panel-width': `${panelWidth}px` } as CSSProperties);
   return (
     <div className="board-stage" ref={stageRef} style={stageStyle}>
-      <iframe ref={iframe} title="Departures" />
+      <iframe ref={iframe} title={copy.departures} />
       <button
         type="button"
         className="panel-resize"
@@ -167,7 +167,7 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
           resizeBy(current + (event.key === 'ArrowRight' ? 24 : -24));
         }}
       />
-      <BoardMap place={place} buses={buses} label={copy.whereBuses} />
+      <BoardMap place={place} buses={buses} label={copy.whereBuses} controls={copy.mapControls} />
     </div>
   );
 }
