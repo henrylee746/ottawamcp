@@ -43,13 +43,19 @@ bun run dev            # http://localhost:3000
 
 Pick a start and destination by name, address, stop number, map click or your location. Compare trips on one time axis, and see the chosen trip, its buses and its road events on the map. The page is at `/en` and `/fr`, and its address holds the trip, so you can share it.
 
+## Packages
+
+Two packages from this repository are on npm:
+
+- [`@ottawamcp/server`](https://www.npmjs.com/package/@ottawamcp/server): the MCP server above, also listed in the MCP Registry. [Package README](packages/server/README.md).
+- [`@ottawamcp/eval`](https://www.npmjs.com/package/@ottawamcp/eval): `mcp-eval`, which writes questions from any MCP server's tools and scores a model's answers with and without them. [Package README](packages/eval/README.md).
+
 ## Documentation
 
 - [Setup in detail](docs/setup.md): building the databases, OC Transpo API key, connecting clients
 - [Tools](docs/tools.md): what each tool answers, in full
 - [Limits](docs/limits.md): what the data does and does not cover
 - [Running it for others](docs/hosting.md): hosting the web app and a shared `/mcp` endpoint
-- [Server package](packages/server/README.md): the npm package and the MCP Registry listing
 - [With tools and without](packages/eval/post.md): how Claude scored on 30 questions. The site shows the same numbers at `/en/eval`.
 
 ## Development
