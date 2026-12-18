@@ -138,7 +138,7 @@ export function createServerFactory({
       server,
       'Departures board',
       NEXT_DEPARTURES_APP_URI,
-      { description: 'Shows a next_departures result as a table in clients that support MCP Apps.' },
+      { description: 'Shows the departures, can refresh them, and draws the stop and its buses when the client lets the page call tools.' },
       () => ({
         contents: [
           { uri: NEXT_DEPARTURES_APP_URI, mimeType: RESOURCE_MIME_TYPE, text: nextDeparturesAppHtml, _meta: { ui: { prefersBorder: true } } },
