@@ -11,7 +11,7 @@ npx @ottawamcp/eval run      -- node path/to/server.js     # ask every question 
 npx @ottawamcp/eval report --dir mcp-eval/<name>           # compare the runs already saved
 ```
 
-The server is a command after `--`, or `--url https://...` for a remote one. A published server works the same way. This runs the evaluation against the published Ottawa server (checked in December 2026, version 0.1.0):
+The server is a command after `--`, or `--url https://...` for a remote one. A published server works the same way. This runs the evaluation against the published Ottawa server (the recorded run was in December 2026; its results do not name the server version, and the current one is in `packages/server/package.json`):
 
 ```
 npx @ottawamcp/eval generate --name ottawa --env OTTAWA_GTFS_AUTO_REFRESH=0 -- npx -y @ottawamcp/server

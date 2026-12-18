@@ -86,7 +86,7 @@ export function createServerFactory({
         description: findPlaceDescription,
         inputSchema: findPlaceInput,
         outputSchema: findPlaceOutput,
-        annotations: { readOnlyHint: true, openWorldHint: true },
+        annotations: { readOnlyHint: true, openWorldHint: false },
       },
       (input) => answer(async () => reply(await findPlace({ places }, input), findPlaceText)),
     );

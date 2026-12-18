@@ -40,6 +40,21 @@ describe('find_place', () => {
     assert.match((reply.content as { text: string }[])[0]!.text, /^NO_PLACE_INDEX: .*bun run build:streets/);
   });
 
+  test('is annotated as closed world because it searches a local index', async () => {
+    const server = createServerFactory({
+      dbPath: join(mkdtempSync(join(tmpdir(), 'ottawamcp-no-db-')), 'missing.sqlite'),
+      traffic: createTrafficFeeds(async () => ({})),
+      places: { search: async () => [] },
+    })();
+    const client = new Client({ name: 'annotation-test', version: '0.0.0' });
+    const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverEnd);
+    await client.connect(clientEnd);
+    const { tools } = await client.listTools();
+    await client.close();
+    assert.equal(tools.find((tool) => tool.name === 'find_place')?.annotations?.openWorldHint, false);
+  });
+
   test('reads as one place per line, or says nothing matched', () => {
     assert.equal(
       findPlaceText({ places: [{ name: 'Carleton University', address: '1125 Colonel By Drive', latitude: 45.38586, longitude: -75.695 }] }),
