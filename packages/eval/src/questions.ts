@@ -6,7 +6,8 @@ export type Matcher =
 
 export type Question = {
   id: string;
-  category: 'stop-code' | 'stop-name' | 'routes' | 'route' | 'timetable' | 'park-and-ride';
+  /** A grouping for the report. A generated set uses the tool the answer came from. */
+  category: string;
   language: 'en' | 'fr';
   question: string;
   expected: Matcher;
@@ -15,7 +16,9 @@ export type Question = {
 };
 
 export type QuestionSet = {
-  /** The data the answers came from. Answers are right for this timetable and this day only. */
-  feed: { timetableImportedAt: string; timetableLastModified: string; serviceDate: string; parkAndRideFetchedAt: string };
+  /** What the questions are about, in a phrase. It goes into the system prompt: "You answer questions about <about>." */
+  about: string;
+  /** The data the answers came from, so a reader knows how old they are. Answers are right for that data only. */
+  feed: Record<string, string>;
   questions: Question[];
 };

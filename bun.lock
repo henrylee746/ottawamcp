@@ -8,9 +8,14 @@
     "packages/eval": {
       "name": "@ottawamcp/eval",
       "version": "0.1.0",
+      "dependencies": {
+        "@modelcontextprotocol/client": "^2.5.0",
+      },
       "devDependencies": {
+        "@modelcontextprotocol/server": "^2.5.0",
         "@types/node": "^26.6.12",
         "typescript": "^7.0.2",
+        "zod": "^4.6.7",
       },
     },
     "packages/server": {

@@ -183,6 +183,7 @@ add(
 
 const meta = Object.fromEntries((rows('SELECT key, value FROM meta') as { key: string; value: string }[]).map((row) => [row.key, row.value]));
 const set_: QuestionSet = {
+  about: 'public transit and parking in Ottawa, Canada',
   feed: {
     timetableImportedAt: meta['imported_at'] ?? '',
     timetableLastModified: meta['source_last_modified:oc-transpo'] ?? '',

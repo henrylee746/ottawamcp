@@ -2,21 +2,25 @@ import type { Matcher, Question, QuestionSet } from './questions.ts';
 import { grade } from './score.ts';
 
 /** The system prompt for every run, with tools or without, so the tools are the only difference between two scores. */
-export const SYSTEM_PROMPT =
-  'You answer questions about public transit and parking in Ottawa, Canada. ' +
-  'If you have tools that can look the answer up, use them. If you have none, answer from what you know and give your best guess when you are unsure. ' +
-  'Keep your reasoning short. End your reply with one final line of the form "ANSWER: <answer>". ' +
-  'Put only the answer on that line, in the format the question asks for: digits for a code or a number, 24-hour HH:MM for a time, ' +
-  'yes or no, or a comma-separated list.';
+export function systemPrompt(about: string): string {
+  return (
+    `You answer questions about ${about}. ` +
+    'If you have tools that can look the answer up, use them. If you have none, answer from what you know and give your best guess when you are unsure. ' +
+    'Keep your reasoning short. End your reply with one final line of the form "ANSWER: <answer>". ' +
+    'Put only the answer on that line, in the format the question asks for: digits for a code or a number, 24-hour HH:MM for a time, ' +
+    'yes or no, or a comma-separated list.'
+  );
+}
 
 export type ToolCall = { name: string; input: unknown };
 
-export type Reply = { text: string; toolCalls: ToolCall[]; inputTokens: number; outputTokens: number };
+/** `toolResults` is the text each tool call returned, in order. Generation checks its answers against it. */
+export type Reply = { text: string; toolCalls: ToolCall[]; toolResults: string[]; inputTokens: number; outputTokens: number };
 export type Ask = (question: string) => Promise<Reply>;
 
 export type Result = {
   id: string;
-  category: Question['category'];
+  category: string;
   language: Question['language'];
   expected: Matcher;
   reply: string;

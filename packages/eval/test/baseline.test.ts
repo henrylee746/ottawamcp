@@ -19,9 +19,9 @@ test('the set has 30 distinct questions across every category and both languages
 
 test('a model that writes the stored answer scores every question, and one that is wrong scores none', async () => {
   const byQuestion = new Map(set.questions.map((question) => [question.question, question]));
-  const oracle: Ask = async (text) => ({ text: `Looking it up.\nANSWER: ${written(byQuestion.get(text)!.expected)}`, toolCalls: [], inputTokens: 10, outputTokens: 5 });
-  const wrong: Ask = async () => ({ text: 'ANSWER: 9999', toolCalls: [], inputTokens: 10, outputTokens: 5 });
-  const silent: Ask = async () => ({ text: 'I am not sure.', toolCalls: [], inputTokens: 10, outputTokens: 5 });
+  const oracle: Ask = async (text) => ({ text: `Looking it up.\nANSWER: ${written(byQuestion.get(text)!.expected)}`, toolCalls: [], toolResults: [], inputTokens: 10, outputTokens: 5 });
+  const wrong: Ask = async () => ({ text: 'ANSWER: 9999', toolCalls: [], toolResults: [], inputTokens: 10, outputTokens: 5 });
+  const silent: Ask = async () => ({ text: 'I am not sure.', toolCalls: [], toolResults: [], inputTokens: 10, outputTokens: 5 });
 
   assert.equal(summarise(await runSet(set, oracle)).correct, 30);
   assert.equal(summarise(await runSet(set, wrong)).correct, 0);
@@ -30,7 +30,7 @@ test('a model that writes the stored answer scores every question, and one that 
 });
 
 test('the summary counts each category and adds up tokens', async () => {
-  const summary = summarise(await runSet(set, async () => ({ text: 'ANSWER: 3011', toolCalls: [{ name: 'find_stop', input: {} }], inputTokens: 7, outputTokens: 3 })));
+  const summary = summarise(await runSet(set, async () => ({ text: 'ANSWER: 3011', toolCalls: [{ name: 'find_stop', input: {} }], toolResults: [], inputTokens: 7, outputTokens: 3 })));
   assert.equal(summary.byCategory['stop-code']?.total, 4);
   assert.equal(summary.byCategory['stop-code']?.correct, 1);
   assert.equal(summary.toolCalls, 30);
