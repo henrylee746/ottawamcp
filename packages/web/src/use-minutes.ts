@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 
 const REFRESH_MS = 60_000;
 
-/** Goes up every minute while the page is visible, and on return to a page that was hidden for longer. */
-export function useMinutes(running: boolean): number {
+/** Goes up on `everyMs` while the page is visible, and on return to a page that was hidden for longer. */
+export function useMinutes(running: boolean, everyMs = REFRESH_MS): number {
   const [minutes, setMinutes] = useState(0);
   useEffect(() => {
     if (!running) return;
     let last = Date.now();
     const check = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - last < REFRESH_MS) return;
+      if (document.visibilityState !== 'visible' || Date.now() - last < everyMs) return;
       last = Date.now();
       setMinutes((count) => count + 1);
     };
@@ -19,6 +19,6 @@ export function useMinutes(running: boolean): number {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [running]);
+  }, [running, everyMs]);
   return minutes;
 }

@@ -136,7 +136,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
 
   const busRides = option?.legs.flatMap((leg) => (leg.kind === 'ride' && leg.status === 'predicted' ? [leg.trip_id] : [])) ?? [];
   const watched = inspected?.kind === 'bus' ? inspected.bus : null;
-  const busMinutes = useMinutes(layers.buses || watched !== null || busRides.length > 0);
+  const busMinutes = useMinutes(layers.buses || watched !== null || busRides.length > 0, 30_000);
   const rideBuses = busesOf(useTool('live_buses', busRides.length > 0 ? { trip_ids: busRides } : null, busMinutes));
   // Asked for by itself, because the trip moves on to the next bus once this one has passed.
   const watchedNow = useTool('live_buses', watched ? { trip_ids: [watched.trip_id] } : null, busMinutes);
