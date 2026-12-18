@@ -71,6 +71,8 @@ claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js
 | `road_events` | Active construction, special events and incidents, nearest first around a stop code or a point, or city-wide by priority. English or French. |
 | `park_and_ride` | Park & Ride lots with total capacity, accessible spaces and permit rules, nearest first around a stop code or a point. English or French. |
 
+In a client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude Desktop, `next_departures` also shows its answer as a departures board in the conversation. The board is in English and shows the moment the tool answered, so ask again for newer times. Other clients get the same text and structured result as before.
+
 ## Web app
 
 ```sh

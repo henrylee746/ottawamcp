@@ -6,6 +6,7 @@ Stdio MCP tools expose all eight `ottawamcp` tools (`commute_advice`, `find_plac
 
 - `mcp-list-tools` registers all eight tools with titles.
 - `mcp-transit-tools` answers `find_stop`, `next_departures`, and `commute_advice` from the loaded SQLite schedule.
+- `mcp-departures-board` serves the HTML page that MCP Apps clients show for `next_departures`.
 - `mcp-live-buses` answers where a bus is from the `trip_id` of a departure or ride.
 - `mcp-point-tools` answers `find_place`, `road_events`, and `park_and_ride` without needing a schedule database.
 - `mcp-no-database` returns structured `NO_DATABASE` errors for transit tools when `gtfs.sqlite` does not exist while keeping point-based `find_place`, `road_events`, and `park_and_ride` working.
@@ -26,6 +27,22 @@ Preconditions:
 - **Find stop.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_stop '{"query":"tunneys pasture","limit":2}' --run <id> --out mcp/find-stop.json`. `isError` is `false` and `structuredContent.stops` includes stop code `3011`.
 - **Find route.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_route '{"query":"7"}' --run <id> --out mcp/find-route.json`. `isError` is `false` and `structuredContent.routes` has an OC Transpo route 7 named `Carleton <> St-Laurent`. This needs the real timetable. The fixture timetable has routes 1 and 95 only.
 - **Next departures.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call next_departures '{"stop_code":"3011","limit":3}' --run <id> --out mcp/next-departures.json`. `isError` is `false` and `structuredContent.departures` lists up to 3 departures in Ottawa time, plus any cancelled ones. `live_check.status` is `checked` with an API key and `unavailable` without one.
+- **Departures board.** From `packages/server`, run the command below. It prints `ui://ottawamcp/next-departures.html text/html;profile=mcp-app true`.
+
+  ```sh
+  node --input-type=module -e "
+  import { Client } from '@modelcontextprotocol/client';
+  import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+  const client = new Client({ name: 'verify', version: '0' });
+  await client.connect(new StdioClientTransport({ command: 'node', args: ['dist/bin.js'], env: { ...process.env, OTTAWA_GTFS_AUTO_REFRESH: '0' }, stderr: 'ignore' }));
+  const { tools } = await client.listTools();
+  const uri = tools.find((tool) => tool.name === 'next_departures')._meta.ui.resourceUri;
+  const [page] = (await client.readResource({ uri })).contents;
+  console.log(uri, page.mimeType, page.text.startsWith('<!doctype html>'));
+  await client.close();"
+  ```
+
+  To see the page, load it in a sandboxed iframe with `AppBridge` from `@modelcontextprotocol/ext-apps/app-bridge` as the host, and pass a `next_departures` result to `sendToolResult`. When you emulate a narrow screen on a 2x display, set the device scale factor to 2. With 1, Chromium lays the sandboxed iframe out at twice its width.
 - **Live buses.** Take the `trip_id` of a bus from the departures above and run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call live_buses '{"trip_ids":["<trip_id>"]}' --run <id> --out mcp/live-buses.json`. With an API key, `structuredContent.buses` holds that bus, with `near_stop` and `seen_at`, or is empty when its trip has not started. Without a key, `live_check.status` is `unavailable` and `isError` is `false`.
 - **Find place.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_place '{"query":"110 Laurier Ave W","limit":3}' --run <id> --out mcp/find-place.json`. `isError` is `false` and `structuredContent.places` includes `Ottawa City Hall` coordinates.
 - **Commute advice.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call commute_advice '{"from":{"stop_code":"3011"},"to":{"stop_code":"3009"},"limit":2}' --run <id> --out mcp/commute-advice.json`. `isError` is `false`, `structuredContent.options` is non-empty (within the feed range), and `meta["ottawamcp/paths"]` holds encoded leg polylines.
