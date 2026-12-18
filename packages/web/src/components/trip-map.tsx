@@ -15,7 +15,7 @@ const BLANK: StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'gro
 const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 /** How far from a symbol a click still counts as on it. */
 const CLICK_REACH = 12;
-const CLICKABLE = ['events', 'lots', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
+const CLICKABLE = ['events', 'lots', 'bus-dots', 'buses', 'buses-bodies', 'buses-unknown', 'own-buses', 'own-buses-bodies', 'own-buses-unknown'];
 
 export type MapLeg = { readonly kind: 'walk' | 'ride' | 'drive'; readonly route: string; readonly colour: string; readonly path: readonly Position[] };
 

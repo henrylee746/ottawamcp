@@ -60,6 +60,8 @@ export function addOverlay(map: MapLibre) {
     56,
   );
 
+  // A bus with no heading has no front, so it is a plain disc the width of the bus.
+  addImage(map, 'bus-neutral', 28, (draw, size) => disc(draw, size, BUS_WHITE, INK, 2.2));
   // The arrow sits at the top of an image that is as tall again as the bus, and the bus is at its centre. Both turn about that centre, so the arrow stays ahead of the nose.
   addImage(map, 'bus-arrow', 32, (draw) => arrowHead(draw, 16, 1, 15, 8), 96);
   addImage(map, 'dot-arrow', 20, (draw) => arrowHead(draw, 10, 3, 14, 6), 44);
@@ -138,21 +140,30 @@ export function addOverlay(map: MapLibre) {
   addBuses(map, 'own-buses');
 }
 
-/** The layer that takes clicks has the name of its source. The bus picture points the way the bus is going, an arrow ahead of it says so when the feed gave a bearing, and the route number sits on top. */
+/** The layer that takes clicks has the name of its source. The bus picture points the way the bus is going, an arrow ahead of it says so when the feed gave a bearing, a plain disc stands in when it did not, and the route number sits on top. */
 function addBuses(map: MapLibre, source: 'buses' | 'own-buses', minzoom = 0) {
   map.addLayer({
     id: `${source}-bodies`,
     type: 'symbol',
     source,
     minzoom,
+    filter: ['has', 'bearing'],
     layout: {
       'icon-image': 'bus-body',
       'icon-size': ['get', 'scale'],
-      'icon-rotate': ['coalesce', ['get', 'bearing'], 0],
+      'icon-rotate': ['get', 'bearing'],
       'icon-rotation-alignment': 'map',
       'icon-allow-overlap': true,
       'icon-ignore-placement': true,
     },
+  });
+  map.addLayer({
+    id: `${source}-unknown`,
+    type: 'symbol',
+    source,
+    minzoom,
+    filter: ['!', ['has', 'bearing']],
+    layout: { 'icon-image': 'bus-neutral', 'icon-size': ['get', 'scale'], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
   });
   map.addLayer({
     id: `${source}-arrows`,
