@@ -1,3 +1,5 @@
+import type { Language } from './language.ts';
+
 /** Where a trip starts or ends. */
 export type Place =
   | { readonly kind: 'stop'; readonly code: string }
@@ -35,11 +37,20 @@ export function chosenPoint(latitude: number, longitude: number): Place {
 }
 
 /** A named street address or landmark resolved by search, rounded to about a metre. */
-export function namedPoint(latitude: number, longitude: number, label: string): Place {
-  const clean = cleanLabel(label);
+export function namedPoint(latitude: number, longitude: number, label: string | { readonly en?: string; readonly fr?: string }): Place {
+  const text = typeof label === 'string' ? label : (label.en ?? label.fr ?? '');
+  const clean = cleanLabel(text);
   const roundedLat = Number(latitude.toFixed(5));
   const roundedLon = Number(longitude.toFixed(5));
   return clean ? { kind: 'point', latitude: roundedLat, longitude: roundedLon, label: clean } : { kind: 'point', latitude: roundedLat, longitude: roundedLon };
+}
+
+export function pointLabel(place: Place, _language: Language): string | undefined {
+  return place.kind === 'point' ? place.label : undefined;
+}
+
+export function assignLanguage(trip: Trip, _language: Language): Trip {
+  return trip;
 }
 
 /** A point from the device, rounded to about 100 m because it ends up in a URL people share. */
