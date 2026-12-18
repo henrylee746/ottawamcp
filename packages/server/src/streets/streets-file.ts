@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { defaultDataDir } from '../data-dir.ts';
 import { type PlaceRecord, writePlaces } from '../places/place-index.ts';
 import type { StreetGraph } from './street-graph.ts';
 import { createStreets, type Streets } from './streets.ts';
@@ -8,9 +9,9 @@ import { createStreets, type Streets } from './streets.ts';
 /** Stored as `PRAGMA user_version`. Raise it whenever the arrays change meaning. */
 const FORMAT_VERSION = 1;
 
-/** `OTTAWA_STREETS_DB`, else `packages/server/data/streets.sqlite` (same path from `src/` and `dist/`). */
+/** `OTTAWA_STREETS_DB`, else `streets.sqlite` in the data folder (`packages/server/data` in a checkout). */
 export function streetsDbPath(): string {
-  return process.env['OTTAWA_STREETS_DB'] || join(import.meta.dirname, '..', '..', 'data', 'streets.sqlite');
+  return process.env['OTTAWA_STREETS_DB'] || join(defaultDataDir(), 'streets.sqlite');
 }
 
 /** Writes the graph and the places `find_place` searches next to `path` and renames, so a crash leaves the previous file intact. */
