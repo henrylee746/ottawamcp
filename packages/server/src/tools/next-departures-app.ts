@@ -29,14 +29,20 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   body { margin: 0; padding: 16px; }
   [hidden] { display: none !important; }
   h1 { margin: 0; font-size: 1.25rem; line-height: 1.25; }
+  h2 { margin: 16px 0 8px; font-size: 1.05rem; }
   p { margin: 0; }
   .quiet { color: var(--quiet); font-size: 0.875rem; }
   #message { white-space: pre-line; overflow-wrap: anywhere; }
   #message.error { border-inline-start: 4px solid var(--off); padding-inline-start: 12px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block-start: 8px; }
+  button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; }
+  button[aria-busy='true'] { opacity: 0.65; }
   table { inline-size: 100%; margin-block: 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { padding: 10px 12px 10px 0; text-align: start; vertical-align: top; border-block-end: 1px solid var(--line); }
   th:last-child, td:last-child { padding-inline-end: 0; }
   thead th { padding-block: 4px; color: var(--quiet); font-size: 0.8125rem; font-weight: 600; }
+  tbody tr { cursor: pointer; }
+  tr[aria-current='true'] { background: light-dark(#e5f0fb, #1b3348); }
   .route { display: inline-block; min-inline-size: 2.25em; padding: 1px 6px; border-radius: 4px; color: #ffffff; background: #0057b8; font-weight: 700; text-align: center; box-sizing: border-box; white-space: nowrap; }
   .route.line-1 { background: #d30f1d; }
   .route.line-2 { background: #508128; }
@@ -46,11 +52,16 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   .cancelled s { color: var(--quiet); }
   .cancelled .route s { color: inherit; }
   .off { color: var(--off); font-weight: 700; }
+  .road { display: block; }
   details { border-block-end: 1px solid var(--line); padding-block: 8px; }
   details p { margin-block-start: 6px; }
   summary { cursor: pointer; font-weight: 600; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   #empty, #notes { margin-block-start: 12px; }
+  #map { display: block; inline-size: 100%; block-size: 220px; margin-block-start: 8px; background: light-dark(#eef3f7, #0d1722); border: 1px solid var(--line); border-radius: 8px; }
+  #map .stop { fill: var(--focus); }
+  #map .bus { fill: var(--live); }
+  #map .bus.selected { fill: var(--off); }
   @media (width < 480px) {
     body { padding: 12px; }
     table { font-size: 0.875rem; }
@@ -64,6 +75,10 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   <div id="board" hidden>
     <h1 id="stop"></h1>
     <p id="from" class="quiet"></p>
+    <div class="bar">
+      <button type="button" id="refresh" hidden>Refresh</button>
+      <p id="refresh-error" class="off" role="alert" hidden></p>
+    </div>
     <table aria-labelledby="stop">
       <thead>
         <tr><th scope="col">Route</th><th scope="col">Destination</th><th scope="col">Departs</th><th scope="col">Status</th><th scope="col" id="platform">Platform</th></tr>
@@ -73,11 +88,25 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     <p id="empty" hidden>No upcoming departures.</p>
     <section id="alerts" aria-label="OC Transpo alerts"></section>
     <p id="notes" class="quiet"></p>
+    <section aria-labelledby="where">
+      <h2 id="where">Where the buses are</h2>
+      <p id="map-note" class="quiet"></p>
+      <svg id="map" role="img" aria-label="0 buses" hidden></svg>
+      <p id="map-caption" class="quiet" hidden></p>
+    </section>
   </div>
 </main>
 <script>
 (function () {
   'use strict';
+  var METRES_PER_LAT = 110540;
+  var METRES_PER_LON = 111320;
+  var MAP_NOTE = {
+    pending: 'Finding the stop and its buses…',
+    unsupported: 'The client cannot ask the server for bus positions.',
+    failed: 'Bus positions could not be loaded.',
+    'no-stop': 'This stop has no location on the map.'
+  };
   var byId = function (id) { return document.getElementById(id); };
 
   function element(tag, className, children) {
@@ -111,7 +140,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     return element('span', 'live', [late === 0 ? 'Live, on time' : 'Live, ' + Math.abs(late) + ' min ' + (late > 0 ? 'late' : 'early')]);
   }
 
-  function row(departure, reference, platforms) {
+  function row(departure, reference, platforms, current, missing) {
     var cancelled = departure.status === 'cancelled';
     var text = function (value) { return cancelled ? element('s', '', [value]) : value; };
     var line = departure.mode === 'o-train' ? ' line-' + departure.route : '';
@@ -121,65 +150,416 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
       element('td', '', [element('span', 'wait', [text(wait(departure.minutes_away))]), element('span', 'quiet', [text(clock(departure.departure_time, reference))])]),
       element('td', '', [status(departure)])
     ];
+    if (missing) cells[3].appendChild(element('span', 'quiet road', ['Not on the road']));
     if (platforms) cells.push(element('td', '', [departure.platform === null ? '' : text(departure.platform)]));
-    return element('tr', cancelled ? 'cancelled' : '', cells);
+    var node = element('tr', cancelled ? 'cancelled' : '', cells);
+    if (typeof departure.trip_id === 'string' && departure.trip_id) {
+      node.tabIndex = 0;
+      node.setAttribute('data-trip', departure.trip_id);
+    }
+    if (current) node.setAttribute('aria-current', 'true');
+    return node;
   }
 
-  function showMessage(text, isError) {
-    byId('message').textContent = text;
-    byId('message').className = isError ? 'error' : '';
-    byId('message').hidden = false;
-    byId('board').hidden = true;
+  function isBoard(content) {
+    return !!content
+      && typeof content.stop_code === 'string'
+      && typeof content.stop_name === 'string'
+      && typeof content.reference_time === 'string'
+      && typeof content.note === 'string'
+      && !!content.alert_check
+      && typeof content.alert_check.status === 'string'
+      && Array.isArray(content.departures)
+      && Array.isArray(content.service_alerts);
   }
 
-  function showBoard(board) {
-    var some = board.departures.length > 0;
-    var platforms = board.departures.some(function (departure) { return departure.platform !== null; });
-    byId('stop').textContent = board.stop_name + ' (' + board.stop_code + ')';
-    byId('from').textContent = 'Minutes counted from ' + clock(board.reference_time, '') + ', Ottawa time';
+  function textOf(result) {
+    return ((result && result.content) || []).filter(function (block) {
+      return block && block.type === 'text' && typeof block.text === 'string';
+    }).map(function (block) { return block.text; }).join('\\n');
+  }
+
+  function hasPosition(bus) {
+    return !!bus && typeof bus.latitude === 'number' && typeof bus.longitude === 'number' && isFinite(bus.latitude) && isFinite(bus.longitude);
+  }
+
+  // Local metres from the stop. Screen y grows south, so north is up.
+  function project(origin, latitude, longitude) {
+    var east = (longitude - origin.longitude) * METRES_PER_LON * Math.cos(origin.latitude * Math.PI / 180);
+    var north = (latitude - origin.latitude) * METRES_PER_LAT;
+    return { x: east, y: -north };
+  }
+
+  function frameOf(points) {
+    var minX = points[0].x;
+    var maxX = minX;
+    var minY = points[0].y;
+    var maxY = minY;
+    for (var i = 1; i < points.length; i++) {
+      if (points[i].x < minX) minX = points[i].x;
+      if (points[i].x > maxX) maxX = points[i].x;
+      if (points[i].y < minY) minY = points[i].y;
+      if (points[i].y > maxY) maxY = points[i].y;
+    }
+    if (maxX === minX && maxY === minY) {
+      minX -= 200;
+      maxX += 200;
+      minY -= 200;
+      maxY += 200;
+    } else {
+      var padX = Math.max(40, (maxX - minX) * 0.12);
+      var padY = Math.max(40, (maxY - minY) * 0.12);
+      minX -= padX;
+      maxX += padX;
+      minY -= padY;
+      maxY += padY;
+    }
+    return { minX: minX, minY: minY, width: maxX - minX, height: maxY - minY };
+  }
+
+  function roadStatus(view, tripId) {
+    if (view.map !== 'ready' && view.map !== 'no-stop') return null;
+    if (typeof tripId !== 'string' || !tripId) return null;
+    var seen = 0;
+    var asked = false;
+    for (var i = 0; i < view.board.departures.length && seen < 50; i++) {
+      var id = view.board.departures[i].trip_id;
+      if (typeof id !== 'string' || !id) continue;
+      seen++;
+      if (id === tripId) asked = true;
+    }
+    if (!asked) return null;
+    for (var j = 0; j < view.buses.length; j++) {
+      if (view.buses[j] && view.buses[j].trip_id === tripId) return true;
+    }
+    return false;
+  }
+
+  function selectedBus(view) {
+    if (!view.selected) return null;
+    for (var i = 0; i < view.buses.length; i++) {
+      var bus = view.buses[i];
+      if (bus && bus.trip_id === view.selected && hasPosition(bus)) return bus;
+    }
+    return null;
+  }
+
+  function captionFor(view) {
+    var bus = selectedBus(view);
+    if (!bus) return '';
+    var near = bus.near_stop ? 'near ' + bus.near_stop : 'not near a stop';
+    return 'Route ' + bus.route + ', bus ' + bus.bus_number + ', ' + near + ', seen at ' + clock(bus.seen_at, view.board.reference_time);
+  }
+
+  function drawMap(svg, view) {
+    var marks = [{ x: 0, y: 0, kind: 'stop', selected: false }];
+    var count = 0;
+    for (var i = 0; i < view.buses.length; i++) {
+      var bus = view.buses[i];
+      if (!hasPosition(bus)) continue;
+      var point = project(view.place, bus.latitude, bus.longitude);
+      point.kind = 'bus';
+      point.selected = bus.trip_id === view.selected;
+      marks.push(point);
+      count++;
+    }
+    var box = frameOf(marks);
+    var radius = Math.max(box.width, box.height) * 0.04;
+    var markup = '';
+    for (var j = 0; j < marks.length; j++) {
+      var mark = marks[j];
+      var cls = mark.kind === 'stop' ? 'stop' : (mark.selected ? 'bus selected' : 'bus');
+      markup += '<circle class="' + cls + '" cx="' + mark.x + '" cy="' + mark.y + '" r="' + (mark.selected ? radius * 1.6 : radius) + '"></circle>';
+    }
+    svg.setAttribute('viewBox', box.minX + ' ' + box.minY + ' ' + box.width + ' ' + box.height);
+    svg.setAttribute('aria-label', count === 1 ? '1 bus' : count + ' buses');
+    svg.innerHTML = markup;
+  }
+
+  var state = {
+    tools: false,
+    input: null,
+    generation: 0,
+    theme: '',
+    view: { kind: 'loading' }
+  };
+  var nextId = 2;
+  var calls = {};
+  var flights = {};
+  var watching = false;
+
+  function field(patch, key, current) {
+    return Object.prototype.hasOwnProperty.call(patch, key) ? patch[key] : current;
+  }
+
+  function patchBoard(patch) {
+    var view = state.view;
+    return {
+      kind: 'board',
+      board: field(patch, 'board', view.board),
+      place: field(patch, 'place', view.place),
+      buses: field(patch, 'buses', view.buses),
+      selected: field(patch, 'selected', view.selected),
+      map: field(patch, 'map', view.map),
+      refreshing: field(patch, 'refreshing', view.refreshing),
+      refreshError: field(patch, 'refreshError', view.refreshError)
+    };
+  }
+
+  function render() {
+    if (state.theme) document.documentElement.style.colorScheme = state.theme;
+    var message = byId('message');
+    var board = byId('board');
+    var view = state.view;
+    if (view.kind !== 'board') {
+      message.hidden = false;
+      message.className = view.kind === 'message' && view.error ? 'error' : '';
+      message.textContent = view.kind === 'message' ? view.text : 'Loading departures…';
+      board.hidden = true;
+      return;
+    }
+    var focusedTrip = '';
+    var active = document.activeElement;
+    if (active && active.closest) {
+      var focusedRow = active.closest('tr');
+      if (focusedRow && focusedRow.parentNode === byId('rows')) focusedTrip = focusedRow.getAttribute('data-trip') || '';
+    }
+    var data = view.board;
+    var some = data.departures.length > 0;
+    var platforms = data.departures.some(function (departure) { return departure.platform !== null; });
+    byId('stop').textContent = data.stop_name + ' (' + data.stop_code + ')';
+    byId('from').textContent = 'Minutes counted from ' + clock(data.reference_time, '') + ', Ottawa time';
+    var refresh = byId('refresh');
+    refresh.hidden = !state.tools;
+    refresh.disabled = view.refreshing;
+    refresh.setAttribute('aria-busy', view.refreshing ? 'true' : 'false');
+    var refreshError = byId('refresh-error');
+    refreshError.textContent = view.refreshError || '';
+    refreshError.hidden = !view.refreshError;
     byId('platform').hidden = !platforms;
-    byId('rows').replaceChildren.apply(byId('rows'), board.departures.map(function (departure) { return row(departure, board.reference_time, platforms); }));
+    byId('rows').replaceChildren.apply(byId('rows'), data.departures.map(function (departure) {
+      return row(departure, data.reference_time, platforms, departure.trip_id === view.selected, roadStatus(view, departure.trip_id) === false);
+    }));
+    if (focusedTrip) {
+      var kids = byId('rows').children;
+      for (var i = 0; i < kids.length; i++) {
+        if (kids[i].getAttribute('data-trip') === focusedTrip) kids[i].focus();
+      }
+    }
     document.querySelector('table').hidden = !some;
     byId('empty').hidden = some;
-    byId('alerts').replaceChildren.apply(byId('alerts'), board.service_alerts.map(function (alert) {
+    byId('alerts').replaceChildren.apply(byId('alerts'), data.service_alerts.map(function (alert) {
       return element('details', '', [element('summary', '', ['Alert: ' + alert.header]), element('p', '', [alert.description])]);
     }));
-    byId('alerts').hidden = board.service_alerts.length === 0;
-    byId('notes').textContent = board.note + (board.alert_check.status === 'checked' ? '' : ' OC Transpo alerts could not be checked.');
-    byId('message').hidden = true;
-    byId('board').hidden = false;
-  }
-
-  function showResult(result) {
-    if (!result.isError && result.structuredContent) return showBoard(result.structuredContent);
-    var text = (result.content || []).filter(function (block) { return block.type === 'text'; }).map(function (block) { return block.text; }).join('\\n');
-    showMessage(text || 'Departures could not be loaded.', result.isError === true);
+    byId('alerts').hidden = data.service_alerts.length === 0;
+    byId('notes').textContent = data.note + (data.alert_check.status === 'checked' ? '' : ' OC Transpo alerts could not be checked.');
+    var note = MAP_NOTE[view.map] || '';
+    byId('map-note').textContent = note;
+    byId('map-note').hidden = !note;
+    var caption = captionFor(view);
+    byId('map-caption').textContent = caption;
+    byId('map-caption').hidden = !caption;
+    var svg = byId('map');
+    if (view.map === 'ready' && view.place) {
+      drawMap(svg, view);
+      svg.hidden = false;
+    } else {
+      svg.hidden = true;
+      svg.replaceChildren();
+      svg.setAttribute('aria-label', '0 buses');
+    }
+    message.hidden = true;
+    board.hidden = false;
   }
 
   // MCP Apps: JSON-RPC 2.0 with the host over postMessage, protocol version 2026-01-26.
   var INITIALIZE_ID = 1;
   function send(message) { window.parent.postMessage(Object.assign({ jsonrpc: '2.0' }, message), '*'); }
-  function useContext(context) { if (context && context.theme) document.documentElement.style.colorScheme = context.theme; }
   function reportSize() {
     send({ method: 'ui/notifications/size-changed', params: { width: window.innerWidth, height: Math.ceil(document.documentElement.getBoundingClientRect().height) } });
   }
+  function sendCall(name, args) {
+    var id = nextId++;
+    calls[id] = { name: name, generation: state.generation };
+    send({ id: id, method: 'tools/call', params: { name: name, arguments: args } });
+  }
+  function tripIds(board) {
+    var ids = [];
+    for (var i = 0; i < board.departures.length && ids.length < 50; i++) {
+      var id = board.departures[i].trip_id;
+      if (typeof id === 'string' && id) ids.push(id);
+    }
+    return ids;
+  }
+  function beginMap() {
+    if (state.view.kind !== 'board') return;
+    var generation = state.generation;
+    if (flights[generation]) return;
+    var board = state.view.board;
+    flights[generation] = {};
+    sendCall('find_stop', { query: board.stop_code, limit: 1 });
+    var ids = tripIds(board);
+    if (ids.length) sendCall('live_buses', { trip_ids: ids });
+    else flights[generation].buses = { ok: true, buses: [] };
+  }
+  function syncMap() {
+    if (state.view.kind === 'board' && state.tools) {
+      if (state.view.map === 'unsupported') state.view = patchBoard({ map: 'pending' });
+      beginMap();
+    }
+    render();
+  }
+  function showMessage(text, isError) {
+    state.view = { kind: 'message', text: text, error: isError };
+    render();
+  }
+  function showBoard(board) {
+    state.generation += 1;
+    state.view = {
+      kind: 'board',
+      board: board,
+      place: null,
+      buses: [],
+      selected: null,
+      map: state.tools ? 'pending' : 'unsupported',
+      refreshing: false,
+      refreshError: null
+    };
+    syncMap();
+  }
+  function readPlace(content, stopCode) {
+    if (!content || !Array.isArray(content.stops)) return { ok: false };
+    if (!content.stops.length) return { ok: true, place: null };
+    var stop = content.stops[0];
+    for (var i = 0; i < content.stops.length; i++) {
+      if (content.stops[i] && content.stops[i].stop_code === stopCode) {
+        stop = content.stops[i];
+        break;
+      }
+    }
+    if (!stop || typeof stop.latitude !== 'number' || typeof stop.longitude !== 'number') return { ok: true, place: null };
+    return { ok: true, place: { latitude: stop.latitude, longitude: stop.longitude, name: typeof stop.name === 'string' ? stop.name : stopCode } };
+  }
+  function readBuses(content) {
+    if (!content || !Array.isArray(content.buses)) return { ok: false };
+    return { ok: true, buses: content.buses };
+  }
+  function callFailed(message) {
+    return !!(message.error || !message.result || message.result.isError === true);
+  }
+  function failureText(message) {
+    var text = message.result ? textOf(message.result) : '';
+    if (!text && message.error && typeof message.error.message === 'string') text = message.error.message;
+    return text || 'Could not refresh departures.';
+  }
+  function settle(generation) {
+    var flight = flights[generation];
+    if (!flight || !flight.place || !flight.buses || flight.applied) return;
+    if (generation !== state.generation || state.view.kind !== 'board') return;
+    flight.applied = true;
+    var place = flight.place;
+    var buses = flight.buses;
+    state.view = patchBoard({
+      place: place.ok && place.place ? place.place : null,
+      buses: buses.ok ? buses.buses : [],
+      map: !place.ok || !buses.ok ? 'failed' : place.place ? 'ready' : 'no-stop'
+    });
+    render();
+  }
+  function applyRefresh(message) {
+    if (callFailed(message) || !isBoard(message.result.structuredContent)) {
+      state.view = patchBoard({ refreshing: false, refreshError: failureText(message) });
+      render();
+      return;
+    }
+    showBoard(message.result.structuredContent);
+  }
+  function onCallResult(message) {
+    var call = calls[message.id];
+    if (!call) return;
+    delete calls[message.id];
+    if (call.generation !== state.generation || state.view.kind !== 'board') return;
+    if (call.name === 'next_departures') return applyRefresh(message);
+    var flight = flights[call.generation];
+    if (!flight || flight.applied) return;
+    if (call.name === 'find_stop') flight.place = callFailed(message) ? { ok: false } : readPlace(message.result.structuredContent, state.view.board.stop_code);
+    if (call.name === 'live_buses') flight.buses = callFailed(message) ? { ok: false } : readBuses(message.result.structuredContent);
+    settle(call.generation);
+  }
+  function onInitialize(result) {
+    var caps = result.hostCapabilities;
+    state.tools = !!(caps && caps.serverTools !== null && typeof caps.serverTools === 'object');
+    if (result.hostContext && result.hostContext.theme) state.theme = result.hostContext.theme;
+    send({ method: 'ui/notifications/initialized' });
+    syncMap();
+    if (!watching && typeof ResizeObserver === 'function') {
+      watching = true;
+      new ResizeObserver(reportSize).observe(document.documentElement);
+    }
+  }
+  function onToolInput(params) {
+    var args = params && params.arguments;
+    state.input = args && typeof args === 'object' && !Array.isArray(args) ? args : null;
+  }
+  function onToolResult(result) {
+    result = result || {};
+    if (!result.isError && isBoard(result.structuredContent)) showBoard(result.structuredContent);
+    else showMessage(textOf(result) || 'Departures could not be loaded.', result.isError === true);
+  }
+  function choose(tripId) {
+    if (state.view.kind !== 'board' || !tripId) return;
+    state.view = patchBoard({ selected: state.view.selected === tripId ? null : tripId });
+    render();
+  }
+  function onRefreshClick() {
+    if (state.view.kind !== 'board' || !state.tools || state.view.refreshing) return;
+    var board = state.view.board;
+    state.view = patchBoard({ refreshing: true, refreshError: null });
+    render();
+    var args = state.input;
+    if (!args) args = { stop_code: board.stop_code, limit: Math.max(board.departures.length, 5) };
+    sendCall('next_departures', args);
+  }
+
+  byId('rows').addEventListener('click', function (event) {
+    var rowNode = event.target.closest ? event.target.closest('tr') : null;
+    if (!rowNode || rowNode.parentNode !== byId('rows')) return;
+    choose(rowNode.getAttribute('data-trip'));
+  });
+  byId('rows').addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    var rowNode = event.target.closest ? event.target.closest('tr') : null;
+    if (!rowNode || rowNode.parentNode !== byId('rows')) return;
+    event.preventDefault();
+    choose(rowNode.getAttribute('data-trip'));
+  });
+  byId('refresh').addEventListener('click', onRefreshClick);
 
   window.addEventListener('message', function (event) {
     var message = event.data;
     if (event.source !== window.parent || !message || message.jsonrpc !== '2.0') return;
-    if (message.method === undefined) {
-      if (message.id !== INITIALIZE_ID || !message.result) return;
-      useContext(message.result.hostContext);
-      send({ method: 'ui/notifications/initialized' });
-      new ResizeObserver(reportSize).observe(document.documentElement);
-    } else if (message.method === 'ui/notifications/tool-result') showResult(message.params);
+    if (message.method === undefined || message.method === null) {
+      if (message.id === INITIALIZE_ID) {
+        if (message.result) onInitialize(message.result);
+        return;
+      }
+      if (typeof message.id === 'number') onCallResult(message);
+      return;
+    }
+    if (message.method === 'ui/notifications/tool-result') onToolResult(message.params);
+    else if (message.method === 'ui/notifications/tool-input') onToolInput(message.params);
     else if (message.method === 'ui/notifications/tool-cancelled') showMessage('The departures request was cancelled.', false);
-    else if (message.method === 'ui/notifications/host-context-changed') useContext(message.params);
-    else if (message.id !== undefined) {
+    else if (message.method === 'ui/notifications/host-context-changed') {
+      if (message.params && message.params.theme) {
+        state.theme = message.params.theme;
+        render();
+      }
+    } else if (message.id !== undefined) {
       if (message.method === 'ping' || message.method === 'ui/resource-teardown') send({ id: message.id, result: {} });
       else send({ id: message.id, error: { code: -32601, message: 'Method not found' } });
     }
   });
+  render();
   send({ id: INITIALIZE_ID, method: 'ui/initialize', params: { appInfo: { name: 'ottawamcp-next-departures', version: '0.1.0' }, appCapabilities: {}, protocolVersion: '2026-01-26' } });
 })();
 </script>

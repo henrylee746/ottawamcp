@@ -33,7 +33,7 @@ For Claude Desktop, a local clone, live bus times and street-accurate walks, see
 | `road_events` | Construction, events and incidents near a point |
 | `park_and_ride` | Park & Ride lots near a point |
 
-In a client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude Desktop, `next_departures` also shows a departures board.
+In a client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude Desktop, `next_departures` also shows a departures board. [Tools](docs/tools.md) describes the refresh and the map.
 
 ## Web app
 
@@ -47,7 +47,7 @@ Pick a start and destination by name, address, stop number, map click or your lo
 
 Two packages from this repository are on npm:
 
-- [`@ottawamcp/server`](https://www.npmjs.com/package/@ottawamcp/server): the MCP server above. [Package README](packages/server/README.md).
+- [`@ottawamcp/server`](https://www.npmjs.com/package/@ottawamcp/server): the MCP server above, also listed in the MCP Registry. [Package README](packages/server/README.md).
 - [`@ottawamcp/eval`](https://www.npmjs.com/package/@ottawamcp/eval): `mcp-eval`, which writes questions from any MCP server's tools and scores a model's answers with and without them. [Package README](packages/eval/README.md).
 
 ## Documentation
@@ -56,6 +56,7 @@ Two packages from this repository are on npm:
 - [Tools](docs/tools.md): what each tool answers, in full
 - [Limits](docs/limits.md): what the data does and does not cover
 - [Running it for others](docs/hosting.md): hosting the web app and a shared `/mcp` endpoint
+- [With tools and without](packages/eval/post.md): how Claude scored on 30 questions. The site shows the same numbers at `/en/eval`.
 
 ## Development
 

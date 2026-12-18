@@ -1,6 +1,7 @@
 {
   "name": "@ottawamcp/server",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "mcpName": "io.github.henrylee746/ottawamcp",
   "description": "MCP server for Ottawa transit: OC Transpo and STO timetables and live buses, City road events and Park & Ride. Run it with npx.",
   "license": "MIT",
   "repository": {
@@ -60,6 +61,7 @@
     "@modelcontextprotocol/client": "^2.5.0",
     "@types/node": "^26.6.12",
     "@types/yauzl": "^3.4.0",
+    "happy-dom": "^21.0.4",
     "typescript": "^7.0.2"
   }
 }
