@@ -1,5 +1,5 @@
 import { distanceMeters, flatAround, type LatLon } from '../geo.ts';
-import type { StreetGraph } from './street-graph.ts';
+import { MAX_JOIN_METRES, type StreetGraph } from './street-graph.ts';
 
 /** Where a place joins the streets: a point on the edge from `a` to `b`, `offset` metres from the place. */
 export type Joint = {
@@ -26,8 +26,6 @@ export type Streets = {
   walksFrom(from: readonly Joint[], limitMetres: number): Reach;
 };
 
-/** A place further than this from every street is treated as off the map. */
-const MAX_OFFSET = 200;
 const CELL_DEGREES = 0.003;
 
 export function createStreets(graph: StreetGraph): Streets {
@@ -42,7 +40,7 @@ export function createStreets(graph: StreetGraph): Streets {
       for (const [a, edge] of cells.around(place)) {
         const b = target[edge]!;
         const { distance, share } = flat.toSegment(placeOf(a), placeOf(b));
-        if (distance <= MAX_OFFSET && (!best || distance < best.distance)) best = { a, b, edge, share, distance };
+        if (distance <= MAX_JOIN_METRES && (!best || distance < best.distance)) best = { a, b, edge, share, distance };
       }
       if (!best) return null;
       const { a, b, edge, share, distance } = best;
@@ -127,7 +125,7 @@ function indexEdges({ lat, lon, edgesFrom, target }: StreetGraph) {
     }
   }
   return {
-    /** Edges as [node it starts at, index]. A cell is wider than `MAX_OFFSET`, so its neighbours are enough. */
+    /** Edges as [node it starts at, index]. A cell is wider than `MAX_JOIN_METRES`, so its neighbours are enough. */
     *around(place: LatLon): Generator<[number, number]> {
       for (let r = row(place.lat) - 1; r <= row(place.lat) + 1; r++) {
         for (let c = column(place.lon) - 1; c <= column(place.lon) + 1; c++) {

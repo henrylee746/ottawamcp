@@ -2,7 +2,7 @@ import { distanceMeters } from '../geo.ts';
 import { type OsmWay, readNodes, readWays } from './osm-pbf.ts';
 
 /**
- * Every street and path a rider can walk, as one connected graph. Edges of node `n` are entries
+ * Streets and paths a rider can walk. Edges of node `n` are entries
  * `edgesFrom[n]` up to `edgesFrom[n + 1]` of `target` and `metres`, and each edge is there in both directions.
  */
 export type StreetGraph = {
@@ -14,6 +14,9 @@ export type StreetGraph = {
 };
 
 type Tags = ReadonlyMap<string, string>;
+
+/** A place further than this from every street is off the map. */
+export const MAX_JOIN_METRES = 200;
 
 const NEVER_WALKABLE = new Set([
   'motorway', 'motorway_link', 'busway', 'bus_guideway', 'raceway', 'construction', 'proposed', 'abandoned', 'razed', 'rest_area', 'services',
@@ -61,7 +64,7 @@ export function buildStreetGraph(
     }
   }
 
-  const kept = largestConnected(neighbours);
+  const kept = keptNodes(neighbours, places);
   const indexOf = new Map(kept.map((node, index) => [node, index]));
   const lat = Float64Array.from(kept, (node) => places.get(node)![0]);
   const lon = Float64Array.from(kept, (node) => places.get(node)![1]);
@@ -80,10 +83,33 @@ export function buildStreetGraph(
   return { lat, lon, edgesFrom, target, metres };
 }
 
-/** Leaves out islands such as a footpath mapped without its link to the street: a walk starting there would reach nothing. */
-function largestConnected(neighbours: ReadonlyMap<number, ReadonlySet<number>>): number[] {
+type Box = { readonly south: number; readonly north: number; readonly west: number; readonly east: number };
+
+function keptNodes(
+  neighbours: ReadonlyMap<number, ReadonlySet<number>>,
+  places: ReadonlyMap<number, readonly [lat: number, lon: number]>,
+): number[] {
+  const parts = connectedComponents(neighbours);
+  let main: number[] = [];
+  for (const part of parts) if (part.length > main.length) main = part;
+  if (main.length === 0) return [];
+  const mainBox = boxOf(main, places);
+  const kept = [...main];
+  for (const part of parts) {
+    if (part === main || oneSegment(part)) continue;
+    if (gapMetres(mainBox, boxOf(part, places)) <= MAX_JOIN_METRES * 2) continue;
+    kept.push(...part);
+  }
+  return kept;
+}
+
+function oneSegment(part: readonly number[]): boolean {
+  return part.length === 2;
+}
+
+function connectedComponents(neighbours: ReadonlyMap<number, ReadonlySet<number>>): number[][] {
   const seen = new Set<number>();
-  let largest: number[] = [];
+  const parts: number[][] = [];
   for (const start of neighbours.keys()) {
     if (seen.has(start)) continue;
     seen.add(start);
@@ -95,7 +121,35 @@ function largestConnected(neighbours: ReadonlyMap<number, ReadonlySet<number>>):
         component.push(next);
       }
     }
-    if (component.length > largest.length) largest = component;
+    parts.push(component);
   }
-  return largest;
+  return parts;
+}
+
+function boxOf(nodes: readonly number[], places: ReadonlyMap<number, readonly [number, number]>): Box {
+  let south = Infinity;
+  let north = -Infinity;
+  let west = Infinity;
+  let east = -Infinity;
+  for (const node of nodes) {
+    const [lat, lon] = places.get(node)!;
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+    west = Math.min(west, lon);
+    east = Math.max(east, lon);
+  }
+  return { south, north, west, east };
+}
+
+function gapMetres(a: Box, b: Box): number {
+  const lat = closest(a.south, a.north, b.south, b.north);
+  const lon = closest(a.west, a.east, b.west, b.east);
+  return distanceMeters({ lat: lat.from, lon: lon.from }, { lat: lat.to, lon: lon.to });
+}
+
+function closest(aMin: number, aMax: number, bMin: number, bMax: number): { from: number; to: number } {
+  if (aMax < bMin) return { from: aMax, to: bMin };
+  if (bMax < aMin) return { from: aMin, to: bMax };
+  const mid = (Math.max(aMin, bMin) + Math.min(aMax, bMax)) / 2;
+  return { from: mid, to: mid };
 }
