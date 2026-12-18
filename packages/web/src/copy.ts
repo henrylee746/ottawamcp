@@ -157,6 +157,8 @@ const en = {
   lotPage: 'Lot page on octranspo.com',
   capacity: (count: number) => `${count} spaces in total`,
 
+  statusFailed: 'The data status could not be read.',
+  statusHealth: { ok: 'All data current', warn: 'Some data unavailable', bad: 'Timetable problem' },
   howAnswered: 'How this was answered',
   howAnsweredIntro: 'This page called these tools of the ottawamcp server, newest first. Claude can call the same ones.',
   connectAiTools: 'Connect Claude or other AI tools',
@@ -355,6 +357,8 @@ const fr: Copy = {
   lotPage: 'Page du stationnement sur octranspo.com',
   capacity: (count) => `${count} places au total`,
 
+  statusFailed: 'L’état des données n’a pas pu être lu.',
+  statusHealth: { ok: 'Toutes les données à jour', warn: 'Certaines données indisponibles', bad: 'Problème d’horaire' },
   howAnswered: 'D’où viennent ces réponses',
   howAnsweredIntro: 'Cette page a appelé ces outils du serveur ottawamcp, du plus récent au plus ancien. Claude peut appeler les mêmes.',
   connectAiTools: 'Connecter Claude ou d’autres outils d’IA',

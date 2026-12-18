@@ -1,0 +1,112 @@
+import { existsSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import * as z from 'zod/v4';
+import type { LiveFeed, LiveReading } from './live/live-feed.ts';
+import type { ServiceAlertFeed } from './live/service-alerts.ts';
+import { lastCheckedAt } from './schedule/refresh.ts';
+import { SCHEMA_VERSION } from './schedule/schema.ts';
+import type { TrafficFeeds } from './traffic/feeds.ts';
+
+const LiveStatusSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('ok'), asOf: z.string(), ageSeconds: z.number() }),
+  z.object({ status: z.literal('down'), reason: z.string() }),
+]);
+
+/** How the answers' data stand right now. Times are ISO instants, so the page can show them in its own language. */
+export const feedStatusSchema = z.object({
+  checkedAt: z.string(),
+  timetable: z.discriminatedUnion('status', [
+    z.object({
+      status: z.enum(['current', 'ends-soon', 'ended', 'not-started']),
+      feedStart: z.string().describe('First day the timetable covers, as YYYY-MM-DD.'),
+      feedEnd: z.string().describe('Last day the timetable covers, as YYYY-MM-DD.'),
+      daysLeft: z.number().describe('Days from today to feedEnd. Negative once it has ended.'),
+      checkedAt: z.string().nullable().describe('When this server last asked OC Transpo and STO for a newer timetable.'),
+    }),
+    z.object({ status: z.enum(['missing', 'outdated']), reason: z.string() }),
+  ]),
+  liveTrips: LiveStatusSchema,
+  liveBuses: LiveStatusSchema,
+  alerts: LiveStatusSchema,
+  roadEvents: z.discriminatedUnion('status', [z.object({ status: z.literal('ok') }), z.object({ status: z.literal('down'), reason: z.string() })]),
+  parkAndRide: z.discriminatedUnion('status', [z.object({ status: z.literal('ok') }), z.object({ status: z.literal('down'), reason: z.string() })]),
+});
+
+export type FeedStatus = z.infer<typeof feedStatusSchema>;
+
+/** Warn this many days before the timetable ends. OC Transpo publishes the next one a few weeks ahead. */
+const ENDS_SOON_DAYS = 14;
+
+export type StatusDeps = {
+  readonly dbPath: string;
+  readonly live: LiveFeed;
+  readonly alerts: ServiceAlertFeed;
+  readonly traffic: TrafficFeeds;
+  readonly now: Temporal.Instant;
+};
+
+const iso = (epochSeconds: number) => Temporal.Instant.fromEpochMilliseconds(epochSeconds * 1000).toString();
+
+function liveStatus(reading: LiveReading<{ readonly at: number }>, now: Temporal.Instant): z.infer<typeof LiveStatusSchema> {
+  if (reading.status === 'unavailable') return { status: 'down', reason: reading.reason };
+  return { status: 'ok', asOf: iso(reading.feed.at), ageSeconds: Math.max(0, Math.round(now.epochMilliseconds / 1000 - reading.feed.at)) };
+}
+
+function timetableStatus(dbPath: string, now: Temporal.Instant): FeedStatus['timetable'] {
+  if (!existsSync(dbPath)) return { status: 'missing', reason: 'The timetable has not been built on this server yet.' };
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    if (db.prepare('PRAGMA user_version').get()?.['user_version'] !== SCHEMA_VERSION) {
+      return { status: 'outdated', reason: 'The timetable file was built by another version and needs a rebuild.' };
+    }
+    const meta = new Map(db.prepare('SELECT key, value FROM meta').all().map((row) => [String(row['key']), String(row['value'])]));
+    const date = (key: string) => {
+      const n = Number(meta.get(key));
+      return Temporal.PlainDate.from({ year: Math.floor(n / 10_000), month: Math.floor(n / 100) % 100, day: n % 100 });
+    };
+    const timezone = meta.get('timezone') ?? 'America/Toronto';
+    const today = now.toZonedDateTimeISO(timezone).toPlainDate();
+    const feedStart = date('feed_start');
+    const feedEnd = date('feed_end');
+    const daysLeft = today.until(feedEnd, { largestUnit: 'day' }).days;
+    const status = Temporal.PlainDate.compare(today, feedStart) < 0 ? 'not-started' : daysLeft < 0 ? 'ended' : daysLeft <= ENDS_SOON_DAYS ? 'ends-soon' : 'current';
+    const checked = lastCheckedAt(dbPath);
+    return {
+      status,
+      feedStart: feedStart.toString(),
+      feedEnd: feedEnd.toString(),
+      daysLeft,
+      checkedAt: checked === null ? null : Temporal.Instant.fromEpochMilliseconds(Math.round(checked)).toString(),
+    };
+  } finally {
+    db.close();
+  }
+}
+
+/** One look at every source the tools read. Reads the same cached feeds the tools do, so asking often costs nothing extra. */
+export async function readFeedStatus({ dbPath, live, alerts, traffic, now }: StatusDeps): Promise<FeedStatus> {
+  const down = async (read: () => Promise<unknown>) => {
+    try {
+      await read();
+      return { status: 'ok' as const };
+    } catch (error) {
+      return { status: 'down' as const, reason: error instanceof Error ? error.message : String(error) };
+    }
+  };
+  const [trips, buses, alertReading, roadEvents, parkAndRide] = await Promise.all([
+    live.trips(),
+    live.buses(),
+    alerts.alerts('en'),
+    down(() => traffic.roadEvents('en')),
+    down(() => traffic.parkAndRides()),
+  ]);
+  return {
+    checkedAt: now.toString(),
+    timetable: timetableStatus(dbPath, now),
+    liveTrips: liveStatus(trips, now),
+    liveBuses: liveStatus(buses, now),
+    alerts: liveStatus(alertReading, now),
+    roadEvents,
+    parkAndRide,
+  };
+}

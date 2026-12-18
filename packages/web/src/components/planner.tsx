@@ -15,6 +15,7 @@ import { type ToolState, useTool } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
 import { assignLanguage, chosenPoint, devicePoint, namedPoint, optionKey, pointLabel, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
+import { FeedStatusBar } from './feed-status-bar.tsx';
 import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
 import { useCopy } from './locale.tsx';
@@ -221,6 +222,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             </Link>
           </nav>
         </header>
+        <FeedStatusBar />
         <button type="button" className="filters-toggle" aria-pressed={filtersHidden} onClick={() => setFiltersHidden((hidden) => !hidden)}>
           {filtersHidden ? copy.showSearch : copy.moreMap}
         </button>

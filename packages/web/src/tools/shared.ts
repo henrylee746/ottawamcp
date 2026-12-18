@@ -1,8 +1,8 @@
-import { createLiveFeed, createMcpHandler, createServerFactory, createServiceAlertFeed, createTrafficFeeds, fetchJson, gtfsDbPath, ocTranspoApiKey, type RefreshEvent, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
+import { createLiveFeed, createMcpHandler, createServerFactory, createServiceAlertFeed, createTrafficFeeds, type FeedStatus, fetchJson, gtfsDbPath, ocTranspoApiKey, type RefreshEvent, readFeedStatus, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
 import { connectTools, type ToolCaller } from './caller.ts';
 
 type McpHandler = ReturnType<typeof createMcpHandler>;
-type SharedServer = { readonly tools: Promise<ToolCaller>; readonly mcp: McpHandler; stop(): void };
+type SharedServer = { readonly tools: Promise<ToolCaller>; readonly mcp: McpHandler; status(): Promise<FeedStatus>; stop(): void };
 
 // On globalThis because Next.js loads this module separately for the page and for the tool route.
 declare global {
@@ -33,15 +33,22 @@ export function sharedMcp(): McpHandler {
   return (globalThis.ottawaServer ??= startServer()).mcp;
 }
 
+/** How fresh the data behind the tools is. It reads the same cached feeds the tools do. */
+export function sharedStatus(): Promise<FeedStatus> {
+  return (globalThis.ottawaServer ??= startServer()).status();
+}
+
 function startServer(): SharedServer {
   const dbPath = gtfsDbPath();
   const refresh = process.env['OTTAWA_GTFS_AUTO_REFRESH'] === '0' ? null : startGtfsRefresh({ dbPath, onEvent: logRefresh });
-  const createServer = createServerFactory({
-    dbPath,
-    streetsPath: streetsDbPath(),
-    traffic: createTrafficFeeds(fetchJson),
-    live: createLiveFeed(ocTranspoApiKey()),
-    alerts: createServiceAlertFeed(),
-  });
-  return { tools: connectTools(createServer), mcp: createMcpHandler(createServer), stop: () => refresh?.stop() };
+  const traffic = createTrafficFeeds(fetchJson);
+  const live = createLiveFeed(ocTranspoApiKey());
+  const alerts = createServiceAlertFeed();
+  const createServer = createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts });
+  return {
+    tools: connectTools(createServer),
+    mcp: createMcpHandler(createServer),
+    status: () => readFeedStatus({ dbPath, live, alerts, traffic, now: Temporal.Now.instant() }),
+    stop: () => refresh?.stop(),
+  };
 }

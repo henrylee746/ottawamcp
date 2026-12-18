@@ -1,0 +1,135 @@
+.playground {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+.playground-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tool-choice {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.875rem;
+}
+
+.tool-choice[aria-checked='true'],
+.tool-choice[aria-checked='true']:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.tool-choice:focus-visible,
+.playground select:focus-visible,
+.playground textarea:focus-visible,
+.playground input:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.playground-form,
+.playground-result {
+  display: grid;
+  gap: 12px;
+}
+
+.playground-field {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.playground-field label {
+  font-weight: 600;
+}
+
+.playground-flag {
+  margin-inline-start: 6px;
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.playground select,
+.playground textarea {
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: max(1rem, 16px);
+}
+
+.playground textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9375rem;
+  resize: vertical;
+}
+
+.playground [aria-invalid='true'] {
+  border-color: var(--off);
+}
+
+.playground-hint {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.playground-error {
+  color: var(--off);
+  font-weight: 600;
+}
+
+.playground-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.playground-run {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.playground-run:disabled {
+  background: var(--quiet);
+  border-color: var(--quiet);
+  color: var(--paper);
+}
+
+.playground-status {
+  font-weight: 700;
+}
+
+.playground-status[data-ok='true'] {
+  color: var(--live);
+}
+
+.playground-status[data-ok='false'] {
+  color: var(--off);
+}
+
+.playground pre {
+  margin: 0;
+  padding: 12px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.875rem;
+  overflow: auto;
+}
+
+.playground-output {
+  max-block-size: 28rem;
+}
+
+.playground pre:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
