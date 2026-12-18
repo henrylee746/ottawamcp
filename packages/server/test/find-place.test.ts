@@ -26,10 +26,12 @@ async function callFindPlace(options: { places?: PlaceSearch; streetsPath?: stri
 
 describe('find_place', () => {
   test('answers even when no GTFS database exists', async () => {
-    const carleton = { name: 'Carleton University', address: '1125 Colonel By Drive', latitude: 45.38586, longitude: -75.695 };
+    const carleton = { name: 'Carleton University', nameEn: null, nameFr: null, address: '1125 Colonel By Drive', latitude: 45.38586, longitude: -75.695 };
     const reply = await callFindPlace({ places: { search: async () => [carleton] } });
     assert.notEqual(reply.isError, true);
-    assert.deepEqual(reply.structuredContent, { places: [carleton] });
+    assert.deepEqual(reply.structuredContent, {
+      places: [{ name: 'Carleton University', address: '1125 Colonel By Drive', latitude: 45.38586, longitude: -75.695 }],
+    });
   });
 
   test('says how to build the street file when there is none', async () => {

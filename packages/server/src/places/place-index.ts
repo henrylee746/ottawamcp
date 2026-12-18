@@ -22,6 +22,10 @@ export const NOISY_OSM_VALUES = new Set([
 
 export type GeocodedPlace = {
   readonly name: string;
+  /** Name shown for English. Null when the place is only an address. */
+  readonly nameEn: string | null;
+  /** French name from the index. Null when it has none. */
+  readonly nameFr: string | null;
   readonly address: string | null;
   readonly latitude: number;
   readonly longitude: number;
@@ -187,6 +191,8 @@ function toGeocoded(record: PlaceRow, language: Language): GeocodedPlace {
   const address = record.housenumber && record.street ? `${record.housenumber} ${record.street}` : null;
   return {
     name: (language === 'fr' && record.name_fr) || record.name || address!,
+    nameEn: record.name,
+    nameFr: record.name_fr,
     address: record.name ? address : null,
     latitude: roundCoord(record.lat),
     longitude: roundCoord(record.lon),

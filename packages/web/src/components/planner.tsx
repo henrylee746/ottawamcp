@@ -12,7 +12,7 @@ import { stopName } from '../stop-name.ts';
 import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
 import { type ToolState, useTool } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
-import { chosenPoint, devicePoint, namedPoint, optionKey, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
+import { assignLanguage, chosenPoint, devicePoint, namedPoint, optionKey, pointLabel, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
 import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
@@ -92,7 +92,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   function textOf(end: End): string {
     const place = trip[end];
     if (!place) return '';
-    if (place.kind === 'point') return place.label ?? copy.mapPoint(place.latitude, place.longitude);
+    if (place.kind === 'point') return pointLabel(place, language) ?? copy.mapPoint(place.latitude, place.longitude);
     const stop = stops[end];
     return stop ? `${stopName(stop.name, language)} (${place.code})` : copy.stopNumber(place.code);
   }
@@ -153,7 +153,10 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           setTrip({ [end]: { kind: 'stop', code: picked.stop.stop_code } });
         } else {
           const { place } = picked;
-          setTrip({ [end]: namedPoint(place.latitude, place.longitude, formatPlaceLabel(place)) });
+          const en = place.name_en ? formatPlaceLabel({ name: place.name_en, address: place.address }) : undefined;
+          const fr = place.name_fr ? formatPlaceLabel({ name: place.name_fr, address: place.address }) : undefined;
+          const names = en && fr ? { en, fr } : language === 'fr' ? { fr: formatPlaceLabel(place) } : { en: formatPlaceLabel(place) };
+          setTrip({ [end]: namedPoint(place.latitude, place.longitude, names) });
         }
       }}
       onClear={() => setTrip({ [end]: null })}
@@ -169,7 +172,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             <Link className="language" href={`/${language}/mcp`}>
               {copy.useWithAi}
             </Link>
-            <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(trip)}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
+            <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
               {copy.otherLanguage}
             </Link>
           </nav>
@@ -316,6 +319,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
       : widened && (kind === 'depart_at' ? copy.widenedAfter : copy.widenedBefore);
     const today = ottawaNow().slice(0, 10) === time.slice(0, 10);
     const at = today ? clock(time, language) : `${clock(time, language)}, ${day(time, language)}`;
+    const placeName = to?.kind === 'point' ? pointLabel(to, language) : undefined;
     return (
       <>
         <h2>{kind === 'depart_at' ? copy.tripsLeaving(at) : copy.tripsArriving(at)}</h2>
@@ -334,7 +338,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           <Itinerary
             option={option}
             commute={commute}
-            destination={stops.to ? stopName(stops.to.name, language) : to?.kind === 'point' && to.label ? to.label : copy.destination}
+            destination={stops.to ? stopName(stops.to.name, language) : placeName ?? copy.destination}
             buses={rideBuses}
             onOpenBus={(bus) => setInspected({ kind: 'bus', bus })}
             onOpenStop={(stop) => setInspected({ kind: 'stop', ...stop })}

@@ -3,7 +3,16 @@ import type { Language } from './language.ts';
 /** Where a trip starts or ends. */
 export type Place =
   | { readonly kind: 'stop'; readonly code: string }
-  | { readonly kind: 'point'; readonly latitude: number; readonly longitude: number; readonly label?: string | undefined };
+  | {
+      readonly kind: 'point';
+      readonly latitude: number;
+      readonly longitude: number;
+      /** A name from a link that did not record a language. */
+      readonly label?: string | undefined;
+      /** Names the place already had. A missing side is not shown on that page. */
+      readonly en?: string | undefined;
+      readonly fr?: string | undefined;
+    };
 
 /** `at` is Ottawa local time, "2026-12-18T08:00". */
 export type When = { readonly kind: 'now' } | { readonly kind: 'depart_at' | 'arrive_by'; readonly at: string };
@@ -38,19 +47,33 @@ export function chosenPoint(latitude: number, longitude: number): Place {
 
 /** A named street address or landmark resolved by search, rounded to about a metre. */
 export function namedPoint(latitude: number, longitude: number, label: string | { readonly en?: string; readonly fr?: string }): Place {
-  const text = typeof label === 'string' ? label : (label.en ?? label.fr ?? '');
-  const clean = cleanLabel(text);
   const roundedLat = Number(latitude.toFixed(5));
   const roundedLon = Number(longitude.toFixed(5));
-  return clean ? { kind: 'point', latitude: roundedLat, longitude: roundedLon, label: clean } : { kind: 'point', latitude: roundedLat, longitude: roundedLon };
+  const point = { kind: 'point' as const, latitude: roundedLat, longitude: roundedLon };
+  if (typeof label === 'string') {
+    const clean = cleanLabel(label);
+    return clean ? { ...point, label: clean } : point;
+  }
+  const en = cleanLabel(label.en);
+  const fr = cleanLabel(label.fr);
+  return { ...point, ...(en && { en }), ...(fr && { fr }) };
 }
 
-export function pointLabel(place: Place, _language: Language): string | undefined {
-  return place.kind === 'point' ? place.label : undefined;
+/** The name this page shows. A name stored for one language stays off the other page. */
+export function pointLabel(place: Place, language: Language): string | undefined {
+  if (place.kind !== 'point') return undefined;
+  if (place.en || place.fr) return language === 'fr' ? place.fr : place.en;
+  return place.label;
 }
 
-export function assignLanguage(trip: Trip, _language: Language): Trip {
-  return trip;
+/** A label with no language belongs to the page that is showing it. */
+export function assignLanguage(trip: Trip, language: Language): Trip {
+  const own = (place: Place | null): Place | null => {
+    if (!place || place.kind !== 'point' || place.en || place.fr || !place.label) return place;
+    const { latitude, longitude } = place;
+    return language === 'fr' ? { kind: 'point', latitude, longitude, fr: place.label } : { kind: 'point', latitude, longitude, en: place.label };
+  };
+  return { ...trip, from: own(trip.from), to: own(trip.to) };
 }
 
 /** A point from the device, rounded to about 100 m because it ends up in a URL people share. */
@@ -66,7 +89,26 @@ function writePlace(place: Place): string {
   return place.kind === 'stop' ? place.code : `${place.latitude},${place.longitude}`;
 }
 
-function readPlace(text: string | null, rawLabel: string | null): Place | null {
+type EndName = 'from' | 'to';
+
+/** `from_name` is the English name, or a legacy name when `from_lang` and `from_name_fr` are absent. */
+function pointNames(params: { get(name: string): string | null }, end: EndName): { en?: string; fr?: string; label?: string } {
+  const name = cleanLabel(params.get(`${end}_name`));
+  const french = cleanLabel(params.get(`${end}_name_fr`));
+  const lang = params.get(`${end}_lang`);
+  if (lang === 'fr') {
+    const fr = french ?? name;
+    return fr ? { fr } : {};
+  }
+  if (lang === 'en') return { ...(name && { en: name }), ...(french && { fr: french }) };
+  if (name && french) return { en: name, fr: french };
+  if (french) return { fr: french };
+  if (name) return { label: name };
+  return {};
+}
+
+function readPlace(params: { get(name: string): string | null }, end: EndName): Place | null {
+  const text = params.get(end);
   if (text === null) return null;
   if (/^\d{4}$/.test(text)) return { kind: 'stop', code: text };
   const point = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(text);
@@ -74,8 +116,23 @@ function readPlace(text: string | null, rawLabel: string | null): Place | null {
   const latitude = Number(point[1]);
   const longitude = Number(point[2]);
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
-  const label = cleanLabel(rawLabel);
-  return label ? { kind: 'point', latitude, longitude, label } : { kind: 'point', latitude, longitude };
+  return { kind: 'point', latitude, longitude, ...pointNames(params, end) };
+}
+
+function writeNames(end: EndName, place: Place, entries: string[]) {
+  if (place.kind !== 'point') return;
+  if (place.fr && !place.en) {
+    entries.push(`${end}_name_fr=${encodeURIComponent(place.fr)}`);
+    entries.push(`${end}_lang=fr`);
+    return;
+  }
+  if (place.en) {
+    entries.push(`${end}_name=${encodeURIComponent(place.en)}`);
+    if (place.fr) entries.push(`${end}_name_fr=${encodeURIComponent(place.fr)}`);
+    else entries.push(`${end}_lang=en`);
+    return;
+  }
+  if (place.label) entries.push(`${end}_name=${encodeURIComponent(place.label)}`);
 }
 
 const isLocalTime = (text: string | null): text is string =>
@@ -85,8 +142,8 @@ export function readTrip(params: { get(name: string): string | null }): Trip {
   const depart = params.get('depart');
   const arrive = params.get('arrive');
   return {
-    from: readPlace(params.get('from'), params.get('from_name')),
-    to: readPlace(params.get('to'), params.get('to_name')),
+    from: readPlace(params, 'from'),
+    to: readPlace(params, 'to'),
     when: isLocalTime(arrive) ? { kind: 'arrive_by', at: arrive } : isLocalTime(depart) ? { kind: 'depart_at', at: depart } : { kind: 'now' },
     walk: WALK_CHOICES.find((choice) => String(choice) === params.get('walk')) ?? null,
     parkAndRide: params.get('park') === '1',
@@ -99,11 +156,11 @@ export function writeTrip({ from, to, when, walk, parkAndRide, option }: Trip): 
   const entries: string[] = [];
   if (from) {
     entries.push(`from=${writePlace(from)}`);
-    if (from.kind === 'point' && from.label) entries.push(`from_name=${encodeURIComponent(from.label)}`);
+    writeNames('from', from, entries);
   }
   if (to) {
     entries.push(`to=${writePlace(to)}`);
-    if (to.kind === 'point' && to.label) entries.push(`to_name=${encodeURIComponent(to.label)}`);
+    writeNames('to', to, entries);
   }
   if (when.kind !== 'now') entries.push(`${when.kind === 'depart_at' ? 'depart' : 'arrive'}=${when.at}`);
   if (walk !== null) entries.push(`walk=${walk}`);

@@ -17,7 +17,7 @@ before(async () => {
     throw new Error('ECONNREFUSED');
   });
   const places: PlaceSearch = {
-    search: async () => [{ name: 'Ottawa City Hall', address: '110 Laurier Avenue West', latitude: 45.4208, longitude: -75.69027 }],
+    search: async () => [{ name: 'Ottawa City Hall', nameEn: null, nameFr: null, address: '110 Laurier Avenue West', latitude: 45.4208, longitude: -75.69027 }],
   };
   tools = await connectTools(createServerFactory({ dbPath: join(mkdtempSync(join(tmpdir(), 'ottawamcp-web-')), 'missing.sqlite'), traffic, places }));
 });
