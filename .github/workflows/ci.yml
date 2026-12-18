@@ -52,6 +52,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the changelog page lists every commit
+
+      - name: Write the commit list for the changelog page
+        working-directory: packages/web
+        run: npm run changelog
 
       - name: Set up flyctl
         uses: superfly/flyctl-actions/setup-flyctl@1.5

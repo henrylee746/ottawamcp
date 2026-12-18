@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "next dev --hostname localhost",
     "build": "next build",
+    "changelog": "git log --no-merges --format=%H%x09%cs%x09%s > changelog.txt",
     "start": "next start --hostname localhost",
     "test": "node --test 'test/**/*.test.ts'",
     "typecheck": "next typegen && tsc"

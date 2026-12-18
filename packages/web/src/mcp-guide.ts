@@ -41,6 +41,7 @@ export type McpGuideContent = {
   readonly navLabel: string;
   readonly backToPlanner: string;
   readonly evalLink: string;
+  readonly changelogLink: string;
   readonly playgroundLink: string;
   readonly otherLanguage: string;
   readonly copy: string;
@@ -399,6 +400,7 @@ export function buildMcpGuide(language: Language, endpoint: McpEndpoint): McpGui
       navLabel: 'Navigation du guide',
       backToPlanner: 'Retour au planificateur',
       evalLink: 'Est-ce que ça marche?',
+      changelogLink: 'Journal des modifications',
       playgroundLink: 'Essayer les outils',
       otherLanguage: 'English',
       copy: 'Copier',
@@ -440,6 +442,7 @@ export function buildMcpGuide(language: Language, endpoint: McpEndpoint): McpGui
     navLabel: 'Guide navigation',
     backToPlanner: 'Back to trip planner',
     evalLink: 'How well does it work?',
+    changelogLink: 'Changelog',
     playgroundLink: 'Try the tools',
     otherLanguage: 'Français',
     copy: 'Copy',
