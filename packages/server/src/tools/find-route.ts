@@ -3,6 +3,7 @@ import { AgencySchema } from '../schedule/agency.ts';
 import { ModeSchema } from '../schedule/mode.ts';
 import type { RouteSummary, Schedule } from '../schedule/schedule.ts';
 import { words } from './find-stop.ts';
+import { stoCredit, stoUpdated } from '../sto-credit.ts';
 import { requireSchedule } from './require-schedule.ts';
 
 export const findRouteInput = z.object({
@@ -24,6 +25,7 @@ export const findRouteOutput = z.object({
       headsigns: z.array(z.string()).describe('The destinations the route\'s trips display, from the current timetable.'),
     }),
   ),
+  sto_credit: z.string().nullable().describe('STO\'s required attribution when a returned route is theirs. Null otherwise.'),
 });
 
 export type FindRouteResult = z.infer<typeof findRouteOutput>;
@@ -58,16 +60,20 @@ export function findRoute(deps: { schedule: Schedule | null }, input: z.output<t
   });
   // Array.prototype.sort is stable, and the routes are already in number order.
   matches.sort((a, b) => a.rank - b.rank);
-  return { routes: matches.slice(0, input.limit).map(({ route }) => ({ ...route, headsigns: [...route.headsigns] })) };
+  const routes = matches.slice(0, input.limit).map(({ route }) => ({ ...route, headsigns: [...route.headsigns] }));
+  const sto = routes.some((route) => route.agency === 'sto');
+  return {
+    routes,
+    sto_credit: sto ? stoCredit('en', stoUpdated(null, schedule.importedOn(), schedule.feedEnd.toString())) : null,
+  };
 }
 
 export function findRouteText(result: FindRouteResult): string {
   if (result.routes.length === 0) return 'No routes matched.';
-  return result.routes
-    .map((route) => {
-      const kind = route.agency === 'sto' ? 'STO' : route.mode === 'o-train' ? 'O-Train' : 'OC Transpo';
-      const signs = route.headsigns.length > 0 ? ` Destinations shown: ${route.headsigns.join(', ')}.` : '';
-      return `${route.route} (${kind}): ${route.name}.${signs}`;
-    })
-    .join('\n');
+  const lines = result.routes.map((route) => {
+    const kind = route.agency === 'sto' ? 'STO' : route.mode === 'o-train' ? 'O-Train' : 'OC Transpo';
+    const signs = route.headsigns.length > 0 ? ` Destinations shown: ${route.headsigns.join(', ')}.` : '';
+    return `${route.route} (${kind}): ${route.name}.${signs}`;
+  });
+  return [...lines, ...(result.sto_credit ? [result.sto_credit] : [])].join('\n');
 }

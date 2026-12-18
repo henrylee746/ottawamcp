@@ -33,6 +33,8 @@ function wrapSchedule(schedule: Schedule) {
     calls: (trip) => schedule.calls(trip),
     platforms: (code) => schedule.platforms(code),
     headsign: (gtfsId) => schedule.headsign(gtfsId),
+    stopName: (gtfsId) => schedule.stopName(gtfsId),
+    importedOn: () => schedule.importedOn(),
     timetable: () => schedule.timetable(),
     close() {
       closed = true;

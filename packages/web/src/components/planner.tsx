@@ -16,6 +16,7 @@ import { useMinutes } from '../use-minutes.ts';
 import { assignLanguage, chosenPoint, devicePoint, namedPoint, optionKey, pointLabel, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
 import { FeedStatusBar } from './feed-status-bar.tsx';
+import { StoCredit } from './sto-credit.tsx';
 import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
 import { useCopy } from './locale.tsx';
@@ -259,6 +260,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
         <p className="credits">
           {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. {copy.credits.disclaimer}
         </p>
+        <StoCredit />
       </main>
       <button
         type="button"

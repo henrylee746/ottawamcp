@@ -154,7 +154,14 @@ export function createServerFactory({
         outputSchema: liveBusesOutput,
         annotations: { readOnlyHint: true, openWorldHint: true },
       },
-      (input) => answer(() => store.withSchedule(async (schedule) => reply(liveBuses({ schedule, live: await live.buses() }, input), liveBusesText))),
+      (input) =>
+        answer(() =>
+          store.withSchedule(async (schedule) => {
+            const [buses, trips] = await Promise.all([live.buses(), live.trips()]);
+            const extras = trips.status === 'checked' ? trips.feed.extras : [];
+            return reply(liveBuses({ schedule, live: buses, extras }, input), liveBusesText);
+          }),
+        ),
     );
     server.registerTool(
       'road_events',

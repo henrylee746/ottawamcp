@@ -71,6 +71,10 @@ export type Schedule = {
   platforms(code: StopCode): ReadonlyMap<string, string | null>;
   /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
   headsign(gtfsId: string): string | null;
+  /** The name of a stop by its id in live data, or null when the timetable does not have it. */
+  stopName(gtfsId: string): string | null;
+  /** The day the timetable was imported, as YYYY-MM-DD, or null when that was not recorded. */
+  importedOn(): string | null;
   /** The timetable for trip planning. Read from the database on first use, which takes a moment. */
   timetable(): Timetable;
   close(): void;
@@ -190,6 +194,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   `);
   const platformsQuery = db.prepare('SELECT gtfs_id, platform FROM stops WHERE code = ?');
   const headsignQuery = db.prepare('SELECT headsign FROM trips WHERE gtfs_id = ?');
+  const stopNameQuery = db.prepare('SELECT name FROM stops WHERE gtfs_id = ?');
   const timezone = metaValue('timezone');
   let timetable: Timetable | null = null;
 
@@ -231,6 +236,14 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     headsign(gtfsId) {
       const row = headsignQuery.get(gtfsId);
       return row ? HeadsignRow.parse(row).headsign : null;
+    },
+    stopName(gtfsId) {
+      const row = stopNameQuery.get(gtfsId);
+      return row ? z.object({ name: z.string() }).parse(row).name : null;
+    },
+    importedOn() {
+      const value = meta.get('imported_at');
+      return value && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
     },
     timetable: () => (timetable ??= readTimetable(db, timezone, streets())),
     close: () => db.close(),

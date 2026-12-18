@@ -8,7 +8,7 @@ const NOW = Date.parse(READ);
 const ok = { status: 'ok' } as const;
 const base: FeedStatus = {
   checkedAt: READ,
-  timetable: { status: 'current', feedStart: '2027-03-08', feedEnd: '2027-11-10', daysLeft: 246, checkedAt: '2027-03-09T06:55:00Z' },
+  timetable: { status: 'current', feedStart: '2027-03-08', feedEnd: '2027-11-10', daysLeft: 246, checkedAt: '2027-03-09T06:55:00Z', importedOn: null },
   liveTrips: { status: 'ok', asOf: '2027-03-09T12:54:30Z', ageSeconds: 30 },
   liveBuses: { status: 'ok', asOf: '2027-03-09T12:54:30Z', ageSeconds: 30 },
   alerts: { status: 'ok', asOf: '2027-03-09T12:54:00Z', ageSeconds: 60 },
