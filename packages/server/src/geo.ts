@@ -33,6 +33,47 @@ export function distanceToPath(point: LatLon, path: readonly LatLon[]): number {
   return Math.min(...path.map((b, i) => flat.toSegment(path[i - 1] ?? b, b).distance));
 }
 
+/** Nearest point of `line` to `from`, and the distance in metres. Null when `line` is empty. */
+export function closestOnLine(from: LatLon, line: readonly LatLon[]): { point: LatLon; distance: number } | null {
+  if (line.length === 0) return null;
+  const flat = flatAround(from);
+  let best: { point: LatLon; distance: number } | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const start = line[i - 1] ?? line[i]!;
+    const end = line[i]!;
+    const { distance, share } = flat.toSegment(start, end);
+    if (best !== null && distance >= best.distance) continue;
+    const point =
+      share === 0 ? start : share === 1 ? end : { lat: start.lat + share * (end.lat - start.lat), lon: start.lon + share * (end.lon - start.lon) };
+    best = { point, distance };
+  }
+  return best;
+}
+
+function turns(a: LatLon, b: LatLon, c: LatLon): number {
+  return (b.lon - a.lon) * (c.lat - a.lat) - (b.lat - a.lat) * (c.lon - a.lon);
+}
+
+function segmentsCross(a: LatLon, b: LatLon, c: LatLon, d: LatLon): boolean {
+  return turns(a, b, c) * turns(a, b, d) < 0 && turns(c, d, a) * turns(c, d, b) < 0;
+}
+
+/** Shortest distance in metres between two polylines. Infinity when either has no points. */
+export function distanceBetweenLines(a: readonly LatLon[], b: readonly LatLon[]): number {
+  if (a.length === 0 || b.length === 0) return Number.POSITIVE_INFINITY;
+  let best = Number.POSITIVE_INFINITY;
+  for (const point of a) best = Math.min(best, distanceToPath(point, b));
+  for (const point of b) best = Math.min(best, distanceToPath(point, a));
+  if (best === 0) return 0;
+  // Endpoints miss a crossing that falls between them.
+  for (let i = 1; i < a.length; i++) {
+    for (let j = 1; j < b.length; j++) {
+      if (segmentsCross(a[i - 1]!, a[i]!, b[j - 1]!, b[j]!)) return 0;
+    }
+  }
+  return best;
+}
+
 /** The part of `path` between two distances along it, in metres. */
 export function slicePath(path: readonly LatLon[], from: number, to: number): LatLon[] {
   const lengths = [0];
