@@ -78,6 +78,58 @@ describe('walks along streets', () => {
     assert.equal(result.options.length, 1);
     near(result.options[0]!.walk_metres, 700);
   });
+
+  test('follow a hairpin when a larger street is 5 km away', async () => {
+    // Ends are 50 m apart. The way out to the tip and back is about 2050 m.
+    const west: Spot = [0, 0];
+    const east: Spot = [50, 0];
+    const hairpin: Spot[] = [west, [25, 1025], east];
+    const avenue: Spot[] = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i * 100, 5000]);
+    const city = await tinyCity({
+      stops: { A: avenue[0]!, B: avenue[7]! },
+      trips: BUS,
+      streets: [hairpin, avenue],
+    });
+    const { result } = await advise(city, { from: place(west), to: place(east) });
+    near(result.options[0]!.walk_metres, 2051);
+    assert.ok(result.notes.includes(FOLLOWS_STREETS) && !result.notes.includes(ESTIMATED));
+  });
+
+  // Streets run east-west, 100 m apart, and meet at one bridge 400 m east.
+  // Home is 30 m north of the south street. Stop A is 30 m south of the north street, 40 m away in a straight line.
+  test('cross by the bridge to the bus that the straight line cannot catch', async () => {
+    const home: Spot = [0, 30];
+    const south: Spot[] = [[-40, 0], [400, 0]];
+    const north: Spot[] = [[-40, 100], [400, 100]];
+    const bridge: Spot[] = [[400, 0], [400, 100]];
+    const city = await tinyCity({
+      stops: { A: [0, 70], B: [9000, 100] },
+      trips: [
+        { route: '7', calls: ['A 07:33', 'B 07:43'] },
+        { route: '7', calls: ['A 07:50', 'B 08:00'] },
+      ],
+      streets: [south, north, bridge],
+    });
+    const { result, meta } = await advise(city, { from: place(home), to: city.stop('B') });
+    const option = result.options[0];
+    const depart = option?.legs.at(-1)?.depart.slice(11, 16);
+    // 960 m at 1.2 m/s is 800 s, so a 07:30 start reaches A at 07:43 and misses the 07:33 bus.
+    assert.equal(depart, '07:50', `walk ${option?.walk_metres ?? 'none'} m`);
+    near(option!.walk_metres, 960);
+    const path = decodePolyline(meta['ottawamcp/paths'][0]![0]!);
+    for (const spot of [[400, 0], [400, 100]] satisfies Spot[]) {
+      const { latitude, longitude } = place(spot);
+      assert.ok(path.some(({ lat, lon }) => Math.abs(lat - latitude) < 2e-5 && Math.abs(lon - longitude) < 2e-5), `misses ${spot}`);
+    }
+  });
+
+  test('keep the straight line when two places are closer to each other than either is to the street', async () => {
+    const city = await tinyCity({ stops: STOPS, trips: BUS, streets: [[[-500, 0], [9000, 0]]] });
+    const { result } = await advise(city, { from: place([0, 80]), to: place([20, 80]) });
+    const walked = result.options.filter((option) => option.legs.every((leg) => leg.kind === 'walk'));
+    assert.equal(walked.length, 1);
+    near(walked[0]!.walk_metres, 20);
+  });
 });
 
 describe('changing vehicles', () => {

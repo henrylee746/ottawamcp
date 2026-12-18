@@ -37,6 +37,20 @@ export const findStopDescription =
   'Name matching ignores case, accents and word order. Use this first to get the stop_code that commute_advice, ' +
   'next_departures, road_events and park_and_ride accept. Does not know about live vehicle positions or detours.';
 
+/** The short form a stop name prints, such as ST-LAURENT or LAURIER W and LAURIER O. */
+const SHORT_WORDS: Readonly<Record<string, string>> = {
+  saint: 'st',
+  sainte: 'ste',
+  west: 'w',
+  ouest: 'o',
+  east: 'e',
+  est: 'e',
+  north: 'n',
+  nord: 'n',
+  south: 's',
+  sud: 's',
+};
+
 /** Lowercase, accent-free words. Apostrophes are dropped so "Tunney's" and "tunneys" match. */
 function words(text: string): string[] {
   return text
@@ -53,11 +67,20 @@ type Match = { stop: StopSummary; exactWords: number };
 function matchName(stop: StopSummary, queryWords: readonly string[]): Match | null {
   const nameWords = words(stop.name);
   let exactWords = 0;
+  let matched = 0;
   for (const queryWord of queryWords) {
-    if (nameWords.includes(queryWord)) exactWords++;
-    else if (!nameWords.some((nameWord) => nameWord.startsWith(queryWord))) return null;
+    // The short form counts as that printed token. It is not a prefix, or "west" would match every word that starts with w.
+    const short = SHORT_WORDS[queryWord];
+    if (queryWord === stop.code || nameWords.includes(queryWord) || (short !== undefined && nameWords.includes(short))) {
+      exactWords++;
+      matched++;
+    } else if (nameWords.some((nameWord) => nameWord.startsWith(queryWord))) {
+      matched++;
+    } else if (queryWord !== 'station') {
+      return null;
+    }
   }
-  return { stop, exactWords };
+  return matched === 0 ? null : { stop, exactWords };
 }
 
 export function findStop(deps: { schedule: Schedule | null }, input: z.output<typeof findStopInput>): FindStopResult {

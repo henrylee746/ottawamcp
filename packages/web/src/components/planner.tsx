@@ -4,15 +4,16 @@ import { decodePolyline } from '@ottawamcp/server/polyline';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
+import { clampPanelWidth, PANEL_MIN } from '../panel-width.ts';
 import { formatPlaceLabel } from '../place-search.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName } from '../stop-name.ts';
 import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
 import { type ToolState, useTool } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
-import { chosenPoint, devicePoint, namedPoint, optionKey, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
+import { assignLanguage, chosenPoint, devicePoint, namedPoint, optionKey, pointLabel, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
 import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
@@ -30,6 +31,7 @@ const LICENCE_URL = 'https://ottawa.ca/en/city-hall/get-know-your-city/open-data
 const TripMap = dynamic(() => import('./trip-map.tsx'), { ssr: false });
 
 const EXAMPLE: Pick<Trip, 'from' | 'to'> = { from: { kind: 'stop', code: '3011' }, to: { kind: 'stop', code: '3009' } };
+const PANEL_WIDTH_KEY = 'ottawamcp-panel-width';
 
 type KnownStop = { readonly name: string; readonly latitude: number; readonly longitude: number };
 type End = 'from' | 'to';
@@ -47,6 +49,18 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const [inspected, setInspected] = useState<Inspected | null>(null);
   const [layers, setLayers] = useState({ events: true, lots: false, buses: false });
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
+  const [panelWidth, setPanelWidth] = useState<number | null>(null);
+  const [filtersHidden, setFiltersHidden] = useState(false);
+  const appRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const raw = localStorage.getItem(PANEL_WIDTH_KEY);
+    const app = appRef.current;
+    if (raw === null || !app) return;
+    const stored = Number(raw);
+    if (!Number.isFinite(stored)) return;
+    setPanelWidth(clampPanelWidth(stored, app.clientWidth));
+  }, []);
 
   function go(change: Partial<Trip>, how: 'pushState' | 'replaceState' = 'pushState') {
     window.history[how](null, '', `${pathname}${writeTrip({ ...trip, ...change })}`);
@@ -92,7 +106,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   function textOf(end: End): string {
     const place = trip[end];
     if (!place) return '';
-    if (place.kind === 'point') return place.label ?? copy.mapPoint(place.latitude, place.longitude);
+    if (place.kind === 'point') return pointLabel(place, language) ?? copy.mapPoint(place.latitude, place.longitude);
     const stop = stops[end];
     return stop ? `${stopName(stop.name, language)} (${place.code})` : copy.stopNumber(place.code);
   }
@@ -153,15 +167,48 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           setTrip({ [end]: { kind: 'stop', code: picked.stop.stop_code } });
         } else {
           const { place } = picked;
-          setTrip({ [end]: namedPoint(place.latitude, place.longitude, formatPlaceLabel(place)) });
+          const en = place.name_en ? formatPlaceLabel({ name: place.name_en, address: place.address }) : undefined;
+          const fr = place.name_fr ? formatPlaceLabel({ name: place.name_fr, address: place.address }) : undefined;
+          const names = en && fr ? { en, fr } : language === 'fr' ? { fr: formatPlaceLabel(place) } : { en: formatPlaceLabel(place) };
+          setTrip({ [end]: namedPoint(place.latitude, place.longitude, names) });
         }
       }}
       onClear={() => setTrip({ [end]: null })}
     />
   );
 
+  function resizeBy(next: number) {
+    const app = appRef.current;
+    if (!app) return;
+    const width = clampPanelWidth(next, app.clientWidth);
+    setPanelWidth(width);
+    localStorage.setItem(PANEL_WIDTH_KEY, String(width));
+  }
+
+  function startResize(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!window.matchMedia('(min-width: 900px)').matches) return;
+    const app = appRef.current;
+    const handle = event.currentTarget;
+    if (!app) return;
+    event.preventDefault();
+    const originX = event.clientX;
+    const origin = app.querySelector('.panel')?.getBoundingClientRect().width ?? PANEL_MIN;
+    handle.setPointerCapture(event.pointerId);
+    const move = (pointer: PointerEvent) => resizeBy(origin + pointer.clientX - originX);
+    const stop = (pointer: PointerEvent) => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+      handle.removeEventListener('pointercancel', stop);
+      resizeBy(origin + pointer.clientX - originX);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+  }
+
+  const appStyle: CSSProperties | undefined = panelWidth === null ? undefined : ({ '--panel-width': `${panelWidth}px` } as CSSProperties);
   return (
-    <div className="app">
+    <div className="app" ref={appRef} style={appStyle} data-filters={filtersHidden ? 'hidden' : 'shown'}>
       <main className="panel">
         <header>
           <h1>{copy.title}</h1>
@@ -169,11 +216,14 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             <Link className="language" href={`/${language}/mcp`}>
               {copy.useWithAi}
             </Link>
-            <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(trip)}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
+            <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
               {copy.otherLanguage}
             </Link>
           </nav>
         </header>
+        <button type="button" className="filters-toggle" aria-pressed={filtersHidden} onClick={() => setFiltersHidden((hidden) => !hidden)}>
+          {filtersHidden ? copy.showSearch : copy.moreMap}
+        </button>
         {databaseProblem && <Problem error={databaseProblem} />}
         <form className="trip-form" onSubmit={(event) => event.preventDefault()}>
           {field(
@@ -205,6 +255,23 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. {copy.credits.disclaimer}
         </p>
       </main>
+      <button
+        type="button"
+        className="panel-resize"
+        role="slider"
+        aria-label={copy.panelWidth}
+        aria-valuemin={PANEL_MIN}
+        aria-valuenow={panelWidth ?? undefined}
+        aria-orientation="horizontal"
+        onPointerDown={startResize}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          const app = appRef.current;
+          const current = app?.querySelector('.panel')?.getBoundingClientRect().width ?? panelWidth ?? PANEL_MIN;
+          event.preventDefault();
+          resizeBy(current + (event.key === 'ArrowRight' ? 24 : -24));
+        }}
+      />
       <section className="map-area" aria-label={copy.map}>
         <TripMap
           view={`${fromPosition} ${toPosition} ${option ? optionKey(option) : ''}`}
@@ -316,6 +383,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
       : widened && (kind === 'depart_at' ? copy.widenedAfter : copy.widenedBefore);
     const today = ottawaNow().slice(0, 10) === time.slice(0, 10);
     const at = today ? clock(time, language) : `${clock(time, language)}, ${day(time, language)}`;
+    const placeName = to?.kind === 'point' ? pointLabel(to, language) : undefined;
     return (
       <>
         <h2>{kind === 'depart_at' ? copy.tripsLeaving(at) : copy.tripsArriving(at)}</h2>
@@ -334,7 +402,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           <Itinerary
             option={option}
             commute={commute}
-            destination={stops.to ? stopName(stops.to.name, language) : to?.kind === 'point' && to.label ? to.label : copy.destination}
+            destination={stops.to ? stopName(stops.to.name, language) : placeName ?? copy.destination}
             buses={rideBuses}
             onOpenBus={(bus) => setInspected({ kind: 'bus', bus })}
             onOpenStop={(stop) => setInspected({ kind: 'stop', ...stop })}

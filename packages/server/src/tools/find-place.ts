@@ -19,6 +19,8 @@ export const findPlaceOutput = z.object({
       address: z.string().nullable(),
       latitude: z.number(),
       longitude: z.number(),
+      name_en: z.string().optional(),
+      name_fr: z.string().optional(),
     }),
   ),
 });
@@ -40,6 +42,8 @@ export async function findPlace(
       address: place.address,
       latitude: place.latitude,
       longitude: place.longitude,
+      ...(place.nameEn ? { name_en: place.nameEn } : {}),
+      ...(place.nameFr ? { name_fr: place.nameFr } : {}),
     })),
   };
 }

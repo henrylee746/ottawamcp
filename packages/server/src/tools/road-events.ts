@@ -1,5 +1,5 @@
 import * as z from 'zod/v4';
-import { distanceMeters, type LatLon } from '../geo.ts';
+import { closestOnLine, type LatLon } from '../geo.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 import { EventTimingSchema, EventTypeSchema, PrioritySchema, type RoadEvent, timingDuring } from '../traffic/events.ts';
 import type { TrafficFeeds } from '../traffic/feeds.ts';
@@ -63,12 +63,8 @@ type Located = { event: RoadEvent; point: LatLon | null; distance: number | null
 
 function locate(event: RoadEvent, from: LatLon | null): Located {
   if (!from) return { event, point: event.points[0] ?? null, distance: null };
-  let best: Located = { event, point: null, distance: null };
-  for (const point of event.points) {
-    const distance = distanceMeters(from, point);
-    if (best.distance === null || distance < best.distance) best = { event, point, distance };
-  }
-  return best;
+  const closest = closestOnLine(from, event.points);
+  return closest === null ? { event, point: null, distance: null } : { event, point: closest.point, distance: closest.distance };
 }
 
 export async function roadEvents(
