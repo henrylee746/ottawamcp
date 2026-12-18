@@ -311,7 +311,7 @@ function parkAndRideOption(lots: readonly ParkAndRide[], from: Place['origin'], 
 
 /**
  * Ahead of the start, not past the destination, and no farther off the straight trip than it has moved along it.
- * A lot within a walk of the start counts too. The rider is already there, so the bearing to it is not a detour.
+ * A lot within a walk of the start counts when it is not behind the start. The bearing to it is not a detour.
  */
 function onTheTrip(lot: LatLon, start: LatLon, end: LatLon): boolean {
   const trip = distanceMeters(start, end);
