@@ -8,16 +8,23 @@
     "url": "https://github.com/henrylee746/ottawamcp",
     "source": "github"
   },
-  "version": "0.1.1",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@ottawamcp/server",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "runtimeHint": "npx",
-      "runtimeArguments": [{ "type": "positional", "value": "-y" }],
-      "transport": { "type": "stdio" },
+      "runtimeArguments": [
+        {
+          "type": "positional",
+          "value": "-y"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      },
       "environmentVariables": [
         {
           "name": "OC_TRANSPO_API_KEY",
