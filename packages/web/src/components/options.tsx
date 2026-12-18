@@ -3,7 +3,7 @@
 import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import type { Copy } from '../copy.ts';
 import type { Language } from '../language.ts';
-import { atOffsetOf, clock, day, duration, minutesBetween, sameDay } from '../ottawa-time.ts';
+import { clock, day, duration, inOttawa, minutesBetween, sameDay } from '../ottawa-time.ts';
 import { routeColour } from '../route-colour.ts';
 import { type Axis, axisFor, labelWidth, segmentsOf } from '../ruler.ts';
 import type { ToolAnswer } from '../tools/caller.ts';
@@ -46,7 +46,7 @@ export function Options({ commute, isNow, selected, onSelect }: { commute: Commu
         <div className="axis-scale" ref={ruler}>
           {axis.ticks.map((tick) => (
             <span key={tick.time} className="tick-label" style={{ left: tick.x }} hidden={!tickFits(tick.x)}>
-              {clock(atOffsetOf(commute.request.time, tick.time), language)}
+              {clock(inOttawa(tick.time), language)}
             </span>
           ))}
           {axis.requested !== null && (
