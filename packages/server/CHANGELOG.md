@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/henrylee746/ottawamcp/compare/server-v0.3.0...server-v0.3.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **server:** report the released version to clients ([#65](https://github.com/henrylee746/ottawamcp/issues/65)) ([6457a82](https://github.com/henrylee746/ottawamcp/commit/6457a8207c6fc1d388b308e8d3cea684b5da90f9))
+
 ## [0.3.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.2.0...server-v0.3.0) (2026-12-18)
 
 
