@@ -60,6 +60,10 @@ export function addOverlay(map: MapLibre) {
     56,
   );
 
+  // The arrow sits at the top of an image that is as tall again as the bus, and the bus is at its centre. Both turn about that centre, so the arrow stays ahead of the nose.
+  addImage(map, 'bus-arrow', 32, (draw) => arrowHead(draw, 16, 1, 15, 8), 96);
+  addImage(map, 'dot-arrow', 20, (draw) => arrowHead(draw, 10, 3, 14, 6), 44);
+
   for (const source of SOURCES) map.addSource(source, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
   map.addLayer({ id: 'lots', type: 'symbol', source: 'lots', layout: { 'icon-image': 'lot', 'icon-allow-overlap': true } });
@@ -114,6 +118,14 @@ export function addOverlay(map: MapLibre) {
     maxzoom: BUS_NUMBERS_ZOOM,
     paint: { 'circle-radius': 4, 'circle-color': BUS_BLUE, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 },
   });
+  map.addLayer({
+    id: 'bus-dot-arrows',
+    type: 'symbol',
+    source: 'buses',
+    maxzoom: BUS_NUMBERS_ZOOM,
+    filter: ['has', 'bearing'],
+    layout: { 'icon-image': 'dot-arrow', 'icon-rotate': ['get', 'bearing'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+  });
   addBuses(map, 'buses', BUS_NUMBERS_ZOOM);
   map.addLayer({
     id: 'inspected',
@@ -126,7 +138,7 @@ export function addOverlay(map: MapLibre) {
   addBuses(map, 'own-buses');
 }
 
-/** The layer that takes clicks has the name of its source. The bus picture points the way the bus is going, and the route number sits on top of it. */
+/** The layer that takes clicks has the name of its source. The bus picture points the way the bus is going, an arrow ahead of it says so when the feed gave a bearing, and the route number sits on top. */
 function addBuses(map: MapLibre, source: 'buses' | 'own-buses', minzoom = 0) {
   map.addLayer({
     id: `${source}-bodies`,
@@ -137,6 +149,21 @@ function addBuses(map: MapLibre, source: 'buses' | 'own-buses', minzoom = 0) {
       'icon-image': 'bus-body',
       'icon-size': ['get', 'scale'],
       'icon-rotate': ['coalesce', ['get', 'bearing'], 0],
+      'icon-rotation-alignment': 'map',
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
+  });
+  map.addLayer({
+    id: `${source}-arrows`,
+    type: 'symbol',
+    source,
+    minzoom,
+    filter: ['has', 'bearing'],
+    layout: {
+      'icon-image': 'bus-arrow',
+      'icon-size': ['get', 'scale'],
+      'icon-rotate': ['get', 'bearing'],
       'icon-rotation-alignment': 'map',
       'icon-allow-overlap': true,
       'icon-ignore-placement': true,
@@ -276,6 +303,22 @@ function bus(draw: CanvasRenderingContext2D) {
   body();
   draw.strokeStyle = INK;
   draw.lineWidth = 2.2;
+  draw.stroke();
+}
+
+/** A triangle with its tip at (x, tipY) and its base at baseY, pointing up. */
+function arrowHead(draw: CanvasRenderingContext2D, x: number, tipY: number, baseY: number, halfWidth: number) {
+  draw.beginPath();
+  draw.moveTo(x, tipY);
+  draw.lineTo(x + halfWidth, baseY);
+  draw.lineTo(x, baseY - 2.5);
+  draw.lineTo(x - halfWidth, baseY);
+  draw.closePath();
+  draw.fillStyle = INK;
+  draw.fill();
+  draw.strokeStyle = '#fff';
+  draw.lineWidth = 1.5;
+  draw.lineJoin = 'round';
   draw.stroke();
 }
 
