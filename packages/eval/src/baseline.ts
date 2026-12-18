@@ -14,8 +14,9 @@ export function systemPrompt(about: string): string {
 
 export type ToolCall = { name: string; input: unknown };
 
-/** `toolResults` is the text each tool call returned, in order. Generation checks its answers against it. */
-export type Reply = { text: string; toolCalls: ToolCall[]; toolResults: string[]; inputTokens: number; outputTokens: number };
+/** What one tool call returned, with the tool's name as the model saw it. Generation checks its answers against these. */
+export type ToolResult = { tool: string; text: string };
+export type Reply = { text: string; toolCalls: ToolCall[]; toolResults: ToolResult[]; inputTokens: number; outputTokens: number };
 export type Ask = (question: string) => Promise<Reply>;
 
 export type Result = {

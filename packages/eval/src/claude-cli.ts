@@ -2,10 +2,10 @@ import { execFile } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Ask, Reply, ToolCall } from './baseline.ts';
+import type { Ask, Reply, ToolCall, ToolResult } from './baseline.ts';
 import type { Target, ToolInfo } from './mcp-server.ts';
 
-type ContentBlock = { type: string; name?: string; input?: unknown; content?: string | { type: string; text?: string }[] };
+type ContentBlock = { type: string; id?: string; tool_use_id?: string; name?: string; input?: unknown; content?: string | { type: string; text?: string }[] };
 
 type StreamLine = {
   type: string;
@@ -24,7 +24,8 @@ const resultText = (content: ContentBlock['content']) => (typeof content === 'st
 export function parseStream(stdout: string): Reply {
   const lines = stdout.split('\n').filter((line) => line.trim() !== '').map((line) => JSON.parse(line) as StreamLine);
   const toolCalls: ToolCall[] = lines.flatMap((line) => blocks(line, 'tool_use', 'assistant').map((block) => ({ name: block.name ?? '', input: block.input })));
-  const toolResults = lines.flatMap((line) => blocks(line, 'tool_result', 'user').map((block) => resultText(block.content)));
+  const nameOf = new Map(lines.flatMap((line) => blocks(line, 'tool_use', 'assistant')).map((block) => [block.id, block.name ?? ''] as const));
+  const toolResults: ToolResult[] = lines.flatMap((line) => blocks(line, 'tool_result', 'user').map((block) => ({ tool: nameOf.get(block.tool_use_id) ?? '', text: resultText(block.content) })));
   // A server that failed to start leaves the model with no tools and no error, which would score as tools that do not help.
   const failed = lines.flatMap((line) => line.mcp_servers ?? []).filter((server) => server.status !== 'connected');
   if (failed.length > 0) throw new Error(`MCP server ${failed.map((server) => `${server.name} (${server.status})`).join(', ')} did not start under claude.`);

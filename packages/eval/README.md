@@ -6,7 +6,7 @@ Every model call goes through `claude -p`, so a run bills the logged-in Claude p
 
 ```
 npx @ottawamcp/eval tools    -- node path/to/server.js     # which tools a run may call
-npx @ottawamcp/eval generate -- node path/to/server.js     # explore the server, write mcp-eval/<name>/questions.json
+npx @ottawamcp/eval generate -- node path/to/server.js     # one session per tool, write mcp-eval/<name>/questions.json
 npx @ottawamcp/eval run      -- node path/to/server.js     # ask every question both ways, then print the report
 npx @ottawamcp/eval report --dir mcp-eval/<name>           # compare the runs already saved
 ```
@@ -27,7 +27,7 @@ Run it from a folder outside this repository. Inside it, `npx @ottawamcp/server`
 | `--env KEY=VALUE` | none | Environment for a command server. Repeat it. |
 | `--allow a,b` | every tool with `readOnlyHint: true` | The tools a run may call. |
 | `--model` | `claude-sonnet-5-5` | The model for generation and for both arms. |
-| `--count` | 20 | Questions to keep (`generate`). |
+| `--count` | 20 | Questions to keep (`generate`), shared out across the tools. |
 | `--arm` | `both` | `baseline` or `tools` to run one arm (`run`). |
 | `--run` | 1 | Run number in the result file name. Use 2, 3 and so on for repeats, which the report averages. |
 | `--limit`, `--concurrency` | all, 3 | A short pilot, and parallel questions. |
@@ -36,7 +36,7 @@ Run it from a folder outside this repository. Inside it, `npx @ottawamcp/server`
 
 - **Safe by default.** A model exploring a server calls whatever it can reach. Only tools that set `readOnlyHint: true` are offered. A server that sets no hints gets an error that says so. Pass `--allow` for the tools you vouch for.
 - **Answers are checked against the server's own output.** The generator must copy each answer from a tool result. A candidate is dropped when its answer appears in no tool result, appears in the question, or repeats an earlier question. The check does not run the model a second time, so no question is kept because the model with tools happens to solve it.
-- **The questions may cover only some tools.** The generator is told to spread questions across the tools and does not reliably do it: on the Ottawa server, 6 of 6 questions in two attempts came from `park_and_ride`. `generate` prints the questions per tool and names the tools with none. Run it again, or add questions by hand, until each tool you care about has one.
+- **Each tool gets its own questions.** `generate` runs one session per tool and keeps about `count / tools` from each. The session may call other tools to find inputs, but its answer must appear in its own tool's results. A single session over the whole server wrote every question about the first tool it explored: 6 of 6 on the Ottawa server, twice. A tool can still end with none: live data is skipped, and a tool that cannot run (the Ottawa `find_place` needs a street index built locally) fails its session. `generate` names those tools. Their rows in the report mean nothing, so add questions by hand if you care about them. It costs one session per tool, so a server with many tools takes longer and uses more of the plan.
 - **That check is weak for short answers.** A one-digit answer appears in almost any output. Read `questions.json` before you trust a score from it, and cut questions that are trivial or ambiguous.
 - **A server that fails to start stops the run.** Claude reports the failure only in a status field, and the model then answers with no tools. The with-tools arm would score as if tools do not help.
 - **Questions go stale.** Live data changes, and the generator is told to skip it. `feed.generatedAt` in `questions.json` says when the answers were true.
