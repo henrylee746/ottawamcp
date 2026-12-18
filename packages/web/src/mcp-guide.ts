@@ -40,6 +40,7 @@ export type McpGuideContent = {
   readonly intro: string;
   readonly navLabel: string;
   readonly backToPlanner: string;
+  readonly evalLink: string;
   readonly otherLanguage: string;
   readonly copy: string;
   readonly copied: string;
@@ -388,6 +389,7 @@ export function buildMcpGuide(language: Language, endpoint: McpEndpoint): McpGui
         'Connectez votre assistant d’IA au serveur MCP ottawamcp pour poser des questions sur les autobus d’OC Transpo, l’O-Train, les départs en temps réel, les travaux routiers et les Parcs-O-Bus.',
       navLabel: 'Navigation du guide',
       backToPlanner: 'Retour au planificateur',
+      evalLink: 'Est-ce que ça marche?',
       otherLanguage: 'English',
       copy: 'Copier',
       copied: 'Copié',
@@ -427,6 +429,7 @@ export function buildMcpGuide(language: Language, endpoint: McpEndpoint): McpGui
       'Connect your AI assistant to the ottawamcp MCP server to ask about OC Transpo buses, O-Train schedules, live departures, road construction, and Park & Ride lots.',
     navLabel: 'Guide navigation',
     backToPlanner: 'Back to trip planner',
+    evalLink: 'How well does it work?',
     otherLanguage: 'Français',
     copy: 'Copy',
     copied: 'Copied',

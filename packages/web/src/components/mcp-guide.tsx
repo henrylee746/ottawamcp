@@ -118,6 +118,9 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
             <span aria-hidden="true">←</span>
             <span>{guide.backToPlanner}</span>
           </Link>
+          <Link className="language" href={`/${language}/eval`}>
+            {guide.evalLink}
+          </Link>
           <Link className="language" href={`/${other}/mcp`} lang={other} replace prefetch={false}>
             {guide.otherLanguage}
           </Link>
