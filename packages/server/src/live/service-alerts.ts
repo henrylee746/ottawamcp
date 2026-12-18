@@ -103,7 +103,11 @@ function readItem(item: string): ServiceAlert {
     id,
     header,
     description: summary(html, header),
-    routes: unique([...named.map((route) => route.trim()).filter(Boolean), ...trainLines(header)]),
+    routes: unique([
+      ...named.map((route) => route.trim()).filter(Boolean),
+      ...trainLines(header),
+      ...listedRoutes(text(`${header} ${html}`)),
+    ]),
     stops: unique([...`${header} ${text(html)}`.matchAll(/(?:#|n°|\bno)\s?(\d{4})(?!\d)/g)].map(([, code]) => code!)),
     published: published / 1000,
     url,
@@ -113,6 +117,27 @@ function readItem(item: string): ServiceAlert {
 /** "Line 1", "Ligne 1" and the R1 buses that replace it all affect riders of route 1. */
 function trainLines(header: string): string[] {
   return [...header.matchAll(/\b(?:Line|Ligne)\s+(\d)\b|\bR(\d)\b/g)].map(([, line, replacement]) => (line ?? replacement)!);
+}
+
+/** "Routes 70, 73, 74, 99" and "circuits 61, 62 et 63" name those routes. N39 is route 39. */
+function listedRoutes(prose: string): string[] {
+  const found: string[] = [];
+  const separator = /^\s*(?:,\s*(?:and|et)?|&|\band\b|\bet\b)\s*/i;
+  for (const match of prose.matchAll(/\b(?:routes?|circuits?)\s+/gi)) {
+    let rest = prose.slice(match.index! + match[0].length);
+    const numbers: string[] = [];
+    while (rest) {
+      const number = /^(N?)(\d{1,3})\b/.exec(rest);
+      if (!number) break;
+      numbers.push(number[2]!);
+      rest = rest.slice(number[0].length);
+      const between = separator.exec(rest);
+      if (!between) break;
+      rest = rest.slice(between[0].length);
+    }
+    if (numbers.length > 1) found.push(...numbers);
+  }
+  return found;
 }
 
 /** The paragraphs before the first heading, or the whole notice when it starts with one, without the date OC Transpo puts in front. */
