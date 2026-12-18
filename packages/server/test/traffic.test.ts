@@ -79,6 +79,16 @@ describe('road_events', () => {
     assert.deepEqual([second.latitude, second.longitude], [45.424, -75.695]);
   });
 
+  test('a point on the middle of a long segment is reported there, inside 1000 m', async () => {
+    // Event 900002 runs from (-75.80, 45.40) to (-75.695, 45.424). This is the middle.
+    const { traffic } = fixtureTraffic();
+    const middle = { latitude: 45.412, longitude: -75.7475 };
+    const result = await roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ ...middle, radius_m: 1000 }));
+    const event = result.events.find((found) => found.id === 900002);
+    assert.equal(event?.distance_m, 0);
+    assert.deepEqual([event?.latitude, event?.longitude], [middle.latitude, middle.longitude]);
+  });
+
   test('a stop code is searched around the stop', async () => {
     const { traffic } = fixtureTraffic();
     const result = await roadEvents({ schedule, traffic, now: NOW }, roadEventsInput.parse({ stop_code: '3009', radius_m: 1000 }));

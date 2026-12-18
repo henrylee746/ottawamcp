@@ -1,7 +1,7 @@
-import { distanceToPath, type LatLon } from '../geo.ts';
+import { distanceBetweenLines, type LatLon } from '../geo.ts';
 import { type EventTiming, type RoadEvent, timingDuring } from './events.ts';
 
-/** An event counts as on a path when one of its points is this close. */
+/** An event counts as on a path when its published line comes this close. */
 const ON_PATH_METRES = 40;
 
 export type EventOnPath = {
@@ -22,7 +22,7 @@ export function eventsAlongPath(
       if (event.status !== 'ACTIVE') return [];
       const timing = timingDuring(event, from, to);
       if (timing === 'not_in_effect') return [];
-      const distance = Math.min(...event.points.map((point) => distanceToPath(point, path)));
+      const distance = distanceBetweenLines(event.points, path);
       return distance <= ON_PATH_METRES ? [{ event, distance, timing }] : [];
     })
     .sort((a, b) => a.distance - b.distance);
