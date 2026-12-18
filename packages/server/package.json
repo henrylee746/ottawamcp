@@ -44,7 +44,6 @@
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "build:gtfs": "node src/schedule/build-gtfs.ts",
     "build:streets": "node src/streets/build-streets.ts",
-    "build:contracts": "node src/build-contracts.ts",
     "start": "node src/bin.ts",
     "test": "node --test 'test/**/*.test.ts'",
     "typecheck": "tsc -p tsconfig.json",

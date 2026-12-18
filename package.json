@@ -13,7 +13,6 @@
     "start": "bun run --filter @ottawamcp/web start",
     "build:gtfs": "bun run --filter @ottawamcp/server build:gtfs",
     "build:streets": "bun run --filter @ottawamcp/server build:streets",
-    "build:contracts": "bun run --filter @ottawamcp/server build:contracts",
     "test": "bun run --filter @ottawamcp/server build && bun run --workspaces test",
     "typecheck": "bun run --filter @ottawamcp/server build && bun run --workspaces typecheck"
   }
