@@ -21,8 +21,8 @@ Preconditions:
 
 - Build with `OTTAWA_HOSTED=1 bun run build`. Rebuild without it before other recipes, because the flag is fixed at build time.
 
-- **MCP over HTTP and the limit.** Run `OTTAWA_CLIENT_IP_HEADER=x-test-ip .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs launch --run <id>`, then `.agents/skills/verify-ottawamcp/scripts/check-hosting.mjs <run url>`. It prints the seven tool names, a `find_stop` and a `commute_advice` answer, `first 429 at request 121`, `429` with `retry-after` for both routes, `200 200` for another visitor, and `200` for `no visitor header`.
-- **Credits.** Run `browser goto /fr --run <id>` and `browser eval 'document.querySelector(".credits").innerText' --run <id>`. It names the `Licence du gouvernement ouvert – Ville d’Ottawa` and OpenStreetMap. `browser eval '[...document.querySelectorAll(".credits a")].map(a=>a.href)' --run <id>` returns the licence page on ottawa.ca and `https://www.openstreetmap.org/copyright`.
+- **MCP over HTTP and the limit.** Run `OTTAWA_CLIENT_IP_HEADER=x-test-ip .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs launch --run <id>`, then `.agents/skills/verify-ottawamcp/scripts/check-hosting.mjs <run url>`. It prints the seven tool names, a `find_stop` and a `commute_advice` answer, `one visitor, 160 at once` with some refused, such as `40 refused; 120 allowed`, `429` with `retry-after` for both routes, `200 200` for another visitor, and `200` for `no visitor header`.
+- **Credits.** Run `browser goto /fr --run <id>` and `browser eval 'document.querySelector(".credits").innerText' --run <id>`. It names the `Licence du gouvernement ouvert – Ville d’Ottawa` and OpenStreetMap, then reads `Pas affilié à OC Transpo ni à la Ville d’Ottawa.` On `/en` the same line ends with `Not affiliated with OC Transpo or the City of Ottawa.` `browser eval '[...document.querySelectorAll(".credits a")].map(a=>a.href)' --run <id>` returns the licence page on ottawa.ca and `https://www.openstreetmap.org/copyright`.
 - **Visitor errors.** Run `launch --run <id> --no-db`, `browser goto /en --run <id>`, and `browser eval 'document.querySelector(".problem").innerText' --run <id>`. It reads `The timetable is not available right now. Try again later.` with no command.
 
 ## Gotchas
@@ -30,4 +30,5 @@ Preconditions:
 - Without `OTTAWA_CLIENT_IP_HEADER` there is no limit, so the limit check needs it on `launch`.
 - A request without the configured header is not limited. On a real host the proxy always sets it.
 - In a worktree without `packages/server/data`, `launch` falls back to the test timetable and trips fail with a date range error. Pass `--db` with the real `gtfs.sqlite`.
+- Requests sent one at a time let the 120-per-minute refill hide the limit on a slow host, so the check sends its 160 at once.
 - The limit counts `/api/tools` and `/mcp` together, and the page makes several calls per trip.

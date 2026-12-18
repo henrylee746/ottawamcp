@@ -103,6 +103,18 @@ Choose a start and a destination by stop name, 4-digit stop number, street addre
 
 ## Running it for others
 
+The web page, Claude on your machine, and Claude anywhere else call the same seven tools. Those tools read the timetable, the street file, and OC Transpo's live feed.
+
+```mermaid
+flowchart LR
+  Page[Web page] -- /api/tools --> Tools[7 tools]
+  Claude[Claude on your machine] -- stdio --> Tools
+  Remote[Claude anywhere] -- /mcp --> Tools
+  Timetable[gtfs.sqlite] --> Tools
+  Streets[streets.sqlite] --> Tools
+  Live[OC Transpo live feed] --> Tools
+```
+
 One server can run the web app and the MCP server for everyone, so nobody installs anything. Build the timetable and street files as above, put the OC Transpo key in `OC_TRANSPO_API_KEY`, and set:
 
 - `OTTAWA_HOSTED=1` before `bun run build`. Error messages then speak to visitors and stop naming commands.
