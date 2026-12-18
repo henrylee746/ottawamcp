@@ -39,11 +39,12 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 
 ## Features
 
-- [Plan a transit trip](./plan-trip.md) covers stop selection, example trip, time modes, swapping, map clicks, device location, URL reload, and phone layout.
-- [Street address and place search](./address-search.md) covers Ottawa and Gatineau address lookup, landmark formatting, `from_name` and `to_name` URLs, and stdio `find_place`.
-- [Stop departures inspector](./stop-departures.md) covers inspecting stops from itinerary links, single-stop links, and setting trip ends from the departure board.
+- [Plan a transit trip](./plan-trip.md) covers stop selection, example trip, time modes, walk limit, Park & Ride, swapping, map clicks, device location, URL reload, panel width, More map, and phone layout.
+- [Street address and place search](./address-search.md) covers Ottawa and Gatineau address lookup, landmark formatting, bilingual place-name URLs, French direction words, and stdio `find_place`.
+- [Stop departures inspector](./stop-departures.md) covers inspecting stops from itinerary buttons, a start-only or destination-only trip, and setting trip ends from the departure board.
 - [City road events, Park & Ride, and bilingual UI](./city-feeds-and-bilingual.md) covers map layer toggles, live buses, event and lot inspection, footer tool logs, and `/fr` switching.
-- [Use with AI / MCP setup guide](./mcp-guide.md) covers `/en/mcp` and `/fr/mcp`, planner links, client setup tabs, copy buttons, bilingual toggle, and mobile layout.
-- [Hosted site and MCP over HTTP](./hosting.md) covers `/mcp` over Streamable HTTP, the per-visitor request limit, visitor error wording, and data credits.
+- [Use with AI / MCP setup guide](./mcp-guide.md) covers `/en/mcp` and `/fr/mcp`, planner links, the playground and eval links, client setup tabs, copy buttons, bilingual toggle, and mobile layout.
+- [Eval results](./eval-results.md) covers `/en/eval` and `/fr/eval`, the with-server and without-server scores, and the link back to the setup guide.
+- [Hosted site and MCP over HTTP](./hosting.md) covers `/mcp` over Streamable HTTP, the per-visitor request limit shared with `/api/tools` and `GET /api/status`, visitor error wording, and data credits.
 - [Tool playground and data freshness](./playground-and-status.md) covers `/en/playground`, `/fr/playground`, the freshness line and `GET /api/status`.
 - [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all eight tools over stdio, and `NO_DATABASE` vs missing-file behavior.
