@@ -29,6 +29,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
     "@modelcontextprotocol/server": "^2.5.0",
     "csv-parse": "^7.0.3",
     "yauzl": "^3.4.0",

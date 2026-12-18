@@ -1,3 +1,4 @@
+import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { McpServer } from '@modelcontextprotocol/server';
 import { ToolError, toolErrorText } from './errors.ts';
 import { createLocalPlaceSearch, type PlaceSearch } from './places/place-index.ts';
@@ -26,6 +27,7 @@ import {
   nextDeparturesOutput,
   nextDeparturesText,
 } from './tools/next-departures.ts';
+import { NEXT_DEPARTURES_APP_URI, nextDeparturesAppHtml } from './tools/next-departures-app.ts';
 import { parkAndRide, parkAndRideDescription, parkAndRideInput, parkAndRideOutput, parkAndRideText } from './tools/park-and-ride.ts';
 import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, roadEventsText } from './tools/road-events.ts';
 
@@ -110,7 +112,8 @@ export function createServerFactory({
       },
       (input) => answer(() => store.withSchedule((schedule) => reply(findRoute({ schedule }, input), findRouteText))),
     );
-    server.registerTool(
+    registerAppTool(
+      server,
       'next_departures',
       {
         title: 'Next departures',
@@ -118,6 +121,7 @@ export function createServerFactory({
         inputSchema: nextDeparturesInput,
         outputSchema: nextDeparturesOutput,
         annotations: { readOnlyHint: true, openWorldHint: true },
+        _meta: { ui: { resourceUri: NEXT_DEPARTURES_APP_URI } },
       },
       (input) =>
         answer(() =>
@@ -129,6 +133,17 @@ export function createServerFactory({
             );
           }),
         ),
+    );
+    registerAppResource(
+      server,
+      'Departures board',
+      NEXT_DEPARTURES_APP_URI,
+      { description: 'Shows a next_departures result as a table in clients that support MCP Apps.' },
+      () => ({
+        contents: [
+          { uri: NEXT_DEPARTURES_APP_URI, mimeType: RESOURCE_MIME_TYPE, text: nextDeparturesAppHtml, _meta: { ui: { prefersBorder: true } } },
+        ],
+      }),
     );
     server.registerTool(
       'live_buses',
