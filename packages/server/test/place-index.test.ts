@@ -184,8 +184,8 @@ describe('find_place with the streets file', () => {
   test('keeps a second Tim Hortons 400 m away, and one building mapped twice', async () => {
     const places = createLocalPlaceSearch(streetsFile());
     assert.deepEqual(await find(places, 'Tim Hortons'), [
-      { name: 'Tim Hortons', address: null, latitude: 45.3, longitude: -75.7 },
-      { name: 'Tim Hortons', address: null, latitude: 45.3036, longitude: -75.7 },
+      { name: 'Tim Hortons', name_en: 'Tim Hortons', address: null, latitude: 45.3, longitude: -75.7 },
+      { name: 'Tim Hortons', name_en: 'Tim Hortons', address: null, latitude: 45.3036, longitude: -75.7 },
     ]);
     assert.deepEqual((await find(places, 'Aberdeen Pavilion')).map((place) => place.name), ['Aberdeen Pavilion']);
   });
@@ -194,12 +194,14 @@ describe('find_place with the streets file', () => {
     const places = createLocalPlaceSearch(streetsFile());
     assert.deepEqual((await find(places, 'Baseline Road'))[0], {
       name: 'Baseline Road',
+      name_en: 'Baseline Road',
       address: null,
       latitude: 45.02,
       longitude: -75.5,
     });
     assert.deepEqual((await find(places, 'Hunt Club Road'))[0], {
       name: 'Hunt Club Road',
+      name_en: 'Hunt Club Road',
       address: null,
       latitude: 45.33,
       longitude: -75.79,
