@@ -3,13 +3,15 @@ import { grade } from './score.ts';
 
 /** The system prompt for every run, with tools or without, so the tools are the only difference between two scores. */
 export const SYSTEM_PROMPT =
-  'You answer questions about public transit and parking in Ottawa, Canada. You have no tools and no internet access, ' +
-  'so answer from what you know and give your best guess when you are unsure. ' +
+  'You answer questions about public transit and parking in Ottawa, Canada. ' +
+  'If you have tools that can look the answer up, use them. If you have none, answer from what you know and give your best guess when you are unsure. ' +
   'Keep your reasoning short. End your reply with one final line of the form "ANSWER: <answer>". ' +
   'Put only the answer on that line, in the format the question asks for: digits for a code or a number, 24-hour HH:MM for a time, ' +
   'yes or no, or a comma-separated list.';
 
-export type Reply = { text: string; inputTokens: number; outputTokens: number };
+export type ToolCall = { name: string; input: unknown };
+
+export type Reply = { text: string; toolCalls: ToolCall[]; inputTokens: number; outputTokens: number };
 export type Ask = (question: string) => Promise<Reply>;
 
 export type Result = {
@@ -21,6 +23,7 @@ export type Result = {
   answer: string | null;
   correct: boolean;
   ms: number;
+  toolCalls: ToolCall[];
   inputTokens: number;
   outputTokens: number;
 };
@@ -34,6 +37,7 @@ export type Summary = {
   byCategory: Record<string, { total: number; correct: number }>;
   byLanguage: Record<string, { total: number; correct: number }>;
   meanMs: number;
+  toolCalls: number;
   inputTokens: number;
   outputTokens: number;
 };
@@ -54,6 +58,7 @@ export async function runSet(set: QuestionSet, ask: Ask, concurrency = 4): Promi
         reply: reply.text,
         ...grade(question.expected, reply.text),
         ms: Math.round(performance.now() - started),
+        toolCalls: reply.toolCalls,
         inputTokens: reply.inputTokens,
         outputTokens: reply.outputTokens,
       };
@@ -82,6 +87,7 @@ export function summarise(results: Result[]): Summary {
     byCategory: tally('category'),
     byLanguage: tally('language'),
     meanMs: results.length === 0 ? 0 : Math.round(results.reduce((sum, result) => sum + result.ms, 0) / results.length),
+    toolCalls: results.reduce((sum, result) => sum + result.toolCalls.length, 0),
     inputTokens: results.reduce((sum, result) => sum + result.inputTokens, 0),
     outputTokens: results.reduce((sum, result) => sum + result.outputTokens, 0),
   };
