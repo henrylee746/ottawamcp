@@ -554,7 +554,10 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     if (message.method === 'ui/notifications/tool-result') onToolResult(message.params);
     else if (message.method === 'ui/notifications/tool-input') onToolInput(message.params);
     else if (message.method === 'ui/notifications/tool-cancelled') showMessage('The departures request was cancelled.', false);
-    else if (message.method === 'ui/notifications/host-context-changed') {
+    else if (message.method === 'ottawamcp/host-map') {
+      var mapSection = byId('where');
+      if (mapSection && mapSection.parentElement) mapSection.parentElement.hidden = true;
+    } else if (message.method === 'ui/notifications/host-context-changed') {
       if (message.params && message.params.theme) {
         state.theme = message.params.theme;
         render();

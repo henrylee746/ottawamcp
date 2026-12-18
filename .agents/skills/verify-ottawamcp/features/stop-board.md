@@ -1,18 +1,19 @@
 # Stop board
 
-`/en/departures` and `/fr/departures` show the same departures board that MCP Apps clients draw for `next_departures`. A 4-digit stop code in `?stop=` loads that stop. The page forwards the board's tool calls to `/api/tools`.
+`/en/departures` and `/fr/departures` show the same departures board that MCP Apps clients draw for `next_departures`. A 4-digit stop code in `?stop=` loads that stop. The page forwards the board's tool calls to `/api/tools` and draws the stop and any live buses on a street map.
 
 ## Sub-features
 
 - `stop-board-entry` opens the page from the planner header and directly.
-- `stop-board-stop` shows the board for a stop code, including its name and Refresh.
+- `stop-board-search` explains that a stop code is four digits and lists matching codes after three digits.
+- `stop-board-stop` shows the board for a stop code, including its name, Refresh, and the street map.
 - `stop-board-bilingual` keeps the stop code when the language link is used.
 
 ## How to get to it (user POV)
 
 - On `/en`, click `Departures` (`Départs` on `/fr`).
 - Visit `/en/departures` or `/fr/departures` directly.
-- Submit a stop code, or open `/en/departures?stop=3011`.
+- Type a stop code. After three digits, pick a stop from the list, or submit four digits.
 
 ## Driving it with control-ottawamcp
 
@@ -21,12 +22,15 @@ Preconditions:
 - Workspace built (`bun run build`) and run is healthy (`doctor --run <id>` reports `"healthy": true`).
 - A real timetable is loaded. The fixture database has no upcoming departures for today's date, so the board would be empty. Do not use `--fixture` for the filled board.
 
-- **Open from the planner.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`, `browser click --role link --name "Departures" --run <id>`, and `browser wait --url "/en/departures" --text "Stop code" --run <id>`.
-- **Show a stop.** Run `browser fill --role textbox --name "Stop code" --value "3011" --run <id>`, `browser click --role button --name "Show" --run <id>`, and `browser wait --url "/en/departures?stop=3011" --text "TUNNEY" --run <id>`. The board shows `Refresh` and `Where the buses are`. Capture `browser screenshot --path stop-board/en.png --run <id>` and `browser snapshot --aria --path stop-board/en.aria.txt --run <id>`.
-- **French.** Run `browser click --role link --name "Français" --run <id>` and `browser wait --url "/fr/departures?stop=3011" --text "Code d’arrêt" --run <id>`. The stop code is still `3011`. Capture `browser screenshot --path stop-board/fr.png --run <id>`.
+- **Open from the planner.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`, `browser click --role link --name "Departures" --run <id>`, and `browser wait --url "/en/departures" --text "4-digit number" --run <id>`.
+- **Suggest a stop.** The field is a combobox. Run `browser fill --role combobox --name "Stop code" --value "301" --run <id>` and `browser wait --role option --name "3011" --run <id>`. The hint above the list says a stop code is the 4-digit number posted at the stop. Capture `browser screenshot --path stop-board/suggest.png --run <id>`.
+- **Show a stop.** Run `browser click --role option --name "3011" --run <id>` and `browser wait --url "/en/departures?stop=3011" --text "Where the buses are" --run <id>`. The stop name is inside the departures iframe. Read it with `browser eval "document.querySelector('iframe').contentDocument.body.innerText" --run <id>` and expect `TUNNEY`. The street map is the section headed `Where the buses are`, outside the iframe. Capture `browser screenshot --path stop-board/en.png --run <id>` and `browser snapshot --aria --path stop-board/en.aria.txt --run <id>`.
+- **French.** Run `browser click --role link --name "Français" --run <id>` and `browser wait --url "/fr/departures?stop=3011" --text "4 chiffres" --run <id>`. The stop code is still `3011`. Capture `browser screenshot --path stop-board/fr.png --run <id>`.
 
 ## Gotchas
 
-- The board inside the iframe is English even on `/fr`. The bar around it is translated.
+- The board inside the iframe is English even on `/fr`. The bar around it, the hint, and the map heading are translated.
 - Without a timetable, the board shows the tool error instead of departures.
-- The map is below the table inside the iframe. A short list fits in a 1280 by 900 viewport.
+- The site hides the iframe's position plot and draws MapLibre below the table. An assistant that does not send `ottawamcp/host-map` still shows the plot.
+- The stop name is inside the iframe, so a parent-page text wait for `TUNNEY` does not see it.
+- The field is a combobox, not a textbox. Two digits do not open the list when they match more stops than the list shows.

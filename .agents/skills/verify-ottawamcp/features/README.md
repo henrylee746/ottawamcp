@@ -48,4 +48,4 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 - [Hosted site and MCP over HTTP](./hosting.md) covers `/mcp` over Streamable HTTP, the per-visitor request limit shared with `/api/tools` and `GET /api/status`, visitor error wording, and data credits.
 - [Tool playground and data freshness](./playground-and-status.md) covers `/en/playground`, `/fr/playground`, the freshness line and `GET /api/status`.
 - [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all eight tools over stdio, and `NO_DATABASE` vs missing-file behavior.
-- [Stop board](./stop-board.md) covers `/en/departures` and `/fr/departures`, the stop-code form, and the embedded departures board.
+- [Stop board](./stop-board.md) covers `/en/departures` and `/fr/departures`, stop-code suggestions, the street map, and the embedded departures board.

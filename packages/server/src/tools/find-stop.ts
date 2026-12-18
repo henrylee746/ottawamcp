@@ -83,9 +83,33 @@ function matchName(stop: StopSummary, queryWords: readonly string[]): Match | nu
   return matched === 0 ? null : { stop, exactWords };
 }
 
+function present(stop: StopSummary) {
+  return {
+    stop_code: stop.code,
+    name: stop.name,
+    latitude: stop.location.lat,
+    longitude: stop.location.lon,
+    routes: [...stop.routes],
+    wheelchair_boarding: stop.wheelchair,
+  };
+}
+
+/** One entry per stop code. Platforms that share a code would otherwise repeat. */
+function codesStarting(schedule: Schedule, prefix: string): StopSummary[] {
+  const seen = new Set<string>();
+  const matches: StopSummary[] = [];
+  for (const stop of schedule.stops) {
+    if (!stop.code.startsWith(prefix) || seen.has(stop.code)) continue;
+    seen.add(stop.code);
+    matches.push(stop);
+  }
+  return matches.sort((a, b) => a.code.localeCompare(b.code));
+}
+
 export function findStop(deps: { schedule: Schedule | null }, input: z.output<typeof findStopInput>): FindStopResult {
   const schedule = requireSchedule(deps.schedule);
   const query = input.query;
+  if (/^\d{1,3}$/.test(query)) return { stops: codesStarting(schedule, query).slice(0, input.limit).map(present) };
   const byCode = isStopCode(query) ? schedule.stop(query) : undefined;
   const queryWords = words(query);
   const byName = schedule.stops
@@ -93,16 +117,7 @@ export function findStop(deps: { schedule: Schedule | null }, input: z.output<ty
     .sort((a, b) => b.exactWords - a.exactWords || a.stop.name.length - b.stop.name.length || a.stop.code.localeCompare(b.stop.code))
     .map((match) => match.stop);
   const stops = [...(byCode ? [byCode] : []), ...byName.filter((stop) => stop !== byCode)].slice(0, input.limit);
-  return {
-    stops: stops.map((stop) => ({
-      stop_code: stop.code,
-      name: stop.name,
-      latitude: stop.location.lat,
-      longitude: stop.location.lon,
-      routes: [...stop.routes],
-      wheelchair_boarding: stop.wheelchair,
-    })),
-  };
+  return { stops: stops.map(present) };
 }
 
 export function findStopText(result: FindStopResult): string {
