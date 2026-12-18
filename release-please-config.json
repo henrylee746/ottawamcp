@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "fee54811c4af335754483ac36eda3cf982c6f66f",
+  "separate-pull-requests": true,
+  "bump-minor-pre-major": true,
+  "packages": {
+    "packages/server": {
+      "release-type": "node",
+      "component": "server",
+      "extra-files": [
+        { "type": "json", "path": "server.json", "jsonpath": "$.version" },
+        { "type": "json", "path": "server.json", "jsonpath": "$.packages[0].version" }
+      ]
+    },
+    "packages/eval": {
+      "release-type": "node",
+      "component": "eval"
+    }
+  }
+}

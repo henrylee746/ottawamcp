@@ -65,6 +65,17 @@ bun run test        # node:test, no network
 bun run typecheck
 ```
 
+## Releasing
+
+Write PR titles as conventional commits: `feat(eval): ...` for a new feature, `fix(server): ...` for a fix, `feat!: ...` for a breaking change. `docs`, `chore`, `ci` and `test` do not release anything. Squash merges keep the title as the commit.
+
+[release-please](https://github.com/googleapis/release-please) reads those commits on `main` and keeps one release PR open per package (`@ottawamcp/server`, `@ottawamcp/eval`). The PR bumps the version, writes the changelog and, for the server, updates the two versions in `packages/server/server.json` for the MCP Registry. Merge it to release: [release.yml](.github/workflows/release.yml) tags a GitHub release, runs the typecheck and tests, and publishes that package to npm. While a package is below 1.0, a breaking change bumps the minor version.
+
+One-time setup:
+
+- **Personal access token.** A PR opened with the built-in token does not trigger CI, so release PRs use your own. Create a fine-grained token for this repository with Contents and Pull requests set to read and write, and save it as the repository secret `RELEASE_PLEASE_TOKEN`.
+- **Trusted publisher, for each package.** There is no npm token. On npmjs.com, open the package's Settings and add a trusted publisher: GitHub Actions, user `henrylee746`, repository `ottawamcp`, workflow `release.yml`, no environment, and allow `npm publish`.
+
 ## Data
 
 Map background: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Walking routes and address search: data from [OpenStreetMap](https://www.openstreetmap.org/copyright), extracted by [BBBike](https://download.bbbike.org/osm/).
