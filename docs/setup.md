@@ -4,7 +4,7 @@ Back to the [README](../README.md).
 
 ## Build and data
 
-Requires Node 26 or later and Bun.
+Requires Node 22 or later and Bun.
 
 ```sh
 bun install
@@ -58,7 +58,7 @@ Claude Desktop (`claude_desktop_config.json`):
 }
 ```
 
-If Claude Desktop finds an older `node` first, put the absolute path to Node 26 in `command`.
+If Claude Desktop finds an older `node` first, put the absolute path to Node 22 or newer in `command`.
 
 Claude Code:
 

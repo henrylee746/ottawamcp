@@ -2,7 +2,7 @@
 
 Point it at an MCP server. It writes questions from the server's tools, asks a model each one with the tools and without them, and reports where the tools helped, where they hurt, and which tools the model never touched.
 
-Every model call goes through `claude -p`, so a run bills the logged-in Claude plan and not an API key. Node 24 or later and the `claude` CLI are required. Run it with `npx @ottawamcp/eval`, or install it and call `mcp-eval`. Inside a checkout of this repository, use `node src/cli.ts` in its place.
+Every model call goes through `claude -p`, so a run bills the logged-in Claude plan and not an API key. Node 22 or later and the `claude` CLI are required. Run it with `npx @ottawamcp/eval`, or install it and call `mcp-eval`. Inside a checkout of this repository, use `node src/cli.ts` in its place.
 
 ```
 npx @ottawamcp/eval tools    -- node path/to/server.js     # which tools a run may call

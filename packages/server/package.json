@@ -22,7 +22,7 @@
   },
   "type": "module",
   "engines": {
-    "node": ">=26"
+    "node": ">=22"
   },
   "bin": {
     "ottawamcp": "dist/bin.js"
@@ -46,7 +46,7 @@
     "build:gtfs": "node src/schedule/build-gtfs.ts",
     "build:streets": "node src/streets/build-streets.ts",
     "start": "node src/bin.ts",
-    "test": "node --test 'test/**/*.test.ts'",
+    "test": "node --import temporal-polyfill/global --test 'test/**/*.test.ts'",
     "typecheck": "tsc -p tsconfig.json",
     "prepack": "tsc -p tsconfig.build.json"
   },
@@ -54,6 +54,7 @@
     "@modelcontextprotocol/ext-apps": "^2.2.0",
     "@modelcontextprotocol/server": "^2.5.0",
     "csv-parse": "^7.0.3",
+    "temporal-polyfill": "^1.0.9",
     "yauzl": "^3.4.0",
     "zod": "^4.6.7"
   },

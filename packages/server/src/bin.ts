@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Node before 26 has no global Temporal. This adds it, and leaves a native one alone.
+import 'temporal-polyfill/global';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
