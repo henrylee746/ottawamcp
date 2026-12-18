@@ -118,8 +118,8 @@ describe('next_departures with live data', () => {
     const result = await board(city, 'B', [extra], { limit: 3 }, NOW, [extraBus]);
     assert.deepEqual(rows(result), ['08:00 (08:00) scheduled', '08:07 extra 9', '08:15 (08:15) scheduled']);
     const row = result.departures[1]!;
-    assert.deepEqual([row.headsign, row.mode, row.minutes_away, row.trip_id], [null, 'bus', 12, '20270309:-120']);
-    assert.match(nextDeparturesText(result), /Route 9 \(extra trip\): 08:07 \(12 min, live, not in the timetable\)/);
+    assert.deepEqual([row.headsign, row.mode, row.minutes_away, row.trip_id], ['C', 'bus', 12, '20270309:-120']);
+    assert.match(nextDeparturesText(result), /Route 9 to C: 08:07 \(12 min, live, not in the timetable\)/);
 
     const live = await vehicles([extraBus]);
     const bus = liveBuses({ schedule: city.schedule, live }, liveBusesInput.parse({ trip_ids: [row.trip_id] })).buses[0];

@@ -71,6 +71,7 @@ test('plans a trip that changes from the O-Train to an STO bus a short walk away
     'walk',
   ]);
   assert.match(commuteAdviceText(advice), /08:20 STO Route 15 to Gatineau from BANK\/SOMERSET, off at PORTAGE\/LAURIER 08:35/);
+  assert.match(advice.notes.join('\n'), /Société de transport de l'Outaouais \(STO\)/);
 });
 
 test('an STO live update uses the timetable trip id, even when OC Transpo has no key', async () => {

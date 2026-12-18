@@ -15,6 +15,7 @@ import { ModeSchema } from '../schedule/mode.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 import type { Timetable } from '../schedule/timetable.ts';
 import { WheelchairSchema } from '../schedule/wheelchair.ts';
+import { stoCredit, stoUpdated } from '../sto-credit.ts';
 import { eventsAlongPath } from '../traffic/along-path.ts';
 import { EventTypeSchema, PrioritySchema, type RoadEvent } from '../traffic/events.ts';
 import type { Language, TrafficFeeds } from '../traffic/feeds.ts';
@@ -261,6 +262,7 @@ export async function commuteAdvice(
         ...notesFor(plan, network, when, live, alertFeed.status === 'checked', schedule, deps.now),
         ...parkAndRideNotes(lots, parked, input.language),
         ...wheelchairNotes(options),
+        ...stoNotes(options, input.language, schedule, live),
       ],
     },
     meta: {
@@ -550,6 +552,14 @@ function notesFor(
   if (walks.some((walk) => walk.estimated)) notes.push('Walks inside a station, or where no streets are mapped, are estimated from straight-line distance.');
   if (walks.some((walk) => !walk.estimated)) notes.push('Walks follow streets and paths from OpenStreetMap, at an average walking speed.');
   return notes;
+}
+
+function stoNotes(options: readonly OptionResult[], language: Language, schedule: Schedule, live: LiveReading): string[] {
+  if (!options.some((option) => option.legs.some((leg) => leg.kind === 'ride' && leg.agency === 'sto'))) return [];
+  const liveAsOf = live.status === 'checked'
+    ? Temporal.Instant.fromEpochMilliseconds(live.feed.at * 1000).toZonedDateTimeISO(schedule.timezone).toPlainDate().toString()
+    : null;
+  return [stoCredit(language, stoUpdated(liveAsOf, schedule.importedOn(), schedule.feedEnd.toString()))];
 }
 
 function wheelchairNotes(options: readonly OptionResult[]): string[] {

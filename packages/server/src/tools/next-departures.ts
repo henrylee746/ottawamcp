@@ -1,5 +1,6 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
+import { extraDestination } from '../live/extra-destination.ts';
 import { tripRun } from '../live/feed-message.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
 import { alertsFor, type ServiceAlerts } from '../live/service-alerts.ts';
@@ -42,7 +43,7 @@ export const nextDeparturesOutput = z.object({
     z.object({
       route: z.string(),
       mode: ModeSchema,
-      headsign: z.string().nullable().describe('null for an extra trip, whose destination OC Transpo does not give.'),
+      headsign: z.string().nullable().describe('The destination. For an extra trip, the name of its last stop, or null when that stop is not in the timetable.'),
       status: z
         .enum(['predicted', 'scheduled', 'cancelled', 'extra'])
         .describe(
@@ -76,7 +77,7 @@ const SPARE = 30;
 const NO_LIMIT = 10_000;
 
 type Status = NextDeparturesResult['departures'][number]['status'];
-/** `scheduled` and `headsign` are null exactly when `status` is "extra". */
+/** `scheduled` is null exactly when `status` is "extra". `headsign` is null for an extra trip whose last stop is not in the timetable. */
 type Found = {
   readonly route: string;
   readonly mode: Mode;
@@ -176,7 +177,8 @@ function extras(schedule: Schedule, code: StopCode, route: string | null, trips:
       const platform = platforms.get(stop);
       const time = Temporal.Instant.fromEpochMilliseconds(at * 1000);
       if (platform === undefined || (route !== null && trip.route !== route) || Temporal.Instant.compare(time, reference) < 0) return [];
-      return [{ route: trip.route, mode: 'bus', headsign: null, platform, run: tripRun(trip.date, trip.id), status: 'extra', at: time, scheduled: null }];
+      const headsign = extraDestination(schedule, [{ trip, calls }], trip.id);
+      return [{ route: trip.route, mode: 'bus', headsign, platform, run: tripRun(trip.date, trip.id), status: 'extra', at: time, scheduled: null }];
     }),
   );
 }

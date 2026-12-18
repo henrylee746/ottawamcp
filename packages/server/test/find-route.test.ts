@@ -40,12 +40,12 @@ describe('find_route', () => {
 
   test('a query that matches nothing gives an empty list', () => {
     assert.deepEqual(find('zzz'), []);
-    assert.equal(findRouteText({ routes: [] }), 'No routes matched.');
+    assert.equal(findRouteText({ routes: [], sto_credit: null }), 'No routes matched.');
   });
 
   test('the text names the agency and the two ends', () => {
     assert.equal(
-      findRouteText({ routes: find('95') }),
+      findRouteText({ routes: find('95'), sto_credit: null }),
       '95 (OC Transpo): Barrhaven Centre <> Trim. Destinations shown: Barrhaven Centre.',
     );
   });

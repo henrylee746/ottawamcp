@@ -1,9 +1,12 @@
 import * as z from 'zod/v4';
 import { distanceMeters, type LatLon } from '../geo.ts';
+import { extraDestination } from '../live/extra-destination.ts';
 import { tripRun } from '../live/feed-message.ts';
+import type { ExtraTrip } from '../live/trip-updates.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
 import type { LiveBuses } from '../live/vehicles.ts';
 import type { Schedule, StopSummary } from '../schedule/schedule.ts';
+import { stoCredit, stoUpdated } from '../sto-credit.ts';
 import { liveCheck, liveCheckOutput } from './live-check.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime } from './time.ts';
@@ -27,7 +30,7 @@ export const liveBusesOutput = z.object({
       trip_id: z.string(),
       bus_number: z.string().describe('The number painted on the bus.'),
       route: z.string(),
-      headsign: z.string().nullable().describe('null for an extra trip that is not in the timetable.'),
+      headsign: z.string().nullable().describe('The destination. For an extra trip, the name of its last stop, or null when that stop is not in the timetable.'),
       latitude: z.number(),
       longitude: z.number(),
       bearing: z.number().int().nullable().describe('Direction of travel in degrees clockwise from north.'),
@@ -35,6 +38,7 @@ export const liveBusesOutput = z.object({
       seen_at: z.string().describe('When the bus was there.'),
     }),
   ),
+  sto_credit: z.string().nullable().describe('STO\'s required attribution when a returned bus is theirs. Null otherwise.'),
 });
 
 export type LiveBusesResult = z.infer<typeof liveBusesOutput>;
@@ -47,24 +51,34 @@ export const liveBusesDescription =
 
 const NEAR_METRES = 500;
 
-export function liveBuses(deps: { schedule: Schedule | null; live: LiveReading<LiveBuses> }, input: z.output<typeof liveBusesInput>): LiveBusesResult {
+export function liveBuses(
+  deps: { schedule: Schedule | null; live: LiveReading<LiveBuses>; extras?: readonly ExtraTrip[] },
+  input: z.output<typeof liveBusesInput>,
+): LiveBusesResult {
   const schedule = requireSchedule(deps.schedule);
   const { live } = deps;
+  const extras = deps.extras ?? [];
   const check = liveCheck(live, schedule.timezone);
-  if (live.status === 'unavailable') return { live_check: check, total: 0, buses: [] };
+  if (live.status === 'unavailable') return { live_check: check, total: 0, buses: [], sto_credit: null };
   const wanted = input.trip_ids && new Set(input.trip_ids);
   const found = live.feed.buses
     .filter((bus) => live.feed.at - bus.seenAt <= MAX_AGE_SECONDS)
     .map((bus) => ({ ...bus, run: tripRun(bus.trip.date, bus.trip.id) }))
     .filter(({ run, trip }) => (!wanted || wanted.has(run)) && (input.route === undefined || trip.route === input.route));
+  const listed = found.slice(0, input.limit);
+  const sto = listed.some(({ trip }) => trip.id.startsWith('sto:'));
+  const liveAsOf = live.status === 'checked'
+    ? Temporal.Instant.fromEpochMilliseconds(live.feed.at * 1000).toZonedDateTimeISO(schedule.timezone).toPlainDate().toString()
+    : null;
   return {
     live_check: check,
     total: found.length,
-    buses: found.slice(0, input.limit).map(({ run, trip, number, location, bearing, seenAt }) => ({
+    sto_credit: sto ? stoCredit('en', stoUpdated(liveAsOf, schedule.importedOn(), schedule.feedEnd.toString())) : null,
+    buses: listed.map(({ run, trip, number, location, bearing, seenAt }) => ({
       trip_id: run,
       bus_number: number,
       route: trip.route,
-      headsign: schedule.headsign(trip.id),
+      headsign: schedule.headsign(trip.id) ?? extraDestination(schedule, extras, trip.id),
       latitude: degrees(location.lat),
       longitude: degrees(location.lon),
       bearing: bearing === null ? null : Math.round(bearing),
@@ -102,5 +116,5 @@ export function liveBusesText(result: LiveBusesResult): string {
     return `${name}: ${place} (${bus.latitude}, ${bus.longitude}) at ${bus.seen_at.slice(11, 19)}`;
   });
   const more = result.total > result.buses.length ? [`${result.total - result.buses.length} more not shown.`] : [];
-  return [...lines, ...more].join('\n');
+  return [...lines, ...more, ...(result.sto_credit ? [result.sto_credit] : [])].join('\n');
 }

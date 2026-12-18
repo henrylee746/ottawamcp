@@ -22,6 +22,7 @@ export const feedStatusSchema = z.object({
       feedEnd: z.string().describe('Last day the timetable covers, as YYYY-MM-DD.'),
       daysLeft: z.number().describe('Days from today to feedEnd. Negative once it has ended.'),
       checkedAt: z.string().nullable().describe('When this server last asked OC Transpo and STO for a newer timetable.'),
+      importedOn: z.string().nullable().describe('The day this timetable was imported, as YYYY-MM-DD. Null when that was not recorded.'),
     }),
     z.object({ status: z.enum(['missing', 'outdated']), reason: z.string() }),
   ]),
@@ -71,12 +72,14 @@ function timetableStatus(dbPath: string, now: Temporal.Instant): FeedStatus['tim
     const daysLeft = today.until(feedEnd, { largestUnit: 'day' }).days;
     const status = Temporal.PlainDate.compare(today, feedStart) < 0 ? 'not-started' : daysLeft < 0 ? 'ended' : daysLeft <= ENDS_SOON_DAYS ? 'ends-soon' : 'current';
     const checked = lastCheckedAt(dbPath);
+    const imported = meta.get('imported_at');
     return {
       status,
       feedStart: feedStart.toString(),
       feedEnd: feedEnd.toString(),
       daysLeft,
       checkedAt: checked === null ? null : Temporal.Instant.fromEpochMilliseconds(Math.round(checked)).toString(),
+      importedOn: imported && /^\d{4}-\d{2}-\d{2}/.test(imported) ? imported.slice(0, 10) : null,
     };
   } finally {
     db.close();
