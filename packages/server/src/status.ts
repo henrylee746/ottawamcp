@@ -6,6 +6,7 @@ import type { ServiceAlertFeed } from './live/service-alerts.ts';
 import { lastCheckedAt } from './schedule/refresh.ts';
 import { SCHEMA_VERSION } from './schedule/schema.ts';
 import type { TrafficFeeds } from './traffic/feeds.ts';
+import { type UsageMeter, usageSchema } from './usage.ts';
 
 const LiveStatusSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('ok'), asOf: z.string(), ageSeconds: z.number() }),
@@ -31,6 +32,7 @@ export const feedStatusSchema = z.object({
   alerts: LiveStatusSchema,
   roadEvents: z.discriminatedUnion('status', [z.object({ status: z.literal('ok') }), z.object({ status: z.literal('down'), reason: z.string() })]),
   parkAndRide: z.discriminatedUnion('status', [z.object({ status: z.literal('ok') }), z.object({ status: z.literal('down'), reason: z.string() })]),
+  usage: usageSchema,
 });
 
 export type FeedStatus = z.infer<typeof feedStatusSchema>;
@@ -44,6 +46,8 @@ export type StatusDeps = {
   readonly alerts: ServiceAlertFeed;
   readonly traffic: TrafficFeeds;
   readonly now: Temporal.Instant;
+  /** The meter given to `createServerFactory`, whose counts go in the answer. */
+  readonly usage: UsageMeter;
 };
 
 const iso = (epochSeconds: number) => Temporal.Instant.fromEpochMilliseconds(epochSeconds * 1000).toString();
@@ -87,7 +91,7 @@ function timetableStatus(dbPath: string, now: Temporal.Instant): FeedStatus['tim
 }
 
 /** One look at every source the tools read. Reads the same cached feeds the tools do, so asking often costs nothing extra. */
-export async function readFeedStatus({ dbPath, live, alerts, traffic, now }: StatusDeps): Promise<FeedStatus> {
+export async function readFeedStatus({ dbPath, live, alerts, traffic, now, usage }: StatusDeps): Promise<FeedStatus> {
   const down = async (read: () => Promise<unknown>) => {
     try {
       await read();
@@ -111,5 +115,6 @@ export async function readFeedStatus({ dbPath, live, alerts, traffic, now }: Sta
     alerts: liveStatus(alertReading, now),
     roadEvents,
     parkAndRide,
+    usage: usage.snapshot(),
   };
 }

@@ -4,6 +4,7 @@ import { createLiveFeed } from '../src/live/live-feed.ts';
 import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
 import { feedStatusSchema, readFeedStatus } from '../src/status.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
+import { createUsageMeter } from '../src/usage.ts';
 import { buildFixtureDb, fixtureTraffic } from './helpers.ts';
 import { liveFeedBytes, unix, vehicleFeedBytes } from './live-feed-bytes.ts';
 
@@ -13,6 +14,7 @@ const NOW = '07:55';
 const clock = () => unix(NOW) * 1000;
 const liveWith = (madeAt: string) =>
   createLiveFeed('key', async (kind) => (kind === 'trips' ? liveFeedBytes(madeAt, []) : vehicleFeedBytes(madeAt, [])), clock);
+const usage = createUsageMeter();
 const down = createTrafficFeeds(async () => {
   throw new Error('no network');
 });
@@ -26,6 +28,7 @@ describe('readFeedStatus', () => {
       alerts: NO_SERVICE_ALERTS,
       traffic: fixtureTraffic().traffic,
       now: Temporal.Instant.fromEpochMilliseconds(clock()),
+      usage,
     });
     assert.doesNotThrow(() => feedStatusSchema.parse(status));
     assert.deepEqual(status.liveTrips, { status: 'ok', asOf: '2027-03-09T12:54:00Z', ageSeconds: 60 });
@@ -41,6 +44,7 @@ describe('readFeedStatus', () => {
       alerts: NO_SERVICE_ALERTS,
       traffic: down,
       now: at('2027-03-09T12:55:00Z'),
+      usage,
     });
     assert.deepEqual(status.liveTrips, { status: 'down', reason: 'No OC Transpo API key is set up on this server.' });
     assert.equal(status.roadEvents.status, 'down');
@@ -50,7 +54,7 @@ describe('readFeedStatus', () => {
   test('the timetable is current, ends soon, ended or not started by the day', async () => {
     const dbPath = await buildFixtureDb();
     const timetable = async (now: string) =>
-      (await readFeedStatus({ dbPath, live: createLiveFeed(undefined), alerts: NO_SERVICE_ALERTS, traffic: down, now: at(now) })).timetable;
+      (await readFeedStatus({ dbPath, live: createLiveFeed(undefined), alerts: NO_SERVICE_ALERTS, traffic: down, now: at(now), usage })).timetable;
     const field = (value: Awaited<ReturnType<typeof timetable>>) => ('daysLeft' in value ? [value.status, value.daysLeft] : [value.status]);
     assert.deepEqual(field(await timetable('2027-03-09T12:00:00Z')), ['current', 246]);
     assert.deepEqual(field(await timetable('2027-10-30T12:00:00Z')), ['ends-soon', 11]);
@@ -65,6 +69,7 @@ describe('readFeedStatus', () => {
       alerts: NO_SERVICE_ALERTS,
       traffic: down,
       now: at('2027-03-09T12:00:00Z'),
+      usage,
     });
     assert.equal(status.timetable.status, 'missing');
   });
