@@ -45,4 +45,5 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 - [City road events, Park & Ride, and bilingual UI](./city-feeds-and-bilingual.md) covers map layer toggles, live buses, event and lot inspection, footer tool logs, and `/fr` switching.
 - [Use with AI / MCP setup guide](./mcp-guide.md) covers `/en/mcp` and `/fr/mcp`, planner links, client setup tabs, copy buttons, bilingual toggle, and mobile layout.
 - [Hosted site and MCP over HTTP](./hosting.md) covers `/mcp` over Streamable HTTP, the per-visitor request limit, visitor error wording, and data credits.
+- [Tool playground and data freshness](./playground-and-status.md) covers `/en/playground`, `/fr/playground`, the freshness line and `GET /api/status`.
 - [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all eight tools over stdio, and `NO_DATABASE` vs missing-file behavior.
