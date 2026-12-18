@@ -152,8 +152,17 @@ h2:focus-visible {
 /* Layout: the map above the panel on a phone, beside it on a wide screen. */
 
 .app {
+  --map-block: 52dvh;
   display: flex;
   flex-direction: column;
+}
+
+.app[data-filters='hidden'] {
+  --map-block: 70dvh;
+}
+
+.app[data-filters='hidden'] .trip-form {
+  display: none;
 }
 
 .map-area {
@@ -161,7 +170,7 @@ h2:focus-visible {
   inset-block-start: 0;
   z-index: 1;
   order: -1;
-  block-size: 40dvh;
+  block-size: var(--map-block);
   border-block-end: 1px solid var(--edge);
 }
 
@@ -175,7 +184,15 @@ h2:focus-visible {
 }
 
 .panel :is(button, a, input, summary, h2) {
-  scroll-margin-block: calc(40dvh + 16px) 16px;
+  scroll-margin-block: calc(var(--map-block) + 16px) 16px;
+}
+
+.filters-toggle {
+  margin-block: 4px 0;
+}
+
+.panel-resize {
+  display: none;
 }
 
 /* An open list of stops needs the whole screen of a phone. */
@@ -189,9 +206,55 @@ h2:focus-visible {
 
 @media (min-width: 900px) {
   .app {
+    --panel-width: max(400px, 30vw);
     display: grid;
-    grid-template-columns: minmax(400px, 30vw) 1fr;
+    grid-template-columns: var(--panel-width) minmax(0, 1fr);
     block-size: 100dvh;
+  }
+
+  .filters-toggle {
+    display: none;
+  }
+
+  .panel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .map-area {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .panel-resize {
+    position: relative;
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+    z-index: 3;
+    inline-size: 12px;
+    min-block-size: 0;
+    margin-inline-end: -6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .panel-resize::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 5px;
+    inline-size: 2px;
+    background: var(--edge);
+  }
+
+  .panel-resize:hover::before,
+  .panel-resize:focus-visible::before {
+    background: var(--blue);
   }
 
   .app:has([role='combobox'][aria-expanded='true']) .map-area,

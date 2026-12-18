@@ -4,8 +4,9 @@ import { decodePolyline } from '@ottawamcp/server/polyline';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
+import { clampPanelWidth, PANEL_MIN } from '../panel-width.ts';
 import { formatPlaceLabel } from '../place-search.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName } from '../stop-name.ts';
@@ -30,6 +31,7 @@ const LICENCE_URL = 'https://ottawa.ca/en/city-hall/get-know-your-city/open-data
 const TripMap = dynamic(() => import('./trip-map.tsx'), { ssr: false });
 
 const EXAMPLE: Pick<Trip, 'from' | 'to'> = { from: { kind: 'stop', code: '3011' }, to: { kind: 'stop', code: '3009' } };
+const PANEL_WIDTH_KEY = 'ottawamcp-panel-width';
 
 type KnownStop = { readonly name: string; readonly latitude: number; readonly longitude: number };
 type End = 'from' | 'to';
@@ -47,6 +49,18 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const [inspected, setInspected] = useState<Inspected | null>(null);
   const [layers, setLayers] = useState({ events: true, lots: false, buses: false });
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
+  const [panelWidth, setPanelWidth] = useState<number | null>(null);
+  const [filtersHidden, setFiltersHidden] = useState(false);
+  const appRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const raw = localStorage.getItem(PANEL_WIDTH_KEY);
+    const app = appRef.current;
+    if (raw === null || !app) return;
+    const stored = Number(raw);
+    if (!Number.isFinite(stored)) return;
+    setPanelWidth(clampPanelWidth(stored, app.clientWidth));
+  }, []);
 
   function go(change: Partial<Trip>, how: 'pushState' | 'replaceState' = 'pushState') {
     window.history[how](null, '', `${pathname}${writeTrip({ ...trip, ...change })}`);
@@ -163,8 +177,38 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
     />
   );
 
+  function resizeBy(next: number) {
+    const app = appRef.current;
+    if (!app) return;
+    const width = clampPanelWidth(next, app.clientWidth);
+    setPanelWidth(width);
+    localStorage.setItem(PANEL_WIDTH_KEY, String(width));
+  }
+
+  function startResize(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!window.matchMedia('(min-width: 900px)').matches) return;
+    const app = appRef.current;
+    const handle = event.currentTarget;
+    if (!app) return;
+    event.preventDefault();
+    const originX = event.clientX;
+    const origin = app.querySelector('.panel')?.getBoundingClientRect().width ?? PANEL_MIN;
+    handle.setPointerCapture(event.pointerId);
+    const move = (pointer: PointerEvent) => resizeBy(origin + pointer.clientX - originX);
+    const stop = (pointer: PointerEvent) => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+      handle.removeEventListener('pointercancel', stop);
+      resizeBy(origin + pointer.clientX - originX);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+  }
+
+  const appStyle: CSSProperties | undefined = panelWidth === null ? undefined : ({ '--panel-width': `${panelWidth}px` } as CSSProperties);
   return (
-    <div className="app">
+    <div className="app" ref={appRef} style={appStyle} data-filters={filtersHidden ? 'hidden' : 'shown'}>
       <main className="panel">
         <header>
           <h1>{copy.title}</h1>
@@ -177,6 +221,9 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             </Link>
           </nav>
         </header>
+        <button type="button" className="filters-toggle" aria-pressed={filtersHidden} onClick={() => setFiltersHidden((hidden) => !hidden)}>
+          {filtersHidden ? copy.showSearch : copy.moreMap}
+        </button>
         {databaseProblem && <Problem error={databaseProblem} />}
         <form className="trip-form" onSubmit={(event) => event.preventDefault()}>
           {field(
@@ -208,6 +255,23 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. {copy.credits.disclaimer}
         </p>
       </main>
+      <button
+        type="button"
+        className="panel-resize"
+        role="slider"
+        aria-label={copy.panelWidth}
+        aria-valuemin={PANEL_MIN}
+        aria-valuenow={panelWidth ?? undefined}
+        aria-orientation="horizontal"
+        onPointerDown={startResize}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          const app = appRef.current;
+          const current = app?.querySelector('.panel')?.getBoundingClientRect().width ?? panelWidth ?? PANEL_MIN;
+          event.preventDefault();
+          resizeBy(current + (event.key === 'ArrowRight' ? 24 : -24));
+        }}
+      />
       <section className="map-area" aria-label={copy.map}>
         <TripMap
           view={`${fromPosition} ${toPosition} ${option ? optionKey(option) : ''}`}

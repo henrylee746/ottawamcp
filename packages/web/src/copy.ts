@@ -10,6 +10,9 @@ const en = {
   headerNav: 'Site links',
   useWithAi: 'Use with AI',
   otherLanguage: 'Français',
+  moreMap: 'More map',
+  showSearch: 'Show search',
+  panelWidth: 'Trip panel width',
 
   from: 'From (stop or address)',
   to: 'To (stop or address)',
@@ -205,6 +208,9 @@ const fr: Copy = {
   headerNav: 'Liens du site',
   useWithAi: 'Utiliser avec l’IA',
   otherLanguage: 'English',
+  moreMap: 'Plus de carte',
+  showSearch: 'Afficher la recherche',
+  panelWidth: 'Largeur du panneau',
 
   from: 'Départ (arrêt ou adresse)',
   to: 'Arrivée (arrêt ou adresse)',
