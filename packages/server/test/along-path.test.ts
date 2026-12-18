@@ -18,6 +18,8 @@ function closure(id: number, points: readonly LatLon[]): RoadEvent {
     crossStreets: [],
     lanes: null,
     schedule: [],
+    direction: null,
+    dailyHours: null,
     points,
     updated: '2026-12-17T09:30:00-05:00',
   };
@@ -42,5 +44,32 @@ test('a closure counts where its line crosses the path, not only at a vertex', (
   assert.deepEqual(
     found.map((hit) => [hit.event.id, hit.distance]),
     [[1, 0]],
+  );
+});
+
+test('a one-way closure is left off a bus going the opposite way and kept for the named way', () => {
+  const eastbound = [
+    { lat: 45.42, lon: -75.7 },
+    { lat: 45.42, lon: -75.69 },
+  ];
+  const onTheRoad = closure(1, [{ lat: 45.42, lon: -75.695 }]);
+  const westOnly = { ...onTheRoad, direction: 'west' as const };
+  const eastOnly = { ...onTheRoad, direction: 'east' as const };
+  assert.deepEqual(
+    eventsAlongPath([westOnly], eastbound, AT, AT).map((hit) => hit.event.id),
+    [],
+  );
+  assert.deepEqual(
+    eventsAlongPath([eastOnly], eastbound, AT, AT).map((hit) => hit.event.id),
+    [1],
+  );
+  // Crossing this road going north is not the opposite of eastbound.
+  const northbound = [
+    { lat: 45.419, lon: -75.695 },
+    { lat: 45.421, lon: -75.695 },
+  ];
+  assert.deepEqual(
+    eventsAlongPath([eastOnly], northbound, AT, AT).map((hit) => hit.event.id),
+    [1],
   );
 });

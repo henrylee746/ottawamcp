@@ -2,8 +2,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { ocTranspoApiKey } from './live/api-key.ts';
-import { createLiveFeed } from './live/live-feed.ts';
+import { ottawaLiveFeed } from './live/sources.ts';
 import { createServiceAlertFeed } from './live/service-alerts.ts';
 import { gtfsDbPath } from './schedule/db-path.ts';
 import { type RefreshEvent, refreshGtfs, startGtfsRefresh } from './schedule/refresh.ts';
@@ -22,7 +21,7 @@ function logRefresh(event: RefreshEvent): void {
 
 const dbPath = gtfsDbPath();
 const traffic = createTrafficFeeds(fetchJson);
-const live = createLiveFeed(ocTranspoApiKey());
+const live = ottawaLiveFeed();
 let downloading = false;
 if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
   // The refresh below only keeps a timetable up to date. With none yet, as on a first run from npx, download it now.

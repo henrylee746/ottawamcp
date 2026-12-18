@@ -1,8 +1,10 @@
 // Serves the tools over HTTP. Re-exported so the web app uses this package's copy of the SDK.
 export { createMcpHandler } from '@modelcontextprotocol/server';
 export { parseToolErrorText, type ToolErrorCode } from './errors.ts';
-export { ocTranspoApiKey } from './live/api-key.ts';
-export { createLiveFeed } from './live/live-feed.ts';
+export { ocTranspoApiKey, stoApiKeys } from './live/api-key.ts';
+export { createLiveFeed, mergeLiveFeeds } from './live/live-feed.ts';
+export { ottawaLiveFeed } from './live/sources.ts';
+export { createStoLiveFeed, stoRequestUrl } from './live/sto-feed.ts';
 export { createServiceAlertFeed } from './live/service-alerts.ts';
 export { createLocalPlaceSearch, type GeocodedPlace, type PlaceSearch } from './places/place-index.ts';
 export { gtfsDbPath } from './schedule/db-path.ts';

@@ -2,7 +2,7 @@
 
 Back to the [README](../README.md).
 
-The web page, Claude on your machine, and Claude anywhere else call the same eight tools. Those tools read the timetable, the street file, and OC Transpo's live feed.
+The web page, Claude on your machine, and Claude anywhere else call the same eight tools. Those tools read the timetable, the street file, and the OC Transpo and STO live feeds.
 
 ```mermaid
 flowchart LR
@@ -11,14 +11,14 @@ flowchart LR
   Remote[Claude anywhere] -- /mcp --> Tools
   Timetable[gtfs.sqlite] --> Tools
   Streets[streets.sqlite] --> Tools
-  Live[OC Transpo live feed] --> Tools
+  Live[OC Transpo and STO live feeds] --> Tools
 ```
 
-One server can run the web app and the MCP server for everyone, so nobody installs anything. Build the timetable and street files as above, put the OC Transpo key in `OC_TRANSPO_API_KEY`, and set:
+One server can run the web app and the MCP server for everyone, so nobody installs anything. Build the timetable and street files as above, put the OC Transpo key in `OC_TRANSPO_API_KEY` and the STO keys in `STO_PUBLIC_KEY` and `STO_PRIVATE_KEY`, and set:
 
 - `OTTAWA_HOSTED=1` before `bun run build`. Error messages then speak to visitors and stop naming commands.
 - `OTTAWA_CLIENT_IP_HEADER` to the header your host's proxy fills with the visitor's address, such as `fly-client-ip` on Fly.io. Each visitor may then make 120 tool requests a minute, from the page and over MCP together. Without it there is no limit. Never use `x-forwarded-for`, which a visitor can set.
 
-`/en/playground` lets anyone call each tool with their own arguments. `GET /api/status` says how old each live feed is and when the timetable ends, and the planner shows the same on one line. Then run `bun run build` and `bun run start`. People add `https://<your site>/mcp` to Claude or another MCP client, and `/en/mcp` explains how. Run a single instance: the live feed and its 30-second cache are shared by every visitor, so OC Transpo sees about four requests a minute however many people use the site. The page credits OC Transpo, the City of Ottawa and OpenStreetMap, as the City's open data licence requires.
+`/en/playground` lets anyone call each tool with their own arguments. `GET /api/status` says how old each live feed is and when the timetable ends, and the planner shows the same on one line. Then run `bun run build` and `bun run start`. People add `https://<your site>/mcp` to Claude or another MCP client, and `/en/mcp` explains how. Run a single instance: each live feed and its 30-second cache are shared by every visitor, so each agency sees about four requests a minute however many people use the site. STO's own cap is 120 downloads per 10 minutes. The page credits OC Transpo, the STO, the City of Ottawa and OpenStreetMap.
 
-The public site runs on Fly.io at https://ottawa-trip-planner.fly.dev from the `Dockerfile` and `fly.toml` here. The image holds the street file. The timetable lives on a volume at `/data`. It is built on first boot and refreshed daily. A push to `main` deploys after the tests pass, with `flyctl deploy --remote-only --ha=false`. The same command deploys from a checkout. The workflow reads `FLY_API_TOKEN` from the repository secrets. The key is a Fly secret: `fly secrets import < packages/server/data/oc-transpo.env`.
+The public site runs on Fly.io at https://ottawa-trip-planner.fly.dev from the `Dockerfile` and `fly.toml` here. The image holds the street file. The timetable lives on a volume at `/data`. It is built on first boot and refreshed daily. A push to `main` deploys after the tests pass, with `flyctl deploy --remote-only --ha=false`. The same command deploys from a checkout. The workflow reads `FLY_API_TOKEN` from the repository secrets. The keys are Fly secrets: `fly secrets import < packages/server/data/oc-transpo.env` and `fly secrets import < packages/server/data/sto.env`.
