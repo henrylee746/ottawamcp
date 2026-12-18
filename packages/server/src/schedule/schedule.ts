@@ -4,6 +4,7 @@ import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import type { LatLon } from '../geo.ts';
 import type { Calls } from '../live/predict.ts';
+import { type Agency, AgencySchema } from './agency.ts';
 import { type Mode, ModeSchema } from './mode.ts';
 import { SCHEMA_VERSION } from './schema.ts';
 import { ACTIVE_SERVICES, serviceDateParams } from './service-day.ts';
@@ -21,6 +22,15 @@ export type StopSummary = {
   readonly location: LatLon;
   readonly routes: readonly RouteRef[];
   readonly wheelchair: Wheelchair;
+};
+
+/** One route as the timetable names it. `headsigns` are the destinations its trips display. */
+export type RouteSummary = {
+  readonly route: string;
+  readonly agency: Agency;
+  readonly mode: Mode;
+  readonly name: string;
+  readonly headsigns: readonly string[];
 };
 
 /** A scheduled departure, `secs` after the start of its service day (may exceed 24h). */
@@ -43,6 +53,8 @@ export type Schedule = {
   readonly feedStart: Temporal.PlainDate;
   readonly feedEnd: Temporal.PlainDate;
   readonly stops: readonly StopSummary[];
+  /** Every route in the timetable, one entry per agency, number and name, in route number order. */
+  readonly routes: readonly RouteSummary[];
   stop(code: StopCode): StopSummary | undefined;
   /** Departures of one service day at every platform of `code`, from `fromSecs` up to but not at `toSecs`, earliest first. */
   departures(query: {
@@ -84,6 +96,8 @@ const DepartureRow = z.object({
   start: z.number().int(),
   position: z.number().int(),
 });
+const RouteRow = z.object({ id: z.number().int(), agency: AgencySchema, route: z.string(), mode: ModeSchema, name: z.string() });
+const RouteHeadsignRow = z.object({ route: z.number().int(), headsign: z.string() });
 const HeadsignRow = z.object({ headsign: z.string() });
 const PlatformRow = z.object({ gtfs_id: z.string(), platform: z.string().nullable() });
 const CallRow = z.object({ sequence: z.number().int(), arrive: z.number().int(), depart: z.number().int() });
@@ -108,6 +122,31 @@ LIMIT :limit
 function fromGtfsDate(value: string): Temporal.PlainDate {
   const n = Number(value);
   return Temporal.PlainDate.from({ year: Math.floor(n / 10_000), month: Math.floor(n / 100) % 100, day: n % 100 });
+}
+
+const numberOrder = new Intl.Collator('en', { numeric: true });
+
+/**
+ * The timetable lists a route once for each of its route ids, often with the same name. They are one route to a rider,
+ * so they merge on agency, number and name.
+ */
+function readRoutes(db: DatabaseSync): RouteSummary[] {
+  const merged = new Map<string, { summary: Omit<RouteSummary, 'headsigns'>; headsigns: Set<string> }>();
+  const keyOfId = new Map<number, string>();
+  for (const row of db.prepare('SELECT id, agency, short_name AS route, mode, long_name AS name FROM routes').all()) {
+    const { id, ...summary } = RouteRow.parse(row);
+    const key = `${summary.agency}\0${summary.route}\0${summary.name}`;
+    keyOfId.set(id, key);
+    if (!merged.has(key)) merged.set(key, { summary, headsigns: new Set() });
+  }
+  for (const row of db.prepare('SELECT DISTINCT route, headsign FROM trips').all()) {
+    const { route, headsign } = RouteHeadsignRow.parse(row);
+    const key = keyOfId.get(route);
+    if (key !== undefined && headsign !== '') merged.get(key)?.headsigns.add(headsign);
+  }
+  return [...merged.values()]
+    .map(({ summary, headsigns }) => ({ ...summary, headsigns: [...headsigns].sort() }))
+    .sort((a, b) => numberOrder.compare(a.route, b.route) || a.agency.localeCompare(b.agency) || a.name.localeCompare(b.name));
 }
 
 /**
@@ -142,6 +181,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       return { ...stop, location: { lat, lon } };
     });
   const byCode = new Map(stops.map((stop) => [stop.code, stop]));
+  const routes = readRoutes(db);
   const departuresQuery = db.prepare(DEPARTURES_SQL);
   const callsQuery = db.prepare(`
     SELECT ps.sequence, ts.arrive, ts.depart FROM timing_stops ts
@@ -158,6 +198,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     feedStart: fromGtfsDate(metaValue('feed_start')),
     feedEnd: fromGtfsDate(metaValue('feed_end')),
     stops,
+    routes,
     stop: (code) => byCode.get(code),
     departures({ code, serviceDate, fromSecs, toSecs = Number.MAX_SAFE_INTEGER, limit, route }) {
       const rows = departuresQuery.all({

@@ -21,6 +21,7 @@ export { createServerFactory, type ServerFactory, type ServerOptions } from './s
 export { streetsDbPath } from './streets/streets-file.ts';
 export { commuteAdviceInput, commuteAdviceMeta, commuteAdviceOutput } from './tools/commute-advice.ts';
 export { findPlaceInput, findPlaceOutput } from './tools/find-place.ts';
+export { findRouteInput, findRouteOutput } from './tools/find-route.ts';
 export { findStopInput, findStopOutput } from './tools/find-stop.ts';
 export { liveBusesInput, liveBusesOutput } from './tools/live-buses.ts';
 export { nextDeparturesInput, nextDeparturesOutput } from './tools/next-departures.ts';

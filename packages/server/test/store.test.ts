@@ -25,6 +25,9 @@ function wrapSchedule(schedule: Schedule) {
     get stops() {
       return schedule.stops;
     },
+    get routes() {
+      return schedule.routes;
+    },
     stop: (code) => schedule.stop(code),
     departures: (query) => schedule.departures(query),
     calls: (trip) => schedule.calls(trip),

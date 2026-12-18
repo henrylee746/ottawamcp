@@ -52,7 +52,7 @@ const SHORT_WORDS: Readonly<Record<string, string>> = {
 };
 
 /** Lowercase, accent-free words. Apostrophes are dropped so "Tunney's" and "tunneys" match. */
-function words(text: string): string[] {
+export function words(text: string): string[] {
   return text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')

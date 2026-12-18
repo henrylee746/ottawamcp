@@ -64,6 +64,7 @@ claude mcp add ottawa -- node /path/to/ottawamcp/packages/server/dist/bin.js
 | --- | --- |
 | `find_place` | Ottawa-Gatineau street addresses, landmarks and neighbourhoods, returning `latitude` and `longitude` for `commute_advice`, `road_events` and `park_and_ride`. |
 | `find_stop` | Stops by 4-digit stop code or by name, ignoring case, accents and word order. One entry per stop code, with location, the routes that serve it and wheelchair boarding as OC Transpo publishes it. |
+| `find_route` | Routes by number ("7", "O-Train 1") or by words from the route name or a destination. Each comes with its agency, its name as the timetable prints it (for most OC Transpo routes the two ends) and the destinations its trips display. Both OC Transpo and STO number routes, so one number can name two. |
 | `next_departures` | Upcoming departures at a stop code across all its platforms, with route, headsign, live and scheduled time, minutes away and platform. Cancelled ones are marked, and extra buses that are not in the timetable are listed with their predicted time once they report a position. OC Transpo alerts that name the stop or a listed route come with them. Optional `route`, `at` and `language`. |
 | `commute_advice` | Trips between two places, each a stop code or a point, with up to three transfers. Leave at a time (default now) or arrive by one. It uses live bus times and leaves cancelled trips out. Each option lists its walks and rides, wheelchair access of each stop and vehicle, the City road events on the streets its buses use, and the OC Transpo alerts that name a ride's route or the stop where you get on or off. Optional `walk_limit_m` for a shorter or longer walk, and `park_and_ride` for one option that drives to a lot and takes transit from there. English or French event and alert text. |
 | `live_buses` | Where buses are right now, with the nearest stop, direction and the time each was seen. Ask by the `trip_id` that `next_departures` and `commute_advice` return, by route, or for the whole city. |
@@ -103,11 +104,11 @@ Choose a start and a destination by stop name, 4-digit stop number, street addre
 
 ## Running it for others
 
-The web page, Claude on your machine, and Claude anywhere else call the same seven tools. Those tools read the timetable, the street file, and OC Transpo's live feed.
+The web page, Claude on your machine, and Claude anywhere else call the same eight tools. Those tools read the timetable, the street file, and OC Transpo's live feed.
 
 ```mermaid
 flowchart LR
-  Page[Web page] -- /api/tools --> Tools[7 tools]
+  Page[Web page] -- /api/tools --> Tools[8 tools]
   Claude[Claude on your machine] -- stdio --> Tools
   Remote[Claude anywhere] -- /mcp --> Tools
   Timetable[gtfs.sqlite] --> Tools

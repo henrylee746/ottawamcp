@@ -308,6 +308,10 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
       summary: 'Stops by 4-digit stop code or name, ignoring case, accents, and word order, with location and serving routes.',
     },
     {
+      name: 'find_route',
+      summary: 'Routes by number or by words from the name or a destination, with agency, name (usually the two ends) and the destinations its trips display.',
+    },
+    {
       name: 'next_departures',
       summary:
         'Upcoming departures at a stop across all platforms, with route, headsign, live and scheduled time, minutes away, platform, and cancellations.',
@@ -339,6 +343,10 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
     {
       name: 'find_stop',
       summary: 'Arrêts par code à 4 chiffres ou par nom (sans égard à la casse, aux accents ni à l’ordre des mots), avec emplacement et circuits.',
+    },
+    {
+      name: 'find_route',
+      summary: 'Circuits par numéro ou par mots du nom ou d’une destination, avec organisme, nom (le plus souvent les deux extrémités) et destinations affichées par les parcours.',
     },
     {
       name: 'next_departures',
