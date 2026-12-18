@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { before, describe, test } from 'node:test';
 import { createLiveFeed } from '../src/live/live-feed.ts';
-import { createServiceAlertFeed, type FetchText, readServiceAlerts } from '../src/live/service-alerts.ts';
+import { alertsFor, createServiceAlertFeed, type FetchText, readServiceAlerts } from '../src/live/service-alerts.ts';
 import type { Schedule } from '../src/schedule/schedule.ts';
 import { commuteAdvice, commuteAdviceInput, commuteAdviceOutput, commuteAdviceText } from '../src/tools/commute-advice.ts';
 import { nextDepartures, nextDeparturesInput, nextDeparturesOutput, nextDeparturesText } from '../src/tools/next-departures.ts';
@@ -75,6 +75,26 @@ describe('OC Transpo alerts feed', () => {
     const washrooms = alerts.find(({ id }) => id === '270167')!;
     assert.equal(washrooms.description, 'The men\'s washrooms are closed at Blair Station. We apologize for the inconvenience caused.');
     assert.equal(alerts.find(({ id }) => id === '270139')!.routes[0], '39', 'N39 is route 39 in the timetable');
+  });
+
+  test('riders of route 99, and of every other route a Limebank opening names, see that notice', () => {
+    const alerts = readServiceAlerts(SAVED.en);
+    const limebank = (route: string) =>
+      alertsFor(alerts, [route], [])
+        .filter(({ id }) => id === '266714' || id === '267793')
+        .map(({ id }) => id);
+    for (const route of ['99', '70', '73', '74', '110', '198', '283', '299']) {
+      assert.deepEqual(limebank(route), ['267793', '266714'], route);
+    }
+    for (const notARoute of ['10', '00', '12', '15', '18', '2025', '2026']) {
+      assert.deepEqual(limebank(notARoute), [], notARoute);
+    }
+    const on = (route: string) => alertsFor(alerts, [route], []).map(({ id }) => id);
+    assert.equal(on('4927').includes('270360'), false, 'stop #4927');
+    assert.equal(on('7468').includes('270238'), false, 'stop #7468');
+    assert.equal(on('3027').includes('267205'), false, 'stop #3027');
+    assert.equal(on('6').includes('267205'), false, '6 am');
+    assert.equal(on('7').includes('267205'), false, '24/7');
   });
 
   test('in French, keeps the routes and stops of the English feed, which lists more stops', async () => {
