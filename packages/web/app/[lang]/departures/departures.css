@@ -85,13 +85,10 @@
 
 .board-stage {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  min-height: 0;
 }
 
 .board-stage iframe {
-  flex: 1;
   width: 100%;
   min-height: 240px;
   border: 0;

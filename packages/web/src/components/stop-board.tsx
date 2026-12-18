@@ -50,8 +50,18 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
 
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frame.contentWindow) return;
-      const message = event.data as { jsonrpc?: string; id?: number; method?: string; params?: { name?: string; arguments?: unknown } };
+      const message = event.data as {
+        jsonrpc?: string;
+        id?: number;
+        method?: string;
+        params?: { name?: string; arguments?: unknown; height?: number };
+      };
       if (!message || message.jsonrpc !== '2.0' || !frame.contentWindow) return;
+      if (message.method === 'ui/notifications/size-changed') {
+        const height = message.params?.height;
+        if (typeof height === 'number' && height > 0) frame.style.height = `${Math.ceil(height)}px`;
+        return;
+      }
       if (message.method === 'ui/initialize') {
         const input = { stop_code: stop, limit: 5, language };
         frame.contentWindow.postMessage(
