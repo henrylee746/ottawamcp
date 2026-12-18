@@ -35,3 +35,17 @@ test('a tool error comes back as an isError result naming the error', async () =
   assert.equal(result.isError, true);
   assert.match(JSON.stringify(result.content), /OUT_OF_FEED_RANGE/);
 });
+
+test('next_departures links to an HTML page that loads nothing from the network', async () => {
+  const { tools } = await client.listTools();
+  const ui = tools.find((tool) => tool.name === 'next_departures')?._meta?.['ui'] as { resourceUri: string };
+  const { contents } = await client.readResource({ uri: ui.resourceUri });
+  assert.equal(contents.length, 1);
+  const page = contents[0]!;
+  assert.equal(page.uri, ui.resourceUri);
+  assert.equal(page.mimeType, 'text/html;profile=mcp-app');
+  assert.ok('text' in page);
+  assert.match(page.text, /^<!doctype html>/i);
+  assert.doesNotMatch(page.text, /https?:\/\//);
+  assert.doesNotMatch(page.text, /<link|@import|url\(|\ssrc=/i);
+});
