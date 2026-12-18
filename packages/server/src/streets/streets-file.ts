@@ -25,7 +25,9 @@ export function writeStreetGraph(path: string, graph: StreetGraph, places: Itera
       db.exec(`PRAGMA user_version = ${FORMAT_VERSION}; CREATE TABLE arrays (name TEXT PRIMARY KEY, data BLOB NOT NULL);`);
       const insert = db.prepare('INSERT INTO arrays VALUES (?, ?)');
       for (const [name, { buffer, byteOffset, byteLength }] of Object.entries(graph)) {
-        insert.run(name, new Uint8Array(buffer, byteOffset, byteLength));
+        // Node 22 binds a zero-length Uint8Array as NULL, which the NOT NULL column rejects.
+        if (byteLength === 0) db.prepare('INSERT INTO arrays VALUES (?, zeroblob(0))').run(name);
+        else insert.run(name, new Uint8Array(buffer, byteOffset, byteLength));
       }
       writePlaces(db, places);
     } finally {
