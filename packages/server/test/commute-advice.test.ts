@@ -422,7 +422,15 @@ describe('commute_advice Park & Ride', () => {
     const parsed = commuteAdviceOutput.parse(result);
     assert.equal(parsed.options.length, 1);
     const [option] = parsed.options;
-    assert.deepEqual(option?.park_and_ride, { lot_id: 2, name: 'On the way', ...place([5000, 0]), straight_line_m: 5000 });
+    assert.deepEqual(option?.park_and_ride, {
+      lot_id: 2,
+      name: 'On the way',
+      ...place([5000, 0]),
+      straight_line_m: 5000,
+      permits_required: null,
+      free_parking_available: null,
+      notes: null,
+    });
     assert.deepEqual(itineraries(parsed), ['walk 130, S 08:00 - W 08:20']);
     assert.equal(option?.leave_at, '2027-03-09T07:58:11-05:00');
     assert.deepEqual(option?.labels, ['no_road_events']);

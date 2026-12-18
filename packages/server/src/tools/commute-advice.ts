@@ -114,6 +114,12 @@ const parkAndRideOutput = z.object({
   latitude: z.number(),
   longitude: z.number(),
   straight_line_m: z.number().int().describe('From the trip start to the lot in a straight line. Driving is longer, and its time is not known.'),
+  permits_required: z.boolean().nullable().describe('Whether the City says a permit is required. null when the feed does not say.'),
+  free_parking_available: z
+    .boolean()
+    .nullable()
+    .describe('Whether the City says free parking is available. null when the feed does not say. Hours are in notes, when the City publishes them.'),
+  notes: z.string().nullable().describe('The City’s note for this lot, in the requested language.'),
 });
 
 const optionOutput = z.object({
@@ -226,7 +232,7 @@ export async function commuteAdvice(
   const context: LegContext = { timetable, events: roads.events, alerts, timezone, iso };
   const describe = (option: Option, start: Path, lot: ParkAndRide | null) => {
     const paths = option.legs.map((leg) => legPath(leg, timetable, network, start, to.points));
-    return { option: describeOption(option, paths, context, lot && lotOutput(lot, from.origin)), paths };
+    return { option: describeOption(option, paths, context, lot && lotOutput(lot, from.origin, input.language)), paths };
   };
   const planned = plan.options.map((option) => describe(option, from.points, null));
   if (plan.walkOnly) planned.push({ option: describeWalkOnly(plan.walkOnly.walk, when, iso), paths: [plan.walkOnly.path()] });
@@ -253,7 +259,7 @@ export async function commuteAdvice(
       road_check: roads.check,
       notes: [
         ...notesFor(plan, network, when, live, alertFeed.status === 'checked', schedule, deps.now),
-        ...parkAndRideNotes(lots, parked),
+        ...parkAndRideNotes(lots, parked, input.language),
         ...wheelchairNotes(options),
       ],
     },
@@ -287,14 +293,14 @@ async function readLots(traffic: TrafficFeeds): Promise<Lots> {
 }
 
 /**
- * The nearest lot to the start, among those nearer the destination than the start is, that has a transit trip.
+ * The nearest lot to the start, among those on the straight trip, that has a transit trip.
  * Nearest, because with no driving time, a lot further along would always look faster.
  */
 function parkAndRideOption(lots: readonly ParkAndRide[], from: Place['origin'], to: Place['origin'], planFrom: (lot: ParkAndRide) => Plan): Parked | null {
   const start = originPoint(from);
   const end = originPoint(to);
   const onTheWay = lots
-    .filter((lot) => distanceMeters(lot.location, end) < distanceMeters(start, end))
+    .filter((lot) => onTheTrip(lot.location, start, end))
     .sort((a, b) => distanceMeters(start, a.location) - distanceMeters(start, b.location));
   for (const lot of onTheWay.slice(0, PARK_AND_RIDE_TRIES)) {
     const option = planFrom(lot).options[0];
@@ -303,26 +309,51 @@ function parkAndRideOption(lots: readonly ParkAndRide[], from: Place['origin'], 
   return null;
 }
 
-function lotOutput(lot: ParkAndRide, from: Place['origin']): z.infer<typeof parkAndRideOutput> {
+/**
+ * Ahead of the start, not past the destination, and no farther off the straight trip than it has moved along it.
+ * A lot within a walk of the start counts too. The rider is already there, so the bearing to it is not a detour.
+ */
+function onTheTrip(lot: LatLon, start: LatLon, end: LatLon): boolean {
+  const trip = distanceMeters(start, end);
+  if (trip === 0) return false;
+  const toLot = distanceMeters(start, lot);
+  const toEnd = distanceMeters(lot, end);
+  const along = (toLot * toLot + trip * trip - toEnd * toEnd) / (2 * trip);
+  if (along > trip || along < 0) return false;
+  if (toLot <= RULES.accessRadius) return true;
+  const cross = Math.sqrt(Math.max(0, toLot * toLot - along * along));
+  return cross <= along;
+}
+
+function lotNote(lot: ParkAndRide, language: Language): string | null {
+  return language === 'fr' ? (lot.notes.fr ?? lot.notes.en) : lot.notes.en;
+}
+
+function lotOutput(lot: ParkAndRide, from: Place['origin'], language: Language): z.infer<typeof parkAndRideOutput> {
   return {
     lot_id: lot.id,
     name: lot.name,
     latitude: lot.location.lat,
     longitude: lot.location.lon,
     straight_line_m: Math.round(distanceMeters(originPoint(from), lot.location)),
+    permits_required: lot.permitsRequired,
+    free_parking_available: lot.freeParkingAvailable,
+    notes: lotNote(lot, language),
   };
 }
 
-function parkAndRideNotes(lots: Lots | null, parked: Parked | null): string[] {
+function parkAndRideNotes(lots: Lots | null, parked: Parked | null, language: Language): string[] {
   if (lots === null) return [];
   if (lots.status === 'unavailable') return [`Park & Ride lots could not be read: ${lots.reason}`];
   if (parked === null) {
     return [`No Park & Ride option: none of the ${PARK_AND_RIDE_TRIES} lots nearest the start, on the way to the destination, has a transit trip then.`];
   }
+  const published = lotNote(parked.lot, language);
   return [
     `The Park & Ride option drives to ${parked.lot.name} first. Its distance is a straight line, not a route, and the drive is ` +
       'not timed: its leave_at is when to leave the lot, so set off earlier by however long the drive takes. The lot may be full; ' +
       'the City does not publish free spaces.',
+    ...(published ? [published] : []),
   ];
 }
 
