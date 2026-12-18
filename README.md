@@ -81,7 +81,7 @@ On its first run it downloads the timetable into `~/.local/share/ottawamcp` (abo
 | `road_events` | Active construction, special events and incidents, nearest first around a stop code or a point, or city-wide by priority. English or French. |
 | `park_and_ride` | Park & Ride lots with total capacity, accessible spaces and permit rules, nearest first around a stop code or a point. English or French. |
 
-In a client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude Desktop, `next_departures` also shows its answer as a departures board in the conversation. The board is in English and shows the moment the tool answered, so ask again for newer times. Other clients get the same text and structured result as before.
+In a client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude Desktop, `next_departures` also shows its answer as a departures board in the conversation. The board is in English. Refresh asks the server again when the client lets the page call tools, and the map draws the stop and any buses that have a GPS position. The page does not load a street map. Other clients get the same text and structured result as before.
 
 ## Web app
 
@@ -136,6 +136,16 @@ One server can run the web app and the MCP server for everyone, so nobody instal
 `/en/playground` lets anyone call each tool with their own arguments. `GET /api/status` says how old each live feed is and when the timetable ends, and the planner shows the same on one line. Then run `bun run build` and `bun run start`. People add `https://<your site>/mcp` to Claude or another MCP client, and `/en/mcp` explains how. Run a single instance: the live feed and its 30-second cache are shared by every visitor, so OC Transpo sees about four requests a minute however many people use the site. The page credits OC Transpo, the City of Ottawa and OpenStreetMap, as the City's open data licence requires.
 
 The public site runs on Fly.io at https://ottawa-trip-planner.fly.dev from the `Dockerfile` and `fly.toml` here. The image holds the street file. The timetable lives on a volume at `/data`. It is built on first boot and refreshed daily. A push to `main` deploys after the tests pass, with `flyctl deploy --remote-only --ha=false`. The same command deploys from a checkout. The workflow reads `FLY_API_TOKEN` from the repository secrets. The key is a Fly secret: `fly secrets import < packages/server/data/oc-transpo.env`.
+
+## With tools and without
+
+Claude Sonnet 5.5 scored 4 of 30 and then 5 of 30 without the server, and 30 of 30 with it, on two runs of the same questions. The write-up is [packages/eval/post.md](packages/eval/post.md). The site shows the same numbers at `/en/eval`.
+
+## MCP Registry
+
+[packages/server/server.json](packages/server/server.json) is the listing. The registry name is `io.github.henrylee746/ottawamcp`, the same value as `mcpName` in [packages/server/package.json](packages/server/package.json). The listing names the npm package `@ottawamcp/server` and the remote endpoint `https://ottawa-trip-planner.fly.dev/mcp`. Registries that sync from the official MCP Registry use that entry.
+
+`0.1.0` is already on npm without `mcpName`, so the registry cannot verify it. Publish `0.1.1` from `packages/server` with `npm publish --access public`, then `npx mcp-publisher login github` and `npx mcp-publisher publish`.
 
 ## Development
 
