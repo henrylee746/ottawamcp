@@ -110,6 +110,8 @@ One server can run the web app and the MCP server for everyone, so nobody instal
 
 Then run `bun run build` and `bun run start`. People add `https://<your site>/mcp` to Claude or another MCP client, and `/en/mcp` explains how. Run a single instance: the live feed and its 30-second cache are shared by every visitor, so OC Transpo sees about four requests a minute however many people use the site. The page credits OC Transpo, the City of Ottawa and OpenStreetMap, as the City's open data licence requires.
 
+The public site runs on Fly.io at https://ottawa-trip-planner.fly.dev from the `Dockerfile` and `fly.toml` here. The image holds the street file. The timetable lives on a volume at `/data`. It is built on first boot and refreshed daily. To deploy a change, run `fly deploy --ha=false`. The key is a Fly secret: `fly secrets import < packages/server/data/oc-transpo.env`.
+
 ## Development
 
 ```sh
