@@ -1,11 +1,21 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { BoardMap, type BoardBus, type BoardPlace } from './board-map.tsx';
 import { isBoardTool, toBoardResult } from '../departures-board.ts';
 import type { Language } from '../language.ts';
 import { COPY } from '../copy.ts';
+import { clampPanelWidth, PANEL_MIN } from '../panel-width.ts';
 import type { ToolReply } from '../tools/caller.ts';
+
+const PANEL_WIDTH_KEY = 'ottawamcp-board-panel-width';
+const WIDE_SCREEN = '(min-width: 900px)';
+
+/** On a wide window the list fills its column. On a phone the page grows with the list. */
+function fitFrame(frame: HTMLIFrameElement, contentHeight: number) {
+  if (window.matchMedia(WIDE_SCREEN).matches) frame.style.height = '100%';
+  else if (contentHeight > 0) frame.style.height = `${Math.ceil(contentHeight)}px`;
+}
 
 async function callBoardTool(name: string, args: unknown): Promise<ReturnType<typeof toBoardResult>> {
   if (!isBoardTool(name) || args === null || typeof args !== 'object' || Array.isArray(args)) {
@@ -35,9 +45,49 @@ function record(name: string, result: ReturnType<typeof toBoardResult>, stop: st
 /** Hosts the departures-board HTML and draws its buses on a street map. */
 export function StopBoard({ language, stop }: { language: Language; stop: string }) {
   const iframe = useRef<HTMLIFrameElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<BoardPlace | null>(null);
   const [buses, setBuses] = useState<readonly BoardBus[]>([]);
+  const [panelWidth, setPanelWidth] = useState<number | null>(null);
   const copy = COPY[language];
+
+  useEffect(() => {
+    const raw = localStorage.getItem(PANEL_WIDTH_KEY);
+    const stage = stageRef.current;
+    if (raw === null || !stage) return;
+    const stored = Number(raw);
+    if (!Number.isFinite(stored)) return;
+    setPanelWidth(clampPanelWidth(stored, stage.clientWidth));
+  }, []);
+
+  function resizeBy(next: number) {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const width = clampPanelWidth(next, stage.clientWidth);
+    setPanelWidth(width);
+    localStorage.setItem(PANEL_WIDTH_KEY, String(width));
+  }
+
+  function startResize(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!window.matchMedia(WIDE_SCREEN).matches) return;
+    const stage = stageRef.current;
+    const handle = event.currentTarget;
+    if (!stage) return;
+    event.preventDefault();
+    const originX = event.clientX;
+    const origin = stage.querySelector('iframe')?.getBoundingClientRect().width ?? PANEL_MIN;
+    handle.setPointerCapture(event.pointerId);
+    const move = (pointer: PointerEvent) => resizeBy(origin + pointer.clientX - originX);
+    const stop = (pointer: PointerEvent) => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+      handle.removeEventListener('pointercancel', stop);
+      resizeBy(origin + pointer.clientX - originX);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+  }
 
   useEffect(() => {
     setPlace(null);
@@ -59,7 +109,7 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
       if (!message || message.jsonrpc !== '2.0' || !frame.contentWindow) return;
       if (message.method === 'ui/notifications/size-changed') {
         const height = message.params?.height;
-        if (typeof height === 'number' && height > 0) frame.style.height = `${Math.ceil(height)}px`;
+        if (typeof height === 'number' && height > 0) fitFrame(frame, height);
         return;
       }
       if (message.method === 'ui/initialize') {
@@ -84,17 +134,39 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
       }
     };
 
+    const onWideChange = () => fitFrame(frame, frame.contentDocument?.documentElement.getBoundingClientRect().height ?? 0);
+    const wide = window.matchMedia(WIDE_SCREEN);
+    wide.addEventListener('change', onWideChange);
     window.addEventListener('message', onMessage);
     frame.src = '/api/departures-board';
     return () => {
+      wide.removeEventListener('change', onWideChange);
       window.removeEventListener('message', onMessage);
       frame.src = 'about:blank';
     };
   }, [language, stop]);
 
+  const stageStyle: CSSProperties | undefined = panelWidth === null ? undefined : ({ '--panel-width': `${panelWidth}px` } as CSSProperties);
   return (
-    <div className="board-stage">
+    <div className="board-stage" ref={stageRef} style={stageStyle}>
       <iframe ref={iframe} title="Departures" />
+      <button
+        type="button"
+        className="panel-resize"
+        role="slider"
+        aria-label={copy.boardPanelWidth}
+        aria-valuemin={PANEL_MIN}
+        aria-valuenow={panelWidth ?? undefined}
+        aria-orientation="horizontal"
+        onPointerDown={startResize}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          const stage = stageRef.current;
+          const current = stage?.querySelector('iframe')?.getBoundingClientRect().width ?? panelWidth ?? PANEL_MIN;
+          event.preventDefault();
+          resizeBy(current + (event.key === 'ArrowRight' ? 24 : -24));
+        }}
+      />
       <BoardMap place={place} buses={buses} label={copy.whereBuses} />
     </div>
   );
