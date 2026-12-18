@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import type { Language } from '../language.ts';
+import { useEffect, useRef, useState } from 'react';
+import { BoardMap, type BoardBus, type BoardPlace } from './board-map.tsx';
 import { isBoardTool, toBoardResult } from '../departures-board.ts';
+import type { Language } from '../language.ts';
+import { COPY } from '../copy.ts';
 import type { ToolReply } from '../tools/caller.ts';
 
 async function callBoardTool(name: string, args: unknown): Promise<ReturnType<typeof toBoardResult>> {
@@ -18,9 +20,29 @@ async function callBoardTool(name: string, args: unknown): Promise<ReturnType<ty
   return toBoardResult(reply);
 }
 
-/** Hosts the departures-board HTML and forwards its tool calls to this site. */
+function record(name: string, result: ReturnType<typeof toBoardResult>, stop: string, setPlace: (place: BoardPlace) => void, setBuses: (buses: BoardBus[]) => void) {
+  if (!('structuredContent' in result) || result.structuredContent === null || typeof result.structuredContent !== 'object') return;
+  const content = result.structuredContent as { stops?: { stop_code?: string; name?: string; latitude?: number; longitude?: number }[]; buses?: BoardBus[] };
+  if (name === 'find_stop') {
+    const found = content.stops?.find((item) => item.stop_code === stop) ?? content.stops?.[0];
+    if (found && typeof found.latitude === 'number' && typeof found.longitude === 'number') {
+      setPlace({ latitude: found.latitude, longitude: found.longitude, name: found.name ?? stop });
+    }
+  }
+  if (name === 'live_buses' && Array.isArray(content.buses)) setBuses(content.buses.filter((bus) => typeof bus.latitude === 'number' && typeof bus.longitude === 'number'));
+}
+
+/** Hosts the departures-board HTML and draws its buses on a street map. */
 export function StopBoard({ language, stop }: { language: Language; stop: string }) {
   const iframe = useRef<HTMLIFrameElement>(null);
+  const [place, setPlace] = useState<BoardPlace | null>(null);
+  const [buses, setBuses] = useState<readonly BoardBus[]>([]);
+  const copy = COPY[language];
+
+  useEffect(() => {
+    setPlace(null);
+    setBuses([]);
+  }, [stop]);
 
   useEffect(() => {
     const frame = iframe.current;
@@ -36,6 +58,7 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
           { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2026-01-26', hostCapabilities: { serverTools: {} }, hostContext: { theme: 'light' } } },
           '*',
         );
+        frame.contentWindow.postMessage({ jsonrpc: '2.0', method: 'ottawamcp/host-map' }, '*');
         frame.contentWindow.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: input } }, '*');
         void callBoardTool('next_departures', input).then((result) => {
           frame.contentWindow?.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: result }, '*');
@@ -43,7 +66,9 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
         return;
       }
       if (message.method === 'tools/call' && typeof message.id === 'number') {
-        void callBoardTool(message.params?.name ?? '', message.params?.arguments).then((result) => {
+        const name = message.params?.name ?? '';
+        void callBoardTool(name, message.params?.arguments).then((result) => {
+          record(name, result, stop, setPlace, setBuses);
           frame.contentWindow?.postMessage({ jsonrpc: '2.0', id: message.id, result }, '*');
         });
       }
@@ -57,5 +82,10 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
     };
   }, [language, stop]);
 
-  return <iframe ref={iframe} title="Departures" />;
+  return (
+    <div className="board-stage">
+      <iframe ref={iframe} title="Departures" />
+      <BoardMap place={place} buses={buses} label={copy.whereBuses} />
+    </div>
+  );
 }

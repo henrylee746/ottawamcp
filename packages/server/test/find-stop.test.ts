@@ -98,6 +98,16 @@ describe('find_stop', () => {
     assert.deepEqual(codes('Rideau Bank station'), ['1234 BANK / RIDEAU']);
   });
 
+  test('one to three digits list stop codes that start with them', () => {
+    const stops = withStops([
+      ['7771', 'ONE'],
+      ['7772', 'TWO'],
+      ['7780', 'TEN'],
+    ]);
+    assert.deepEqual(codes('777', stops), ['7771 ONE', '7772 TWO']);
+    assert.deepEqual(codes('77', stops), ['7771 ONE', '7772 TWO', '7780 TEN']);
+  });
+
   test('an extra word that is not part of the stop does not match it', () => {
     assert.deepEqual(codes('Rideau pizza'), []);
     assert.deepEqual(codes('3009 pizza'), []);

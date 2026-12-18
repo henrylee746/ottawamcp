@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { StopBoard } from '../../../src/components/stop-board.tsx';
+import { StopSearch } from '../../../src/components/stop-search.tsx';
 import { COPY } from '../../../src/copy.ts';
 import { isLanguage, type Language } from '../../../src/language.ts';
 import './departures.css';
@@ -31,18 +32,12 @@ export default async function Page({ params, searchParams }: Props) {
     <div className="board-page">
       <header className="board-bar">
         <Link href={`/${language}`}>{copy.backToPlanner}</Link>
-        <form action={`/${language}/departures`}>
-          <label>
-            {copy.stopCode}
-            <input name="stop" inputMode="numeric" pattern="[0-9]{4}" required defaultValue={stop ?? ''} autoComplete="off" />
-          </label>
-          <button type="submit">{copy.showStop}</button>
-        </form>
+        <StopSearch language={language} stop={stop} />
         <Link href={`/${other}/departures${query}`} hrefLang={other} lang={other}>
           {copy.otherLanguage}
         </Link>
       </header>
-      {stop ? <StopBoard language={language} stop={stop} /> : <p className="board-prompt">{copy.departuresDescription}</p>}
+      {stop ? <StopBoard language={language} stop={stop} /> : <p className="board-prompt">{copy.stopCodeHint}</p>}
     </div>
   );
 }
