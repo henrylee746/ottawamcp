@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.5.0...server-v0.6.0) (2026-12-19)
+
+
+### Features
+
+* **server:** make reliability useful for local installs ([#112](https://github.com/henrylee746/ottawamcp/issues/112)) ([6854bfa](https://github.com/henrylee746/ottawamcp/commit/6854bfa9685c8994d2e3b65a637488c1dbf9699a))
+* **server:** report cancelled trips in reliability ([#110](https://github.com/henrylee746/ottawamcp/issues/110)) ([1429d72](https://github.com/henrylee746/ottawamcp/commit/1429d72fee5c48a853615fa5ccef15d625e223a0))
+* **server:** report free and total disk space in /api/status ([#117](https://github.com/henrylee746/ottawamcp/issues/117)) ([06b0036](https://github.com/henrylee746/ottawamcp/commit/06b00362fc9392b6b1f3feb2bafc1492853d2303))
+* **server:** report recorder health and add a delay validation script ([#111](https://github.com/henrylee746/ottawamcp/issues/111)) ([024e6f1](https://github.com/henrylee746/ottawamcp/commit/024e6f1c6052224f315a785e164dc7f28403d5e7))
+* **server:** show reliability on each bus leg in commute_advice ([#114](https://github.com/henrylee746/ottawamcp/issues/114)) ([e0809ba](https://github.com/henrylee746/ottawamcp/commit/e0809ba66e4590ccce6382e248e5449640249675))
+
+
+### Bug Fixes
+
+* **server:** require enough trips and days before reliability gives a figure ([#109](https://github.com/henrylee746/ottawamcp/issues/109)) ([51b6952](https://github.com/henrylee746/ottawamcp/commit/51b695281eb66f62cb71c1ac0c7276475859bdf4))
+* **server:** upgrade format 1 reliability history in place ([#118](https://github.com/henrylee746/ottawamcp/issues/118)) ([6aff2e5](https://github.com/henrylee746/ottawamcp/commit/6aff2e54ac4a774fbcd942791e9b1580407f4ca7))
+
 ## [0.5.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.4.0...server-v0.5.0) (2026-12-19)
 
 
