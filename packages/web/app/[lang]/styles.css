@@ -281,6 +281,7 @@ h2:focus-visible {
 
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -288,8 +289,9 @@ header {
 
 .header-links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 0 14px;
 }
 
 /* Trip form */

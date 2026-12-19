@@ -4,19 +4,37 @@ import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
+import { filterStopsForRoute } from '../reliability-view.ts';
 
-type Match = { readonly stop_code: string; readonly name: string };
+type Match = { readonly stop_code: string; readonly name: string; readonly routes: readonly { readonly route: string; readonly mode: string }[] };
 
 /** Two digits cover dozens of stop codes, so the list waits for a third. */
 const SHOW_LIMIT = 12;
+/** The most find_stop returns, so that a route filter still has stops left. */
+const ROUTE_LIMIT = 25;
 
-export function StopSearch({ language, stop }: { language: Language; stop: string | null }) {
+type Props = {
+  language: Language;
+  stop: string | null;
+  /** Lists only the stops this bus route serves. */
+  route?: string | null;
+  /** Called with the chosen stop code, or null for the clear button, instead of opening the departures page. */
+  onSelect?: (stopCode: string | null) => void;
+  label?: string;
+  hint?: string;
+  /** Shown as a button that calls `onSelect(null)` while a stop is chosen. */
+  clearLabel?: string;
+  noRouteMatchText?: string;
+};
+
+export function StopSearch({ language, stop, route = null, onSelect, label, hint, clearLabel, noRouteMatchText }: Props) {
   const copy = COPY[language];
   const router = useRouter();
   const listId = useId();
   const [value, setValue] = useState(stop ?? '');
   const [matches, setMatches] = useState<readonly Match[]>([]);
   const [tooMany, setTooMany] = useState(false);
+  const [noRouteMatch, setNoRouteMatch] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -27,20 +45,26 @@ export function StopSearch({ language, stop }: { language: Language; stop: strin
     if (!open) return;
     const query = value.trim();
     const digits = /^\d+$/.test(query);
-    if (query.length < 2 || (digits && query.length < 2)) {
+    const reset = () => {
       setMatches([]);
       setTooMany(false);
+      setNoRouteMatch(false);
+    };
+    if (query.length < 2 || (digits && query.length < 2)) {
+      reset();
       return;
     }
     const handle = window.setTimeout(() => {
       void fetch('/api/tools', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ tool: 'find_stop', arguments: { query, limit: SHOW_LIMIT + 1 } }),
+        body: JSON.stringify({ tool: 'find_stop', arguments: { query, limit: route === null ? SHOW_LIMIT + 1 : ROUTE_LIMIT } }),
       })
         .then((response) => response.json())
         .then((reply: { ok?: boolean; answer?: { stops?: Match[] } }) => {
-          const found = reply.ok ? (reply.answer?.stops ?? []) : [];
+          const all = reply.ok ? (reply.answer?.stops ?? []) : [];
+          const found = route === null ? all : filterStopsForRoute(all, route);
+          setNoRouteMatch(route !== null && all.length > 0 && found.length === 0);
           if (digits && query.length < 3 && found.length > SHOW_LIMIT) {
             setMatches([]);
             setTooMany(true);
@@ -49,18 +73,34 @@ export function StopSearch({ language, stop }: { language: Language; stop: strin
           setTooMany(false);
           setMatches(found.slice(0, SHOW_LIMIT));
         })
-        .catch(() => {
-          setMatches([]);
-          setTooMany(false);
-        });
+        .catch(reset);
     }, 200);
     return () => window.clearTimeout(handle);
-  }, [open, value]);
+  }, [open, value, route]);
+
+  function choose(code: string) {
+    setOpen(false);
+    setValue(code);
+    if (onSelect) onSelect(code);
+    else router.push(`/${language}/departures?stop=${code}`);
+  }
+
+  const hintText = tooMany ? copy.stopKeepTyping : noRouteMatch && noRouteMatchText ? noRouteMatchText : (hint ?? copy.stopCodeHint);
 
   return (
     <div className="stop-search">
-      <form action={`/${language}/departures`}>
-        <label htmlFor={`${listId}-input`}>{copy.stopCode}</label>
+      <form
+        action={`/${language}/departures`}
+        onSubmit={
+          onSelect &&
+          ((event) => {
+            event.preventDefault();
+            const code = value.trim();
+            if (/^\d{4}$/.test(code)) choose(code);
+          })
+        }
+      >
+        <label htmlFor={`${listId}-input`}>{label ?? copy.stopCode}</label>
         <input
           id={`${listId}-input`}
           name="stop"
@@ -76,25 +116,33 @@ export function StopSearch({ language, stop }: { language: Language; stop: strin
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setOpen(false);
+          }}
         />
         <button type="submit">{copy.showStop}</button>
+        {onSelect && clearLabel && stop !== null && (
+          <button
+            type="button"
+            className="stop-clear"
+            onClick={() => {
+              setOpen(false);
+              setValue('');
+              onSelect(null);
+            }}
+          >
+            {clearLabel}
+          </button>
+        )}
       </form>
-      <p id={`${listId}-hint`} className="stop-hint">
-        {tooMany ? copy.stopKeepTyping : copy.stopCodeHint}
+      <p id={`${listId}-hint`} className="stop-hint" aria-live={route === null ? undefined : 'polite'}>
+        {hintText}
       </p>
       {open && matches.length > 0 && (
         <ul id={listId} role="listbox">
           {matches.map((match) => (
             <li key={match.stop_code} role="presentation">
-              <button
-                type="button"
-                role="option"
-                onClick={() => {
-                  setOpen(false);
-                  setValue(match.stop_code);
-                  router.push(`/${language}/departures?stop=${match.stop_code}`);
-                }}
-              >
+              <button type="button" role="option" onClick={() => choose(match.stop_code)}>
                 {match.stop_code} {match.name}
               </button>
             </li>
