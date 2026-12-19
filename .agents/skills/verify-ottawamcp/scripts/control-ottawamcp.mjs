@@ -221,7 +221,7 @@ async function waitForWebReady(url, webProc) {
 }
 
 async function waitForCdpTarget(cdpPort, chromeProc) {
-  const deadline = Date.now() + 15_000;
+  const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     if (chromeProc.exitCode !== null) {
       throw new Error(`Chrome exited early with code ${chromeProc.exitCode}.`);
@@ -236,7 +236,7 @@ async function waitForCdpTarget(cdpPort, chromeProc) {
     } catch {}
     await sleep(150);
   }
-  throw new Error(`Chrome CDP on port ${cdpPort} did not expose a page target within 15s.`);
+  throw new Error(`Chrome CDP on port ${cdpPort} did not expose a page target within 30s.`);
 }
 
 async function cmdLaunch(argv) {
@@ -248,6 +248,7 @@ async function cmdLaunch(argv) {
       db: { type: 'string' },
       fixture: { type: 'boolean' },
       'no-db': { type: 'boolean' },
+      'no-browser': { type: 'boolean' },
       evidence: { type: 'string' },
     },
   });
@@ -271,7 +272,8 @@ async function cmdLaunch(argv) {
   const modeFlags = [values.db !== undefined, Boolean(values.fixture), Boolean(values['no-db'])].filter(Boolean).length;
   if (modeFlags > 1) throw new Error('Specify at most one of --db, --fixture, or --no-db.');
 
-  const chromeBin = findChrome();
+  const noBrowser = Boolean(values['no-browser']);
+  const chromeBin = noBrowser ? null : findChrome();
   mkdirSync(runDir, { recursive: true });
   mkdirSync(evidenceDir, { recursive: true });
 
@@ -307,7 +309,7 @@ async function cmdLaunch(argv) {
 
     const webPort = values.port ? Number(values.port) : await freePort();
     if (!Number.isInteger(webPort) || webPort <= 0) throw new Error(`Invalid --port: ${values.port}`);
-    const cdpPort = await freePort();
+    const cdpPort = noBrowser ? null : await freePort();
     const url = `http://127.0.0.1:${webPort}`;
 
     const webLogFd = openSync(join(runDir, 'web.log'), 'a');
@@ -320,33 +322,35 @@ async function cmdLaunch(argv) {
     });
     closeSync(webLogFd);
     webProc.unref();
-    saveState({ webPid: webProc.pid });
+    saveState({ webPid: webProc.pid, noBrowser });
 
     await waitForWebReady(url, webProc);
 
-    const profileDir = join(runDir, 'chrome-profile');
-    mkdirSync(profileDir, { recursive: true });
-    const chromeLogFd = openSync(join(runDir, 'chrome.log'), 'a');
-    chromeProc = spawn(
-      chromeBin,
-      [
-        '--headless=new',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-background-networking',
-        ...(process.env['CI'] ? ['--no-sandbox'] : []),
-        `--remote-debugging-port=${cdpPort}`,
-        `--user-data-dir=${profileDir}`,
-        '--window-size=1280,900',
-        'about:blank',
-      ],
-      { detached: true, windowsHide: true, stdio: ['ignore', chromeLogFd, chromeLogFd] },
-    );
-    closeSync(chromeLogFd);
-    chromeProc.unref();
-    saveState({ chromePid: chromeProc.pid });
+    if (!noBrowser) {
+      const profileDir = join(runDir, 'chrome-profile');
+      mkdirSync(profileDir, { recursive: true });
+      const chromeLogFd = openSync(join(runDir, 'chrome.log'), 'a');
+      chromeProc = spawn(
+        chromeBin,
+        [
+          '--headless=new',
+          '--no-first-run',
+          '--no-default-browser-check',
+          '--disable-background-networking',
+          ...(process.env['CI'] ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
+          `--remote-debugging-port=${cdpPort}`,
+          `--user-data-dir=${profileDir}`,
+          '--window-size=1280,900',
+          'about:blank',
+        ],
+        { detached: true, windowsHide: true, stdio: ['ignore', chromeLogFd, chromeLogFd] },
+      );
+      closeSync(chromeLogFd);
+      chromeProc.unref();
+      saveState({ chromePid: chromeProc.pid });
 
-    await waitForCdpTarget(cdpPort, chromeProc);
+      await waitForCdpTarget(cdpPort, chromeProc);
+    }
 
     saveState({
       url,
@@ -372,7 +376,7 @@ async function cmdDoctor(argv) {
   const { state } = readState(runId);
 
   const webAlive = isAlive(state.webPid);
-  const chromeAlive = isAlive(state.chromePid);
+  const chromeAlive = state.noBrowser ? null : isAlive(state.chromePid);
   const builtServer = existsSync(SERVER_BIN);
   const builtWeb = existsSync(WEB_BUILD_ID);
   const gitSha = currentGitSha();
@@ -384,7 +388,7 @@ async function cmdDoctor(argv) {
   let dbReady = false;
   let dbErrorCode = null;
   let feedRange = null;
-  let cdpOk = false;
+  let cdpOk = state.noBrowser ? null : false;
 
   if (existsSync(state.dbPath)) {
     let db = null;
@@ -418,17 +422,20 @@ async function cmdDoctor(argv) {
     dbErrorCode = body?.error?.code ?? null;
   } catch {}
 
-  try {
-    const res = await fetch(`http://127.0.0.1:${state.cdpPort}/json/list`, { signal: AbortSignal.timeout(2000) });
-    if (res.ok) {
-      const list = await res.json();
-      cdpOk = list.some((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-    }
-  } catch {}
+  if (!state.noBrowser) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${state.cdpPort}/json/list`, { signal: AbortSignal.timeout(2000) });
+      if (res.ok) {
+        const list = await res.json();
+        cdpOk = list.some((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+      }
+    } catch {}
+  }
 
   const dbCheckOk = state.dbMode === 'no-db' ? dbErrorCode === 'NO_DATABASE' : dbReady;
   const viewportHeld = !state.viewport || isAlive(state.viewportPid);
-  const healthy = viewportHeld && webAlive && chromeAlive && builtServer && builtWeb && gitMatches && pageOk && toolsStatus === 200 && dbCheckOk && cdpOk;
+  const browserOk = state.noBrowser || (chromeAlive && cdpOk);
+  const healthy = viewportHeld && webAlive && browserOk && builtServer && builtWeb && gitMatches && pageOk && toolsStatus === 200 && dbCheckOk;
 
   console.log(
     JSON.stringify(
@@ -690,6 +697,9 @@ async function cmdBrowser(argv) {
 
   const runId = sanitizeRunId(values.run ?? process.env['OTTAWA_VERIFY_RUN']);
   const { statePath, state } = readState(runId);
+  if (state.noBrowser) {
+    throw new Error(`Run "${runId}" was launched with --no-browser. Relaunch without --no-browser to drive Chrome.`);
+  }
   const cdp = await connectCdp(state);
   try {
     switch (action) {

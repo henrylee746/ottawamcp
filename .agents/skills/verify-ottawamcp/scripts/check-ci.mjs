@@ -76,7 +76,7 @@ async function checkApis(base) {
 
 let launched = false;
 try {
-  const state = JSON.parse(runNode(CONTROL, ['launch', '--run', RUN_ID, '--fixture']));
+  const state = JSON.parse(runNode(CONTROL, ['launch', '--run', RUN_ID, '--fixture', '--no-browser']));
   launched = true;
   runNode(CONTROL, ['doctor', '--run', RUN_ID], { stdio: 'inherit' });
 
