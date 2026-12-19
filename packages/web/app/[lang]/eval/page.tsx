@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { EvalDashboard } from '../../../src/components/eval-dashboard.tsx';
 import { EVAL_COPY } from '../../../src/eval-copy.ts';
-import { buildEvalReport } from '../../../src/eval-report.ts';
+import { buildEvalReports } from '../../../src/eval-report.ts';
 import { isLanguage, LANGUAGES } from '../../../src/language.ts';
 import '../mcp/mcp-guide.css';
 import './eval.css';
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** The web package runs from packages/web, next to packages/eval. */
-function loadReport() {
+function loadReports() {
   const root = join(process.cwd(), '..', 'eval');
   const read = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
   const resultsDir = join(root, 'results');
@@ -33,11 +33,11 @@ function loadReport() {
     .filter((name) => name.endsWith('.json'))
     .sort()
     .map((name) => read(join(resultsDir, name)));
-  return buildEvalReport(read(join(root, 'questions.json')), runs);
+  return buildEvalReports(read(join(root, 'questions.json')), runs);
 }
 
 export default async function Page({ params }: Props) {
   const { lang } = await params;
   if (!isLanguage(lang)) notFound();
-  return <EvalDashboard report={loadReport()} language={lang} />;
+  return <EvalDashboard reports={loadReports()} language={lang} />;
 }

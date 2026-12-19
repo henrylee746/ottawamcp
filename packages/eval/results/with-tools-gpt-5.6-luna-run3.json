@@ -1,0 +1,1444 @@
+{
+  "model": "gpt-5.6-luna",
+  "tools": "ottawa",
+  "runner": "codex exec",
+  "ranAt": "2026-12-19T14:31:23.688Z",
+  "feed": {
+    "timetableImportedAt": "2026-12-18T00:00:13.370Z",
+    "timetableLastModified": "Fri, 11 Dec 2026 04:11:53 GMT",
+    "serviceDate": "2027-01-19",
+    "parkAndRideFetchedAt": "2026-12-18T09:32:18.426Z"
+  },
+  "allowedTools": [
+    "find_place",
+    "find_stop",
+    "find_route",
+    "next_departures",
+    "live_buses",
+    "road_events",
+    "park_and_ride",
+    "commute_advice",
+    "service_status",
+    "reliability"
+  ],
+  "summary": {
+    "total": 30,
+    "correct": 29,
+    "accuracy": 0.9666666666666667,
+    "noAnswerLine": 0,
+    "byCategory": {
+      "stop-code": {
+        "total": 4,
+        "correct": 4
+      },
+      "stop-name": {
+        "total": 4,
+        "correct": 4
+      },
+      "routes": {
+        "total": 5,
+        "correct": 5
+      },
+      "route": {
+        "total": 5,
+        "correct": 4
+      },
+      "timetable": {
+        "total": 8,
+        "correct": 8
+      },
+      "park-and-ride": {
+        "total": 4,
+        "correct": 4
+      }
+    },
+    "byLanguage": {
+      "en": {
+        "total": 24,
+        "correct": 23
+      },
+      "fr": {
+        "total": 6,
+        "correct": 6
+      }
+    },
+    "meanMs": 9544,
+    "toolCalls": 94,
+    "inputTokens": 1520955,
+    "outputTokens": 7332
+  },
+  "results": [
+    {
+      "id": "q01",
+      "category": "stop-code",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "3011"
+      },
+      "reply": "ANSWER: 3011",
+      "answer": "3011",
+      "correct": true,
+      "ms": 6518,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "Tunney's Pasture",
+            "limit": 10
+          }
+        }
+      ],
+      "inputTokens": 40903,
+      "outputTokens": 152
+    },
+    {
+      "id": "q02",
+      "category": "stop-code",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "3023"
+      },
+      "reply": "ANSWER: 3023",
+      "answer": "3023",
+      "correct": true,
+      "ms": 8586,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "HURDMAN",
+            "limit": 5
+          }
+        }
+      ],
+      "inputTokens": 41559,
+      "outputTokens": 157
+    },
+    {
+      "id": "q03",
+      "category": "stop-code",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "3068"
+      },
+      "reply": "ANSWER: 3068",
+      "answer": "3068",
+      "correct": true,
+      "ms": 7404,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "LIMEBANK",
+            "limit": 10
+          }
+        }
+      ],
+      "inputTokens": 40674,
+      "outputTokens": 138
+    },
+    {
+      "id": "q04",
+      "category": "stop-code",
+      "language": "fr",
+      "expected": {
+        "kind": "exact",
+        "value": "3060"
+      },
+      "reply": "ANSWER: 3060",
+      "answer": "3060",
+      "correct": true,
+      "ms": 6839,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "BAYVIEW",
+            "language": "fr",
+            "limit": 10
+          }
+        }
+      ],
+      "inputTokens": 40507,
+      "outputTokens": 121
+    },
+    {
+      "id": "q05",
+      "category": "stop-name",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "MACKENZIE KING"
+      },
+      "reply": "OC Transpo stop 3000 is named “MACKENZIE KING”.\n\nANSWER: MACKENZIE KING",
+      "answer": "MACKENZIE KING",
+      "correct": true,
+      "ms": 7547,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "3000",
+            "limit": 5
+          }
+        }
+      ],
+      "inputTokens": 41555,
+      "outputTokens": 179
+    },
+    {
+      "id": "q06",
+      "category": "stop-name",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "UOTTAWA"
+      },
+      "reply": "ANSWER: UOTTAWA",
+      "answer": "UOTTAWA",
+      "correct": true,
+      "ms": 5942,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "3021",
+            "limit": 5
+          }
+        }
+      ],
+      "inputTokens": 40514,
+      "outputTokens": 147
+    },
+    {
+      "id": "q07",
+      "category": "stop-name",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "SOMERSET W / LYON"
+      },
+      "reply": "ANSWER: SOMERSET W / LYON",
+      "answer": "SOMERSET W / LYON",
+      "correct": true,
+      "ms": 7073,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "1546",
+            "limit": 5
+          }
+        }
+      ],
+      "inputTokens": 40490,
+      "outputTokens": 161
+    },
+    {
+      "id": "q08",
+      "category": "stop-name",
+      "language": "fr",
+      "expected": {
+        "kind": "exact",
+        "value": "CARLETON"
+      },
+      "reply": "L’arrêt 3062 s’appelle **CARLETON**.\n\nANSWER: CARLETON",
+      "answer": "CARLETON",
+      "correct": true,
+      "ms": 8918,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "3062",
+            "limit": 5
+          }
+        }
+      ],
+      "inputTokens": 41407,
+      "outputTokens": 206
+    },
+    {
+      "id": "q09",
+      "category": "routes",
+      "language": "en",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "53",
+          "80"
+        ]
+      },
+      "reply": "Routes serving stop 1030 are 53 and 80.\n\nANSWER: 53, 80",
+      "answer": "53, 80",
+      "correct": true,
+      "ms": 7083,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "1030",
+            "limit": 5
+          }
+        }
+      ],
+      "inputTokens": 41451,
+      "outputTokens": 184
+    },
+    {
+      "id": "q10",
+      "category": "routes",
+      "language": "en",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "110",
+          "168"
+        ]
+      },
+      "reply": "ANSWER: 110,168",
+      "answer": "110,168",
+      "correct": true,
+      "ms": 5784,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "1041"
+          }
+        }
+      ],
+      "inputTokens": 40490,
+      "outputTokens": 141
+    },
+    {
+      "id": "q11",
+      "category": "routes",
+      "language": "en",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "73",
+          "673"
+        ]
+      },
+      "reply": "Routes 73 and 673 serve stop 1075.\n\nANSWER: 73, 673",
+      "answer": "73, 673",
+      "correct": true,
+      "ms": 7003,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "1075"
+          }
+        }
+      ],
+      "inputTokens": 40505,
+      "outputTokens": 178
+    },
+    {
+      "id": "q12",
+      "category": "routes",
+      "language": "en",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "1",
+          "2"
+        ]
+      },
+      "reply": "ANSWER: 1, 2",
+      "answer": "1, 2",
+      "correct": true,
+      "ms": 6697,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "3060"
+          }
+        }
+      ],
+      "inputTokens": 40574,
+      "outputTokens": 150
+    },
+    {
+      "id": "q13",
+      "category": "routes",
+      "language": "fr",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "44",
+          "92"
+        ]
+      },
+      "reply": "Les routes desservant l’arrêt 1087 sont 44 et 92.\n\nANSWER: 44,92",
+      "answer": "44,92",
+      "correct": true,
+      "ms": 7698,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "1087",
+            "language": "fr",
+            "limit": 5
+          }
+        }
+      ],
+      "inputTokens": 40536,
+      "outputTokens": 205
+    },
+    {
+      "id": "q14",
+      "category": "route",
+      "language": "en",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Lees",
+          "Bayshore"
+        ]
+      },
+      "reply": "OC Transpo route 85 runs between Lees and Bayshore.\n\nANSWER: Lees, Bayshore",
+      "answer": "Lees, Bayshore",
+      "correct": true,
+      "ms": 7255,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_route",
+          "input": {
+            "query": "85",
+            "limit": 10
+          }
+        }
+      ],
+      "inputTokens": 40630,
+      "outputTokens": 200
+    },
+    {
+      "id": "q15",
+      "category": "route",
+      "language": "en",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Barrhaven Centre",
+          "Limebank"
+        ]
+      },
+      "reply": "The two ends are Barrhaven Centre and Limebank.\n\nANSWER: Barrhaven Centre, Limebank",
+      "answer": "Barrhaven Centre, Limebank",
+      "correct": true,
+      "ms": 7536,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_route",
+          "input": {
+            "query": "99",
+            "limit": 10
+          }
+        }
+      ],
+      "inputTokens": 40457,
+      "outputTokens": 157
+    },
+    {
+      "id": "q16",
+      "category": "route",
+      "language": "en",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "MASSON-ANGERS",
+          "BUCKINGHAM"
+        ]
+      },
+      "reply": "The two ends are Masson-Angers/Buckingham and Lorrain.\n\nANSWER: Masson-Angers/Buckingham, Lorrain",
+      "answer": "Masson-Angers/Buckingham, Lorrain",
+      "correct": true,
+      "ms": 7134,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_route",
+          "input": {
+            "query": "97",
+            "limit": 10
+          }
+        }
+      ],
+      "inputTokens": 40553,
+      "outputTokens": 177
+    },
+    {
+      "id": "q17",
+      "category": "route",
+      "language": "en",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "1",
+          "2",
+          "4"
+        ]
+      },
+      "reply": "ANSWER: 1,2",
+      "answer": "1,2",
+      "correct": false,
+      "ms": 11778,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_route",
+          "input": {
+            "query": "O-Train",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__find_route",
+          "input": {
+            "query": "1",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__find_route",
+          "input": {
+            "query": "O Train",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__find_route",
+          "input": {
+            "query": "2",
+            "limit": 20
+          }
+        }
+      ],
+      "inputTokens": 57181,
+      "outputTokens": 306
+    },
+    {
+      "id": "q18",
+      "category": "route",
+      "language": "fr",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Carleton",
+          "St-Laurent"
+        ]
+      },
+      "reply": "Les deux extrémités sont **Carleton** et **St-Laurent**.\n\nANSWER: Carleton, St-Laurent",
+      "answer": "Carleton, St-Laurent",
+      "correct": true,
+      "ms": 8682,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_route",
+          "input": {
+            "query": "7",
+            "limit": 10
+          }
+        }
+      ],
+      "inputTokens": 40518,
+      "outputTokens": 186
+    },
+    {
+      "id": "q19",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "00:09"
+      },
+      "reply": "The first scheduled departure is 00:09.\n\nANSWER: 00:09",
+      "answer": "00:09",
+      "correct": true,
+      "ms": 12071,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T00:00-05:00",
+            "limit": 100,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        }
+      ],
+      "inputTokens": 59690,
+      "outputTokens": 359
+    },
+    {
+      "id": "q20",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "05:33"
+      },
+      "reply": "ANSWER: 05:33",
+      "answer": "05:33",
+      "correct": true,
+      "ms": 9453,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1075",
+            "route": "73",
+            "at": "2027-01-19T00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        }
+      ],
+      "inputTokens": 43506,
+      "outputTokens": 216
+    },
+    {
+      "id": "q21",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "00:00"
+      },
+      "reply": "The first scheduled departure is at midnight.\n\nANSWER: 00:00",
+      "answer": "00:00",
+      "correct": true,
+      "ms": 9081,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "3023",
+            "route": "1",
+            "at": "2027-01-19T00:00-05:00",
+            "limit": 5,
+            "language": "en"
+          }
+        }
+      ],
+      "inputTokens": 41325,
+      "outputTokens": 303
+    },
+    {
+      "id": "q22",
+      "category": "timetable",
+      "language": "fr",
+      "expected": {
+        "kind": "exact",
+        "value": "05:33"
+      },
+      "reply": "ANSWER: 05:33",
+      "answer": "05:33",
+      "correct": true,
+      "ms": 10775,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1075",
+            "route": "73",
+            "at": "2027-01-19T00:00-05:00",
+            "language": "fr",
+            "limit": 50
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1075",
+            "route": "73",
+            "at": "2027-01-19T00:00-05:00",
+            "language": "fr",
+            "limit": 20
+          }
+        }
+      ],
+      "inputTokens": 59167,
+      "outputTokens": 277
+    },
+    {
+      "id": "q23",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "20:56"
+      },
+      "reply": "The last scheduled departure is at 20:56.\n\nANSWER: 20:56",
+      "answer": "20:56",
+      "correct": true,
+      "ms": 18642,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1041",
+            "route": "110",
+            "at": "2027-01-19T00:00-05:00",
+            "limit": 100,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1041",
+            "route": "110",
+            "at": "2027-01-19T18:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1041",
+            "route": "110",
+            "at": "2027-01-19T12:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1041",
+            "route": "110",
+            "at": "2027-01-19T00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        }
+      ],
+      "inputTokens": 65762,
+      "outputTokens": 443
+    },
+    {
+      "id": "q24",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "22:29"
+      },
+      "reply": "The last scheduled departure is 22:29.\n\nANSWER: 22:29",
+      "answer": "22:29",
+      "correct": true,
+      "ms": 13781,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1075",
+            "route": "73",
+            "at": "2027-01-19T00:00-05:00",
+            "limit": 200,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1075",
+            "route": "73",
+            "at": "2027-01-19T00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1075",
+            "route": "73",
+            "at": "2027-01-19T15:41-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        }
+      ],
+      "inputTokens": 81167,
+      "outputTokens": 443
+    },
+    {
+      "id": "q25",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "63"
+      },
+      "reply": "ANSWER: 63",
+      "answer": "63",
+      "correct": true,
+      "ms": 19387,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T00:00:00-05:00",
+            "limit": 1000,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T00:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T05:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T07:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T12:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T08:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T10:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T15:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T02:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T01:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T23:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T18:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T14:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T17:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T04:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T03:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T13:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T19:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T09:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T21:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T06:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T11:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T16:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T20:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T22:00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T04:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T00:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T06:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T01:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T03:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T09:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T05:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T02:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T08:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T07:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T20:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T21:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T10:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T17:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T22:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T16:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T12:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T19:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T11:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T23:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T15:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T14:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T18:00:00-05:00",
+            "limit": 20
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1030",
+            "route": "80",
+            "at": "2027-01-19T13:00:00-05:00",
+            "limit": 20
+          }
+        }
+      ],
+      "inputTokens": 102352,
+      "outputTokens": 686
+    },
+    {
+      "id": "q26",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "28"
+      },
+      "reply": "28\n\nANSWER: 28",
+      "answer": "28",
+      "correct": true,
+      "ms": 19223,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1041",
+            "route": "110",
+            "at": "2027-01-19T00:00-05:00",
+            "limit": 500,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1041",
+            "route": "110",
+            "at": "2027-01-19T00:00-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__next_departures",
+          "input": {
+            "stop_code": "1041",
+            "route": "110",
+            "at": "2027-01-19T15:34-05:00",
+            "limit": 20,
+            "language": "en"
+          }
+        }
+      ],
+      "inputTokens": 80111,
+      "outputTokens": 535
+    },
+    {
+      "id": "q27",
+      "category": "park-and-ride",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "537"
+      },
+      "reply": "ANSWER: 537",
+      "answer": "537",
+      "correct": true,
+      "ms": 11187,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_place",
+          "input": {
+            "query": "Terry Fox Park & Ride",
+            "limit": 5,
+            "language": "en"
+          }
+        },
+        {
+          "name": "mcp__ottawa__park_and_ride",
+          "input": {
+            "language": "en",
+            "limit": 100
+          }
+        },
+        {
+          "name": "mcp__ottawa__park_and_ride",
+          "input": {
+            "language": "en",
+            "limit": 25
+          }
+        }
+      ],
+      "inputTokens": 75431,
+      "outputTokens": 284
+    },
+    {
+      "id": "q28",
+      "category": "park-and-ride",
+      "language": "fr",
+      "expected": {
+        "kind": "exact",
+        "value": "1709"
+      },
+      "reply": "ANSWER: 1709",
+      "answer": "1709",
+      "correct": true,
+      "ms": 9325,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__find_stop",
+          "input": {
+            "query": "Fallowfield",
+            "language": "fr",
+            "limit": 5
+          }
+        },
+        {
+          "name": "mcp__ottawa__park_and_ride",
+          "input": {
+            "stop_code": "3043",
+            "language": "fr",
+            "limit": 20
+          }
+        }
+      ],
+      "inputTokens": 60101,
+      "outputTokens": 184
+    },
+    {
+      "id": "q29",
+      "category": "park-and-ride",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "Fallowfield"
+      },
+      "reply": "The Fallowfield Park & Ride lot has the most parking spaces.\n\nANSWER: Fallowfield",
+      "answer": "Fallowfield",
+      "correct": true,
+      "ms": 11007,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__park_and_ride",
+          "input": {
+            "language": "en",
+            "limit": 100
+          }
+        },
+        {
+          "name": "mcp__ottawa__park_and_ride",
+          "input": {
+            "language": "en",
+            "limit": 25
+          }
+        }
+      ],
+      "inputTokens": 59081,
+      "outputTokens": 255
+    },
+    {
+      "id": "q30",
+      "category": "park-and-ride",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "yes"
+      },
+      "reply": "Yes (weekdays before 11:00).\n\nANSWER: yes",
+      "answer": "yes",
+      "correct": true,
+      "ms": 6913,
+      "toolCalls": [
+        {
+          "name": "mcp__ottawa__park_and_ride",
+          "input": {
+            "language": "en",
+            "limit": 20
+          }
+        }
+      ],
+      "inputTokens": 42758,
+      "outputTokens": 202
+    }
+  ]
+}
