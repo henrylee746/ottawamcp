@@ -95,6 +95,8 @@ export type ReliabilityHistory = {
   dailyBuckets(date: number): DailyBucket[];
   /** Service dates with an observation, as YYYYMMDD, oldest first. */
   recordedDates(): number[];
+  /** Every recorded trip and its unpacked observations on `date`, as YYYYMMDD. */
+  observationsOn(date: number): TripObservations[];
   /** The recorded delay of one trip at one stop, or null when that stop was not recorded. */
   delayOf(route: string, date: number, trip: string, stop: string): number | null;
   /** Cancelled trips of the route, filtered by day type. Stop and hour are applied by the caller from the timetable. */
@@ -379,6 +381,22 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     recordedDates() {
       const rows = open()?.prepare('SELECT DISTINCT date FROM trip_observations ORDER BY date').all() ?? [];
       return rows.map((row) => Number(row['date']));
+    },
+    observationsOn(date) {
+      const history = open();
+      if (!history) return [];
+      const sql = hasDayType ? 'SELECT route, trip, day_type, data FROM trip_observations WHERE date = ?' : 'SELECT route, trip, data FROM trip_observations WHERE date = ?';
+      const trips: TripObservations[] = [];
+      for (const row of history.prepare(sql).iterate(date)) {
+        trips.push({
+          route: String(row['route']),
+          date,
+          trip: String(row['trip']),
+          dayType: hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date),
+          observations: [...unpackObservations(row['data'] as Uint8Array)],
+        });
+      }
+      return trips;
     },
     cancellations({ route, dayType }) {
       const history = open();

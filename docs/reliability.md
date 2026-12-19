@@ -40,7 +40,7 @@ The hosted site also answers `GET /api/reliability` with the same JSON as the to
 
 No OC Transpo key was available when this was written, so these numbers are a simulation on the real timetable (Monday 2026-12-21), with every bus tracked and the feed leaving out each trip's last two stops. The feed's real coverage will be lower.
 
-`packages/server/scripts/validate-reliability.ts` compares a recorded delay with a measured arrival: the first vehicle position within 50 m of the stop. It needs an OC Transpo key and does not print it. A live run of at least 3 weekdays has not been done in this checkout, so the simulation paragraph above still stands. `GET /api/status` reports recorder health: trips tracked now, observations written in the last hour, and the share of finished trips that produced at least one observation.
+`packages/server/scripts/validate-reliability.ts` compares recorded delays with measured arrivals from the vehicle-position feed, estimating passage times by interpolating between positions on either side of each stop along the trip's shape (and keeping the 50 m proximity rule beside it for comparison). It prints how many recorded observations fell in the watched window, how many got a measured arrival, the share without one, and breakdowns by route and hour of day. It needs an OC Transpo key and does not print it. No live run has been recorded here yet because no OC Transpo API key is present in this checkout, so the simulation paragraph above and the checked observation share remain unmeasured. `GET /api/status` reports recorder health: trips tracked now, observations written in the last hour, and the share of finished trips that produced at least one observation.
 
 | Day | Observations | Rows (trips) | File |
 |---|---|---|---|
