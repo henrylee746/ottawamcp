@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, test } from 'node:test';
 import { buildMcpGuide, resolveMcpEndpoint } from '../src/mcp-guide.ts';
+import { ToolRequest } from '../src/tools/caller.ts';
 
 function headersFrom(entries: Record<string, string>): { get(name: string): string | null } {
   const normalized = new Map(Object.entries(entries).map(([k, v]) => [k.toLowerCase(), v]));
@@ -189,5 +192,16 @@ describe('buildMcpGuide', () => {
     assert.ok(enLocal.endpointLocalNote?.includes(local.url));
     assert.ok(frLocal.endpointLocalNote?.includes('claude.ai'));
     assert.ok(frLocal.endpointLocalNote?.includes(local.url));
+  });
+
+  test('guide and docs/tools.md document the exact same tool names as ToolRequest', () => {
+    const callable = ToolRequest.options.map((option) => option.shape.tool.value).sort();
+    const hosted = { url: 'https://ottawa.example.com/mcp', isLocalhost: false };
+    assert.deepEqual(buildMcpGuide('en', hosted).tools.map((tool) => tool.name).sort(), callable);
+    assert.deepEqual(buildMcpGuide('fr', hosted).tools.map((tool) => tool.name).sort(), callable);
+
+    const toolsDoc = readFileSync(resolve(import.meta.dirname, '../../../docs/tools.md'), 'utf8');
+    const documented = [...toolsDoc.matchAll(/^\| `([a-z_]+)` \|/gm)].map((match) => match[1]!).sort();
+    assert.deepEqual(documented, callable, 'Update docs/tools.md so its table lists every tool in ToolRequest.');
   });
 });

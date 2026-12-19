@@ -157,12 +157,14 @@ h2:focus-visible {
   flex-direction: column;
 }
 
-.app[data-filters='hidden'] {
-  --map-block: 70dvh;
-}
+@media (max-width: 899px) {
+  .app[data-filters='hidden'] {
+    --map-block: 70dvh;
+  }
 
-.app[data-filters='hidden'] .trip-form {
-  display: none;
+  .app[data-filters='hidden'] .trip-form {
+    display: none;
+  }
 }
 
 .map-area {
