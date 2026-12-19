@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#119': {
+    en: 'The eval tool can now run non-Claude models through codex exec alongside claude -p.',
+    fr: 'L’outil d’évaluation peut maintenant lancer des modèles autres que Claude via codex exec en plus de claude -p.',
+  },
   '#118': {
     en: 'An older reliability history file is now upgraded in place, so the trips already recorded are kept.',
     fr: 'Un ancien fichier d’historique de fiabilité est maintenant mis à niveau sur place, pour conserver les trajets déjà enregistrés.',

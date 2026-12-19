@@ -2,7 +2,7 @@
 
 Point it at an MCP server. It writes questions from the server's tools, asks a model each one with the tools and without them, and reports where the tools helped, where they hurt, and which tools the model never touched.
 
-Every model call goes through `claude -p`, so a run bills the logged-in Claude plan and not an API key. Node 24 or later and the `claude` CLI are required. Run it with `npx @ottawamcp/eval`, or install it and call `mcp-eval`. Inside a checkout of this repository, use `node src/cli.ts` in its place.
+Claude models run through `claude -p`, so a run bills the logged-in Claude plan and not an API key. Other models, such as `gpt-5.6-luna`, run through `codex exec` and bill the account the `codex` CLI is logged in to. Node 24 or later is required, plus the CLI for the models you run. Run it with `npx @ottawamcp/eval`, or install it and call `mcp-eval`. Inside a checkout of this repository, use `node src/cli.ts` in its place.
 
 ```
 npx @ottawamcp/eval tools    -- node path/to/server.js     # which tools a run may call
@@ -26,7 +26,8 @@ Run it from a folder outside this repository. Inside it, `npx @ottawamcp/server`
 | `--name` | the server's own name | Label in result files. |
 | `--env KEY=VALUE` | none | Environment for a command server. Repeat it. |
 | `--allow a,b` | every tool with `readOnlyHint: true` | The tools a run may call. |
-| `--model` | `claude-sonnet-5-5` | The model for generation and for both arms. |
+| `--model` | `claude-sonnet-5-5` | The model for generation and for both arms. `report` without it prints one report per model in `results/`. |
+| `--runner` | from `--model` | `claude` runs `claude -p`, `codex` runs `codex exec`. A model whose name starts with `claude` gets `claude`, any other gets `codex`. `codex` needs `--model`. |
 | `--count` | 20 | Questions to keep (`generate`), shared out across the tools. |
 | `--arm` | `both` | `baseline` or `tools` to run one arm (`run`). |
 | `--run` | 1 | Run number in the result file name. Use 2, 3 and so on for repeats, which the report averages. |
@@ -38,7 +39,8 @@ Run it from a folder outside this repository. Inside it, `npx @ottawamcp/server`
 - **Answers are checked against the server's own output.** The generator must copy each answer from a tool result. A candidate is dropped when its answer appears in no tool result, appears in the question, or repeats an earlier question. The check does not run the model a second time, so no question is kept because the model with tools happens to solve it.
 - **Each tool gets its own questions.** `generate` runs one session per tool and keeps about `count / tools` from each. The session may call other tools to find inputs, but its answer must appear in its own tool's results. A single session over the whole server wrote every question about the first tool it explored: 6 of 6 on the Ottawa server, twice. A tool can still end with none: live data is skipped, and a tool that cannot run (the Ottawa `find_place` needs a street index built locally) fails its session. `generate` names those tools. Their rows in the report mean nothing, so add questions by hand if you care about them. It costs one session per tool, so a server with many tools takes longer and uses more of the plan.
 - **That check is weak for short answers.** A one-digit answer appears in almost any output. Read `questions.json` before you trust a score from it, and cut questions that are trivial or ambiguous.
-- **A server that fails to start stops the run.** Claude reports the failure only in a status field, and the model then answers with no tools. The with-tools arm would score as if tools do not help.
+- **A server that fails to start stops the run.** Claude reports the failure only in a status field, and the model then answers with no tools. The with-tools arm would score as if tools do not help. Under `codex exec` the server is marked required, so Codex fails the run itself.
+- **Codex has two tools of its own.** `codex exec` runs with no shell, web search or user config, but always offers its MCP resource tools (`list_mcp_resources` and `list_mcp_resource_templates`). The model may call them in either arm. They are left out of tool calls, which count only the server's tools.
 - **Questions go stale.** Live data changes, and the generator is told to skip it. `feed.generatedAt` in `questions.json` says when the answers were true.
 - **Scoring is a text match.** The model ends with `ANSWER: <answer>`. The line is compared to the stored answer after lower-casing and dropping accents and punctuation: `exact`, `set` (every item, no extras) or `contains` (every item, extras allowed). A right answer in a different form scores wrong in both arms. That is why the generator prefers `contains` for phrases.
 - **Both arms get one system prompt** apart from the tools, built from the `about` phrase in `questions.json`.

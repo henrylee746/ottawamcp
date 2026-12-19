@@ -1,22 +1,10 @@
 #!/usr/bin/env node
-/**
- * Point this at an MCP server. It writes questions from the server's tools, asks a model each question with and
- * without them, and reports the difference. Every model call goes through `claude -p`, so it bills the logged-in plan.
- *
- *   mcp-eval tools    [server]                  what the server offers, and which tools a run may call
- *   mcp-eval generate [server] [--count 20]     write questions about each tool into <dir>/questions.json
- *   mcp-eval run      [server] [--arm both]     ask every question and write <dir>/results/*.json
- *   mcp-eval report   [--model M]               compare the runs already in <dir>
- *
- * The server is `--url <https://...>` or a command after `--`:  mcp-eval run -- node dist/bin.js
- * Other options: --dir mcp-eval/<name>, --name <label>, --env KEY=VALUE (repeatable), --allow tool,tool,
- * --model claude-sonnet-5-5, --about "<subject>", --run 1, --limit N, --concurrency 3.
- */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { runSet, summarise, systemPrompt } from './baseline.ts';
-import { claudeCliAsk } from './claude-cli.ts';
+import { claudeCliAsk, type Tools } from './claude-cli.ts';
+import { codexCliAsk } from './codex-cli.ts';
 import { GENERATOR_SYSTEM, generateSet } from './generate.ts';
 import { inspectServer, safeName, usableTools, type Inspection, type ServerConfig, type Target } from './mcp-server.ts';
 import type { QuestionSet } from './questions.ts';
@@ -35,7 +23,8 @@ const { values, positionals } = parseArgs({
     env: { type: 'string', multiple: true },
     allow: { type: 'string' },
     dir: { type: 'string' },
-    model: { type: 'string', default: 'claude-sonnet-5-5' },
+    model: { type: 'string' },
+    runner: { type: 'string' },
     about: { type: 'string' },
     count: { type: 'string', default: '20' },
     arm: { type: 'string', default: 'both' },
@@ -45,7 +34,21 @@ const { values, positionals } = parseArgs({
   },
 });
 const command = positionals[0];
-const model = values.model!;
+const model = values.model ?? 'claude-sonnet-5-5';
+
+type Runner = 'claude' | 'codex';
+
+function pickRunner(): Runner {
+  if (values.runner === undefined) return model.startsWith('claude') ? 'claude' : 'codex';
+  if (values.runner !== 'claude' && values.runner !== 'codex') throw new Error('--runner is claude or codex.');
+  if (values.runner === 'codex' && values.model === undefined) throw new Error('--runner codex needs --model <name>.');
+  return values.runner;
+}
+
+function ask({ system, tools, timeoutMs }: { system: string; tools?: Tools; timeoutMs?: number }) {
+  const options = { model, system, ...(tools === undefined ? {} : { tools }), ...(timeoutMs === undefined ? {} : { timeoutMs }) };
+  return pickRunner() === 'codex' ? codexCliAsk(options) : claudeCliAsk(options);
+}
 
 function serverConfig(): ServerConfig {
   if (values.url !== undefined) return { type: 'http', url: values.url };
@@ -75,12 +78,15 @@ function readSet(dir: string): QuestionSet {
   return set;
 }
 
-function printReport(dir: string): void {
-  const runs = readRuns(dir).filter((run) => run.model === model);
-  const baseline = runs.filter((run) => run.tools === 'none');
-  const withTools = runs.filter((run) => run.tools !== 'none');
-  if (baseline.length === 0 || withTools.length === 0) throw new Error(`${dir}/results needs a baseline run and a run with tools for ${model}. Run both arms first.`);
-  console.log(`\n${formatReport(compare(baseline, withTools))}`);
+function printReport(dir: string, models: string[]): void {
+  const runs = readRuns(dir);
+  if (models.length === 0) throw new Error(`${dir}/results has no runs. Run both arms first.`);
+  for (const name of models) {
+    const baseline = runs.filter((run) => run.model === name && run.tools === 'none');
+    const withTools = runs.filter((run) => run.model === name && run.tools !== 'none');
+    if (baseline.length === 0 || withTools.length === 0) throw new Error(`${dir}/results needs a baseline run and a run with tools for ${name}. Run both arms first.`);
+    console.log(`\n${formatReport(compare(baseline, withTools))}`);
+  }
 }
 
 if (command === 'tools') {
@@ -92,9 +98,8 @@ if (command === 'tools') {
   const dir = dirFor(target);
   const count = Number(values.count);
   console.log(`Writing ${count} questions about ${target.name}, one session per tool (${allowed.length} of ${inspection.tools.length} tools, ${values.concurrency} at a time). This takes a few minutes.`);
-  const ask = claudeCliAsk({ model, system: GENERATOR_SYSTEM, tools: { target, allowed, all: inspection.tools }, timeoutMs: 1_800_000 });
   const { set, dropped, malformed, toolCalls, perTool } = await generateSet({
-    ask,
+    ask: ask({ system: GENERATOR_SYSTEM, tools: { target, allowed, all: inspection.tools }, timeoutMs: 1_800_000 }),
     tools: allowed,
     count,
     server: target.name,
@@ -122,14 +127,14 @@ if (command === 'tools') {
   const system = values.about === undefined ? systemPrompt(set.about) : systemPrompt(values.about);
   for (const arm of arms) {
     const tools = arm === 'tools' && connected !== undefined ? { target: connected.target, allowed: connected.allowed, all: connected.inspection.tools } : undefined;
-    const results = await runSet(set, claudeCliAsk({ model, system, ...(tools === undefined ? {} : { tools }) }), Number(values.concurrency));
+    const results = await runSet(set, ask({ system, ...(tools === undefined ? {} : { tools }) }), Number(values.concurrency));
     const summary = summarise(results);
     const file = writeRun(
       dir,
       {
         model,
         tools: tools?.target.name ?? 'none',
-        runner: 'claude -p',
+        runner: pickRunner() === 'codex' ? 'codex exec' : 'claude -p',
         ranAt: new Date().toISOString(),
         feed: set.feed,
         ...(tools === undefined ? {} : { allowedTools: tools.allowed.map((tool) => tool.name) }),
@@ -140,10 +145,11 @@ if (command === 'tools') {
     );
     console.log(`${arm}: ${summary.correct}/${summary.total} correct, ${summary.noAnswerLine} without an ANSWER line, ${summary.toolCalls} tool calls. Wrote ${file}`);
   }
-  if (arms.length === 2) printReport(dir);
+  if (arms.length === 2) printReport(dir, [model]);
 } else if (command === 'report') {
   if (values.dir === undefined) throw new Error('report needs --dir, the folder with questions.json and results/.');
-  printReport(values.dir);
+  const models = values.model !== undefined ? [values.model] : [...new Set(readRuns(values.dir).map((run) => run.model))];
+  printReport(values.dir, models);
 } else {
   console.error(`Usage: mcp-eval <tools|generate|run|report> [options] [-- server command]\nOptions are listed in the README: https://www.npmjs.com/package/@ottawamcp/eval`);
   process.exitCode = 1;
