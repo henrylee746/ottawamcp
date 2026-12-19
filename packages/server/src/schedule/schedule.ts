@@ -9,6 +9,7 @@ import { type Mode, ModeSchema } from './mode.ts';
 import { SCHEMA_VERSION } from './schema.ts';
 import { ACTIVE_SERVICES, serviceDateParams } from './service-day.ts';
 import type { DayType } from '../reliability/history.ts';
+import { decodeShape } from './shape.ts';
 import { type StopCode, StopCodeSchema } from './stop-code.ts';
 import type { Streets } from '../streets/streets.ts';
 import { readTimetable, type Timetable } from './timetable.ts';
@@ -59,6 +60,12 @@ export type TripTimes = {
   readonly start: number;
 };
 
+/** Decoded trip polyline and distance along it (in metres) for each GTFS stop_sequence. */
+export type TripShape = {
+  readonly points: readonly LatLon[];
+  readonly stopMetres: ReadonlyMap<number, number>;
+};
+
 export type Schedule = {
   readonly timezone: string;
   readonly feedStart: Temporal.PlainDate;
@@ -80,6 +87,8 @@ export type Schedule = {
   calls(trip: ScheduledTrip): Calls;
   /** A trip by its id in live data, or null when the timetable does not have it. */
   tripTimes(gtfsId: string): TripTimes | null;
+  /** The trip's shape and stop distances along it, or null when the timetable has no shape for it. */
+  tripShape(gtfsId: string): TripShape | null;
   /** How many OC Transpo trips of `route` run on `serviceDate`, optionally at one stop and hour. */
   scheduledTrips(query: {
     route: string;
@@ -130,6 +139,7 @@ const HeadsignRow = z.object({ headsign: z.string() });
 const PlatformRow = z.object({ gtfs_id: z.string(), platform: z.string().nullable() });
 const CallRow = z.object({ sequence: z.number().int(), arrive: z.number().int(), depart: z.number().int() });
 const TripCallRow = CallRow.extend({ route: z.string(), agency: AgencySchema, mode: ModeSchema, code: z.string().nullable() });
+const TripShapeRow = z.object({ points: z.instanceof(Uint8Array), sequence: z.number().int(), shape_metres: z.number() });
 const CountRow = z.object({ n: z.number().int() });
 const HourCountRow = CountRow.extend({ hour: z.number().int() });
 const DayTypeRow = z.object({ days: z.number().int().nullable(), trips: z.number().int() });
@@ -228,6 +238,16 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     JOIN stops s ON s.id = ps.stop
     WHERE t.gtfs_id = ? ORDER BY ts.seq
   `);
+  const tripShapeQuery = db.prepare(`
+    SELECT sh.points, ps.sequence, ps.shape_metres
+    FROM trips t
+    JOIN timings tm ON tm.id = t.timing
+    JOIN patterns p ON p.id = tm.pattern
+    JOIN shapes sh ON sh.id = p.shape
+    JOIN pattern_stops ps ON ps.pattern = p.id
+    WHERE t.gtfs_id = ? AND ps.shape_metres IS NOT NULL
+    ORDER BY ps.seq
+  `);
   const scheduledCalls = `
     FROM trips t
     JOIN routes r ON r.id = t.route
@@ -310,6 +330,15 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       if (!first) return null;
       const calls = rows.map(({ sequence, code, arrive, depart }) => [sequence, { stop: code === null ? null : StopCodeSchema.parse(code), arrive, depart }] as const);
       return { route: first.route, agency: first.agency, mode: first.mode, calls: new Map(calls), start: first.depart };
+    },
+    tripShape(gtfsId) {
+      const rows = tripShapeQuery.all(gtfsId).map((row) => TripShapeRow.parse(row));
+      const first = rows[0];
+      if (!first) return null;
+      return {
+        points: decodeShape(first.points),
+        stopMetres: new Map(rows.map((row) => [row.sequence, row.shape_metres] as const)),
+      };
     },
     scheduledTrips({ route, stop, serviceDate, hour }) {
       const row = scheduledTripsQuery.get({ ...serviceDateParams(serviceDate), route, code: stop, hour });
