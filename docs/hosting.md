@@ -25,7 +25,32 @@ The public site runs on Fly.io at https://ottawa-trip-planner.fly.dev from the `
 
 ## Delay history
 
-The server also records how late OC Transpo buses run, for the `reliability` tool, in `reliability.sqlite` beside the timetable. It is on by default here and off for the stdio server. `OTTAWA_RELIABILITY=0` turns it off, `OTTAWA_RELIABILITY_DAYS` sets how long it is kept (90 by default, about 330 MB), and `OTTAWA_RELIABILITY_DB` moves the file. [How late buses run](reliability.md) has what is stored and how.
+The server also records how late OC Transpo buses run, for the `reliability` tool, in `reliability.sqlite` beside the timetable. It is on by default here and off for the stdio server. `OTTAWA_RELIABILITY=0` turns it off, `OTTAWA_RELIABILITY_DAYS` sets how long it is kept (90 by default, about 330 MB), `OTTAWA_RELIABILITY_DB` moves the file, and `OTTAWA_RELIABILITY_EXPORT_DIR` moves the daily CSV folder (`exports` beside `reliability.sqlite` by default). [How late buses run](reliability.md) has what is stored and how.
+
+### Backups and snapshots
+
+- **Fly volume snapshots.** Fly takes automatic daily block-level snapshots of `/data` and keeps them for 5 days by default (checked on `vol_49q09kpdx7xmj75v`: 1 GB encrypted volume in `iad`, `RETENTION DAYS: 5`, about 116–118 MiB stored per snapshot). Retention can be changed from 1 to 60 days with `flyctl volumes update <volume-id> --snapshot-retention <days>` and `snapshot_retention` under `[mounts]` in `fly.toml`.
+- **Daily CSV export off the volume.** After 04:00 Ottawa time (once late-night trips on the prior service day have finished), the recorder writes `reliability-YYYY-MM-DD.csv` (`route,hour,day_type,observations,trips,on_time_share,late_share,median_delay_seconds,p90_delay_seconds`) into `/data/exports`, and prunes old CSVs with the database retention. `GET /api/reliability/daily?date=YYYY-MM-DD` serves that day's CSV, and `.github/workflows/backup-reliability.yml` runs nightly at `09:15 UTC` to upload it to the `reliability-daily` GitHub release so a summary copy survives the Fly volume. `packages/server/scripts/export-reliability.ts` exports `--date YYYY-MM-DD` or `--all` from any local copy.
+
+### Restoring `/data`
+
+The snapshot restore steps below were verified on a temporary 1 GB volume from an on-demand snapshot of `vol_49q09kpdx7xmj75v`, confirming `/restore/reliability.sqlite` mounted cleanly at format 2 with its recorded trips intact.
+
+1. List snapshots on the volume.
+
+   ```sh
+   flyctl volumes snapshots list <volume-id> -a ottawa-trip-planner
+   ```
+
+2. Create a new volume in `iad` from the snapshot (`--size` must be at least the snapshot's volume size).
+
+   ```sh
+   flyctl volumes create data_restored --snapshot-id <snapshot-id> --size 1 --region iad -a ottawa-trip-planner --yes
+   ```
+
+3. Either clone the app machine onto the restored volume (`flyctl machine clone <machine-id> --attach-volume <new-volume-id>:/data -a ottawa-trip-planner`, then remove the old machine once healthy), or mount `<new-volume-id>:/restore` on a one-shot machine to copy `/restore/reliability.sqlite` out before destroying the temporary machine and volume. `gtfs.sqlite` rebuilds on boot if missing, so only `reliability.sqlite` cannot be replaced from upstream.
+
+If Fly snapshots have expired beyond their retention window, download the daily route-by-hour CSVs from the `reliability-daily` GitHub release (`gh release download reliability-daily -p 'reliability-*.csv'`). Those CSVs preserve daily aggregate shares and percentiles even when raw per-trip rows are gone.
 
 ## Disk space
 

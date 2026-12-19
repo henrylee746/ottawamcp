@@ -4,6 +4,14 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#121': {
+    en: 'The eval tool was released as version 0.2.0.',
+    fr: 'L’outil d’évaluation a été publié en version 0.2.0.',
+  },
+  '#113': {
+    en: 'The MCP server was released as version 0.6.0.',
+    fr: 'Le serveur MCP a été publié en version 0.6.0.',
+  },
   '#127': {
     en: 'find_route can now filter by mode and match "O-Train", and next_departures supports up to 50 departures with a next_at cursor for paging.',
     fr: 'find_route peut maintenant filtrer par mode et trouver « O-Train », et next_departures accepte jusqu’à 50 départs avec un curseur next_at pour paginer.',
@@ -11,6 +19,18 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
   '#124': {
     en: 'The /eval page now shows results from multiple AI models side by side, adding three runs of gpt-5.6-luna alongside Claude Sonnet 5.5.',
     fr: 'La page /eval affiche maintenant les résultats de plusieurs modèles d’IA côte à côte, avec trois essais de gpt-5.6-luna en plus de Claude Sonnet 5.5.',
+  },
+  '#128': {
+    en: 'Daily route-by-hour reliability summaries are now exported as CSV files and copied nightly to a GitHub release off the Fly volume.',
+    fr: 'Les résumés quotidiens de fiabilité par circuit et par heure sont maintenant exportés en CSV et copiés chaque nuit dans une publication GitHub hors du volume Fly.',
+  },
+  '#126': {
+    en: 'Every page now says that the site is unofficial and not affiliated with OC Transpo or the City of Ottawa, and the README lists the data credits.',
+    fr: 'Chaque page indique maintenant que le site est non officiel et pas affilié à OC Transpo ni à la Ville d’Ottawa, et le README liste les sources des données.',
+  },
+  '#125': {
+    en: 'The route picker on the reliability page now gives its arrow more room from the right border.',
+    fr: 'Le sélecteur de circuit sur la page de fiabilité laisse maintenant plus d’espace entre sa flèche et le bord droit.',
   },
   '#122': {
     en: 'The site now has a Reliability page showing how often each OC Transpo bus route has run on time by day and hour, with a stop filter and a table view.',

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { CATEGORIES, type Arm, type EvalReport, type QuestionRow } from '../eval-report.ts';
 import { EVAL_COPY, type EvalCopy } from '../eval-copy.ts';
 import type { Language } from '../language.ts';
+import { SiteNote } from './site-note.tsx';
 
 /** `claude-sonnet-5-5` reads as Claude Sonnet 5.5. Any other name is shown as it is. */
 function modelName(model: string): string {
@@ -63,6 +64,7 @@ export function EvalDashboard({ reports, language }: { reports: EvalReport[]; la
           </ul>
         </section>
       )}
+      <SiteNote />
     </main>
   );
 }

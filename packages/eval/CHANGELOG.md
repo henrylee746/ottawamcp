@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/henrylee746/ottawamcp/compare/eval-v0.1.4...eval-v0.2.0) (2026-12-19)
+
+
+### Features
+
+* **eval:** add codex exec runner for non-Claude models ([#119](https://github.com/henrylee746/ottawamcp/issues/119)) ([3e1f54c](https://github.com/henrylee746/ottawamcp/commit/3e1f54c33bfb9a6f0505bffc361589d38bbe1bba))
+* **web:** support multiple models on /eval with gpt-5.6-luna runs ([#124](https://github.com/henrylee746/ottawamcp/issues/124)) ([cfa9072](https://github.com/henrylee746/ottawamcp/commit/cfa9072b6b8fef473e8d55fb2b688ac2f7a8dff2))
+
 ## [0.1.4](https://github.com/henrylee746/ottawamcp/compare/eval-v0.1.3...eval-v0.1.4) (2026-12-19)
 
 
