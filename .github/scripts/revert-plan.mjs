@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Decides what to do about a commit whose deploy failed the smoke test. See docs/auto-merge.md.
+// Decides what to do about a commit whose deploy failed the smoke test.
 //
 //   node .github/scripts/revert-plan.mjs --sha <sha> --tip <sha of main> --subject "<commit subject>" [--files "a\nb"]
 //

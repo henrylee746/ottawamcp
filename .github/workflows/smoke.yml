@@ -3,7 +3,7 @@ name: Smoke test
 # After the CI workflow finishes on a push to main, which is after its deploy job, this checks the live site: GET
 # /api/status, and one real MCP tool call (find_stop). If a check fails it opens a revert PR for the commit that
 # deployed, and never merges it. It opens an issue and reverts nothing for a release commit, a revert, a commit main has
-# moved past, or a revert that conflicts. See docs/auto-merge.md.
+# moved past, or a revert that conflicts.
 #
 # Dry run: Actions, Smoke test, Run workflow, with `dry_run` on (the default). It does the same checks and prints what it
 # would open, and opens nothing. `force_fail` makes the checks fail on purpose to prove the failure path, and it always
@@ -42,9 +42,12 @@ concurrency:
 
 jobs:
   smoke:
+    # A pull request from a fork never runs this: the forced dry run is for changes to the workflow by someone with write access.
     if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     env:
       FORCE_FAIL: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.force_fail) }}

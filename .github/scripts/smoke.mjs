@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks the live site after a deploy. See docs/auto-merge.md.
+// Checks the live site after a deploy.
 //
 //   node .github/scripts/smoke.mjs [--url https://ottawa-trip-planner.fly.dev] [--attempts 6] [--delay 20] [--force-fail]
 //
