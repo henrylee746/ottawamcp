@@ -5,6 +5,8 @@ export type Commit = {
   scope: string | null;
   breaking: boolean;
   subject: string;
+  /** The commit title without the pull-request suffix, for developers reading the changelog. */
+  message: string;
   pullRequest: number | null;
 };
 
@@ -25,6 +27,7 @@ export function parseChangelog(log: string): ChangelogDay[] {
       scope: scope ?? null,
       breaking: bang === '!',
       subject: subject ?? text,
+      message: text,
       pullRequest: pullRequest ? Number(pullRequest) : null,
     };
     days.set(date, [...(days.get(date) ?? []), commit]);
