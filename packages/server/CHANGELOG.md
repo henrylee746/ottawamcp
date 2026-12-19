@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1](https://github.com/henrylee746/ottawamcp/compare/server-v0.6.0...server-v0.6.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **server:** count holiday service dates as the day type they run ([#148](https://github.com/henrylee746/ottawamcp/issues/148)) ([6017b05](https://github.com/henrylee746/ottawamcp/commit/6017b05fbc995814a9a7d21c2279b8f6739058dc))
+* **server:** handle STO live feeds without start_date or stop_sequence and expose per-agency status ([#152](https://github.com/henrylee746/ottawamcp/issues/152)) ([ccb4005](https://github.com/henrylee746/ottawamcp/commit/ccb4005263ad2f64451f498f7b847419c3e3b237))
+* **server:** keep tied departure times together when paging next_departures ([#141](https://github.com/henrylee746/ottawamcp/issues/141)) ([206c808](https://github.com/henrylee746/ottawamcp/commit/206c80831b5b35ea1bd20e877673486af4b28ab4))
+
 ## [0.6.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.5.0...server-v0.6.0) (2026-12-19)
 
 
