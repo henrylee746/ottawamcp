@@ -218,6 +218,9 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             <Link className="language" href={`/${language}/departures`}>
               {copy.departuresLink}
             </Link>
+            <Link className="language" href={`/${language}/reliability`}>
+              {copy.reliabilityLink}
+            </Link>
             <Link className="language" href={`/${language}/mcp`}>
               {copy.useWithAi}
             </Link>
