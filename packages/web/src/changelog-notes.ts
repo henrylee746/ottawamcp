@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#144': {
+    en: 'The MCP server was released as version 0.6.1.',
+    fr: 'Le serveur MCP a été publié en version 0.6.1.',
+  },
   '#149': {
     en: 'The delay validation script now reports how many recorded observations matched a measured arrival, the unmatched share, route and hour breakdowns, and shape-interpolated arrival times.',
     fr: 'Le script de validation des retards indique maintenant combien d’observations enregistrées ont une arrivée mesurée, la part sans correspondance, les résultats par circuit et par heure, et les temps d’arrivée interpolés sur le tracé.',
