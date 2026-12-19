@@ -1,0 +1,62 @@
+name: PR tier
+
+# Labels each PR `tier:auto` or `tier:manual` from its title and the paths it changes, and lists the reasons in the run
+# summary. It only labels. Nothing merges because of it, and it is not a required check. See docs/auto-merge.md.
+#
+# Before anything acts on the label, move this to pull_request_target and run the copy of the script on main, so a PR
+# cannot loosen its own rules. Here the PR's own copy runs, which is what lets the PR that edits the script test it.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write # labels
+
+concurrency:
+  group: pr-tier-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tier:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Test the tier rules
+        run: node --test ".github/scripts/*.test.mjs"
+
+      - name: Decide the tier
+        id: tier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          node .github/scripts/pr-tier.mjs --pr "$PR_NUMBER" | tee tier.json
+          echo "tier=$(jq -r .tier tier.json)" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Tier: $(jq -r .tier tier.json)"
+            jq -r '.reasons[] | "- " + .' tier.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # A fork's token cannot write labels, so only PRs from this repository get one.
+      - name: Label the PR
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          TIER: ${{ steps.tier.outputs.tier }}
+        run: |
+          other=$([ "$TIER" = auto ] && echo manual || echo auto)
+          gh label create "tier:auto" --color 0e8a16 --description "Eligible to auto-merge once verified" --force
+          gh label create "tier:manual" --color d93f0b --description "A person merges this" --force
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels" -f "labels[]=tier:$TIER"
+          # 404 means the PR never had the other label.
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/tier%3A$other" || true
