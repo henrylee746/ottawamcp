@@ -70,6 +70,7 @@ jobs:
         id: smoke
         continue-on-error: true
         run: |
+          set -o pipefail # the default shell has no pipefail, and tee would hide a failed check
           flag=""
           if [ "$FORCE_FAIL" = true ]; then flag="--force-fail"; fi
           node .github/scripts/smoke.mjs $flag | tee smoke.json
