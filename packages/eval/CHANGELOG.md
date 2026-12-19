@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/henrylee746/ottawamcp/compare/eval-v0.2.0...eval-v0.3.0) (2026-12-19)
+
+
+### Features
+
+* **eval:** expand Ottawa eval to 36 hand-checked questions with 3 runs per model ([#129](https://github.com/henrylee746/ottawamcp/issues/129)) ([07c238b](https://github.com/henrylee746/ottawamcp/commit/07c238bca207a002d6b17fb518ed34cc0317e5a3))
+
 ## [0.2.0](https://github.com/henrylee746/ottawamcp/compare/eval-v0.1.4...eval-v0.2.0) (2026-12-19)
 
 
