@@ -8,6 +8,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'The reliability tool now reports how many scheduled trips were cancelled, so a route that drops buses does not look more punctual than it is.',
     fr: 'L’outil de fiabilité indique maintenant combien de trajets prévus ont été annulés, pour qu’un circuit qui retire des autobus ne paraisse pas plus ponctuel qu’il ne l’est.',
   },
+  '#109': {
+    en: 'The reliability tool now waits for enough trips and days, not only enough stop observations, before it reports how often a route is late.',
+    fr: 'L’outil de fiabilité attend maintenant assez de trajets et de jours, et pas seulement assez d’observations d’arrêts, avant d’indiquer à quelle fréquence un circuit est en retard.',
+  },
   '#101': {
     en: 'The changelog now lists plain sentences for public changes. Open a row to see the commit message and pull request.',
     fr: 'Le journal des modifications liste maintenant des phrases simples pour les changements publics. Ouvrez une ligne pour voir le message de commit et la demande de tirage.',

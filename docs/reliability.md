@@ -49,12 +49,14 @@ At 90 days that is about 22 million observations in 570,000 rows and 330 MB. Che
 `reliability` takes a `route`, and optionally `stop_code`, `hour` (or `time`, "08:15" or an ISO date-time) and `day_type`. What is left out means all of it. It returns, for the observations that match:
 
 - `n`, the number of observations.
+- `trips`, the number of distinct trips. The same trip id on two service dates counts as two.
+- `days_covered`, the number of distinct service dates.
 - On time: from 1 minute early to 5 minutes late, both included. Also the share more than 1 minute early and the share more than 5 minutes late. The three add up to 1.
 - The median and 90th percentile delay, by nearest rank, so each is a delay that was observed.
 - `cancelled_share`: cancelled trips divided by scheduled trips that match the same route, day type and hour, and stop when given. The scheduled count comes from the timetable, summed over the service dates that have an observation or a cancellation.
 - How long recording has run.
 
-With fewer than 20 observations it answers `insufficient_data` with the count, the reason and how long recording has run, and no figure.
+It answers `insufficient_data` with the counts, the reason and how long recording has run, and no figure, unless at least 20 observations, 10 trips and 3 distinct days match. One trip has dozens of stops, so a whole-route query can pass 20 observations from a single bus. The trip and day bars stop that from becoming a figure.
 
 Hours and day types follow the timetable's service day: a trip scheduled at 25:10 is in hour 1 of the service day it belongs to. Holidays that run a Sunday timetable are counted as the weekday they fall on. The figures come from the feed's predictions, which are good but not measured arrivals, and only buses the feed tracks are in them, so a route whose buses are often untracked is under-sampled.
 

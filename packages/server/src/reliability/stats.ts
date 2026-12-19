@@ -3,6 +3,10 @@ export const ON_TIME_EARLIEST = -60;
 export const ON_TIME_LATEST = 300;
 /** Fewer observations than this are not summarised. */
 export const MIN_OBSERVATIONS = 20;
+/** Fewer distinct trips than this are not summarised. One bus run can contribute many stops. */
+export const MIN_TRIPS = 10;
+/** Fewer distinct service dates than this are not summarised. */
+export const MIN_DAYS = 3;
 
 export type DelaySummary = {
   readonly n: number;

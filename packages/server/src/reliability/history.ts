@@ -49,13 +49,21 @@ export type CancelledTrip = {
   readonly start: number;
 };
 
+/** Matching delays, plus how many distinct runs and service dates they came from. */
+export type DelaySample = {
+  readonly delays: number[];
+  /** Matching trip rows. Each row is one trip on one service date. */
+  readonly trips: number;
+  readonly days: number;
+};
+
 export type ReliabilityHistory = {
   /** Adds observations, skipping any whose trip and stop sequence are already there. Throws when the file cannot be written. */
   record(trips: readonly TripObservations[], now: Temporal.Instant): void;
   /** Adds cancelled trips, skipping any already stored. Throws when the file cannot be written. */
   recordCancellations(trips: readonly CancelledTrip[], now: Temporal.Instant): void;
-  /** The delays in seconds of every observation that matches, in no particular order. Empty when nothing was recorded. */
-  delays(query: DelayQuery): number[];
+  /** The delays in seconds of every observation that matches, in no particular order, with the trip and day counts. Empty when nothing was recorded. */
+  delays(query: DelayQuery): DelaySample;
   /** Cancelled trips of the route, filtered by day type. Stop and hour are applied by the caller from the timetable. */
   cancellations(query: Pick<DelayQuery, 'route' | 'dayType'>): CancelledTrip[];
   /** Service dates that have an observation or a cancellation for the route, filtered by day type. */
@@ -189,15 +197,25 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     },
     delays({ route, stop, dayType, hour }) {
       const history = open();
-      if (!history) return [];
+      if (!history) return { delays: [], trips: 0, days: 0 };
       const delays: number[] = [];
+      let trips = 0;
+      const days = new Set<number>();
       for (const row of history.prepare('SELECT date, data FROM trip_observations WHERE route = ?').iterate(route)) {
-        if (dayType !== null && dayTypeOf(Number(row['date'])) !== dayType) continue;
+        const date = Number(row['date']);
+        if (dayType !== null && dayTypeOf(date) !== dayType) continue;
+        let matched = false;
         for (const observation of unpackObservations(row['data'] as Uint8Array)) {
-          if ((stop === null || observation.stop === stop) && (hour === null || hourOf(observation.scheduled) === hour)) delays.push(observation.delay);
+          if ((stop === null || observation.stop === stop) && (hour === null || hourOf(observation.scheduled) === hour)) {
+            delays.push(observation.delay);
+            matched = true;
+          }
         }
+        if (!matched) continue;
+        trips += 1;
+        days.add(date);
       }
-      return delays;
+      return { delays, trips, days: days.size };
     },
     cancellations({ route, dayType }) {
       const history = open();
