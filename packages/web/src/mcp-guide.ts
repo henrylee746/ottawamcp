@@ -162,7 +162,7 @@ function buildClients(language: Language, url: string): readonly ClientSetup[] {
         transport: 'stdio',
         summary: 'Installez le serveur publié avec npx. Le premier lancement télécharge l’horaire.',
         steps: [
-          'Il faut Node 22 ou plus récent. Aucun clone.',
+          'Il faut Node 24 ou plus récent. Aucun clone.',
           'Ajoutez l’entrée dans Claude Desktop (claude_desktop_config.json) ou enregistrez-la dans Claude Code.',
           'Le premier lancement télécharge les horaires d’OC Transpo et de la STO et prend environ une minute. La recherche d’adresse reste inactive.',
         ],
@@ -223,7 +223,7 @@ function buildClients(language: Language, url: string): readonly ClientSetup[] {
       transport: 'stdio',
       summary: 'Install the published server with npx. The first run downloads the timetable.',
       steps: [
-        'You need Node 22 or newer. No clone.',
+        'You need Node 24 or newer. No clone.',
         'Add the entry to Claude Desktop (claude_desktop_config.json), or register it in Claude Code.',
         'The first run downloads the OC Transpo and STO timetables and takes about a minute. Address search stays off.',
       ],
