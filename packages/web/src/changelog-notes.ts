@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#148': {
+    en: 'Holiday service dates such as December 25 and January 1 are now recorded under the day type the timetable actually runs instead of skewing weekday reliability cells.',
+    fr: 'Les jours fériés comme le 25 décembre et le 1er janvier sont maintenant enregistrés selon le type de journée réellement desservi à l’horaire plutôt que de fausser les données de semaine.',
+  },
   '#147': {
     en: 'The /api/reliability and /api/reliability/grid endpoints now cache answers in memory for 5 minutes with matching Cache-Control headers and slow-query logging.',
     fr: 'Les routes /api/reliability et /api/reliability/grid mettent maintenant les réponses en cache en mémoire pendant 5 minutes avec des en-têtes Cache-Control adaptés et la journalisation des requêtes lentes.',

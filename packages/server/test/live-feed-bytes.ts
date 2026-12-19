@@ -3,7 +3,7 @@ type Call = { sequence?: number; stop?: string; arrive?: string; depart?: string
 /** An extra trip has a route and is not in the timetable. */
 export type Update = { trip: string; date?: string; cancelled?: boolean; extra?: { route: string }; calls?: Call[] };
 
-export const unix = (clock: string) => Temporal.Instant.from(`2027-03-09T${clock}-05:00`).epochMilliseconds / 1000;
+export const unix = (clock: string, day = '2027-03-09') => Temporal.Instant.from(`${day}T${clock}-05:00`).epochMilliseconds / 1000;
 
 function varint(value: number): number[] {
   const bytes: number[] = [];
@@ -15,8 +15,8 @@ const nested = (field: number, bytes: readonly number[]) => [(field << 3) | 2, .
 const text = (field: number, value: string) => nested(field, [...Buffer.from(value)]);
 
 const float = (field: number, value: number) => [(field << 3) | 5, ...new Uint8Array(new Float32Array([value]).buffer)];
-const feed = (madeAt: string, entities: readonly number[][]) =>
-  Uint8Array.from([...nested(1, [...text(1, '2.0'), ...number(3, unix(madeAt))]), ...entities.flat()]);
+const feed = (madeAt: string, entities: readonly number[][], day = '2027-03-09') =>
+  Uint8Array.from([...nested(1, [...text(1, '2.0'), ...number(3, unix(madeAt, day))]), ...entities.flat()]);
 
 type Vehicle = { trip: string; date?: string; route: string; number: string; latitude: number; longitude: number; bearing?: number; seen: string };
 
@@ -37,8 +37,9 @@ export function vehicleFeedBytes(madeAt: string, vehicles: readonly Vehicle[]): 
 }
 
 /** A GTFS-realtime TripUpdates feed, as OC Transpo would send it. */
-export function liveFeedBytes(madeAt: string, updates: readonly Update[]): Uint8Array {
-  const entities = updates.map(({ trip, date = '20270309', cancelled = false, extra, calls = [] }, i) =>
+export function liveFeedBytes(madeAt: string, updates: readonly Update[], day = '2027-03-09'): Uint8Array {
+  const defaultDate = day.replaceAll('-', '');
+  const entities = updates.map(({ trip, date = defaultDate, cancelled = false, extra, calls = [] }, i) =>
     nested(2, [
       ...text(1, String(i)),
       ...nested(3, [
@@ -46,8 +47,8 @@ export function liveFeedBytes(madeAt: string, updates: readonly Update[]): Uint8
         ...calls.flatMap(({ sequence, stop, arrive, depart, skipped }) =>
           nested(2, [
             ...(sequence === undefined ? [] : number(1, sequence)),
-            ...(arrive ? nested(2, number(2, unix(arrive))) : []),
-            ...(depart ? nested(3, number(2, unix(depart))) : []),
+            ...(arrive ? nested(2, number(2, unix(arrive, day))) : []),
+            ...(depart ? nested(3, number(2, unix(depart, day))) : []),
             ...(stop === undefined ? [] : text(4, stop)),
             ...number(5, skipped ? 1 : 0),
           ]),
@@ -55,5 +56,5 @@ export function liveFeedBytes(madeAt: string, updates: readonly Update[]): Uint8
       ]),
     ]),
   );
-  return feed(madeAt, entities);
+  return feed(madeAt, entities, day);
 }

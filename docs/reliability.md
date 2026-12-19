@@ -20,7 +20,7 @@ Left out: STO (its feed is separate and its stops have no rider codes), the O-Tr
 
 ## Where it lives
 
-`reliability.sqlite` in the same folder as the timetable (`/data` on Fly.io), never inside `gtfs.sqlite`, whose file the daily timetable refresh swaps. The file format is 2. A format 1 file is upgraded in place: the recorded trips stay, and a cancellations table is added. Any other version is refused. The journal is SQLite's default rollback journal, not WAL: one process commits about once every 30 seconds, so WAL would speed up nothing and would leave two more files on the volume.
+`reliability.sqlite` in the same folder as the timetable (`/data` on Fly.io), never inside `gtfs.sqlite`, whose file the daily timetable refresh swaps. The file format is 3. Format 1 and format 2 files are upgraded in place: the recorded trips stay, a cancellations table is added if missing, and each row keeps its resolved `day_type`. Any other version is refused. The journal is SQLite's default rollback journal, not WAL: one process commits about once every 30 seconds, so WAL would speed up nothing and would leave two more files on the volume.
 
 A trip is one row, and its observations are packed into it as 10-byte records (stop, sequence, scheduled time, delay). One row per observation would be about ten times the size. Data older than the retention is deleted every six hours.
 
@@ -64,6 +64,6 @@ At 90 days that is about 22 million observations in 570,000 rows and 330 MB. Che
 
 It answers `insufficient_data` with the counts, the reason and how long recording has run, and no figure, unless at least 20 observations, 10 trips and 3 distinct days match. One trip has dozens of stops, so a whole-route query can pass 20 observations from a single bus. The trip and day bars stop that from becoming a figure.
 
-Hours and day types follow the timetable's service day: a trip scheduled at 25:10 is in hour 1 of the service day it belongs to. Holidays that run a Sunday timetable are counted as the weekday they fall on. The figures come from the feed's predictions, which are good but not measured arrivals, and only buses the feed tracks are in them, so a route whose buses are often untracked is under-sampled.
+Hours and day types follow the timetable's service day: a trip scheduled at 25:10 is in hour 1 of the service day it belongs to. Each date's day type comes from what the timetable actually runs on that date (so holidays running a Sunday timetable count as Sunday, falling back to known holiday dates when the timetable does not cover the date) and is stored with each recorded trip so later timetable changes do not move old data. The figures come from the feed's predictions, which are good but not measured arrivals, and only buses the feed tracks are in them, so a route whose buses are often untracked is under-sampled.
 
 Not done here: showing a lateness risk for each option `commute_advice` gives.

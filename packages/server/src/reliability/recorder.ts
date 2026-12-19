@@ -6,7 +6,16 @@ import type { Schedule, TripTimes } from '../schedule/schedule.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
 import { createScheduleStore } from '../schedule/store.ts';
 import { pruneDailyExports, writeDailyReliabilityExport, yesterdayIn } from './export.ts';
-import { createReliabilityHistory, MAX_DELAY_SECONDS, type CancelledTrip, type Observation, type ReliabilityHistory, type TripObservations } from './history.ts';
+import {
+  createReliabilityHistory,
+  MAX_DELAY_SECONDS,
+  resolveDayType,
+  type CancelledTrip,
+  type DayType,
+  type Observation,
+  type ReliabilityHistory,
+  type TripObservations,
+} from './history.ts';
 
 /** A stop enters the pending list when its predicted time is this close, since only these can be the last prediction before the bus passes. */
 const NEAR_SECONDS = 10 * 60;
@@ -24,7 +33,7 @@ export const EXPORT_FROM_HOUR = 4;
 export const DEFAULT_RETENTION_DAYS = 90;
 
 /** What the recorder needs from the timetable. A `Schedule` is one. */
-export type TripSource = Pick<Schedule, 'timezone' | 'tripTimes'>;
+export type TripSource = Pick<Schedule, 'timezone' | 'tripTimes'> & { readonly dayType?: Schedule['dayType'] | undefined };
 
 /** The last prediction seen for one stop of a running trip. */
 type Pending = { readonly stop: string; readonly scheduled: number; readonly delay: number; readonly dueAt: number; readonly seenAt: number };
@@ -77,6 +86,7 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
       if (source !== null && source !== schedule) states.clear();
       source = schedule;
       const origins = new Map<number, number>();
+      const dayTypes = new Map<number, DayType>();
       const originOf = (date: number) => {
         let origin = origins.get(date);
         if (origin === undefined) {
@@ -85,6 +95,11 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
         }
         return origin;
       };
+      const dayTypeOfDate = (date: number) => {
+        let found = dayTypes.get(date);
+        if (found === undefined) dayTypes.set(date, (found = resolveDayType(date, schedule)));
+        return found;
+      };
       const finishedTrips: TripObservations[] = [];
       const cancelled: CancelledTrip[] = [];
       const finish = (state: TripState) => {
@@ -92,7 +107,9 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
           .filter(([, { dueAt, seenAt }]) => dueAt - seenAt <= PASSED_WITHIN_SECONDS)
           .sort(([a], [b]) => a - b)
           .map(([sequence, { stop, scheduled, delay }]): Observation => ({ sequence, stop, scheduled, delay }));
-        if (state.times && observations.length > 0) finishedTrips.push({ route: state.route, date: state.date, trip: state.trip, observations });
+        if (state.times && observations.length > 0) {
+          finishedTrips.push({ route: state.route, date: state.date, trip: state.trip, dayType: dayTypeOfDate(state.date), observations });
+        }
         return observations.length;
       };
 
@@ -102,7 +119,9 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
           const key = `${date}:${trip}`;
           if (update.kind === 'cancelled') {
             const times = schedule.tripTimes(trip);
-            if (times?.agency === 'oc-transpo' && times.mode === 'bus') cancelled.push({ route: times.route, date, trip, start: times.start });
+            if (times?.agency === 'oc-transpo' && times.mode === 'bus') {
+              cancelled.push({ route: times.route, date, trip, dayType: dayTypeOfDate(date), start: times.start });
+            }
             states.delete(key);
             continue;
           }

@@ -26,6 +26,8 @@ export type TripObservations = {
   readonly date: number;
   /** The trip's id in the timetable. */
   readonly trip: string;
+  /** Day type the timetable ran on `date`. Defaults to `dayTypeOf(date)` when omitted. */
+  readonly dayType?: DayType | undefined;
   readonly observations: readonly Observation[];
 };
 
@@ -45,6 +47,8 @@ export type CancelledTrip = {
   /** The service date as the timetable writes it, YYYYMMDD. */
   readonly date: number;
   readonly trip: string;
+  /** Day type the timetable ran on `date`. Defaults to `dayTypeOf(date)` when omitted. */
+  readonly dayType?: DayType | undefined;
   /** When the trip leaves its first stop, in seconds after the start of the service day. */
   readonly start: number;
 };
@@ -70,6 +74,7 @@ export type DailyBucket = {
   readonly route: string;
   /** The hour of the scheduled time on the service day's clock, 0 to 23. */
   readonly hour: number;
+  readonly dayType: DayType;
   readonly delays: readonly number[];
   /** Trip rows with at least one observation in this hour. */
   readonly trips: number;
@@ -103,12 +108,30 @@ export type ReliabilityHistory = {
   close(): void;
 };
 
-/** Bumped when the tables or the record layout change. Format 1 is upgraded in place. Any other version is refused. */
-const FORMAT = 2;
+/** Bumped when the tables or the record layout change. Formats 1 and 2 are upgraded in place. Any other version is refused. */
+const FORMAT = 3;
 const FORMAT_WITHOUT_CANCELLATIONS = 1;
+const FORMAT_WITHOUT_DAY_TYPE = 2;
 const RECORD_BYTES = 10;
 /** A delay beyond this is a feed fault, not a late bus. It also keeps a delay within 16 bits. */
 export const MAX_DELAY_SECONDS = 3 * 3600;
+
+/**
+ * Known Ottawa/Ontario statutory holidays where OC Transpo runs a Sunday timetable,
+ * used as fallback when no timetable covers the date.
+ */
+export const KNOWN_HOLIDAYS: ReadonlySet<number> = new Set([
+  20261225, // Christmas Day
+  20270101, // New Year's Day
+  20270215, // Family Day
+  20270326, // Good Friday
+  20270524, // Victoria Day
+  20270701, // Canada Day
+  20270802, // Civic Holiday
+  20270906, // Labour Day
+  20271011, // Thanksgiving
+  20271225, // Christmas Day
+]);
 
 /** stop (u16), sequence (u16), scheduled (u32), delay (i16), all big-endian. A stop code is 4 digits, so it fits 16 bits. */
 export function packObservations(observations: readonly Observation[]): Uint8Array {
@@ -131,32 +154,48 @@ export function* unpackObservations(bytes: Uint8Array): Generator<Observation> {
   }
 }
 
-/** Weekday, Saturday or Sunday of a service date. Holidays are not told apart: the timetable's holiday service is not recorded. */
+function toPlainDate(date: number): Temporal.PlainDate {
+  return Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
+}
+
+/** Fallback day type from calendar weekday and known holidays, when the timetable does not tell us. */
 export function dayTypeOf(date: number): DayType {
+  if (KNOWN_HOLIDAYS.has(date)) return 'sunday';
   const weekday = new Date(Date.UTC(Math.floor(date / 10_000), (Math.floor(date / 100) % 100) - 1, date % 100)).getUTCDay();
   return weekday === 6 ? 'saturday' : weekday === 0 ? 'sunday' : 'weekday';
+}
+
+export type DayTypeSource = { readonly dayType?: ((serviceDate: Temporal.PlainDate) => DayType | null) | undefined };
+
+/** Day type from what the timetable actually runs on `date`, falling back to `dayTypeOf(date)`. */
+export function resolveDayType(date: number, source?: DayTypeSource | null): DayType {
+  return source?.dayType?.(toPlainDate(date)) ?? dayTypeOf(date);
 }
 
 export const hourOf = (scheduled: number) => Math.floor(scheduled / 3600) % 24;
 
 const CANCELLED_TRIPS = `
 CREATE TABLE IF NOT EXISTS cancelled_trips (
-  route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, start INTEGER NOT NULL,
+  route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, day_type TEXT NOT NULL, start INTEGER NOT NULL,
   PRIMARY KEY (route, date, trip)
 ) WITHOUT ROWID;
 `;
 const SCHEMA = `
 CREATE TABLE trip_observations (
-  route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, data BLOB NOT NULL,
+  route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, day_type TEXT NOT NULL, data BLOB NOT NULL,
   PRIMARY KEY (route, date, trip)
 ) WITHOUT ROWID;
 ${CANCELLED_TRIPS}
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
+function parseStoredDayType(raw: unknown, date: number): DayType {
+  return raw === 'weekday' || raw === 'saturday' || raw === 'sunday' ? raw : dayTypeOf(date);
+}
+
 /**
  * The history in its own file, never in the timetable's, because the daily timetable refresh swaps that file. It opens
- * when first used. Without \`write\` it only reads a file that is already there.
+ * when first used. Without `write` it only reads a file that is already there.
  *
  * The journal stays at SQLite's default, a rollback journal, not WAL. One process writes once per live-feed check, so
  * there is nothing for WAL to speed up, and the volume then holds one file with no -wal and -shm files beside it.
@@ -164,9 +203,21 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 export function createReliabilityHistory(path: string, { write }: { readonly write: boolean }): ReliabilityHistory {
   let db: DatabaseSync | null = null;
   let hasCancellations = true;
+  let hasDayType = true;
+  let hasCancellationDayType = true;
 
   const tableExists = (history: DatabaseSync, name: string) =>
     history.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
+  const columnExists = (history: DatabaseSync, table: string, column: string) =>
+    history.prepare(`PRAGMA table_info(${table})`).all().some((row) => row['name'] === column);
+
+  function backfillDayType(history: DatabaseSync, table: 'trip_observations' | 'cancelled_trips'): void {
+    const update = history.prepare(`UPDATE ${table} SET day_type = ? WHERE date = ?`);
+    for (const row of history.prepare(`SELECT DISTINCT date FROM ${table}`).all()) {
+      const date = Number(row['date']);
+      update.run(dayTypeOf(date), date);
+    }
+  }
 
   /** Only recording makes the file. Reading before there is one finds nothing. */
   function open(create = false): DatabaseSync | null {
@@ -178,13 +229,29 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const version = Number(opened.prepare('PRAGMA user_version').get()?.['user_version']);
       if (version === 0 && write) {
         opened.exec(`BEGIN; ${SCHEMA} PRAGMA user_version = ${FORMAT}; COMMIT`);
-      } else if (version === FORMAT_WITHOUT_CANCELLATIONS && write) {
-        // Format 1 kept the same trip rows. Add the cancellations table and keep those trips.
-        opened.exec(`BEGIN; ${CANCELLED_TRIPS} PRAGMA user_version = ${FORMAT}; COMMIT`);
-      } else if (version !== FORMAT && version !== FORMAT_WITHOUT_CANCELLATIONS) {
+      } else if ((version === FORMAT_WITHOUT_CANCELLATIONS || version === FORMAT_WITHOUT_DAY_TYPE) && write) {
+        opened.exec('BEGIN');
+        try {
+          if (!tableExists(opened, 'cancelled_trips')) opened.exec(CANCELLED_TRIPS);
+          if (!columnExists(opened, 'trip_observations', 'day_type')) {
+            opened.exec("ALTER TABLE trip_observations ADD COLUMN day_type TEXT NOT NULL DEFAULT 'weekday'");
+            backfillDayType(opened, 'trip_observations');
+          }
+          if (!columnExists(opened, 'cancelled_trips', 'day_type')) {
+            opened.exec("ALTER TABLE cancelled_trips ADD COLUMN day_type TEXT NOT NULL DEFAULT 'weekday'");
+            backfillDayType(opened, 'cancelled_trips');
+          }
+          opened.exec(`PRAGMA user_version = ${FORMAT}; COMMIT`);
+        } catch (error) {
+          opened.exec('ROLLBACK');
+          throw error;
+        }
+      } else if (version !== FORMAT && version !== FORMAT_WITHOUT_CANCELLATIONS && version !== FORMAT_WITHOUT_DAY_TYPE) {
         throw new Error(`${path} is reliability history format ${version}, not ${FORMAT}. Delete it to start again.`);
       }
       hasCancellations = tableExists(opened, 'cancelled_trips');
+      hasDayType = columnExists(opened, 'trip_observations', 'day_type');
+      hasCancellationDayType = hasCancellations && columnExists(opened, 'cancelled_trips', 'day_type');
     } catch (error) {
       opened.close();
       throw error;
@@ -198,11 +265,11 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       if (!history) return;
       const find = history.prepare('SELECT data FROM trip_observations WHERE route = ? AND date = ? AND trip = ?');
       const save = history.prepare(
-        'INSERT INTO trip_observations (route, date, trip, data) VALUES (?, ?, ?, ?) ON CONFLICT (route, date, trip) DO UPDATE SET data = excluded.data',
+        'INSERT INTO trip_observations (route, date, trip, day_type, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT (route, date, trip) DO UPDATE SET data = excluded.data, day_type = excluded.day_type',
       );
       history.exec('BEGIN');
       try {
-        for (const { route, date, trip, observations } of trips) {
+        for (const { route, date, trip, dayType, observations } of trips) {
           const row = find.get(route, date, trip);
           const stored = row ? (row['data'] as Uint8Array) : new Uint8Array(0);
           const known = new Set([...unpackObservations(stored)].map(({ sequence }) => sequence));
@@ -212,7 +279,7 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
           const data = new Uint8Array(stored.byteLength + added.byteLength);
           data.set(stored);
           data.set(added, stored.byteLength);
-          save.run(route, date, trip, data);
+          save.run(route, date, trip, dayType ?? dayTypeOf(date), data);
         }
         history.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES ('recording_since', ?)").run(now.toString());
         history.exec('COMMIT');
@@ -224,10 +291,10 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     recordCancellations(trips, now) {
       const history = open(true);
       if (!history) return;
-      const save = history.prepare('INSERT OR IGNORE INTO cancelled_trips (route, date, trip, start) VALUES (?, ?, ?, ?)');
+      const save = history.prepare('INSERT OR IGNORE INTO cancelled_trips (route, date, trip, day_type, start) VALUES (?, ?, ?, ?, ?)');
       history.exec('BEGIN');
       try {
-        for (const { route, date, trip, start } of trips) save.run(route, date, trip, start);
+        for (const { route, date, trip, dayType, start } of trips) save.run(route, date, trip, dayType ?? dayTypeOf(date), start);
         history.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES ('recording_since', ?)").run(now.toString());
         history.exec('COMMIT');
       } catch (error) {
@@ -241,9 +308,11 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const delays: number[] = [];
       let trips = 0;
       const days = new Set<number>();
-      for (const row of history.prepare('SELECT date, data FROM trip_observations WHERE route = ?').iterate(route)) {
+      const sql = hasDayType ? 'SELECT date, day_type, data FROM trip_observations WHERE route = ?' : 'SELECT date, data FROM trip_observations WHERE route = ?';
+      for (const row of history.prepare(sql).iterate(route)) {
         const date = Number(row['date']);
-        if (dayType !== null && dayTypeOf(date) !== dayType) continue;
+        const rowDayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
+        if (dayType !== null && rowDayType !== dayType) continue;
         let matched = false;
         for (const observation of unpackObservations(row['data'] as Uint8Array)) {
           if ((stop === null || observation.stop === stop) && (hour === null || hourOf(observation.scheduled) === hour)) {
@@ -263,9 +332,10 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const overall = tally();
       const cells = new Map<HourCell, Tally>();
       const history = open();
-      for (const row of history?.prepare('SELECT date, data FROM trip_observations WHERE route = ?').iterate(route) ?? []) {
+      const sql = hasDayType ? 'SELECT date, day_type, data FROM trip_observations WHERE route = ?' : 'SELECT date, data FROM trip_observations WHERE route = ?';
+      for (const row of history?.prepare(sql).iterate(route) ?? []) {
         const date = Number(row['date']);
-        const dayType = dayTypeOf(date);
+        const dayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
         const matched = new Set<Tally>();
         for (const observation of unpackObservations(row['data'] as Uint8Array)) {
           if (stop !== null && observation.stop !== stop) continue;
@@ -286,16 +356,19 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       return { overall: sampleOf(overall), cells: new Map([...cells].map(([key, cell]) => [key, sampleOf(cell)])) };
     },
     dailyBuckets(date) {
-      type Tally = { route: string; hour: number; delays: number[]; trips: number };
+      type Tally = { route: string; hour: number; dayType: DayType; delays: number[]; trips: number };
       const buckets = new Map<string, Tally>();
-      for (const row of open()?.prepare('SELECT route, data FROM trip_observations WHERE date = ?').iterate(date) ?? []) {
+      const history = open();
+      const sql = hasDayType ? 'SELECT route, day_type, data FROM trip_observations WHERE date = ?' : 'SELECT route, data FROM trip_observations WHERE date = ?';
+      for (const row of history?.prepare(sql).iterate(date) ?? []) {
         const route = String(row['route']);
+        const dayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
         const touched = new Set<Tally>();
         for (const observation of unpackObservations(row['data'] as Uint8Array)) {
           const hour = hourOf(observation.scheduled);
           const key = `${route}:${hour}`;
           let bucket = buckets.get(key);
-          if (!bucket) buckets.set(key, (bucket = { route, hour, delays: [], trips: 0 }));
+          if (!bucket) buckets.set(key, (bucket = { route, hour, dayType, delays: [], trips: 0 }));
           bucket.delays.push(observation.delay);
           touched.add(bucket);
         }
@@ -311,9 +384,13 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const history = open();
       if (!history || !hasCancellations) return [];
       const trips: CancelledTrip[] = [];
-      for (const row of history.prepare('SELECT date, trip, start FROM cancelled_trips WHERE route = ?').iterate(route)) {
+      const sql = hasCancellationDayType
+        ? 'SELECT date, trip, day_type, start FROM cancelled_trips WHERE route = ?'
+        : 'SELECT date, trip, start FROM cancelled_trips WHERE route = ?';
+      for (const row of history.prepare(sql).iterate(route)) {
         const date = Number(row['date']);
-        if (dayType !== null && dayTypeOf(date) !== dayType) continue;
+        const rowDayType = hasCancellationDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
+        if (dayType !== null && rowDayType !== dayType) continue;
         trips.push({ route, date, trip: String(row['trip']), start: Number(row['start']) });
       }
       return trips;
@@ -322,13 +399,21 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const history = open();
       if (!history) return [];
       const dates = new Set<number>();
-      const rows = hasCancellations
-        ? history.prepare('SELECT date FROM trip_observations WHERE route = ? UNION SELECT date FROM cancelled_trips WHERE route = ?').iterate(route, route)
-        : history.prepare('SELECT date FROM trip_observations WHERE route = ?').iterate(route);
-      for (const row of rows) {
+      const obsSql = hasDayType ? 'SELECT date, day_type FROM trip_observations WHERE route = ?' : 'SELECT date FROM trip_observations WHERE route = ?';
+      for (const row of history.prepare(obsSql).iterate(route)) {
         const date = Number(row['date']);
-        if (dayType !== null && dayTypeOf(date) !== dayType) continue;
+        const rowDayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
+        if (dayType !== null && rowDayType !== dayType) continue;
         dates.add(date);
+      }
+      if (hasCancellations) {
+        const cancelSql = hasCancellationDayType ? 'SELECT date, day_type FROM cancelled_trips WHERE route = ?' : 'SELECT date FROM cancelled_trips WHERE route = ?';
+        for (const row of history.prepare(cancelSql).iterate(route)) {
+          const date = Number(row['date']);
+          const rowDayType = hasCancellationDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
+          if (dayType !== null && rowDayType !== dayType) continue;
+          dates.add(date);
+        }
       }
       return [...dates];
     },
@@ -357,6 +442,8 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       db?.close();
       db = null;
       hasCancellations = true;
+      hasDayType = true;
+      hasCancellationDayType = true;
     },
   };
 }

@@ -12,7 +12,7 @@ import type { Walk } from '../planner/walking.ts';
 import { encodePolyline } from '../polyline.ts';
 import { AgencySchema } from '../schedule/agency.ts';
 import { ModeSchema } from '../schedule/mode.ts';
-import { dayTypeOf, hourOf, type DayType, type ReliabilityHistory } from '../reliability/history.ts';
+import { hourOf, resolveDayType, type DayType, type ReliabilityHistory } from '../reliability/history.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
 import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../reliability/stats.ts';
 import type { Schedule } from '../schedule/schedule.ts';
@@ -264,7 +264,7 @@ export async function commuteAdvice(
   const plan = planJourneys({ network, days, from: from.points, to: to.points, when, limit: input.limit });
 
   const iso = (seconds: number) => isoTime(instantOf(seconds), timezone);
-  const context: LegContext = { timetable, events: roads.events, alerts, timezone, iso, reliability: deps.reliability, cache: new Map() };
+  const context: LegContext = { timetable, events: roads.events, alerts, timezone, iso, reliability: deps.reliability, dayType: (d) => resolveDayType(d, schedule), cache: new Map() };
   const describe = (option: Option, start: Path, lot: ParkAndRide | null) => {
     const paths = option.legs.map((leg) => legPath(leg, timetable, network, start, to.points));
     return { option: describeOption(option, paths, context, lot && lotOutput(lot, from.origin, input.language)), paths };
@@ -462,6 +462,7 @@ type LegContext = {
   readonly timezone: string;
   readonly iso: Iso;
   readonly reliability: ReliabilityHistory | undefined;
+  readonly dayType: (date: number) => DayType;
   readonly cache: Map<string, { late_share: number; trips: number } | null>;
 };
 
@@ -485,7 +486,7 @@ function describeOption(
   };
 }
 
-function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone, iso, reliability, cache }: LegContext): LegResult {
+function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone, iso, reliability, dayType, cache }: LegContext): LegResult {
   const stop = (id: number) => {
     const { code, name, platform, wheelchair } = timetable.platform(id);
     return { stop_code: code, name, platform, wheelchair_boarding: wheelchair };
@@ -535,7 +536,7 @@ function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone
       timing,
     })),
     service_alerts: alertsFor(alerts, [trip.route], codes).map((alert) => serviceAlertResult(alert, timezone)),
-    ...legReliability(reliability, cache, trip.agency, trip.mode, trip.route, from.stop_code, hourOf(serviceSeconds(leg.trip.date, leg.trip.start + leg.trip.timing.depart[fromPosition]!, timezone)), dayTypeOf(leg.trip.date)),
+    ...legReliability(reliability, cache, trip.agency, trip.mode, trip.route, from.stop_code, hourOf(serviceSeconds(leg.trip.date, leg.trip.start + leg.trip.timing.depart[fromPosition]!, timezone)), dayType(leg.trip.date)),
   };
 }
 
