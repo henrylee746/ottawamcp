@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/henrylee746/ottawamcp/compare/eval-v0.1.4...eval-v0.2.0) (2026-12-19)
+
+
+### Features
+
+* **eval:** add codex exec runner for non-Claude models ([#119](https://github.com/henrylee746/ottawamcp/issues/119)) ([3e1f54c](https://github.com/henrylee746/ottawamcp/commit/3e1f54c33bfb9a6f0505bffc361589d38bbe1bba))
+
 ## [0.1.4](https://github.com/henrylee746/ottawamcp/compare/eval-v0.1.3...eval-v0.1.4) (2026-12-19)
 
 
