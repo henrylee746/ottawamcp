@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#121': {
+    en: 'The eval tool was released as version 0.2.0.',
+    fr: 'L’outil d’évaluation a été publié en version 0.2.0.',
+  },
   '#113': {
     en: 'The MCP server was released as version 0.6.0.',
     fr: 'Le serveur MCP a été publié en version 0.6.0.',
