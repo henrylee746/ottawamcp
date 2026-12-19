@@ -1,0 +1,531 @@
+import type { Commit } from './changelog.ts';
+
+export type ChangelogNote = { en: string; fr: string };
+
+/** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
+export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#96': {
+    en: 'The changelog now leads with a plain sentence, and still shows the commit message for developers.',
+    fr: 'Le journal des modifications commence maintenant par une phrase simple, et montre encore le message de commit pour les développeurs.',
+  },
+  '#89': {
+    en: 'After each deploy, the live site is now smoke-tested.',
+    fr: 'Après chaque déploiement, le site en ligne passe maintenant un test de fumée.',
+  },
+  '#87': {
+    en: 'The French departures board now comes from the server, so the website no longer patches those strings itself.',
+    fr: 'Le tableau des départs en français vient maintenant du serveur, donc le site ne corrige plus ces textes lui-même.',
+  },
+  '#93': {
+    en: 'The data-folder tests now work on Windows and on other systems, and they skip a rename that Windows cannot do while a file is open.',
+    fr: 'Les tests du dossier de données fonctionnent maintenant sous Windows et sur les autres systèmes, et ils sautent un renommage que Windows refuse tant qu’un fichier est ouvert.',
+  },
+  '#85': {
+    en: 'Claude and other AI tools can show the departures board in French, and next_departures notes and errors can be French too.',
+    fr: 'Claude et les autres outils d’IA peuvent afficher le tableau des départs en français, et les notes et erreurs de next_departures peuvent aussi être en français.',
+  },
+  '#84': {
+    en: 'The README now shows screenshots of the departures board and the trip planner.',
+    fr: 'Le README montre maintenant des captures du tableau des départs et du planificateur de trajets.',
+  },
+  '#83': {
+    en: 'The playground and the MCP guide now include service_status, so you can try live route alerts from the site.',
+    fr: 'L’atelier et le guide MCP comprennent maintenant service_status, pour essayer les alertes de ligne en direct depuis le site.',
+  },
+  '#82': {
+    en: 'The website can reuse the service_status request and reply shapes from the server package.',
+    fr: 'Le site peut réutiliser les formes de requête et de réponse de service_status du paquet serveur.',
+  },
+  '#79': {
+    en: 'The eval tool was released as version 0.1.4.',
+    fr: 'L’outil d’évaluation a été publié en version 0.1.4.',
+  },
+  '#80': {
+    en: 'The MCP server was released as version 0.4.0.',
+    fr: 'Le serveur MCP a été publié en version 0.4.0.',
+  },
+  '#81': {
+    en: 'The commute brief test now uses a fixed clock, so live alerts no longer make it fail.',
+    fr: 'Le test du résumé de trajet utilise maintenant une horloge fixe, donc les alertes en direct ne le font plus échouer.',
+  },
+  '#77': {
+    en: 'Trip planning now has property checks, plus spot checks against published schedules.',
+    fr: 'La planification de trajets a maintenant des vérifications de propriétés, plus des contrôles ponctuels contre les horaires publiés.',
+  },
+  '#76': {
+    en: 'commute_advice can return a shorter brief reply, and a script can measure how large tool replies are.',
+    fr: 'commute_advice peut renvoyer une réponse courte, et un script peut mesurer la taille des réponses des outils.',
+  },
+  '#73': {
+    en: 'The status page now counts tool calls and errors.',
+    fr: 'La page d’état compte maintenant les appels d’outils et les erreurs.',
+  },
+  '#75': {
+    en: 'You can ask which OC Transpo routes have detours or disruptions, including whether Line 1 is running normally.',
+    fr: 'Vous pouvez demander quelles lignes d’OC Transpo ont des détours ou des perturbations, y compris si la Ligne 1 circule normalement.',
+  },
+  '#74': {
+    en: 'The server now runs on Node 24, with the date and time support that Node 24 does not include.',
+    fr: 'Le serveur fonctionne maintenant sous Node 24, avec le support des dates et heures que Node 24 n’inclut pas.',
+  },
+  '#71': {
+    en: 'find_place is now marked as a local search, and the eval README no longer names an old server version.',
+    fr: 'find_place est maintenant indiqué comme une recherche locale, et le README d’évaluation ne nomme plus une ancienne version du serveur.',
+  },
+  '#72': {
+    en: 'The departures board on the French site now appears in French.',
+    fr: 'Le tableau des départs du site français s’affiche maintenant en français.',
+  },
+  '#70': {
+    en: 'A bus with a known heading now shows an arrow pointing the way it is going.',
+    fr: 'Un bus dont on connaît le cap affiche maintenant une flèche dans le sens de la marche.',
+  },
+  '#69': {
+    en: 'After a release, every open release pull request is refreshed.',
+    fr: 'Après une publication, chaque demande de publication encore ouverte est actualisée.',
+  },
+  '#68': {
+    en: 'The eval tool was released as version 0.1.3.',
+    fr: 'L’outil d’évaluation a été publié en version 0.1.3.',
+  },
+  '#64': {
+    en: 'The verification map now covers the changelog page and the newer trip details.',
+    fr: 'La carte de vérification couvre maintenant la page du journal des modifications et les nouveaux détails de trajet.',
+  },
+  '#67': {
+    en: 'The MCP server was released as version 0.3.1.',
+    fr: 'Le serveur MCP a été publié en version 0.3.1.',
+  },
+  '#66': {
+    en: 'The eval tool now reports its released version to the servers it tests.',
+    fr: 'L’outil d’évaluation indique maintenant sa version publiée aux serveurs qu’il teste.',
+  },
+  '#65': {
+    en: 'The server now reports its released version to clients.',
+    fr: 'Le serveur indique maintenant sa version publiée aux clients.',
+  },
+  '#62': {
+    en: 'The MCP server was released as version 0.3.0.',
+    fr: 'Le serveur MCP a été publié en version 0.3.0.',
+  },
+  '#59': {
+    en: 'The site now has a changelog page that lists every commit.',
+    fr: 'Le site a maintenant une page de journal qui liste chaque commit.',
+  },
+  '#60': {
+    en: 'Server releases are now listed in the MCP Registry.',
+    fr: 'Les versions du serveur sont maintenant inscrites dans le registre MCP.',
+  },
+  '#61': {
+    en: 'A pull request whose title is not a conventional commit is now refused.',
+    fr: 'Une demande de fusion dont le titre n’est pas un commit conventionnel est maintenant refusée.',
+  },
+  '#58': {
+    en: 'An extra bus is named by its last stop, and the site shows the credit STO requires.',
+    fr: 'Un bus supplémentaire est nommé d’après son dernier arrêt, et le site affiche la mention exigée par la STO.',
+  },
+  '#56': {
+    en: 'Bus positions on the map now refresh every 30 seconds.',
+    fr: 'Les positions des bus sur la carte se rafraîchissent maintenant toutes les 30 secondes.',
+  },
+  '#57': {
+    en: 'You can drag the departures list beside the map.',
+    fr: 'Vous pouvez faire glisser la liste des départs à côté de la carte.',
+  },
+  '#55': {
+    en: 'The MCP server was released as version 0.2.0.',
+    fr: 'Le serveur MCP a été publié en version 0.2.0.',
+  },
+  '#54': {
+    en: 'Releases now go through release-please and trusted publishing.',
+    fr: 'Les publications passent maintenant par release-please et la publication de confiance.',
+  },
+  fc148487c9943704ab5482bbc28f8762c772343e: {
+    en: 'The full departures list now sits above the street map.',
+    fr: 'La liste complète des départs se trouve maintenant au-dessus de la carte des rues.',
+  },
+  '0a36b133419710356b60e93f847596b466fd5520': {
+    en: 'Departures can be drawn on a street map, and the site can suggest stop codes.',
+    fr: 'Les départs peuvent être dessinés sur une carte des rues, et le site peut suggérer des codes d’arrêt.',
+  },
+  '97b38d07ea027dde07a64a634776e50b5152ff17': {
+    en: 'You can open a departures board for a stop.',
+    fr: 'Vous pouvez ouvrir un tableau des départs pour un arrêt.',
+  },
+  '#48': {
+    en: 'Trips now account for one-way road closures and daily hours, and STO live data is fetched the same way as OC Transpo.',
+    fr: 'Les trajets tiennent maintenant compte des fermetures à sens unique et des heures quotidiennes, et les données en direct de la STO sont lues comme celles d’OC Transpo.',
+  },
+  '#50': {
+    en: 'The eval tool was released as version 0.1.2.',
+    fr: 'L’outil d’évaluation a été publié en version 0.1.2.',
+  },
+  '#49': {
+    en: 'The docs now link the npm packages, and the eval report names tools that wrote no questions.',
+    fr: 'La documentation lie maintenant les paquets npm, et le rapport d’évaluation nomme les outils qui n’ont écrit aucune question.',
+  },
+  '#45': {
+    en: 'The departures board refreshes, and the server is listed for people who want to run it.',
+    fr: 'Le tableau des départs se rafraîchit, et le serveur est listé pour les personnes qui veulent l’exécuter.',
+  },
+  '#47': {
+    en: 'The eval tool can generate questions one tool at a time.',
+    fr: 'L’outil d’évaluation peut générer des questions un outil à la fois.',
+  },
+  '#44': {
+    en: 'The eval tool can score any MCP server with generated questions.',
+    fr: 'L’outil d’évaluation peut noter n’importe quel serveur MCP avec des questions générées.',
+  },
+  '#46': {
+    en: 'The README is shorter, and the longer detail now lives in docs/.',
+    fr: 'Le README est plus court, et le détail plus long se trouve maintenant dans docs/.',
+  },
+  '#43': {
+    en: 'The setup guide now shows the published npx server.',
+    fr: 'Le guide d’installation montre maintenant le serveur npx publié.',
+  },
+  '#42': {
+    en: 'The verification map was updated to match the current app.',
+    fr: 'La carte de vérification a été mise à jour pour correspondre à l’application actuelle.',
+  },
+  '#41': {
+    en: 'The generated tool contract was removed.',
+    fr: 'Le contrat d’outils généré a été retiré.',
+  },
+  '#40': {
+    en: 'contracts.md is now generated from the tool definitions.',
+    fr: 'contracts.md est maintenant généré à partir des définitions des outils.',
+  },
+  '#39': {
+    en: 'You can run @ottawamcp/server with npx.',
+    fr: 'Vous pouvez lancer @ottawamcp/server avec npx.',
+  },
+  '#37': {
+    en: 'In an MCP Apps client, next_departures can show a departures board.',
+    fr: 'Dans un client MCP Apps, next_departures peut afficher un tableau des départs.',
+  },
+  '#38': {
+    en: 'The site now has a tool playground and a line that says how fresh the data is.',
+    fr: 'Le site a maintenant un atelier d’outils et une ligne qui indique la fraîcheur des données.',
+  },
+  '#36': {
+    en: 'You can look up a route’s name and destinations with find_route.',
+    fr: 'Vous pouvez consulter le nom et les destinations d’une ligne avec find_route.',
+  },
+  '#35': {
+    en: 'The eval tool can run the question set with the server’s tools, and the site has an /eval dashboard.',
+    fr: 'L’outil d’évaluation peut lancer le jeu de questions avec les outils du serveur, et le site a un tableau de bord /eval.',
+  },
+  '#33': {
+    en: 'There is now a 30-question eval set and a baseline that answers without tools.',
+    fr: 'Il y a maintenant un jeu de 30 questions d’évaluation et une référence qui répond sans outils.',
+  },
+  ea3387d759a8edd5a04039fbcbd8b7c64002f5db: {
+    en: 'You can drag the trip panel, and the phone map has more room.',
+    fr: 'Vous pouvez faire glisser le panneau de trajet, et la carte sur téléphone a plus de place.',
+  },
+  '#30': {
+    en: 'Place-search tests now expect the English name from the merged results.',
+    fr: 'Les tests de recherche de lieux attendent maintenant le nom anglais des résultats fusionnés.',
+  },
+  '98924e195b54908cf39d952ff578cc4e3f1346d9': {
+    en: 'The docs now say that a Park and Ride lot behind the start is not on that trip.',
+    fr: 'La documentation dit maintenant qu’un parc-o-bus situé derrière le départ n’est pas sur ce trajet.',
+  },
+  '2e3cd6a55d1287888bc34901d8910bc901555129': {
+    en: 'find_place now returns a place it already has, instead of missing it.',
+    fr: 'find_place renvoie maintenant un lieu qu’il a déjà, au lieu de le manquer.',
+  },
+  '27351103eade3c60acc39074f4a8b0e0444c5416': {
+    en: 'A test now locks which disconnected street paths stay in the walking graph.',
+    fr: 'Un test fixe maintenant quels chemins de rue déconnectés restent dans le graphe de marche.',
+  },
+  '87046900b2a530b039bc628b64817bc940e6647d': {
+    en: 'Place names now follow the language of the page.',
+    fr: 'Les noms de lieux suivent maintenant la langue de la page.',
+  },
+  '9b2dbd52cb5925b4d477c06f7461052f200501c4': {
+    en: 'A Park and Ride stay on the trip, and the City note is included.',
+    fr: 'Un parc-o-bus reste sur le trajet, et la note de la Ville est incluse.',
+  },
+  '6d65fadd56cf07e4d99c744db3cd58630005885c': {
+    en: 'A far street piece is kept, so a hairpin walk keeps its length.',
+    fr: 'Un tronçon de rue éloigné est conservé, pour qu’une marche en épingle garde sa longueur.',
+  },
+  '236cd6d7a4fe8658af1d993f5fc9b401dc1d492c': {
+    en: 'A test now shows when find_place misses a place the index already holds.',
+    fr: 'Un test montre maintenant quand find_place manque un lieu que l’index contient déjà.',
+  },
+  b3ba0c25e919a76d486fe12ebf0a64805c76b24f: {
+    en: 'A test now fails when a place name ignores the page language.',
+    fr: 'Un test échoue maintenant quand un nom de lieu ignore la langue de la page.',
+  },
+  '2714854b4e13a86695db2b4e0ebfc935f1a7d2eb': {
+    en: 'A test now requires Park and Ride to stay on the trip and to quote the City note.',
+    fr: 'Un test exige maintenant que le parc-o-bus reste sur le trajet et cite la note de la Ville.',
+  },
+  fa690d17a09c47a85bbb01505e5ca364e6ce8fe7: {
+    en: 'A hairpin walk that was estimated as 65 m is now recorded.',
+    fr: 'Une marche en épingle estimée à 65 m est maintenant enregistrée.',
+  },
+  '8c7f48cb833094d9a0b7005e372d6693266d139b': {
+    en: 'Stop search now matches a compass word only as the letter printed in the stop name.',
+    fr: 'La recherche d’arrêt ne reconnaît maintenant un mot de direction que comme la lettre imprimée dans le nom de l’arrêt.',
+  },
+  b1d17501fe082bee9ff981347a3c7bd500b5f467: {
+    en: 'Service alerts now keep the routes named in the alert text.',
+    fr: 'Les alertes de service conservent maintenant les lignes nommées dans le texte de l’alerte.',
+  },
+  '5c6312d20126674a5d79a14898be6acd4905b4a4': {
+    en: 'A straight walk is used only when it is no longer than the walk to either street.',
+    fr: 'Une marche en ligne droite n’est utilisée que si elle n’est pas plus longue que la marche vers l’une ou l’autre rue.',
+  },
+  e6abf158c3a13dbff79d377f94926d0075286a42: {
+    en: 'A road closure is now measured along the line the City published.',
+    fr: 'Une fermeture de route est maintenant mesurée le long de la ligne publiée par la Ville.',
+  },
+  '88ae09931e677216f3737707d953f2c988f0ee9c': {
+    en: 'Each time on the trip axis is now labeled in Ottawa local time.',
+    fr: 'Chaque heure sur l’axe du trajet est maintenant indiquée à l’heure locale d’Ottawa.',
+  },
+  e840df1013135b461b6347df76511bd959147787: {
+    en: 'A test now requires a walk between two streets to use the bridge.',
+    fr: 'Un test exige maintenant qu’une marche entre deux rues emprunte le pont.',
+  },
+  a549f7c4203c361c7f68c0b8cb032bcacd6e1684: {
+    en: 'You can find a stop when the query spells the letters the stop name prints.',
+    fr: 'Vous pouvez trouver un arrêt quand la recherche écrit les lettres imprimées dans le nom de l’arrêt.',
+  },
+  bbe9f7b957f6650dbf261e45ed86a335865af8ce: {
+    en: 'A test now records that route 99 misses the Limebank detour.',
+    fr: 'Un test enregistre maintenant que la ligne 99 manque le détour de Limebank.',
+  },
+  c24db6af9a0187702d819763e5d30a2b44a8bab3: {
+    en: 'A test now expects a road closure to count along its published line.',
+    fr: 'Un test attend maintenant qu’une fermeture de route compte le long de sa ligne publiée.',
+  },
+  adf9a5275989c26878d2f5af75657d272d4c5201: {
+    en: 'A test now expects spring-forward ticks on Ottawa’s clock.',
+    fr: 'Un test attend maintenant les graduations du passage à l’heure avancée sur l’horloge d’Ottawa.',
+  },
+  '045a3ef902de771034d19ee5018faf312e768289': {
+    en: 'The stop queries that find_stop drops are now recorded.',
+    fr: 'Les recherches d’arrêt que find_stop laisse tomber sont maintenant enregistrées.',
+  },
+  '#20': {
+    en: 'The live site now deploys on one machine after the tests pass.',
+    fr: 'Le site en ligne se déploie maintenant sur une seule machine après la réussite des tests.',
+  },
+  ddbd38b10d89b8f050397e69ca4e060a0d683f17: {
+    en: 'The live site now deploys on one machine after the tests pass.',
+    fr: 'Le site en ligne se déploie maintenant sur une seule machine après la réussite des tests.',
+  },
+  '#19': {
+    en: 'The site now says it is not affiliated with OC Transpo, the STO, or the City.',
+    fr: 'Le site indique maintenant qu’il n’est pas affilié à OC Transpo, à la STO ni à la Ville.',
+  },
+  '#18': {
+    en: 'The site and the MCP server were deployed to Fly.io.',
+    fr: 'Le site et le serveur MCP ont été déployés sur Fly.io.',
+  },
+  '#14': {
+    en: 'Departures and trips now include OC Transpo service alerts.',
+    fr: 'Les départs et les trajets comprennent maintenant les alertes de service d’OC Transpo.',
+  },
+  '#17': {
+    en: 'Address search no longer uses Photon. find_place answers only from the local OpenStreetMap index.',
+    fr: 'La recherche d’adresse n’utilise plus Photon. find_place répond seulement à partir de l’index OpenStreetMap local.',
+  },
+  '#12': {
+    en: 'You can plan a trip that changes between OC Transpo and STO.',
+    fr: 'Vous pouvez planifier un trajet qui passe d’OC Transpo à la STO.',
+  },
+  '#11': {
+    en: 'next_departures now lists extra buses.',
+    fr: 'next_departures liste maintenant les bus supplémentaires.',
+  },
+  '#15': {
+    en: 'You can ask for wheelchair access, a walk limit, and a Park and Ride option.',
+    fr: 'Vous pouvez demander l’accès en fauteuil roulant, une limite de marche et une option parc-o-bus.',
+  },
+  '#16': {
+    en: 'Address search now answers from a local OpenStreetMap index.',
+    fr: 'La recherche d’adresse répond maintenant à partir d’un index OpenStreetMap local.',
+  },
+  '#10': {
+    en: 'The site can be hosted, with MCP over HTTP, a per-visitor limit, visitor wording, and data credits.',
+    fr: 'Le site peut être hébergé, avec MCP en HTTP, une limite par visiteur, des textes pour les visiteurs et les crédits de données.',
+  },
+  '3d45f03dab694d717d678bc46edd1c178291e3f3': {
+    en: 'The repository now uses Bun to install dependencies and run workspace scripts.',
+    fr: 'Le dépôt utilise maintenant Bun pour installer les dépendances et lancer les scripts de l’espace de travail.',
+  },
+  '#8': {
+    en: 'The site now has a bilingual guide for connecting Claude and other AI tools.',
+    fr: 'Le site a maintenant un guide bilingue pour connecter Claude et d’autres outils d’IA.',
+  },
+  '#9': {
+    en: 'The map now paints a bird’s-eye OC Transpo bus.',
+    fr: 'La carte dessine maintenant un bus d’OC Transpo vu d’en haut.',
+  },
+  dc8f3283c84ab0a11f488fe31207e8f22869c0a7: {
+    en: 'The README now notes that the Photon demo API can be down.',
+    fr: 'Le README indique maintenant que l’API de démonstration Photon peut être indisponible.',
+  },
+  c6436dd013c90e17a95eab0c222ee2cf9f87ed9e: {
+    en: 'The project now has a LICENSE file.',
+    fr: 'Le projet a maintenant un fichier LICENSE.',
+  },
+  '28876dd53ac225d5bf59d886232ff29ebdc0ea1c': {
+    en: 'On phones, the trip stays clear of the map controls, and the checklist was corrected.',
+    fr: 'Sur téléphone, le trajet reste à l’écart des commandes de la carte, et la liste de contrôle a été corrigée.',
+  },
+  da0d371eddfd448b6d4fea8ee74f6b7b419079ef: {
+    en: 'The dev server reloads its tools after an edit, and the page says why bus positions failed.',
+    fr: 'Le serveur de développement recharge ses outils après une modification, et la page dit pourquoi les positions des bus ont échoué.',
+  },
+  c3a5cdab6fe90419b52bf4ee33bdeb6f20eb2eff: {
+    en: 'The map keeps following the bus you selected, and live buses are documented.',
+    fr: 'La carte continue de suivre le bus que vous avez choisi, et les bus en direct sont documentés.',
+  },
+  '84694a67f9b2e2a6476b29a3c472f61257089cf4': {
+    en: 'The map shows the bus and the trip together, with clearer arrows.',
+    fr: 'La carte montre le bus et le trajet ensemble, avec des flèches plus claires.',
+  },
+  f3d8108d1726174ad667d202005d376e5227237d: {
+    en: 'You can see live buses on the map and ask where a bus is.',
+    fr: 'Vous pouvez voir les bus en direct sur la carte et demander où se trouve un bus.',
+  },
+  '42e4dc35116f955df2b3f48737212303a29da8c9': {
+    en: 'Departures now use OC Transpo’s live predictions and cancellations.',
+    fr: 'Les départs utilisent maintenant les prévisions en direct et les annulations d’OC Transpo.',
+  },
+  '3d463533986181a7bd9795bb44f431c05c3aa3d0': {
+    en: 'The schedule database now keeps OC Transpo trip ids and stop sequences.',
+    fr: 'La base des horaires conserve maintenant les identifiants de trajet et les séquences d’arrêts d’OC Transpo.',
+  },
+  cc2b8920e1ae3c678e857efde0848358427213c5: {
+    en: 'The verification skill now notes the street map.',
+    fr: 'L’outil de vérification mentionne maintenant la carte des rues.',
+  },
+  bfbf77ebf48329a4f95b1e5c2a6bb6b6e08d13d5: {
+    en: 'Walks now follow real streets from OpenStreetMap.',
+    fr: 'Les marches suivent maintenant les vraies rues d’OpenStreetMap.',
+  },
+  '01353049fe7da373ee9803082b66e298af6b35c5': {
+    en: 'The verification harness is safer, holds the viewport, and matches the feature map again.',
+    fr: 'L’outil de vérification est plus sûr, conserve la taille de la fenêtre et correspond de nouveau à la carte des fonctions.',
+  },
+  '583fc7268d0e25c212a86b7143b7b151b7c7f988': {
+    en: 'A browser viewport override now stays in place across verification steps.',
+    fr: 'Un changement de taille de fenêtre du navigateur reste maintenant en place d’une étape de vérification à l’autre.',
+  },
+  c4eaced3b5fc6de0672eeccc2066749ef1991e5b: {
+    en: 'The project now has a verification skill and a feature map.',
+    fr: 'Le projet a maintenant un outil de vérification et une carte des fonctions.',
+  },
+  '274fd8eaffb7c11d549e6ce90bc1a8acda0587f1': {
+    en: 'The trip planner and its share links now accept street addresses.',
+    fr: 'Le planificateur de trajets et ses liens de partage acceptent maintenant les adresses.',
+  },
+  '20b10d11d651796aeccbaab7f14ae990c10a4d74': {
+    en: 'find_place can look up Ottawa and Gatineau addresses.',
+    fr: 'find_place peut trouver des adresses à Ottawa et à Gatineau.',
+  },
+  '3293ddae1eb445a16dfa704ab924250ed0a8f29f': {
+    en: 'The schedule can reload while the server runs, and the docs cover the background refresh.',
+    fr: 'L’horaire peut se recharger pendant que le serveur tourne, et la documentation couvre le rafraîchissement en arrière-plan.',
+  },
+  dc2981993367b33176f9289dbc6d82df1b06ab91: {
+    en: 'The timetable refresh now runs one at a time, on a schedule.',
+    fr: 'Le rafraîchissement de l’horaire s’exécute maintenant un à la fois, selon un horaire.',
+  },
+  '4692c4002116797f9c41bb3b093e4a9d6129264f': {
+    en: 'GitHub Actions now runs the tests on each change.',
+    fr: 'GitHub Actions lance maintenant les tests à chaque changement.',
+  },
+  fb6a802181ad29290f5ad03d1c270d8f1c493b0b: {
+    en: 'Road work now says when it happens only at certain hours.',
+    fr: 'Les travaux routiers indiquent maintenant quand ils n’ont lieu qu’à certaines heures.',
+  },
+  '1662385844381b42eac63d3fe254b640c31066a0': {
+    en: 'The web app is documented, and the map data is credited.',
+    fr: 'L’application web est documentée, et les données de la carte sont créditées.',
+  },
+  f93e0b8c75367e31a52d99addda4c50e3c6f6e1a: {
+    en: 'The site now has a trip planning page and a map.',
+    fr: 'Le site a maintenant une page de planification de trajets et une carte.',
+  },
+  '33b01875f4429aaa47036e56b1e58f9da285fa4e': {
+    en: 'The trip page now has a time ruler, stop names, and shareable trip links.',
+    fr: 'La page de trajet a maintenant une règle de temps, les noms d’arrêts et des liens de trajet à partager.',
+  },
+  d2302f327f4a6843cc73a30da1066df501b35bd5: {
+    en: 'The website package was added, with one route that calls the MCP tools.',
+    fr: 'Le paquet du site a été ajouté, avec une route qui appelle les outils MCP.',
+  },
+  ac970af4d0181e18828e1a139206a4418c8bb174: {
+    en: 'Each trip leg now includes the path it follows.',
+    fr: 'Chaque segment de trajet comprend maintenant le tracé qu’il suit.',
+  },
+  b0f27bce5978dcb206250c98001ee9c296366411: {
+    en: 'The planner can offer a later departure when that trip still arrives sooner.',
+    fr: 'Le planificateur peut proposer un départ plus tardif quand ce trajet arrive quand même plus tôt.',
+  },
+  '9588424b8cec911a3b8d6b874ea58a149b3e140e': {
+    en: 'commute_advice, its limits, and when to rebuild are now documented.',
+    fr: 'commute_advice, ses limites et le moment de reconstruire sont maintenant documentés.',
+  },
+  aea6578f32fc12a82b68978459bc3233b1a5ad27: {
+    en: 'commute_advice can plan a trip and name the road events on the streets its buses use.',
+    fr: 'commute_advice peut planifier un trajet et nommer les événements routiers sur les rues empruntées par ses bus.',
+  },
+  '056421a187d317b0ae446b6daf7dcd7d1dcc9df3': {
+    en: 'A trip planner now uses the scheduled timetable.',
+    fr: 'Un planificateur de trajets utilise maintenant l’horaire prévu.',
+  },
+  '7a60a2193179a5b79b16977e838e4e023a919329': {
+    en: 'Stop times are stored once, as patterns, timings, and trips.',
+    fr: 'Les heures d’arrêt sont stockées une fois, sous forme de motifs, d’horaires et de trajets.',
+  },
+  '84a861f2ca782b372c7411c9d0e8a036567ff967': {
+    en: 'The tools now share time parsing and the start of the service day.',
+    fr: 'Les outils partagent maintenant la lecture des heures et le début de la journée de service.',
+  },
+  '5a5a4023fdae0033e320e990105b8f7e57af1be1': {
+    en: 'A road event now says whether it is inside its scheduled window.',
+    fr: 'Un événement routier indique maintenant s’il est dans sa plage horaire prévue.',
+  },
+  '0e6783fa1cf7f96b0bdaf0aa570e233d64284e6a': {
+    en: 'Setup, client config, tools, and limits are now documented.',
+    fr: 'L’installation, la configuration des clients, les outils et les limites sont maintenant documentés.',
+  },
+  ddfae0be098ea2b0934cf24c2075834fe407c1a5: {
+    en: 'The tools can now be served over stdio.',
+    fr: 'Les outils peuvent maintenant être servis en stdio.',
+  },
+  b8e5f56e346f4af99a9728e9542d334fbc959980: {
+    en: 'road_events and park_and_ride now read City of Ottawa feeds.',
+    fr: 'road_events et park_and_ride lisent maintenant les flux de la Ville d’Ottawa.',
+  },
+  '8a461718ce6b799bd9db15c41c46605442ec875b': {
+    en: 'You can find a stop and see its next departures.',
+    fr: 'Vous pouvez trouver un arrêt et voir ses prochains départs.',
+  },
+  '21dc5ba11fd330ee9e8de8fbc6af652575734732': {
+    en: 'The repository became a workspace, and OC Transpo schedules can be imported.',
+    fr: 'Le dépôt est devenu un espace de travail, et les horaires d’OC Transpo peuvent être importés.',
+  },
+  '085d9464d3fa8426eee0cc43bd595b4dc75305fa': {
+    en: 'The repository was started.',
+    fr: 'Le dépôt a été créé.',
+  },
+};
+
+export function noteFor(commit: Commit, notes: Record<string, ChangelogNote> = CHANGELOG_NOTES): ChangelogNote | null {
+  if (commit.pullRequest != null) {
+    const byPullRequest = notes[`#${commit.pullRequest}`];
+    if (byPullRequest) return byPullRequest;
+  }
+  return notes[commit.hash] ?? null;
+}

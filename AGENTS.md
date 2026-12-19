@@ -14,3 +14,5 @@ The type decides what is released to npm, so pick it by what changes for the pac
 release-please goes by the files a commit touches, not by the scope. A `feat(web)` commit that also edits `packages/server` releases the server. Put the two in separate PRs when the server change is not a feature of its own.
 
 Do not edit a version or a `CHANGELOG.md` by hand. The release PR does that. See "Releasing" in [README.md](README.md).
+
+Each pull request adds a plain-language changelog note in `packages/web/src/changelog-notes.ts`, keyed by the pull request number once it is known, with English and French. `packages/web` `changelog:check` fails when a commit on the branch has no note.

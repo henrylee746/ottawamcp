@@ -8,6 +8,7 @@
     "dev": "next dev --hostname localhost",
     "build": "next build",
     "changelog": "git log --no-merges --format=%H%x09%cs%x09%s > changelog.txt",
+    "changelog:check": "node --experimental-strip-types scripts/check-changelog-notes.ts",
     "start": "next start --hostname localhost",
     "test": "node --test 'test/**/*.test.ts'",
     "typecheck": "next typegen && tsc"

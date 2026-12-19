@@ -17,8 +17,17 @@
 }
 
 .change-type,
-.change-scope {
+.change-dev {
   color: var(--quiet);
+}
+
+.change-body {
+  display: grid;
+  gap: 2px;
+}
+
+.change-dev {
+  font-size: 0.9em;
 }
 
 .change-type[data-type='feat'],

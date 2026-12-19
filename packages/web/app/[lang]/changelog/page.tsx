@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CHANGELOG_COPY } from '../../../src/changelog-copy.ts';
+import { noteFor } from '../../../src/changelog-notes.ts';
 import { parseChangelog } from '../../../src/changelog.ts';
 import { isLanguage, LANGUAGES } from '../../../src/language.ts';
 import '../mcp/mcp-guide.css';
@@ -62,20 +63,25 @@ export default async function Page({ params }: Props) {
             <time dateTime={date}>{longDate(date)}</time>
           </h2>
           <ul className="changes">
-            {commits.map((commit) => (
-              <li key={commit.hash} className="change">
-                <span className="change-type" data-type={commit.type ?? undefined}>
-                  {commit.breaking ? copy.breaking : commit.type && (copy.type[commit.type] ?? commit.type)}
-                </span>
-                <span lang="en">
-                  {commit.scope && <span className="change-scope">{commit.scope}: </span>}
-                  {commit.subject}
-                </span>
-                <a href={commit.pullRequest ? `${REPOSITORY}/pull/${commit.pullRequest}` : `${REPOSITORY}/commit/${commit.hash}`}>
-                  {commit.pullRequest ? `#${commit.pullRequest}` : commit.hash.slice(0, 7)}
-                </a>
-              </li>
-            ))}
+            {commits.map((commit) => {
+              const note = noteFor(commit);
+              return (
+                <li key={commit.hash} className="change">
+                  <span className="change-type" data-type={commit.type ?? undefined}>
+                    {commit.breaking ? copy.breaking : commit.type && (copy.type[commit.type] ?? commit.type)}
+                  </span>
+                  <span className="change-body">
+                    <span className="change-plain">{note ? note[lang] : commit.subject}</span>
+                    <span className="change-dev" lang="en">
+                      {commit.message}
+                    </span>
+                  </span>
+                  <a href={commit.pullRequest ? `${REPOSITORY}/pull/${commit.pullRequest}` : `${REPOSITORY}/commit/${commit.hash}`}>
+                    {commit.pullRequest ? `#${commit.pullRequest}` : commit.hash.slice(0, 7)}
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ))}
