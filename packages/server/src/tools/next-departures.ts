@@ -11,8 +11,8 @@ import { type Mode, ModeSchema } from '../schedule/mode.ts';
 import type { Schedule, ScheduledDeparture } from '../schedule/schedule.ts';
 import { serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
 import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
-import { alertCheckOutput, alertLine, lateness, liveCheck, liveCheckOutput, serviceAlertOutput, serviceAlertResult } from './live-check.ts';
-import { DEPARTURES_MESSAGES } from './next-departures-copy.ts';
+import { alertCheckOutput, liveCheck, liveCheckOutput, minutesLate, serviceAlertOutput, serviceAlertResult } from './live-check.ts';
+import { DEPARTURES_MESSAGES, type DeparturesLanguage, type DeparturesTextCopy, fill, TEXT_COPY } from './next-departures-copy.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime, parseTime, requireFeedDate } from './time.ts';
 
@@ -27,7 +27,7 @@ export const nextDeparturesInput = z.object({
       'Start time as ISO 8601. With an offset ("2026-12-18T08:00-05:00") it is exact; without one ("2026-12-18T08:00") ' +
         'it is Ottawa local time. Defaults to now.',
     ),
-  language: z.enum(['en', 'fr']).default('en').describe('Language of OC Transpo alerts.'),
+  language: z.enum(['en', 'fr']).default('en').describe('Language of the reply text, the note, the OC Transpo alerts and the departures board. Use "fr" when the user writes in French.'),
 });
 
 export const nextDeparturesOutput = z.object({
@@ -202,19 +202,32 @@ function withLive(schedule: Schedule, departure: ScheduledDeparture, origin: Tem
   return { route, mode, headsign, platform, run, status: 'predicted', at, scheduled };
 }
 
-export function nextDeparturesText(result: NextDeparturesResult): string {
-  const header = `${result.stop_code} ${result.stop_name}, from ${result.reference_time}:`;
+/** The plain-text reply, in the language the caller asked for. Times stay 24-hour so they read the same in both. */
+export function nextDeparturesText(result: NextDeparturesResult, language: DeparturesLanguage = 'en'): string {
+  const copy = TEXT_COPY[language];
+  const header = fill(copy.header, { code: result.stop_code, name: result.stop_name, time: result.reference_time });
   const lines = result.departures.map((departure) => {
-    const route = departure.mode === 'o-train' ? `O-Train ${departure.route}` : `Route ${departure.route}`;
-    const platform = departure.platform ? `, platform ${departure.platform}` : '';
-    const name = `${route} ${departure.headsign === null ? '(extra trip)' : `to ${departure.headsign}`}: ${departure.departure_time.slice(11, 16)}`;
-    if (departure.status === 'cancelled') return `${name} CANCELLED${platform}`;
-    const live =
-      departure.status === 'extra'
-        ? 'live, not in the timetable'
-        : lateness(departure.status, departure.scheduled_time!, departure.departure_time);
-    return `${name} (${departure.minutes_away} min${platform}, ${live})`;
+    const route = fill(departure.mode === 'o-train' ? copy.oTrain : copy.route, { route: departure.route });
+    const platform = departure.platform ? fill(copy.platform, { platform: departure.platform }) : '';
+    const destination = departure.headsign === null ? copy.extraTrip : fill(copy.to, { headsign: departure.headsign });
+    const name = `${route} ${destination}: ${departure.departure_time.slice(11, 16)}`;
+    if (departure.status === 'cancelled') return `${name} ${copy.cancelled}${platform}`;
+    const live = departure.status === 'extra' ? copy.liveExtra : timing(copy, departure.status, departure.scheduled_time!, departure.departure_time);
+    return `${name} (${fill(copy.minutesAway, { minutes: departure.minutes_away })}${platform}, ${live})`;
   });
-  const alerts = result.alert_check.status === 'checked' ? result.service_alerts.map(alertLine) : [`OC Transpo alerts could not be checked: ${result.alert_check.reason}`];
+  const alerts =
+    result.alert_check.status === 'checked'
+      ? result.service_alerts.map((alert) =>
+          fill(copy.alert, { header: alert.header.replace(/[.!?]$/, ''), description: alert.description, url: alert.url }),
+        )
+      : [fill(copy.alertsUnchecked, { reason: result.alert_check.reason })];
   return [header, ...lines, ...alerts, result.note].join('\n');
+}
+
+/** "scheduled", "live, on time", "live, 4 min late" or "live, 2 min early", in minutes as a clock shows them. */
+function timing(copy: DeparturesTextCopy, status: 'predicted' | 'scheduled', scheduled: string, expected: string): string {
+  if (status === 'scheduled') return copy.scheduled;
+  const late = minutesLate(scheduled, expected);
+  if (late === 0) return copy.liveOnTime;
+  return fill(late > 0 ? copy.liveLate : copy.liveEarly, { minutes: Math.abs(late) });
 }

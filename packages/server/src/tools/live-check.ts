@@ -20,11 +20,16 @@ export const LIVE_NOTES = {
   unavailable: 'Scheduled times from the timetable, not live predictions. Delays and cancellations are not known.',
 } as const;
 
+/** How many minutes later `expected` reads on a clock than `scheduled`. Negative means early. */
+export function minutesLate(scheduled: string, expected: string): number {
+  const minute = (time: string) => Math.floor(Date.parse(time) / 60_000);
+  return minute(expected) - minute(scheduled);
+}
+
 /** "scheduled", "live, on time", "live, 4 min late" or "live, 2 min early", in minutes as a clock shows them. */
 export function lateness(status: 'predicted' | 'scheduled', scheduled: string, expected: string): string {
   if (status === 'scheduled') return 'scheduled';
-  const minute = (time: string) => Math.floor(Date.parse(time) / 60_000);
-  const late = minute(expected) - minute(scheduled);
+  const late = minutesLate(scheduled, expected);
   if (late === 0) return 'live, on time';
   return `live, ${Math.abs(late)} min ${late > 0 ? 'late' : 'early'}`;
 }
