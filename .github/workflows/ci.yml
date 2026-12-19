@@ -49,6 +49,8 @@ jobs:
       - name: Check changelog notes
         working-directory: packages/web
         run: npm run changelog:check
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
 
       - name: Build
         run: bun run build
