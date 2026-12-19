@@ -7,6 +7,10 @@ import { useCopy } from './locale.tsx';
 /** The planner's own limit, which the URL leaves out. */
 const STANDARD_WALK = 800;
 
+const PLANNER_WALK_SPEED_MPS = 1.2;
+const ROUND_TO_MINUTES = 5;
+const walkMinutes = (metres: number) => Math.round(metres / PLANNER_WALK_SPEED_MPS / 60 / ROUND_TO_MINUTES) * ROUND_TO_MINUTES;
+
 /** How far the rider will walk to a stop, and whether to add a Park & Ride option. */
 export function WalkField({
   walk,
@@ -29,7 +33,8 @@ export function WalkField({
           {choices.map((choice) => (
             <label key={choice ?? 'standard'}>
               <input type="radio" className="visually-hidden" name={id} checked={walk === choice} onChange={() => onChange({ walk: choice })} />
-              {format.format(choice ?? STANDARD_WALK)} m
+              {copy.walkMinutes(walkMinutes(choice ?? STANDARD_WALK))}
+              <span className="visually-hidden"> ({format.format(choice ?? STANDARD_WALK)} m)</span>
             </label>
           ))}
         </div>

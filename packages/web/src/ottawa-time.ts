@@ -59,7 +59,7 @@ export function duration(minutes: number): string {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
 }
 
-/** Ottawa's current date and time in the form a `datetime-local` input takes. */
+/** Ottawa's current date and time as `YYYY-MM-DDTHH:mm`. */
 export function ottawaNow(now = Date.now()): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Toronto',

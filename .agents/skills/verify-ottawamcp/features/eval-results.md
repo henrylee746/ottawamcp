@@ -6,7 +6,7 @@
 
 - `eval-comparison` shows the `Models side by side` table with anchor links (`#model-...`) to each model's section.
 - `eval-scores` shows `Without the server` and `With the server` per model, each with a percent and how many of the 36 questions were right.
-- `eval-breakdown` lists accuracy by kind of question, a square per question, the cost of a question, misses, what the set does not show, and the unofficial notice.
+- `eval-breakdown` lists accuracy by kind of question, a square per question with a table of every question, the cost of a question, and the unofficial notice.
 - `eval-links` returns to the setup guide and switches language.
 - `eval-responsive` fits a `390x844` phone with no horizontal overflow.
 
@@ -23,7 +23,7 @@ Preconditions:
 
 - Workspace built (`bun run build`) and run is healthy (`doctor --run <id>` reports `"healthy": true`). Any database mode works. The page does not call the tools.
 
-- **Open from the guide.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en/mcp --run <id>`, `browser click --role link --name "How well does it work?" --run <id>`, and `browser wait --url "/en/eval" --text "Does the server make AI models better at Ottawa transit?" --run <id>`. The page shows `Models side by side`, each model row (`Claude Sonnet 5.5`, `gpt-5.6-luna`), and per-model sections containing `Without the server`, `With the server`, and `Accuracy by kind of question`. Every `#model-*` anchor link resolves to a matching section `id` on the page.
+- **Open from the guide.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en/mcp --run <id>`, `browser click --role link --name "How well does it work?" --run <id>`, and `browser wait --url "/en/eval" --text "Does the server make AI models better at Ottawa transit?" --run <id>`. The page shows `Models side by side`, each model row (`Claude Sonnet 5.5`, `gpt-5.6-luna`), and per-model sections containing `Without the server`, `With the server`, and `Accuracy by kind of question`. Every `#model-*` anchor link resolves to a matching section `id` on the page. No section lists the questions a model got wrong.
 - **Capture the page.** Run `browser snapshot --aria --path eval/en.aria.txt --run <id>` and `browser screenshot --path eval/en.png --run <id>`.
 - **French and phone.** Run `browser goto /fr/eval --run <id>`, `browser wait --text "Le serveur aide-t-il les modèles d’IA" --run <id>`, `browser viewport 390 844 --run <id>`, and `browser eval "document.documentElement.scrollWidth <= window.innerWidth" --run <id>`. The eval returns `true`. `Les modèles côte à côte`, `Sans le serveur`, and `Avec le serveur` are on the page. Restore `browser viewport 1280 900 --run <id>`.
 

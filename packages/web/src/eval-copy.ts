@@ -34,18 +34,11 @@ export type EvalCopy = {
   seconds: string;
   inputTokens: string;
   outputTokens: string;
-  missesHeading: string;
-  missesIntro: string;
-  expected: string;
-  answered: string;
-  noAnswer: string;
   tableSummary: string;
   tableId: string;
   tableQuestion: string;
   tableExpected: string;
   runsRight: (right: number, runs: number) => string;
-  limitsHeading: string;
-  limits: (serviceDate: string, ranAt: string) => string[];
   noResults: string;
 };
 
@@ -98,23 +91,11 @@ export const EVAL_COPY: Record<Language, EvalCopy> = {
     seconds: 'Seconds',
     inputTokens: 'Input tokens',
     outputTokens: 'Output tokens',
-    missesHeading: 'Questions it still gets wrong',
-    missesIntro: 'These are the questions that the runs with the server did not always get right.',
-    expected: 'Right answer',
-    answered: 'The model answered',
-    noAnswer: 'no answer',
     tableSummary: 'Show all questions as a table',
     tableId: 'No.',
     tableQuestion: 'Question',
     tableExpected: 'Right answer',
     runsRight: (right, runs) => `${right} of ${runs}`,
-    limitsHeading: 'What this does not show',
-    limits: (serviceDate, ranAt) => [
-      'The questions are lookups that the server was built to answer. The score on them is a ceiling, not a score for real trip questions.',
-      'Each model answered the questions only a few times with and without the server. A gap of one or two questions is noise.',
-      `Timetable answers are for ${serviceDate}. The Park & Ride sizes were read from the City's list when the set was written.`,
-      `Trip planning, live bus positions and road events have no fixed answer, so none are included. The last run finished ${ranAt}.`,
-    ],
     noResults: 'No results yet. Run the questions with and without the server to fill this page.',
   },
   fr: {
@@ -165,23 +146,11 @@ export const EVAL_COPY: Record<Language, EvalCopy> = {
     seconds: 'Secondes',
     inputTokens: 'Jetons d’entrée',
     outputTokens: 'Jetons de sortie',
-    missesHeading: 'Les questions qui restent fausses',
-    missesIntro: 'Ce sont les questions que les essais avec le serveur n’ont pas toujours réussies.',
-    expected: 'Bonne réponse',
-    answered: 'Réponse du modèle',
-    noAnswer: 'aucune réponse',
     tableSummary: 'Afficher toutes les questions dans un tableau',
     tableId: 'No',
     tableQuestion: 'Question',
     tableExpected: 'Bonne réponse',
     runsRight: (right, runs) => `${right} sur ${runs}`,
-    limitsHeading: 'Ce que ceci ne montre pas',
-    limits: (serviceDate, ranAt) => [
-      'Les questions sont des recherches que le serveur est fait pour résoudre. Le score est un plafond, pas une note pour de vraies questions de trajet.',
-      'Chaque modèle n’a répondu aux questions que quelques fois avec et sans le serveur. Un écart d’une ou deux questions est du bruit.',
-      `Les réponses d’horaire valent pour le ${serviceDate}. La taille des parcs-o-bus vient de la liste de la Ville au moment où l’ensemble a été écrit.`,
-      `La planification de trajet, les positions des autobus en direct et les événements routiers n’ont pas de réponse fixe et ne sont donc pas inclus. Le dernier essai s’est terminé le ${ranAt}.`,
-    ],
     noResults: 'Aucun résultat pour l’instant. Lancez les questions avec et sans le serveur pour remplir cette page.',
   },
 };

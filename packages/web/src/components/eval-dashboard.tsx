@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CATEGORIES, type Arm, type EvalReport, type QuestionRow } from '../eval-report.ts';
+import { CATEGORIES, type Arm, type EvalReport } from '../eval-report.ts';
 import { EVAL_COPY, type EvalCopy } from '../eval-copy.ts';
 import type { Language } from '../language.ts';
 import { SiteNote } from './site-note.tsx';
@@ -12,7 +12,7 @@ function modelName(model: string): string {
 
 const modelSlug = (model: string) => `model-${model.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
-type Format = { percent: (share: number) => string; number: (value: number, digits?: number) => string; date: (iso: string) => string };
+type Format = { percent: (share: number) => string; number: (value: number, digits?: number) => string };
 
 export function EvalDashboard({ reports, language }: { reports: EvalReport[]; language: Language }) {
   const copy = EVAL_COPY[language];
@@ -21,7 +21,6 @@ export function EvalDashboard({ reports, language }: { reports: EvalReport[]; la
   const format: Format = {
     percent: (share) => share.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 0 }),
     number: (value, digits = 0) => value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }),
-    date: (iso) => new Date(iso).toLocaleDateString(locale, { dateStyle: 'long', timeZone: 'America/Toronto' }),
   };
 
   return (
@@ -54,16 +53,6 @@ export function EvalDashboard({ reports, language }: { reports: EvalReport[]; la
           </section>
         );
       })}
-      {reports.length > 0 && (
-        <section className="guide-section" aria-labelledby="eval-limits">
-          <h2 id="eval-limits">{copy.limitsHeading}</h2>
-          <ul className="eval-limits">
-            {copy.limits(format.date(`${reports[0]!.serviceDate}T12:00:00-05:00`), format.date(reports.map((report) => report.ranAt).sort().at(-1)!)).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </section>
-      )}
       <SiteNote />
     </main>
   );
@@ -111,7 +100,6 @@ function Report({ report, slug, copy, format }: { report: EvalReport; slug: stri
   const { percent, number } = format;
   const total = report.rows.length;
   const rightCounts = (arm: Arm) => arm.accuracyPerRun.map((share) => Math.round(share * total));
-  const misses = report.rows.filter((row) => row.with.right < report.with.runs);
   const costRows = [
     { label: copy.toolCalls, without: number(report.without.toolCallsPerQuestion, 1), with: number(report.with.toolCallsPerQuestion, 1) },
     { label: copy.seconds, without: number(report.without.secondsPerQuestion, 1), with: number(report.with.secondsPerQuestion, 1) },
@@ -240,18 +228,6 @@ function Report({ report, slug, copy, format }: { report: EvalReport; slug: stri
           </table>
         </div>
       </section>
-
-      {misses.length > 0 && (
-        <section className="guide-section" aria-labelledby={`${slug}-misses`}>
-          <h3 id={`${slug}-misses`}>{copy.missesHeading}</h3>
-          <p className="guide-lead">{copy.missesIntro}</p>
-          <ul className="eval-misses">
-            {misses.map((row) => (
-              <MissCard key={row.id} row={row} copy={copy} runs={report.with.runs} />
-            ))}
-          </ul>
-        </section>
-      )}
     </>
   );
 }
@@ -262,22 +238,5 @@ function Legend({ copy }: { copy: EvalCopy }) {
       <li><span className="eval-swatch" data-arm="without" aria-hidden="true" /> {copy.without}</li>
       <li><span className="eval-swatch" data-arm="with" aria-hidden="true" /> {copy.withServer}</li>
     </ul>
-  );
-}
-
-function MissCard({ row, copy, runs }: { row: QuestionRow; copy: EvalCopy; runs: number }) {
-  return (
-    <li className="guide-card eval-miss">
-      <p lang={row.language}>
-        <strong>{row.id}</strong> {row.question}
-      </p>
-      <dl>
-        <dt>{copy.expected}</dt>
-        <dd>{row.expected}</dd>
-        <dt>{copy.answered}</dt>
-        <dd>{[...new Set(row.with.answers.map((answer) => answer ?? copy.noAnswer))].join(' / ')}</dd>
-      </dl>
-      <p className="eval-miss-runs">{copy.runsRight(row.with.right, runs)}</p>
-    </li>
   );
 }

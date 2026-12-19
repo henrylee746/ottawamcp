@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import {
   buildMcpGuide,
   type ClientId,
@@ -12,6 +12,35 @@ import { useCopy } from './locale.tsx';
 import { SiteNote } from './site-note.tsx';
 
 type CopyState = { readonly key: string; readonly status: 'copied' | 'failed' } | null;
+
+const CLIENT_ICONS: Readonly<Record<ClientId, ReactNode>> = {
+  claude: <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />,
+  chatgpt: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.8">
+      <ellipse cx="12" cy="12" rx="4" ry="9" />
+      <ellipse cx="12" cy="12" rx="4" ry="9" transform="rotate(60 12 12)" />
+      <ellipse cx="12" cy="12" rx="4" ry="9" transform="rotate(120 12 12)" />
+    </g>
+  ),
+  gemini: <path d="M12 2c0 5.5 4.5 10 10 10-5.5 0-10 4.5-10 10 0-5.5-4.5-10-10-10 5.5 0 10-4.5 10-10Z" fill="currentColor" />,
+  'claude-code': (
+    <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
+      <path d="m7 9 3 3-3 3M12.5 15H17" />
+    </g>
+  ),
+  'other-http': (
+    <path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0ZM12 16.5V21" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  ),
+};
+
+function ClientIcon({ id }: { id: ClientId }) {
+  return (
+    <svg className="client-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {CLIENT_ICONS[id]}
+    </svg>
+  );
+}
 
 async function copyText(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -92,7 +121,7 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
 
   function renderSnippet(snippetKey: string, snippet: CodeSnippet) {
     return (
-      <div className="code-block">
+      <div key={snippetKey} className="code-block">
         <div className="code-head">
           <span className="code-label">{snippet.label}</span>
           <button
@@ -180,6 +209,7 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
                 onClick={() => setActiveId(client.id)}
                 onKeyDown={(event) => handleTabKeyDown(index, event.key, () => event.preventDefault())}
               >
+                <ClientIcon id={client.id} />
                 {client.label}
               </button>
             );
@@ -197,18 +227,18 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
               hidden={!selected}
               className="guide-card client-panel"
             >
-              <div className="client-head">
-                <h3>{client.label}</h3>
-                <span className="transport-tag">{guide.transportLabels[client.transport]}</span>
-              </div>
+              <h3 className="client-head">
+                <ClientIcon id={client.id} />
+                {client.label}
+              </h3>
+              {renderSnippet(`client-${client.id}-prompt`, client.connectPrompt)}
               <p className="quiet">{client.summary}</p>
               <ol className="step-list">
                 {client.steps.map((step) => (
                   <li key={step}>{step}</li>
                 ))}
               </ol>
-              {client.snippet && renderSnippet(`client-${client.id}-primary`, client.snippet)}
-              {client.secondarySnippet && renderSnippet(`client-${client.id}-secondary`, client.secondarySnippet)}
+              {client.snippets.map((snippet, index) => renderSnippet(`client-${client.id}-${index}`, snippet))}
             </div>
           );
         })}
