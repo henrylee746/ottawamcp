@@ -225,7 +225,7 @@ export function createServerFactory({
       (input) =>
         answer(() =>
           store.withSchedule(async (schedule) => {
-            const { result, meta } = await commuteAdvice({ schedule, live, alerts, traffic, now: Temporal.Now.instant() }, input);
+            const { result, meta } = await commuteAdvice({ schedule, live, alerts, traffic, now: Temporal.Now.instant(), reliability: history }, input);
             return { ...reply(result, commuteAdviceText), _meta: meta };
           }),
         ),
