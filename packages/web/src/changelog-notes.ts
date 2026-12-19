@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#100': {
+    en: 'A pull request without its own changelog note now fails its checks, instead of failing the main branch after it merges.',
+    fr: 'Une demande de tirage sans sa propre note de journal échoue maintenant à ses vérifications, au lieu de faire échouer la branche principale après la fusion.',
+  },
   '#98': {
     en: 'The changelog now has its missing note for the French next_departures reply text, so the checks pass again.',
     fr: 'Le journal des modifications a maintenant sa note manquante pour le texte de réponse de next_departures en français, donc les vérifications passent de nouveau.',
