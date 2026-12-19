@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.4](https://github.com/henrylee746/ottawamcp/compare/eval-v0.1.3...eval-v0.1.4) (2026-12-19)
+
+
+### Bug Fixes
+
+* **server:** mark find_place as closed-world and correct the eval README version ([#71](https://github.com/henrylee746/ottawamcp/issues/71)) ([1862db0](https://github.com/henrylee746/ottawamcp/commit/1862db04f83a0f5e0fd9980eb2909f31c4941d9e))
+* **server:** mark find_place as closed-world, it searches a local index ([1862db0](https://github.com/henrylee746/ottawamcp/commit/1862db04f83a0f5e0fd9980eb2909f31c4941d9e))
+
 ## [0.1.3](https://github.com/henrylee746/ottawamcp/compare/eval-v0.1.2...eval-v0.1.3) (2026-12-18)
 
 
