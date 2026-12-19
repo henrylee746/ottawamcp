@@ -12,6 +12,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'The changelog now leads with a plain sentence, and still shows the commit message for developers.',
     fr: 'Le journal des modifications commence maintenant par une phrase simple, et montre encore le message de commit pour les développeurs.',
   },
+  '#91': {
+    en: 'The server now records how late buses run, and a new reliability tool reports how often a route is on time at a stop. It says there is not enough data until enough has been recorded.',
+    fr: 'Le serveur enregistre maintenant le retard des autobus, et un nouvel outil de fiabilité indique à quelle fréquence un circuit est à l’heure à un arrêt. Il dit qu’il n’y a pas assez de données tant qu’il n’en a pas assez enregistré.',
+  },
   '#89': {
     en: 'After each deploy, the live site is now smoke-tested.',
     fr: 'Après chaque déploiement, le site en ligne passe maintenant un test de fumée.',
