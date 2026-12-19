@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#149': {
+    en: 'The delay validation script now reports how many recorded observations matched a measured arrival, the unmatched share, route and hour breakdowns, and shape-interpolated arrival times.',
+    fr: 'Le script de validation des retards indique maintenant combien d’observations enregistrées ont une arrivée mesurée, la part sans correspondance, les résultats par circuit et par heure, et les temps d’arrivée interpolés sur le tracé.',
+  },
   '#148': {
     en: 'Holiday service dates such as December 25 and January 1 are now recorded under the day type the timetable actually runs instead of skewing weekday reliability cells.',
     fr: 'Les jours fériés comme le 25 décembre et le 1er janvier sont maintenant enregistrés selon le type de journée réellement desservi à l’horaire plutôt que de fausser les données de semaine.',
