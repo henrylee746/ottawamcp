@@ -1,0 +1,61 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "summary", "unexplained_edits", "claims_unsupported", "verification"],
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": ["pass", "flag", "block"],
+      "description": "pass: nothing for a person to look at. flag: a person should read the diff before it merges. block: do not merge."
+    },
+    "summary": {
+      "type": "string",
+      "description": "Two sentences for a person: what the PR does, and the main thing to check."
+    },
+    "unexplained_edits": {
+      "type": "array",
+      "description": "Each hunk the PR body does not explain.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "lines", "what", "why_it_matters"],
+        "properties": {
+          "file": { "type": "string" },
+          "lines": { "type": "string", "description": "The range in the new file, such as 40-52, or 'whole file'." },
+          "what": { "type": "string", "description": "What the hunk changes." },
+          "why_it_matters": { "type": "string", "description": "What could go wrong if the body is not covering it." }
+        }
+      }
+    },
+    "claims_unsupported": {
+      "type": "array",
+      "description": "Statements in the PR body that the diff does not back up.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claim", "reason"],
+        "properties": {
+          "claim": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["present", "kind", "note"],
+      "properties": {
+        "present": {
+          "type": "boolean",
+          "description": "True only if the Verification section shows evidence of the real behaviour, not just a claim."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["command_output", "screenshot", "recorded_run", "run_link", "test_run_only", "claim_only", "none"],
+          "description": "The strongest evidence the section holds. test_run_only means the tests pass and nothing shows the change doing its job."
+        },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

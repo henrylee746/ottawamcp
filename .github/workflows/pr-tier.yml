@@ -31,7 +31,7 @@ jobs:
           node-version: 24
 
       - name: Test the tier rules
-        run: node --test ".github/scripts/*.test.mjs"
+        run: node --test ".github/**/*.test.mjs"
 
       - name: Decide the tier
         id: tier

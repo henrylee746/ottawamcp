@@ -1,0 +1,9 @@
+{
+  "name": "ottawamcp-reviewer",
+  "private": true,
+  "type": "module",
+  "description": "The second-model PR reviewer. Not a workspace package: nothing here is published or deployed.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
+  }
+}
