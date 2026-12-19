@@ -1,6 +1,6 @@
 # Use with AI / MCP setup guide
 
-The MCP setup guide at `/en/mcp` and `/fr/mcp` shows riders and developers how to connect Claude, Claude Code, Cursor, or local stdio MCP clients to `ottawamcp`, lists example Ottawa commuter questions, documents all eight tools, and links to the trip planner, the tool playground, the changelog, and the eval page. A `Good to know` list states the feed limits.
+The MCP setup guide at `/en/mcp` and `/fr/mcp` shows riders and developers how to connect Claude, Claude Code, Cursor, or local stdio MCP clients to `ottawamcp`, lists example Ottawa commuter questions, documents all ten tools, and links to the trip planner, the tool playground, the changelog, and the eval page. A `Good to know` list states the feed limits, and the page footer includes the data credit and unofficial notice.
 
 ## Sub-features
 
