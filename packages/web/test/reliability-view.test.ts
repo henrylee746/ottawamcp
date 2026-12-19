@@ -15,6 +15,7 @@ import {
 } from '../src/reliability-view.ts';
 import { handleReliabilityGrid } from '../src/tools/reliability-grid.ts';
 import { REQUESTS_PER_MINUTE } from '../src/tools/rate-limit.ts';
+import { createTtlCache } from '../src/tools/ttl-cache.ts';
 
 const counts = { n: 40, trips: 12, days_covered: 4, cancelled_share: null };
 const ok = (day_type: ReliabilityCellResult['day_type'], hour: number, on_time_share: number): ReliabilityCellResult => ({
@@ -129,14 +130,22 @@ describe('the page copy', () => {
 
 describe('the grid route', () => {
   const grid = { route: '7' } as ReliabilityGridResult;
-  const ask = (query: string, answer: (input: object) => Promise<ReliabilityGridResult> = async () => grid, headers: HeadersInit = {}) =>
-    handleReliabilityGrid(new Request(`http://localhost/api/reliability/grid${query}`, { headers }), answer);
+  const ask = (
+    query: string,
+    answer: (input: object) => Promise<ReliabilityGridResult> = async () => grid,
+    headers: HeadersInit = {},
+    options: Parameters<typeof handleReliabilityGrid>[2] = {},
+  ) =>
+    handleReliabilityGrid(new Request(`http://localhost/api/reliability/grid${query}`, { headers }), answer, {
+      ...options,
+      cache: options.cache ?? createTtlCache(),
+    });
 
   test('answers with the grid for the route and stop asked for', async () => {
     let asked: object | null = null;
-    const response = await ask('?route=7&stop_code=3009', async (input) => ((asked = input), grid));
+    const response = await ask('?route=7&stop_code=3009', async (input) => ((asked = input), grid), {}, {});
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=300');
     assert.deepEqual(await response.json(), grid);
     assert.deepEqual(asked, { route: '7', stop_code: '3009' });
   });
