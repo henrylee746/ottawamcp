@@ -36,6 +36,7 @@ Pick a database mode for `launch`:
 - `OTTAWA_STREETS_DB=<missing path>` in the environment checks trips without the street map. Set it on both `launch` and `mcp call`, because each starts its own server. Otherwise every run reads `packages/server/data/streets.sqlite` in place when it exists, and walk lengths depend on whether it does.
 - `OC_TRANSPO_API_KEY=` (empty) in the environment turns live data off, again on both `launch` and `mcp call`. Otherwise runs use the key in `packages/server/data/oc-transpo.env` when it exists, and call OC Transpo. Never print that file or copy it into evidence.
 - `--db <path>` copies a specific SQLite file into the run directory.
+- `--no-browser` starts Next.js without launching headless Chrome, for HTTP, API, or stdio MCP checks (`check-ci.mjs` uses it so CI does not wait on browser startup).
 
 Never launch two runs with the same `--run <id>`. The script refuses to overwrite a run whose PIDs are still alive. Use distinct `--run` IDs for parallel checks, and always run cleanup when finished.
 
@@ -102,7 +103,7 @@ All verification runs go through the executable Node 26 script [control-ottawamc
 
 | Subcommand | Purpose | Key flags |
 | --- | --- | --- |
-| `launch` | Start isolated Next.js + Chrome | `--run`, `--port`, `--db`, `--fixture`, `--no-db`, `--evidence` |
+| `launch` | Start isolated Next.js (+ optional Chrome) | `--run`, `--port`, `--db`, `--fixture`, `--no-db`, `--no-browser`, `--evidence` |
 | `doctor` | Read-only readiness check | `--run` |
 | `browser` | Drive Chrome via CDP | `goto`, `viewport`, `click`, `fill`, `press`, `wait`, `snapshot`, `screenshot`, `url`, `eval` |
 | `mcp` | Drive stdio `packages/server/dist/bin.js` | `list`, `call <tool> '<json>'`, `--run`, `--db`, `--out` |

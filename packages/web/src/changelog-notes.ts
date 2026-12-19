@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#151': {
+    en: 'The verification guide now documents the --no-browser launch option.',
+    fr: 'Le guide de vérification documente maintenant l’option de lancement --no-browser.',
+  },
   '#142': {
     en: 'The panel resize handles on the trip planner and departures board now expose their maximum and initial width to screen readers and stay clamped when the window narrows.',
     fr: 'Les poignées de redimensionnement du planificateur et du tableau des départs annoncent maintenant leur largeur initiale et maximale aux lecteurs d’écran et restent bornées quand la fenêtre rétrécit.',
