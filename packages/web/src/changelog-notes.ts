@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#101': {
+    en: 'The changelog now lists plain sentences for public changes. Open a row to see the commit message and pull request.',
+    fr: 'Le journal des modifications liste maintenant des phrases simples pour les changements publics. Ouvrez une ligne pour voir le message de commit et la demande de tirage.',
+  },
   '#94': {
     en: 'The MCP server was released as version 0.5.0, with the reliability tool, French next_departures text, and an icon in the MCP Registry.',
     fr: 'Le serveur MCP a été publié en version 0.5.0, avec l’outil de fiabilité, le texte de next_departures en français et une icône dans le registre MCP.',
@@ -25,8 +29,8 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     fr: 'Quand on demande le français, next_departures écrit maintenant aussi le texte de sa réponse en français, et pas seulement le tableau et la note.',
   },
   '#96': {
-    en: 'The changelog now leads with a plain sentence, and still shows the commit message for developers.',
-    fr: 'Le journal des modifications commence maintenant par une phrase simple, et montre encore le message de commit pour les développeurs.',
+    en: 'The changelog now lists plain sentences. Open one to see the commit message and pull request.',
+    fr: 'Le journal des modifications liste maintenant des phrases simples. Ouvrez-en une pour voir le message de commit et la demande de tirage.',
   },
   '#99': {
     en: 'The changelog now has its missing note for the reliability tool, so the checks pass again and the site can deploy.',

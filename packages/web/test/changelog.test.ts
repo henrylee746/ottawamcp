@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseChangelog } from '../src/changelog.ts';
+import { isPublicChange, parseChangelog, publicChangelog } from '../src/changelog.ts';
 import { noteFor } from '../src/changelog-notes.ts';
 
 const line = (title: string, date = '2026-12-18', hash = 'abc1234') => `${hash}\t${date}\t${title}`;
@@ -39,4 +39,20 @@ test('a commit with no pull request is found by its hash', () => {
 
 test('a commit with no note returns null so the page can fall back to the subject', () => {
   assert.equal(noteFor(only('fix: something new')), null);
+});
+
+test('docs, tests, CI, and eval commits stay off the public changelog', () => {
+  assert.equal(isPublicChange(only('docs: add screenshots (#84)')), false);
+  assert.equal(isPublicChange(only('test(server): pin the alerts clock (#81)')), false);
+  assert.equal(isPublicChange(only('ci: smoke test the live site (#89)')), false);
+  assert.equal(isPublicChange(only('feat(eval): generate questions one tool at a time (#47)')), false);
+  assert.equal(isPublicChange(only('feat(server): add service_status tool for live alerts by route (#75)')), true);
+});
+
+test('publicChangelog drops days that have only internal commits', () => {
+  const days = publicChangelog(parseChangelog([
+    line('docs: hide me', '2026-12-19', 'd1'),
+    line('feat(web): show the board (#72)', '2026-12-18', 'f1'),
+  ].join('\n')));
+  assert.deepEqual(days.map((day) => [day.date, day.commits.map((commit) => commit.hash)]), [['2026-12-18', ['f1']]]);
 });

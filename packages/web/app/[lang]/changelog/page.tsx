@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CHANGELOG_COPY } from '../../../src/changelog-copy.ts';
 import { noteFor } from '../../../src/changelog-notes.ts';
-import { parseChangelog } from '../../../src/changelog.ts';
+import { parseChangelog, publicChangelog } from '../../../src/changelog.ts';
 import { isLanguage, LANGUAGES } from '../../../src/language.ts';
 import '../mcp/mcp-guide.css';
 import './changelog.css';
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 function loadChangelog() {
   const path = join(process.cwd(), 'changelog.txt');
-  return existsSync(path) ? parseChangelog(readFileSync(path, 'utf8')) : [];
+  return existsSync(path) ? publicChangelog(parseChangelog(readFileSync(path, 'utf8'))) : [];
 }
 
 export default async function Page({ params }: Props) {
@@ -66,19 +66,16 @@ export default async function Page({ params }: Props) {
             {commits.map((commit) => {
               const note = noteFor(commit);
               return (
-                <li key={commit.hash} className="change">
-                  <span className="change-type" data-type={commit.type ?? undefined}>
-                    {commit.breaking ? copy.breaking : commit.type && (copy.type[commit.type] ?? commit.type)}
-                  </span>
-                  <span className="change-body">
-                    <span className="change-plain">{note ? note[lang] : commit.subject}</span>
-                    <span className="change-dev" lang="en">
-                      {commit.message}
-                    </span>
-                  </span>
-                  <a href={commit.pullRequest ? `${REPOSITORY}/pull/${commit.pullRequest}` : `${REPOSITORY}/commit/${commit.hash}`}>
-                    {commit.pullRequest ? `#${commit.pullRequest}` : commit.hash.slice(0, 7)}
-                  </a>
+                <li key={commit.hash}>
+                  <details className="change">
+                    <summary>{note ? note[lang] : commit.subject}</summary>
+                    <p className="change-dev" lang="en">
+                      {commit.message}{' '}
+                      <a href={commit.pullRequest ? `${REPOSITORY}/pull/${commit.pullRequest}` : `${REPOSITORY}/commit/${commit.hash}`}>
+                        {commit.pullRequest ? `#${commit.pullRequest}` : commit.hash.slice(0, 7)}
+                      </a>
+                    </p>
+                  </details>
                 </li>
               );
             })}
