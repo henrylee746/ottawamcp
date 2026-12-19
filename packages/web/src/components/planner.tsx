@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
-import { clampPanelWidth, PANEL_MIN } from '../panel-width.ts';
+import { clampPanelWidth, maxPanelWidth, PANEL_MIN } from '../panel-width.ts';
 import { formatPlaceLabel } from '../place-search.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName } from '../stop-name.ts';
@@ -51,16 +51,29 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const [layers, setLayers] = useState({ events: true, lots: false, buses: false });
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [panelWidth, setPanelWidth] = useState<number | null>(null);
+  const [panelBounds, setPanelBounds] = useState<{ max: number; value: number } | null>(null);
   const [filtersHidden, setFiltersHidden] = useState(false);
   const appRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const raw = localStorage.getItem(PANEL_WIDTH_KEY);
     const app = appRef.current;
-    if (raw === null || !app) return;
-    const stored = Number(raw);
-    if (!Number.isFinite(stored)) return;
-    setPanelWidth(clampPanelWidth(stored, app.clientWidth));
+    if (!app) return;
+    const raw = localStorage.getItem(PANEL_WIDTH_KEY);
+    if (raw !== null) {
+      const stored = Number(raw);
+      if (Number.isFinite(stored)) setPanelWidth(clampPanelWidth(stored, app.clientWidth));
+    }
+    const syncBounds = () => {
+      const max = maxPanelWidth(app.clientWidth);
+      const rendered = app.querySelector('.panel')?.getBoundingClientRect().width;
+      const value = rendered ? clampPanelWidth(rendered, app.clientWidth) : PANEL_MIN;
+      setPanelBounds({ max, value });
+      setPanelWidth((prev) => (prev === null ? null : clampPanelWidth(prev, app.clientWidth)));
+    };
+    syncBounds();
+    const observer = new ResizeObserver(syncBounds);
+    observer.observe(app);
+    return () => observer.disconnect();
   }, []);
 
   function go(change: Partial<Trip>, how: 'pushState' | 'replaceState' = 'pushState') {
@@ -270,7 +283,8 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
         role="slider"
         aria-label={copy.panelWidth}
         aria-valuemin={PANEL_MIN}
-        aria-valuenow={panelWidth ?? undefined}
+        aria-valuemax={panelBounds?.max}
+        aria-valuenow={panelWidth ?? panelBounds?.value}
         aria-orientation="horizontal"
         onPointerDown={startResize}
         onKeyDown={(event) => {

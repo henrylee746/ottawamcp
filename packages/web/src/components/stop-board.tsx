@@ -5,7 +5,7 @@ import { BoardMap, type BoardBus, type BoardPlace } from './board-map.tsx';
 import { boardInput, isBoardTool, toBoardResult } from '../departures-board.ts';
 import type { Language } from '../language.ts';
 import { COPY } from '../copy.ts';
-import { clampPanelWidth, PANEL_MIN } from '../panel-width.ts';
+import { clampPanelWidth, maxPanelWidth, PANEL_MIN } from '../panel-width.ts';
 import type { ToolReply } from '../tools/caller.ts';
 
 const PANEL_WIDTH_KEY = 'ottawamcp-board-panel-width';
@@ -49,15 +49,28 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
   const [place, setPlace] = useState<BoardPlace | null>(null);
   const [buses, setBuses] = useState<readonly BoardBus[]>([]);
   const [panelWidth, setPanelWidth] = useState<number | null>(null);
+  const [panelBounds, setPanelBounds] = useState<{ max: number; value: number } | null>(null);
   const copy = COPY[language];
 
   useEffect(() => {
-    const raw = localStorage.getItem(PANEL_WIDTH_KEY);
     const stage = stageRef.current;
-    if (raw === null || !stage) return;
-    const stored = Number(raw);
-    if (!Number.isFinite(stored)) return;
-    setPanelWidth(clampPanelWidth(stored, stage.clientWidth));
+    if (!stage) return;
+    const raw = localStorage.getItem(PANEL_WIDTH_KEY);
+    if (raw !== null) {
+      const stored = Number(raw);
+      if (Number.isFinite(stored)) setPanelWidth(clampPanelWidth(stored, stage.clientWidth));
+    }
+    const syncBounds = () => {
+      const max = maxPanelWidth(stage.clientWidth);
+      const rendered = stage.querySelector('iframe')?.getBoundingClientRect().width;
+      const value = rendered ? clampPanelWidth(rendered, stage.clientWidth) : PANEL_MIN;
+      setPanelBounds({ max, value });
+      setPanelWidth((prev) => (prev === null ? null : clampPanelWidth(prev, stage.clientWidth)));
+    };
+    syncBounds();
+    const observer = new ResizeObserver(syncBounds);
+    observer.observe(stage);
+    return () => observer.disconnect();
   }, []);
 
   function resizeBy(next: number) {
@@ -156,7 +169,8 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
         role="slider"
         aria-label={copy.boardPanelWidth}
         aria-valuemin={PANEL_MIN}
-        aria-valuenow={panelWidth ?? undefined}
+        aria-valuemax={panelBounds?.max}
+        aria-valuenow={panelWidth ?? panelBounds?.value}
         aria-orientation="horizontal"
         onPointerDown={startResize}
         onKeyDown={(event) => {
