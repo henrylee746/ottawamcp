@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.4.0...server-v0.5.0) (2026-12-19)
+
+
+### Features
+
+* **server:** draw the departures board and write next_departures notes and errors in French ([#85](https://github.com/henrylee746/ottawamcp/issues/85)) ([9e6cea9](https://github.com/henrylee746/ottawamcp/commit/9e6cea9754fbaea85c563e409f3a4723ca79c0f0))
+* **server:** record bus delays and add a reliability tool ([#91](https://github.com/henrylee746/ottawamcp/issues/91)) ([74d09d1](https://github.com/henrylee746/ottawamcp/commit/74d09d1ddc10737e375419d5e612f9ba6c551121))
+* **server:** record bus delays from the live feed and add a reliability tool ([74d09d1](https://github.com/henrylee746/ottawamcp/commit/74d09d1ddc10737e375419d5e612f9ba6c551121))
+* **server:** write the next_departures reply text in French when asked ([#95](https://github.com/henrylee746/ottawamcp/issues/95)) ([6359573](https://github.com/henrylee746/ottawamcp/commit/63595737e2618f082c5bac997950d7520bb04408))
+
+
+### Bug Fixes
+
+* **server:** add an icon to the MCP Registry listing ([#97](https://github.com/henrylee746/ottawamcp/issues/97)) ([5838fae](https://github.com/henrylee746/ottawamcp/commit/5838fae3bd7777c7d6ec554e44d456cf873533b7))
+
 ## [0.4.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.3.1...server-v0.4.0) (2026-12-19)
 
 

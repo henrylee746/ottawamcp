@@ -8,20 +8,22 @@
     {
       "src": "https://ottawa-trip-planner.fly.dev/icon.svg",
       "mimeType": "image/svg+xml",
-      "sizes": ["any"]
+      "sizes": [
+        "any"
+      ]
     }
   ],
   "repository": {
     "url": "https://github.com/henrylee746/ottawamcp",
     "source": "github"
   },
-  "version": "0.4.0",
+  "version": "0.5.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@ottawamcp/server",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "runtimeHint": "npx",
       "runtimeArguments": [
         {
