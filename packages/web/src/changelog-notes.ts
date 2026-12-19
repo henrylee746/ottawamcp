@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#138': {
+    en: 'CI now launches the built app against the fixture timetable and checks key pages, API endpoints, /mcp over HTTP, and the per-visitor rate limit on every pull request.',
+    fr: 'L’intégration continue lance maintenant l’application compilée avec l’horaire de test et vérifie les pages principales, les points de terminaison API, /mcp sur HTTP et la limite de requêtes sur chaque demande de tirage.',
+  },
   '#137': {
     en: 'The trip search form now reappears if you hide it on a phone with More map and widen the window to desktop size, and builds now check for unused code and tool-doc drift.',
     fr: 'Le formulaire de recherche réapparaît maintenant si vous le masquez sur mobile avec Plus de carte puis agrandissez la fenêtre, et la compilation vérifie désormais le code inutilisé et la liste des outils.',
