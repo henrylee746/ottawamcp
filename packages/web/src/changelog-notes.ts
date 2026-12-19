@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#141': {
+    en: 'Paging next_departures with next_at now keeps departures that share the exact same second together instead of repeating them or stalling.',
+    fr: 'La pagination de next_departures avec next_at garde maintenant ensemble les départs prévus exactement à la même seconde, sans doublon ni blocage.',
+  },
   '#143': {
     en: 'The AI setup guide tabs now use the Claude, ChatGPT, and Gemini marks, and those icons sit on the same line as their labels.',
     fr: 'Les onglets du guide d’IA utilisent maintenant les marques Claude, ChatGPT et Gemini, et ces icônes sont alignées avec leurs libellés.',
