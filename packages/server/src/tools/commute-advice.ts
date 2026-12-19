@@ -52,6 +52,15 @@ export const commuteAdviceInput = z.object({
       'Also return one option that drives to a Park & Ride lot and takes transit from there. The drive is a straight-line ' +
         'distance, not a route, and its time is not counted: that option leaves from the lot.',
     ),
+  brief: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Return a shorter answer. Use it when you only need when to leave and which bus to take. ' +
+        'Road events keep their headline but lose the message and lanes. Alerts keep their header but lose the description and link. ' +
+        'Fields that say nothing are left out: unknown wheelchair access, a missing platform, empty lists, and the scheduled time of a ride that is not live. ' +
+        'For the shortest answer, also set limit to 1. Leave it off to read the full text of road events and alerts.',
+    ),
 });
 
 const stopOutput = z.object({
@@ -163,6 +172,25 @@ export const commuteAdviceOutput = z.object({
   notes: z.array(z.string()),
 });
 
+/** What the tool replies with: the output above, or with brief set, the same with the fields the brief input names left out. */
+const stopReply = stopOutput.partial({ platform: true, wheelchair_boarding: true });
+const rideLegReply = rideLegOutput
+  .extend({
+    from: stopReply,
+    to: stopReply,
+    road_events: z.array(roadEventOutput.partial({ message: true, lanes: true })),
+    service_alerts: z.array(serviceAlertOutput.partial({ description: true, url: true })),
+  })
+  .partial({ scheduled_depart: true, scheduled_arrive: true, wheelchair_accessible: true, road_events: true, service_alerts: true });
+const walkLegReply = walkLegOutput.extend({ from: stopReply.nullable(), to: stopReply.nullable() });
+export const commuteAdviceReply = commuteAdviceOutput.extend({
+  options: z.array(
+    optionOutput
+      .extend({ legs: z.array(z.discriminatedUnion('kind', [walkLegReply, rideLegReply])) })
+      .partial({ park_and_ride: true }),
+  ),
+});
+
 /**
  * Sent as the tool result's `_meta`: what a client needs to draw and phrase the answer, and a model does not.
  * `paths[o][l]` is the encoded polyline of `options[o].legs[l]`, in the direction of travel. A walk follows the streets, or is a straight line where none are mapped.
@@ -177,6 +205,7 @@ export const commuteAdviceMeta = z.object({
 
 export type CommuteAdviceMeta = z.infer<typeof commuteAdviceMeta>;
 export type CommuteAdviceResult = z.infer<typeof commuteAdviceOutput>;
+export type CommuteAdviceReply = z.infer<typeof commuteAdviceReply>;
 type OptionResult = z.infer<typeof optionOutput>;
 type LegResult = OptionResult['legs'][number];
 
@@ -196,7 +225,7 @@ type RoadFeed = { readonly check: CommuteAdviceResult['road_check']; readonly ev
 export async function commuteAdvice(
   deps: { schedule: Schedule | null; live: LiveFeed; alerts: ServiceAlertFeed; traffic: TrafficFeeds; now: Temporal.Instant },
   input: z.output<typeof commuteAdviceInput>,
-): Promise<{ result: CommuteAdviceResult; meta: CommuteAdviceMeta }> {
+): Promise<{ result: CommuteAdviceReply; meta: CommuteAdviceMeta }> {
   const schedule = requireSchedule(deps.schedule);
   const { timezone } = schedule;
   if (input.depart_at !== undefined && input.arrive_by !== undefined) {
@@ -249,8 +278,7 @@ export async function commuteAdvice(
     roads.check.status === 'checked',
   );
 
-  return {
-    result: {
+  const result: CommuteAdviceResult = {
       from: from.origin,
       to: to.origin,
       request: { kind, time: isoTime(time, timezone), walk_limit_m: network.limits.access, change_walk_limit_m: network.limits.change },
@@ -264,7 +292,9 @@ export async function commuteAdvice(
         ...wheelchairNotes(options),
         ...stoNotes(options, input.language, schedule, live),
       ],
-    },
+  };
+  return {
+    result: input.brief ? briefly(result) : result,
     meta: {
       'ottawamcp/paths': planned.map(({ paths }) => paths.map(encodePolyline)),
       'ottawamcp/search': { no_transit: plan.noTransit, widened: plan.widened },
@@ -273,6 +303,36 @@ export async function commuteAdvice(
 }
 
 type Path = readonly LatLon[];
+
+/** The same answer without what a rider rarely needs: see `brief` in the input. It only drops fields, so every kept value is unchanged. */
+function briefly(result: CommuteAdviceResult): CommuteAdviceReply {
+  const stop = ({ platform, wheelchair_boarding, ...rest }: z.infer<typeof stopOutput>) => ({
+    ...rest,
+    ...(platform ? { platform } : {}),
+    ...(wheelchair_boarding === 'unknown' ? {} : { wheelchair_boarding }),
+  });
+  const leg = (item: LegResult): CommuteAdviceReply['options'][number]['legs'][number] => {
+    if (item.kind === 'walk') return { ...item, from: item.from && stop(item.from), to: item.to && stop(item.to) };
+    const { scheduled_depart, scheduled_arrive, wheelchair_accessible, road_events, service_alerts, ...rest } = item;
+    return {
+      ...rest,
+      from: stop(item.from),
+      to: stop(item.to),
+      ...(item.status === 'scheduled' ? {} : { scheduled_depart, scheduled_arrive }),
+      ...(wheelchair_accessible === 'unknown' ? {} : { wheelchair_accessible }),
+      ...(road_events.length === 0 ? {} : { road_events: road_events.map(({ message, lanes, ...event }) => event) }),
+      ...(service_alerts.length === 0 ? {} : { service_alerts: service_alerts.map(({ description, url, ...alert }) => alert) }),
+    };
+  };
+  return {
+    ...result,
+    options: result.options.map(({ park_and_ride, legs, ...option }) => ({
+      ...(park_and_ride ? { park_and_ride } : {}),
+      ...option,
+      legs: legs.map(leg),
+    })),
+  };
+}
 
 function legPath(leg: Leg, timetable: Timetable, network: Network, from: Path, to: Path): Path {
   if (leg.kind === 'ride') return timetable.path(leg.pattern.id, leg.fromPosition, leg.toPosition);
@@ -569,7 +629,7 @@ function wheelchairNotes(options: readonly OptionResult[]): string[] {
     : [];
 }
 
-export function commuteAdviceText(result: CommuteAdviceResult): string {
+export function commuteAdviceText(result: CommuteAdviceReply): string {
   const placeName = (place: CommuteAdviceResult['from']) =>
     place.stop_code ? `${place.stop_name} (${place.stop_code})` : `${place.latitude}, ${place.longitude}`;
   const day = result.request.time.slice(0, 10);
@@ -593,28 +653,28 @@ export function commuteAdviceText(result: CommuteAdviceResult): string {
   return [...lines, ...result.notes].join('\n');
 }
 
-function legLines(leg: LegResult, clock: (time: string) => string): string[] {
-  const stopName = (stop: { name: string; platform: string | null }) => (stop.platform ? `${stop.name} (platform ${stop.platform})` : stop.name);
+function legLines(leg: CommuteAdviceReply['options'][number]['legs'][number], clock: (time: string) => string): string[] {
+  const stopName = (stop: { name: string; platform?: string | null | undefined }) => (stop.platform ? `${stop.name} (platform ${stop.platform})` : stop.name);
   if (leg.kind === 'walk') {
     return [`   ${clock(leg.depart)} walk ${leg.metres} m to ${leg.to ? stopName(leg.to) : 'the destination'}`];
   }
   const route = leg.mode === 'o-train' ? `O-Train ${leg.route}` : leg.agency === 'sto' ? `STO Route ${leg.route}` : `Route ${leg.route}`;
   const wheelchair = [
-    ...(leg.wheelchair_accessible === 'unknown' ? [] : [`vehicle ${leg.wheelchair_accessible}`]),
-    ...(leg.from.wheelchair_boarding === 'unknown' ? [] : [`boarding stop ${leg.from.wheelchair_boarding}`]),
-    ...(leg.to.wheelchair_boarding === 'unknown' ? [] : [`exit stop ${leg.to.wheelchair_boarding}`]),
+    ...(leg.wheelchair_accessible === undefined || leg.wheelchair_accessible === 'unknown' ? [] : [`vehicle ${leg.wheelchair_accessible}`]),
+    ...(leg.from.wheelchair_boarding === undefined || leg.from.wheelchair_boarding === 'unknown' ? [] : [`boarding stop ${leg.from.wheelchair_boarding}`]),
+    ...(leg.to.wheelchair_boarding === undefined || leg.to.wheelchair_boarding === 'unknown' ? [] : [`exit stop ${leg.to.wheelchair_boarding}`]),
   ];
   return [
     `   ${clock(leg.depart)} ${route} to ${leg.headsign} from ${stopName(leg.from)}, off at ${stopName(leg.to)} ${clock(leg.arrive)} ` +
-      `(${lateness(leg.status, leg.scheduled_depart, leg.depart)})${wheelchair.length > 0 ? `, wheelchair: ${wheelchair.join(', ')}` : ''}`,
-    ...leg.road_events.map((event) => {
+      `(${lateness(leg.status, leg.scheduled_depart ?? leg.depart, leg.depart)})${wheelchair.length > 0 ? `, wheelchair: ${wheelchair.join(', ')}` : ''}`,
+    ...(leg.road_events ?? []).map((event) => {
       const timing = {
         in_effect: 'scheduled during this ride',
         part_time: 'at certain hours only, may not be under way',
         unknown: 'no schedule published',
       }[event.timing];
-      return `      ${event.type} ${event.priority}, ${event.distance_m} m from the route, ${timing}: ${event.headline}. ${event.message}`;
+      return `      ${event.type} ${event.priority}, ${event.distance_m} m from the route, ${timing}: ${event.headline}.${event.message === undefined ? '' : ` ${event.message}`}`;
     }),
-    ...leg.service_alerts.map((alert) => `      ${alertLine(alert)}`),
+    ...(leg.service_alerts ?? []).map((alert) => `      ${alert.description === undefined ? `OC Transpo alert: ${alert.header}` : alertLine({ ...alert, description: alert.description, url: alert.url ?? '' })}`),
   ];
 }

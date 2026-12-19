@@ -14,7 +14,7 @@ import {
   commuteAdvice,
   commuteAdviceDescription,
   commuteAdviceInput,
-  commuteAdviceOutput,
+  commuteAdviceReply,
   commuteAdviceText,
 } from './tools/commute-advice.ts';
 import { findPlace, findPlaceDescription, findPlaceInput, findPlaceOutput, findPlaceText } from './tools/find-place.ts';
@@ -209,7 +209,7 @@ export function createServerFactory({
         title: 'Plan a transit trip',
         description: commuteAdviceDescription,
         inputSchema: commuteAdviceInput,
-        outputSchema: commuteAdviceOutput,
+        outputSchema: commuteAdviceReply,
         annotations: { readOnlyHint: true, openWorldHint: true },
       },
       (input) =>
