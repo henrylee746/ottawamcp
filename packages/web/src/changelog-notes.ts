@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#143': {
+    en: 'The AI setup guide tabs now use the Claude, ChatGPT, and Gemini marks, and those icons sit on the same line as their labels.',
+    fr: 'Les onglets du guide d’IA utilisent maintenant les marques Claude, ChatGPT et Gemini, et ces icônes sont alignées avec leurs libellés.',
+  },
   '#140': {
     en: 'The AI setup guide now has ChatGPT and Gemini tabs and a copyable connect block, walk choices are shown in minutes, Leave at and Arrive by use a calendar, and the eval page no longer lists missed questions or extra caveats.',
     fr: 'Le guide d’IA a maintenant des onglets ChatGPT et Gemini et un bloc de connexion à copier, les choix de marche sont en minutes, Partir à et Arriver avant utilisent un calendrier, et la page d’évaluation n’affiche plus les questions manquées ni les réserves supplémentaires.',
