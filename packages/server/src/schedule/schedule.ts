@@ -8,6 +8,7 @@ import { type Agency, AgencySchema } from './agency.ts';
 import { type Mode, ModeSchema } from './mode.ts';
 import { SCHEMA_VERSION } from './schema.ts';
 import { ACTIVE_SERVICES, serviceDateParams } from './service-day.ts';
+import type { DayType } from '../reliability/history.ts';
 import { type StopCode, StopCodeSchema } from './stop-code.ts';
 import type { Streets } from '../streets/streets.ts';
 import { readTimetable, type Timetable } from './timetable.ts';
@@ -88,6 +89,8 @@ export type Schedule = {
   }): number;
   /** What `scheduledTrips` gives for each hour of `serviceDate`, by hour. An hour with no trip is absent. */
   scheduledTripsByHour(query: { route: string; stop: StopCode | null; serviceDate: Temporal.PlainDate }): ReadonlyMap<number, number>;
+  /** Day type the OC Transpo bus timetable actually runs on `serviceDate`, or null when the timetable cannot tell. */
+  dayType(serviceDate: Temporal.PlainDate): DayType | null;
   /** The platform of each stop with `code`, by its stop id in live data. */
   platforms(code: StopCode): ReadonlyMap<string, string | null>;
   /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
@@ -129,6 +132,7 @@ const CallRow = z.object({ sequence: z.number().int(), arrive: z.number().int(),
 const TripCallRow = CallRow.extend({ route: z.string(), agency: AgencySchema, mode: ModeSchema, code: z.string().nullable() });
 const CountRow = z.object({ n: z.number().int() });
 const HourCountRow = CountRow.extend({ hour: z.number().int() });
+const DayTypeRow = z.object({ days: z.number().int().nullable(), trips: z.number().int() });
 
 const DEPARTURES_SQL = `
 WITH ${ACTIVE_SERVICES}
@@ -247,6 +251,24 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     ${scheduledCalls}
     GROUP BY ((t.start + ts.depart) / 3600) % 24
   `);
+  const dayTypeTripsQuery = db.prepare(`
+    WITH ${ACTIVE_SERVICES}
+    SELECT c.days, count(*) AS trips
+    FROM trips t
+    JOIN routes r ON r.id = t.route
+    LEFT JOIN calendar c ON c.service = t.service
+    WHERE r.agency = 'oc-transpo' AND r.mode = 'bus'
+      AND t.service IN (SELECT service FROM active)
+    GROUP BY c.days
+  `);
+  const cancelledRegularDayQuery = db.prepare(`
+    SELECT 1 FROM calendar c
+    JOIN calendar_dates cd ON cd.service = c.service
+    WHERE cd.date = :date AND cd.added = 0
+      AND c.start_date <= :date AND c.end_date >= :date
+      AND (c.days & :dayBit) != 0
+    LIMIT 1
+  `);
   const platformsQuery = db.prepare('SELECT gtfs_id, platform FROM stops WHERE code = ?');
   const headsignQuery = db.prepare('SELECT headsign FROM trips WHERE gtfs_id = ?');
   const stopNameQuery = db.prepare('SELECT name FROM stops WHERE gtfs_id = ?');
@@ -299,6 +321,34 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
         const { hour, n } = HourCountRow.parse(row);
         return [hour, n] as const;
       }));
+    },
+    dayType(serviceDate) {
+      const params = serviceDateParams(serviceDate);
+      const rows = dayTypeTripsQuery.all(params).map((row) => DayTypeRow.parse(row));
+      if (rows.length === 0) return null;
+      let weekday = 0;
+      let saturday = 0;
+      let sunday = 0;
+      let exceptionOnly = 0;
+      for (const { days, trips } of rows) {
+        if (days === null || days === 0) {
+          exceptionOnly += trips;
+          continue;
+        }
+        if ((days & 0b0011111) !== 0) weekday += trips;
+        if ((days & 0b0100000) !== 0) saturday += trips;
+        if ((days & 0b1000000) !== 0) sunday += trips;
+      }
+      if (weekday + saturday + sunday > 0) {
+        if (sunday > saturday && sunday > weekday) return 'sunday';
+        if (saturday > weekday && saturday > sunday) return 'saturday';
+        if (weekday > saturday && weekday > sunday) return 'weekday';
+        return null;
+      }
+      if (exceptionOnly > 0 && serviceDate.dayOfWeek <= 5 && cancelledRegularDayQuery.get(params) !== undefined) {
+        return 'sunday';
+      }
+      return null;
     },
     platforms(code) {
       return new Map(platformsQuery.all(code).map((row) => {

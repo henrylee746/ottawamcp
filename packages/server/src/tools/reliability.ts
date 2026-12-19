@@ -2,8 +2,8 @@ import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import {
   DAY_TYPES,
-  dayTypeOf,
   hourOf,
+  resolveDayType,
   type CancelledTrip,
   type DayType,
   type DelaySample,
@@ -13,6 +13,7 @@ import {
 } from '../reliability/history.ts';
 import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../reliability/stats.ts';
 import type { Schedule } from '../schedule/schedule.ts';
+import { toGtfsDate } from '../schedule/service-day.ts';
 import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
 import { NUMBER_PREFIX } from './find-route.ts';
 import { requireSchedule } from './require-schedule.ts';
@@ -72,15 +73,15 @@ export const reliabilityDescription =
 const CLOCK_TIME = /^(\d{1,2}):(\d{2})$/;
 
 /** The hour and day type a `time` names. A bare clock time names no day. */
-function readTime(time: string, timezone: string): { hour: number; dayType: DayType | null } {
+function readTime(time: string, schedule: Schedule): { hour: number; dayType: DayType | null } {
   const clock = CLOCK_TIME.exec(time.trim());
   if (clock) {
     const hour = Number(clock[1]);
     if (hour > 23 || Number(clock[2]) > 59) throw new ToolError('INVALID_INPUT', `"${time}" is not a time of day. Use 24-hour "08:15".`);
     return { hour, dayType: null };
   }
-  const local = parseTime(time, timezone).toZonedDateTimeISO(timezone);
-  return { hour: local.hour, dayType: local.dayOfWeek === 6 ? 'saturday' : local.dayOfWeek === 7 ? 'sunday' : 'weekday' };
+  const local = parseTime(time, schedule.timezone).toZonedDateTimeISO(schedule.timezone);
+  return { hour: local.hour, dayType: resolveDayType(toGtfsDate(local.toPlainDate()), schedule) };
 }
 
 type Deps = { schedule: Schedule | null; history: ReliabilityHistory | undefined; now: Temporal.Instant };
@@ -150,7 +151,7 @@ export function reliability(deps: Deps, input: z.output<typeof reliabilityInput>
   const schedule = requireSchedule(deps.schedule);
   const { served, stop } = selectRoute(schedule, input);
   if (input.hour !== undefined && input.time !== undefined) throw new ToolError('INVALID_INPUT', 'Give hour or time, not both.');
-  const named = input.time === undefined ? null : readTime(input.time, schedule.timezone);
+  const named = input.time === undefined ? null : readTime(input.time, schedule);
   const hour = input.hour ?? named?.hour ?? null;
   const dayType = input.day_type ?? named?.dayType ?? null;
 
@@ -355,23 +356,34 @@ type CancelledShares = { readonly overall: number | null; readonly cells: Readon
 /** `cancelledShareOf` for every day type and hour, and for all of them, asking the timetable about each covered date and cancelled trip once. */
 function cancelledSharesByHour(schedule: Schedule, history: ReliabilityHistory, route: string, stop: StopCode | null): CancelledShares {
   const scheduled = new Map<HourCell, number>();
+  const seenDates = new Set<number>();
   let scheduledOverall = 0;
-  for (const date of history.coveredDates(route, null)) {
-    const serviceDate = fromGtfsDate(date);
-    scheduledOverall += schedule.scheduledTrips({ route, stop, serviceDate, hour: null });
-    for (const [hour, n] of schedule.scheduledTripsByHour({ route, stop, serviceDate })) {
-      const key: HourCell = `${dayTypeOf(date)}:${hour}`;
-      scheduled.set(key, (scheduled.get(key) ?? 0) + n);
-    }
-  }
   const cancelled = new Map<HourCell, number>();
+  const seenCancelled = new Set<string>();
   let cancelledOverall = 0;
-  for (const trip of history.cancellations({ route, dayType: null })) {
-    const hours = cancelledHours(schedule, trip, stop);
-    if (hours.size > 0) cancelledOverall += 1;
-    for (const hour of hours) {
-      const key: HourCell = `${dayTypeOf(trip.date)}:${hour}`;
-      cancelled.set(key, (cancelled.get(key) ?? 0) + 1);
+  for (const dayType of DAY_TYPES) {
+    for (const date of history.coveredDates(route, dayType)) {
+      const serviceDate = fromGtfsDate(date);
+      if (!seenDates.has(date)) {
+        seenDates.add(date);
+        scheduledOverall += schedule.scheduledTrips({ route, stop, serviceDate, hour: null });
+      }
+      for (const [hour, n] of schedule.scheduledTripsByHour({ route, stop, serviceDate })) {
+        const key: HourCell = `${dayType}:${hour}`;
+        scheduled.set(key, (scheduled.get(key) ?? 0) + n);
+      }
+    }
+    for (const trip of history.cancellations({ route, dayType })) {
+      const hours = cancelledHours(schedule, trip, stop);
+      const id = `${trip.date}:${trip.trip}`;
+      if (hours.size > 0 && !seenCancelled.has(id)) {
+        seenCancelled.add(id);
+        cancelledOverall += 1;
+      }
+      for (const hour of hours) {
+        const key: HourCell = `${dayType}:${hour}`;
+        cancelled.set(key, (cancelled.get(key) ?? 0) + 1);
+      }
     }
   }
   const share = (count: number, of: number) => (of === 0 ? null : round(count / of));

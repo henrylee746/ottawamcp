@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dayTypeOf, type DayType, type ReliabilityHistory } from './history.ts';
+import { type DayType, type ReliabilityHistory } from './history.ts';
 import { summariseDelays } from './stats.ts';
 
 export const DAILY_CSV_HEADER = 'route,hour,day_type,observations,trips,on_time_share,late_share,median_delay_seconds,p90_delay_seconds';
@@ -23,8 +23,7 @@ const round = (share: number) => Math.round(share * 1000) / 1000;
 
 /** Every route and hour recorded on `date`, as YYYYMMDD, in route number order then hour. */
 export function dailyReliabilityRows(history: ReliabilityHistory, date: number): DailyReliabilityRow[] {
-  const dayType = dayTypeOf(date);
-  return history.dailyBuckets(date).flatMap(({ route, hour, delays, trips }) => {
+  return history.dailyBuckets(date).flatMap(({ route, hour, dayType, delays, trips }) => {
     const summary = summariseDelays(delays);
     if (!summary) return [];
     return [

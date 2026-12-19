@@ -296,16 +296,140 @@ describe('the history file', () => {
     writer.close();
 
     const upgraded = new DatabaseSync(path, { readOnly: true });
-    assert.equal(Number(upgraded.prepare('PRAGMA user_version').get()?.['user_version']), 2);
+    assert.equal(Number(upgraded.prepare('PRAGMA user_version').get()?.['user_version']), 3);
+    upgraded.close();
+  });
+
+  test('a format 2 file keeps its trips and cancellations and upgrades in place to format 3', () => {
+    const path = tempFile();
+    const format2 = new DatabaseSync(path);
+    format2.exec(`
+      CREATE TABLE trip_observations (
+        route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, data BLOB NOT NULL,
+        PRIMARY KEY (route, date, trip)
+      ) WITHOUT ROWID;
+      CREATE TABLE cancelled_trips (
+        route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, start INTEGER NOT NULL,
+        PRIMARY KEY (route, date, trip)
+      ) WITHOUT ROWID;
+      CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      PRAGMA user_version = 2;
+    `);
+    format2
+      .prepare('INSERT INTO trip_observations (route, date, trip, data) VALUES (?, ?, ?, ?)')
+      .run('95', 20270309, 'wk-0800', packObservations([{ sequence: 1, stop: '3009', scheduled: 28_800, delay: 90 }]));
+    format2
+      .prepare('INSERT INTO cancelled_trips (route, date, trip, start) VALUES (?, ?, ?, ?)')
+      .run('95', 20270309, 'wk-2350', 23 * 3600 + 50 * 60);
+    format2.prepare("INSERT INTO meta (key, value) VALUES ('recording_since', ?)").run(NOW.toString());
+    format2.close();
+
+    const reader = createReliabilityHistory(path, { write: false });
+    assert.deepEqual(reader.delays({ route: '95', stop: null, dayType: 'weekday', hour: null }), { delays: [90], trips: 1, days: 1 });
+    assert.equal(reader.cancellations({ route: '95', dayType: 'weekday' }).length, 1);
+    reader.close();
+
+    const writer = historyAt(path);
+    assert.deepEqual(writer.delays({ route: '95', stop: '3009', dayType: 'weekday', hour: 8 }), { delays: [90], trips: 1, days: 1 });
+    assert.equal(writer.cancellations({ route: '95', dayType: 'weekday' }).length, 1);
+    writer.close();
+
+    const upgraded = new DatabaseSync(path, { readOnly: true });
+    assert.equal(Number(upgraded.prepare('PRAGMA user_version').get()?.['user_version']), 3);
     upgraded.close();
   });
 
   test('refuses a history file of an unknown version', () => {
     const path = tempFile();
     const other = new DatabaseSync(path);
-    other.exec('PRAGMA user_version = 3; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);');
+    other.exec('PRAGMA user_version = 4; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);');
     other.close();
-    assert.throws(() => createReliabilityHistory(path, { write: false }).recordingSince(), /format 3, not 2/);
+    assert.throws(() => createReliabilityHistory(path, { write: false }).recordingSince(), /format 4, not 3/);
+  });
+});
+
+describe('holiday service day types', () => {
+  test('counts Friday 2026-12-25 and Friday 2027-01-01 as sunday when the timetable runs holiday service on them', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-holiday-gtfs-'));
+    writeFileSync(join(dir, 'agency.txt'), 'agency_id,agency_name,agency_url,agency_timezone\nOC,OC Transpo,https://octranspo.com,America/Toronto\n');
+    writeFileSync(
+      join(dir, 'stops.txt'),
+      'stop_id,stop_code,stop_name,stop_lat,stop_lon,location_type,parent_station,platform_code,wheelchair_boarding\nS1,3009,RIDEAU,45.426,-75.691,0,,,1\nS2,1234,BANK,45.420,-75.695,0,,,1\n',
+    );
+    writeFileSync(join(dir, 'routes.txt'), 'route_id,route_short_name,route_long_name,route_type\n95,95,Barrhaven <> Trim,3\n');
+    writeFileSync(
+      join(dir, 'calendar.txt'),
+      'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWK,1,1,1,1,1,0,0,20261220,20270110\nSU,0,0,0,0,0,0,1,20261220,20270110\n',
+    );
+    writeFileSync(
+      join(dir, 'calendar_dates.txt'),
+      'service_id,date,exception_type\nWK,20261225,2\nSU,20261225,1\nWK,20270101,2\nSU,20270101,1\n',
+    );
+    writeFileSync(
+      join(dir, 'trips.txt'),
+      'route_id,service_id,trip_id,trip_headsign,wheelchair_accessible\n95,WK,wk-1000,Trim,1\n95,SU,su-1000,Trim,1\n',
+    );
+    writeFileSync(
+      join(dir, 'stop_times.txt'),
+      [
+        'trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type',
+        'wk-1000,10:00:00,10:00:00,S1,1,0,0',
+        'wk-1000,10:10:00,10:10:00,S2,2,0,0',
+        'su-1000,10:00:00,10:00:00,S1,1,0,0',
+        'su-1000,10:10:00,10:10:00,S2,2,0,0',
+      ].join('\n'),
+    );
+
+    const { importGtfs } = await import('../src/schedule/import.ts');
+    const { openSchedule } = await import('../src/schedule/schedule.ts');
+    const { directorySource } = await import('../src/schedule/sources.ts');
+    const dbPath = join(mkdtempSync(join(tmpdir(), 'ottawamcp-holiday-db-')), 'gtfs.sqlite');
+    await importGtfs([{ agency: 'oc-transpo', source: directorySource(dir) }], dbPath);
+    const holidaySchedule = openSchedule(dbPath)!;
+
+    try {
+      assert.equal(holidaySchedule.dayType(Temporal.PlainDate.from('2026-12-24')), 'weekday');
+      assert.equal(holidaySchedule.dayType(Temporal.PlainDate.from('2026-12-25')), 'sunday');
+      assert.equal(holidaySchedule.dayType(Temporal.PlainDate.from('2027-01-01')), 'sunday');
+      assert.equal(holidaySchedule.dayType(Temporal.PlainDate.from('2027-01-04')), 'weekday');
+      // Fixture holiday 2027-03-10 uses HOL only in calendar_dates after cancelling WK.
+      assert.equal(schedule.dayType(Temporal.PlainDate.from('2027-03-10')), 'sunday');
+
+      const history = historyAt(tempFile());
+      const recorder = createRecorder({ history });
+      const observeOn = (isoDate: string, time: string, calls: NonNullable<Update['calls']>) => {
+        const instant = Temporal.PlainDateTime.from(`${isoDate}T${time}`).toZonedDateTime('America/Toronto').toInstant();
+        const feed = readTripUpdates(liveFeedBytes(time, [{ trip: 'su-1000', calls }], isoDate));
+        recorder.observe(feed, holidaySchedule, instant);
+      };
+
+      for (const date of ['2026-12-25', '2027-01-01']) {
+        observeOn(date, '09:59:30', [{ sequence: 1, depart: '10:02' }, { sequence: 2, arrive: '10:12' }]);
+        observeOn(date, '10:05', [{ sequence: 2, arrive: '10:12' }]);
+        observeOn(date, '10:10:30', [{ sequence: 2, arrive: '10:12' }]);
+        observeOn(date, '10:20', []);
+      }
+
+      // Neither Christmas nor New Year's Day appears under weekday; both are stored under sunday.
+      assert.equal(history.delays({ route: '95', stop: null, dayType: 'weekday', hour: null }).delays.length, 0);
+      assert.equal(history.delays({ route: '95', stop: null, dayType: 'sunday', hour: null }).days, 2);
+      assert.equal(dailyReliabilityCsv(history, 20261225)?.split('\n')[1]?.startsWith('95,10,sunday,'), true);
+      assert.equal(dailyReliabilityCsv(history, 20270101)?.split('\n')[1]?.startsWith('95,10,sunday,'), true);
+
+      // Asking reliability by ISO time on 2026-12-25 uses the holiday day type ('sunday'), not 'weekday'.
+      const asked = reliability({ schedule: holidaySchedule, history, now: NOW }, reliabilityInput.parse({ route: '95', time: '2026-12-25T10:15' }));
+      assert.equal(asked.day_type, 'sunday');
+      assert.equal(asked.days_covered, 2);
+
+      // Even if a later timetable no longer covers 2026-12-25, the stored day type keeps it in sunday.
+      assert.equal(reliability({ schedule, history, now: NOW }, reliabilityInput.parse({ route: '95', day_type: 'weekday' })).n, 0);
+      assert.equal(reliability({ schedule, history, now: NOW }, reliabilityInput.parse({ route: '95', day_type: 'sunday' })).days_covered, 2);
+      const gridResult = reliabilityGrid({ schedule: holidaySchedule, history, now: NOW }, reliabilityGridInput.parse({ route: '95' }));
+      assert.equal(gridResult.cells.find((c) => c.day_type === 'sunday' && c.hour === 10)?.days_covered, 2);
+      assert.equal(gridResult.cells.find((c) => c.day_type === 'weekday' && c.hour === 10)?.days_covered, 0);
+    } finally {
+      holidaySchedule.close();
+    }
   });
 });
 
