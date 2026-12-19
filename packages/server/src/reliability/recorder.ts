@@ -55,11 +55,14 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
   const writes: { at: number; n: number }[] = [];
   let finished = 0;
   let finishedWithObservation = 0;
+  const pruneWrites = (now: Temporal.Instant) => {
+    const cutoff = now.epochMilliseconds - 3_600_000;
+    while (writes.length > 0 && writes[0]!.at < cutoff) writes.shift();
+  };
 
   return {
     health(now = Temporal.Now.instant()) {
-      const cutoff = now.epochMilliseconds - 3_600_000;
-      while (writes.length > 0 && writes[0]!.at < cutoff) writes.shift();
+      pruneWrites(now);
       return {
         tripsTracked: states.size,
         observationsLastHour: writes.reduce((sum, write) => sum + write.n, 0),
