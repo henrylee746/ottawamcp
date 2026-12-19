@@ -5,7 +5,7 @@ City road events, Park & Ride, and bilingual UI let a rider toggle map overlays,
 ## Sub-features
 
 - `city-layers` toggles `Road events` and `Park & Ride` checkboxes on the map.
-- `city-buses` shows every bus on the map with `Buses`, and the bus of the planned trip without it.
+- `city-buses` shows OC Transpo and STO buses independently with `OC Transpo buses` and `STO buses`, and the bus of the planned trip without either checked.
 - `city-lists-inspect` expands `Road events (N)` and `Park & Ride lots (N)` in the footer and opens an item's detail panel.
 - `city-lot-to-trip` starts or ends a trip at an inspected Park & Ride lot.
 - `city-tool-log` lists every MCP tool name, arguments, and latency under `How this was answered`.
@@ -13,8 +13,8 @@ City road events, Park & Ride, and bilingual UI let a rider toggle map overlays,
 
 ## How to get to it (user POV)
 
-- Toggle `Road events`, `Park & Ride` or `Buses` over the map.
-- Choose `Bus near …` under a ride in the trip details, or check `Buses` over the map and click a bus.
+- Toggle `Road events`, `Park & Ride`, `OC Transpo buses`, or `STO buses` over the map.
+- Choose `Bus near …` under a ride in the trip details, or check `OC Transpo buses` or `STO buses` over the map and click a bus.
 - Click a diamond or `P` marker on the map, or expand `Road events (N)` and `Park & Ride lots (N)` at the bottom of the left panel.
 - Click `Français` in the header of `/en` or `English` in the header of `/fr`.
 
@@ -30,10 +30,10 @@ Preconditions:
 - **Start trip from lot.** Run `browser click --role button --name "Leave from here" --run <id>` and `browser wait --text "Trip in detail" --run <id>`. `From (stop or address)` updates to `Point on the map (...)` at the lot's coordinates and plans a trip to `Rideau (3009)`.
 - **Inspect road events.** Expand `Road events (` (`browser click --role button --name "Road events (" --run <id>`) and click the first event button in that list. Verify `Schedule`, `Updated`, and `It may affect one direction only.` appear. Close the inspector with `browser click --role button --name "Back to trips" --run <id>`. With no trip planned, the button reads `Close`.
 - **See the bus of a trip.** Needs an API key and a trip whose bus is already on the road, such as `/en?from=45.4014,-75.6905&to=45.3849,-75.6768` in the daytime. Run `browser wait --text "Bus near" --run <id>` and `browser click --role button --name "Bus near" --run <id>`. The map draws a ring on that bus. It moves only when the bus is outside the current view, and then it fits the bus with the trip. The panel gives its nearest stop, the time it was seen and the bus number.
-- **Show all buses.** Run `browser click --role checkbox --name "Buses" --run <id>` and `browser wait --text "Bus positions from" --run <id>`. Zoomed out, buses are blue dots. Closer in, they are top-down OC Transpo buses with a route number, rotated to their heading. Click one with `browser click --at <x>,<y>` to open its panel. The panel says the position is updated about every 30 seconds, and the page asks again on that interval. Without a key the text is `Bus positions are not available right now.`
+- **Show all buses.** Run `browser click --role checkbox --name "OC Transpo buses" --run <id>` and `browser wait --text "Bus positions from" --run <id>`. Check `STO buses` to show STO buses as well (blue dots with a green ring when zoomed out, blue/teal/green STO livery closer in), or uncheck either box to hide just that agency. Click a bus with `browser click --at <x>,<y>` to open its panel. The panel says the position is updated about every 30 seconds, and the page asks again on that interval. Without a key the text is `Bus positions are not available right now.`
 - **Check tool log.** Open `How this was answered`. Run `browser click --role button --name "How this was answered" --run <id>` and `browser wait --text "road_events" --run <id>`. The table shows `commute_advice`, `road_events`, and `park_and_ride` with timing in `ms`, and `live_buses` when a ride has a live time.
 - **Click map markers.** Run `browser goto /en --run <id>`, take `browser screenshot --path city-feeds/markers.png --run <id>`, and click an orange diamond with `browser click --at <x>,<y> --run <id>`. The event panel opens. Close it, check `Park & Ride`, take a second screenshot, and click a `P` marker the same way. Its panel offers `Leave from here` and `Go here`; `Go here` sets `to=` to the lot's coordinates.
-- **Switch to French.** Click `Français`. Run `browser click --role link --name "Français" --run <id>`, `browser wait --url "/fr" --run <id>`, and `browser wait --text "Planifier un trajet à Ottawa" --run <id>`. Stop codes and coordinates remain in the URL, and headings, buttons and checkboxes (`Perturbations`, `Parc-O-Bus`, `Autobus`) switch to French. The footer lists are collapsed again. Expand the road-event list with `browser click --role button --name "Perturbations routières" --run <id>`. The map checkbox is the shorter name `Perturbations`, and the lot list is `Parcs-O-Bus`.
+- **Switch to French.** Click `Français`. Run `browser click --role link --name "Français" --run <id>`, `browser wait --url "/fr" --run <id>`, and `browser wait --text "Planifier un trajet à Ottawa" --run <id>`. Stop codes and coordinates remain in the URL, and headings, buttons and checkboxes (`Perturbations`, `Parc-O-Bus`, `Autobus OC Transpo`, `Autobus STO`) switch to French. The footer lists are collapsed again. Expand the road-event list with `browser click --role button --name "Perturbations routières" --run <id>`. The map checkbox is the shorter name `Perturbations`, and the lot list is `Parcs-O-Bus`.
 - **Proof.** Run `browser snapshot --aria --path city-feeds/french.aria.txt --run <id>` and `browser screenshot --path city-feeds/french.png --run <id>`.
 
 ## Gotchas

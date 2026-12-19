@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { filterOtherBuses } from '../bus-layers.ts';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
 import { clampPanelWidth, maxPanelWidth, PANEL_MIN } from '../panel-width.ts';
 import { formatPlaceLabel } from '../place-search.ts';
@@ -48,7 +49,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
 
   const [known, setKnown] = useState<Readonly<Record<string, KnownStop>>>({});
   const [inspected, setInspected] = useState<Inspected | null>(null);
-  const [layers, setLayers] = useState({ events: true, lots: false, buses: false });
+  const [layers, setLayers] = useState({ events: true, lots: false, ocBuses: false, stoBuses: false });
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [panelWidth, setPanelWidth] = useState<number | null>(null);
   const [panelBounds, setPanelBounds] = useState<{ max: number; value: number } | null>(null);
@@ -148,15 +149,16 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
 
   const busRides = option?.legs.flatMap((leg) => (leg.kind === 'ride' && leg.status === 'predicted' ? [leg.trip_id] : [])) ?? [];
   const watched = inspected?.kind === 'bus' ? inspected.bus : null;
-  const busMinutes = useMinutes(layers.buses || watched !== null || busRides.length > 0, 30_000);
+  const anyBuses = layers.ocBuses || layers.stoBuses;
+  const busMinutes = useMinutes(anyBuses || watched !== null || busRides.length > 0, 30_000);
   const rideBuses = busesOf(useTool('live_buses', busRides.length > 0 ? { trip_ids: busRides } : null, busMinutes));
   // Asked for by itself, because the trip moves on to the next bus once this one has passed.
   const watchedNow = useTool('live_buses', watched ? { trip_ids: [watched.trip_id] } : null, busMinutes);
   const watchedBuses = busesOf(watchedNow);
-  const cityBuses = useTool('live_buses', layers.buses ? { limit: 2000 } : null, busMinutes);
+  const cityBuses = useTool('live_buses', anyBuses ? { limit: 2000 } : null, busMinutes);
   const allBuses = busesOf(cityBuses);
   const ownBuses = useMemo(() => [...rideBuses, ...watchedBuses.filter((bus) => !has(rideBuses, bus))], [rideBuses, watchedBuses]);
-  const otherBuses = useMemo(() => allBuses.filter((bus) => !has(ownBuses, bus)), [allBuses, ownBuses]);
+  const otherBuses = useMemo(() => filterOtherBuses(allBuses, ownBuses, layers), [allBuses, ownBuses, layers]);
 
   function locate() {
     setLocating('locating');
@@ -323,8 +325,12 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             {copy.parkAndRide}
           </label>
           <label>
-            <input type="checkbox" checked={layers.buses} onChange={() => setLayers({ ...layers, buses: !layers.buses })} />
-            <span className="bus-mark" aria-hidden="true" /> {copy.buses}
+            <input type="checkbox" checked={layers.ocBuses} onChange={() => setLayers({ ...layers, ocBuses: !layers.ocBuses })} />
+            <span className="bus-mark" aria-hidden="true" /> {copy.ocTranspoBuses}
+          </label>
+          <label>
+            <input type="checkbox" checked={layers.stoBuses} onChange={() => setLayers({ ...layers, stoBuses: !layers.stoBuses })} />
+            <span className="bus-mark bus-mark-sto" aria-hidden="true" /> {copy.stoBuses}
           </label>
           <p className="bus-note" role="status">
             {cityBuses.status === 'failed' && copy.errors[cityBuses.error.code]}
