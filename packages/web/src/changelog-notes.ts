@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#147': {
+    en: 'The /api/reliability and /api/reliability/grid endpoints now cache answers in memory for 5 minutes with matching Cache-Control headers and slow-query logging.',
+    fr: 'Les routes /api/reliability et /api/reliability/grid mettent maintenant les réponses en cache en mémoire pendant 5 minutes avec des en-têtes Cache-Control adaptés et la journalisation des requêtes lentes.',
+  },
   '#146': {
     en: 'The README, server README, and reliability tool description now state that local installs query the hosted site unless OTTAWA_RELIABILITY_URL=off is set, and that only per-tool call and error counts are kept.',
     fr: 'Le README, le README du serveur et la description de l’outil reliability indiquent maintenant que les installations locales interrogent le site hébergé sauf avec OTTAWA_RELIABILITY_URL=off, et que seuls les comptes d’appels et d’erreurs par outil sont conservés.',
