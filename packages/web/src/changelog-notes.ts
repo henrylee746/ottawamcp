@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#145': {
+    en: 'Fly volume snapshots for /data are now kept for 30 days instead of 5, protecting stop-level delay history longer.',
+    fr: 'Les instantanés du volume Fly pour /data sont maintenant conservés 30 jours au lieu de 5, afin de mieux protéger l’historique des retards par arrêt.',
+  },
   '#154': {
     en: 'The map now has separate checkboxes for OC Transpo buses and STO buses, so you can show or hide each agency independently.',
     fr: 'La carte offre maintenant des cases séparées pour les autobus OC Transpo et les autobus STO afin d’afficher ou de masquer chaque réseau indépendamment.',
