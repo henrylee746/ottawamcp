@@ -25,8 +25,8 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     fr: 'Quand on demande le français, next_departures écrit maintenant aussi le texte de sa réponse en français, et pas seulement le tableau et la note.',
   },
   '#96': {
-    en: 'The changelog now leads with a plain sentence, and still shows the commit message for developers.',
-    fr: 'Le journal des modifications commence maintenant par une phrase simple, et montre encore le message de commit pour les développeurs.',
+    en: 'The changelog now lists plain sentences. Open one to see the commit message and pull request.',
+    fr: 'Le journal des modifications liste maintenant des phrases simples. Ouvrez-en une pour voir le message de commit et la demande de tirage.',
   },
   '#99': {
     en: 'The changelog now has its missing note for the reliability tool, so the checks pass again and the site can deploy.',
