@@ -16,7 +16,7 @@ export function safeName(name: string): string {
   return name.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'server';
 }
 
-export const VERSION = '0.1.3'; // x-release-please-version
+export const VERSION = '0.1.4'; // x-release-please-version
 
 /** Connects, lists every tool (all pages) and disconnects. */
 export async function inspectServer(config: ServerConfig): Promise<Inspection> {
