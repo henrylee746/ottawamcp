@@ -65,6 +65,18 @@ describe('recording', () => {
     recorder.observe(feedAt('08:20', []), schedule, NOW);
     assert.deepEqual(recordedDelays(history, '1234'), [240]);
     assert.deepEqual(recordedDelays(history), [240, 240]);
+    const health = recorder.health(NOW);
+    assert.equal(health.observationsLastHour, 2);
+    assert.equal(health.finishedWithObservationShare, 1);
+  });
+
+  test('health counts trips being tracked before they finish', () => {
+    const history = historyAt(tempFile());
+    const recorder = createRecorder({ history });
+    recorder.observe(feedAt('07:57', [bus([{ sequence: 1, depart: '08:02' }, { sequence: 2, arrive: '08:12' }])]), schedule, NOW);
+    assert.equal(recorder.health(NOW).tripsTracked, 1);
+    assert.equal(recorder.health(NOW).observationsLastHour, 0);
+    assert.equal(recorder.health(NOW).finishedWithObservationShare, null);
   });
 
   test('a stop that leaves the feed while the bus was still far away is not a passage', () => {

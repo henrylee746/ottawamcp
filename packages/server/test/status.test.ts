@@ -35,6 +35,20 @@ describe('readFeedStatus', () => {
     assert.deepEqual(status.liveBuses, { status: 'ok', asOf: '2027-03-09T12:54:00Z', ageSeconds: 60 });
     assert.equal(status.alerts.status, 'down');
     assert.deepEqual([status.roadEvents.status, status.parkAndRide.status], ['ok', 'ok']);
+    assert.deepEqual(status.reliability, { tripsTracked: 0, observationsLastHour: 0, finishedWithObservationShare: null });
+  });
+
+  test('includes recorder health when it is given', async () => {
+    const status = await readFeedStatus({
+      dbPath: await buildFixtureDb(),
+      live: liveWith('07:54'),
+      alerts: NO_SERVICE_ALERTS,
+      traffic: fixtureTraffic().traffic,
+      now: Temporal.Instant.fromEpochMilliseconds(clock()),
+      usage,
+      reliability: { tripsTracked: 3, observationsLastHour: 12, finishedWithObservationShare: 0.5 },
+    });
+    assert.deepEqual(status.reliability, { tripsTracked: 3, observationsLastHour: 12, finishedWithObservationShare: 0.5 });
   });
 
   test('says down, with the reason, for a feed that does not answer', async () => {
