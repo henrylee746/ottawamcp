@@ -4,9 +4,17 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#98': {
+    en: 'The changelog now has its missing note for the French next_departures reply text, so the checks pass again.',
+    fr: 'Le journal des modifications a maintenant sa note manquante pour le texte de réponse de next_departures en français, donc les vérifications passent de nouveau.',
+  },
   '#97': {
     en: 'The MCP Registry listing now has an icon, so directories like mcptry can show it.',
     fr: 'La fiche du registre MCP a maintenant une icône, donc les annuaires comme mcptry peuvent l’afficher.',
+  },
+  '#95': {
+    en: 'When asked for French, next_departures now writes its reply text in French too, not only the board and the note.',
+    fr: 'Quand on demande le français, next_departures écrit maintenant aussi le texte de sa réponse en français, et pas seulement le tableau et la note.',
   },
   '#96': {
     en: 'The changelog now leads with a plain sentence, and still shows the commit message for developers.',
