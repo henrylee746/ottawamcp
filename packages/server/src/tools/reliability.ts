@@ -1,7 +1,7 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import { DAY_TYPES, type DayType, type ReliabilityHistory } from '../reliability/history.ts';
-import { MIN_OBSERVATIONS, summariseDelays } from '../reliability/stats.ts';
+import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../reliability/stats.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 import { StopCodeSchema } from '../schedule/stop-code.ts';
 import { NUMBER_PREFIX } from './find-route.ts';
@@ -25,14 +25,18 @@ const recordingOutput = z.object({
 });
 
 export const reliabilityOutput = z.object({
-  status: z.enum(['ok', 'insufficient_data']).describe('insufficient_data: fewer than min_observations match, so no figure is given.'),
+  status: z.enum(['ok', 'insufficient_data']).describe('insufficient_data: fewer than min_observations, min_trips or min_days match, so no figure is given.'),
   route: z.string(),
   stop_code: z.string().nullable(),
   stop_name: z.string().nullable(),
   day_type: z.enum(DAY_TYPES).nullable().describe('Null means all days.'),
   hour: z.number().int().nullable().describe('Null means all hours.'),
   n: z.number().int().describe('Observations that match: one per trip and stop.'),
+  trips: z.number().int().describe('Distinct trips that match. The same trip id on two service dates counts as two.'),
+  days_covered: z.number().int().describe('Distinct service dates that match.'),
   min_observations: z.number().int(),
+  min_trips: z.number().int(),
+  min_days: z.number().int(),
   recording: recordingOutput,
   reason: z.string().nullable().describe('Why there is no figure. Null when status is ok.'),
   on_time_share: z.number().nullable().describe('Share of n from 1 minute early to 5 minutes late, 0 to 1.'),
@@ -48,7 +52,7 @@ export const reliabilityDescription =
   'How often an OC Transpo bus route has actually run late, from delays this server recorded from OC Transpo’s live predictions: ' +
   'share on time (1 minute early to 5 minutes late), share more than 5 minutes late, median and 90th percentile delay, for a route, ' +
   'optionally at one stop, hour of the day and day type (weekday, saturday, sunday). Use it for "how often is route 7 late at stop 3009 around 8 am on weekdays?". ' +
-  `With fewer than ${MIN_OBSERVATIONS} matching observations it answers insufficient_data and gives no figure, which is the answer for a server that began recording recently. ` +
+  `It answers insufficient_data and gives no figure unless at least ${MIN_OBSERVATIONS} observations, ${MIN_TRIPS} trips and ${MIN_DAYS} distinct days match, which is the answer for a server that began recording recently. ` +
   'These are the live feed’s last prediction before each bus passed, not measured arrivals. STO and the O-Train are not covered. ' +
   'It is history, not a forecast: next_departures and commute_advice use live predictions for a trip being planned.';
 
@@ -89,12 +93,26 @@ export function reliability(
   const hour = input.hour ?? named?.hour ?? null;
   const dayType = input.day_type ?? named?.dayType ?? null;
 
-  const selection = { route: served.route, stop_code: stop?.code ?? null, stop_name: stop?.name ?? null, day_type: dayType, hour, min_observations: MIN_OBSERVATIONS };
+  const selection = {
+    route: served.route,
+    stop_code: stop?.code ?? null,
+    stop_name: stop?.name ?? null,
+    day_type: dayType,
+    hour,
+    min_observations: MIN_OBSERVATIONS,
+    min_trips: MIN_TRIPS,
+    min_days: MIN_DAYS,
+  };
   let delays: number[] = [];
+  let trips = 0;
+  let daysCovered = 0;
   let since: string | null = null;
   let problem: string | null = null;
   try {
-    delays = deps.history?.delays({ route: served.route, stop: stop?.code ?? null, dayType, hour }) ?? [];
+    const sample = deps.history?.delays({ route: served.route, stop: stop?.code ?? null, dayType, hour });
+    delays = sample?.delays ?? [];
+    trips = sample?.trips ?? 0;
+    daysCovered = sample?.days ?? 0;
     since = deps.history?.recordingSince() ?? null;
   } catch (error) {
     console.error('ottawamcp reliability history could not be read:', error);
@@ -103,11 +121,13 @@ export function reliability(
   const days = since === null ? 0 : Math.round((deps.now.epochMilliseconds - Temporal.Instant.from(since).epochMilliseconds) / 8_640_000) / 10;
   const recording = { since, days: Math.max(0, days) };
   const summary = summariseDelays(delays);
-  if (summary && summary.n >= MIN_OBSERVATIONS) {
+  if (summary && summary.n >= MIN_OBSERVATIONS && trips >= MIN_TRIPS && daysCovered >= MIN_DAYS) {
     return {
       status: 'ok',
       ...selection,
       n: summary.n,
+      trips,
+      days_covered: daysCovered,
       recording,
       reason: null,
       on_time_share: round(summary.onTime),
@@ -117,15 +137,13 @@ export function reliability(
       p90_delay_seconds: summary.p90,
     };
   }
-  const reason =
-    problem ??
-    (since === null
-      ? 'No delays have been recorded on this server yet: recording is off or has only just started.'
-      : `Only ${delays.length} observation${delays.length === 1 ? ' matches' : 's match'}, and ${MIN_OBSERVATIONS} are needed before a share or percentile means anything.`);
+  const reason = problem ?? (since === null ? 'No delays have been recorded on this server yet: recording is off or has only just started.' : missedThresholds(delays.length, trips, daysCovered));
   return {
     status: 'insufficient_data',
     ...selection,
     n: delays.length,
+    trips,
+    days_covered: daysCovered,
     recording,
     reason,
     on_time_share: null,
@@ -134,6 +152,14 @@ export function reliability(
     median_delay_seconds: null,
     p90_delay_seconds: null,
   };
+}
+
+function missedThresholds(n: number, trips: number, days: number): string {
+  const missed: string[] = [];
+  if (n < MIN_OBSERVATIONS) missed.push(`${n} observation${n === 1 ? '' : 's'} (need ${MIN_OBSERVATIONS})`);
+  if (trips < MIN_TRIPS) missed.push(`${trips} trip${trips === 1 ? '' : 's'} (need ${MIN_TRIPS})`);
+  if (days < MIN_DAYS) missed.push(`${days} day${days === 1 ? '' : 's'} (need ${MIN_DAYS})`);
+  return `Not enough history: ${missed.join(', ')}. A share or percentile needs every threshold.`;
 }
 
 const round = (share: number) => Math.round(share * 1000) / 1000;
@@ -156,10 +182,10 @@ export function reliabilityText(result: ReliabilityResult): string {
   const what = `Route ${result.route}${where}, ${day}, ${hour}`;
   if (result.status === 'insufficient_data') {
     const running = result.recording.since === null ? '' : ` ${runningFor(result.recording)}`;
-    return `${what}: not enough data to say (${result.n} of ${result.min_observations} observations needed). ${result.reason}${running} No estimate is given.`;
+    return `${what}: not enough data to say (${result.n} of ${result.min_observations} observations, ${result.trips} of ${result.min_trips} trips, ${result.days_covered} of ${result.min_days} days). ${result.reason}${running} No estimate is given.`;
   }
   return [
-    `${what}: ${result.n} observations.`,
+    `${what}: ${result.n} observations from ${result.trips} trips over ${result.days_covered} days.`,
     `On time ${percent(result.on_time_share!)} (1 min early to 5 min late), more than 5 min late ${percent(result.late_share!)}, more than 1 min early ${percent(result.early_share!)}.`,
     `Median ${minutes(result.median_delay_seconds!)}, 90th percentile ${minutes(result.p90_delay_seconds!)}.`,
     `${runningFor(result.recording)} Delays are the feed's last prediction before each bus passed.`,
