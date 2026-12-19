@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#130': {
+    en: 'The eval tool was released as version 0.3.0.',
+    fr: 'L’outil d’évaluation a été publié en version 0.3.0.',
+  },
   '#129': {
     en: 'The Ottawa eval now has 36 questions with six hand-checked OC Transpo answers, three runs each for Claude Sonnet 5.5 and gpt-5.6-luna, and the full side-by-side layout on /eval.',
     fr: 'L’évaluation d’Ottawa compte maintenant 36 questions dont six vérifiées sur le site d’OC Transpo, trois essais chacun pour Claude Sonnet 5.5 et gpt-5.6-luna, et l’affichage côte à côte complet sur /eval.',
