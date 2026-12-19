@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=26" },
+  "engines": { "node": ">=24" },
   "scripts": {
     "dev": "next dev --hostname localhost",
     "build": "next build",

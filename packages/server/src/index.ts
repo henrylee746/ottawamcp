@@ -1,3 +1,5 @@
+// Node before 26 has no global Temporal. This adds it, and leaves a native one alone.
+import 'temporal-polyfill/global';
 // Serves the tools over HTTP. Re-exported so the web app uses this package's copy of the SDK.
 export { createMcpHandler } from '@modelcontextprotocol/server';
 export { parseToolErrorText, type ToolErrorCode } from './errors.ts';

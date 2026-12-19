@@ -20,7 +20,7 @@ Or with Claude Code:
 claude mcp add ottawa -- npx -y @ottawamcp/server
 ```
 
-It needs Node 26 or newer. On its first run it downloads the OC Transpo and STO timetables and builds them into `~/.local/share/ottawamcp` (`$XDG_DATA_HOME/ottawamcp` if set). That took 20 seconds on a laptop with a fast connection. Transit tools say so until it is done. It checks for a newer timetable once a day after that.
+It needs Node 24 or newer. On its first run it downloads the OC Transpo and STO timetables and builds them into `~/.local/share/ottawamcp` (`$XDG_DATA_HOME/ottawamcp` if set). That took 20 seconds on a laptop with a fast connection. Transit tools say so until it is done. It checks for a newer timetable once a day after that.
 
 ## Settings
 

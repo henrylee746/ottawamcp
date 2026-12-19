@@ -1,3 +1,5 @@
+// Node before 26 has no global Temporal. This adds it, and leaves a native one alone.
+import 'temporal-polyfill/global';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
