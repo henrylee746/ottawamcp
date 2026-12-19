@@ -8,6 +8,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'The repository now tells GitHub Copilot what to look at when it reviews a pull request, such as changes to the deploy and release workflows.',
     fr: 'Le dépôt indique maintenant à GitHub Copilot quoi examiner lors de la revue d’une demande de tirage, comme les changements aux flux de déploiement et de publication.',
   },
+  '#111': {
+    en: 'The status page now shows whether the delay recorder is watching trips and writing observations.',
+    fr: 'La page d’état indique maintenant si l’enregistreur de retards suit des trajets et écrit des observations.',
+  },
   '#110': {
     en: 'The reliability tool now reports how many scheduled trips were cancelled, so a route that drops buses does not look more punctual than it is.',
     fr: 'L’outil de fiabilité indique maintenant combien de trajets prévus ont été annulés, pour qu’un circuit qui retire des autobus ne paraisse pas plus ponctuel qu’il ne l’est.',
