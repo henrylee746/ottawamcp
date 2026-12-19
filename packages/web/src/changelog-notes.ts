@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#116': {
+    en: 'Fly health checks now use a small /api/health endpoint instead of loading the full English home page.',
+    fr: 'Les vérifications d’état sur Fly utilisent maintenant une petite route /api/health au lieu de charger toute la page d’accueil en anglais.',
+  },
   '#115': {
     en: 'The repository now tells GitHub Copilot what to look at when it reviews a pull request, such as changes to the deploy and release workflows.',
     fr: 'Le dépôt indique maintenant à GitHub Copilot quoi examiner lors de la revue d’une demande de tirage, comme les changements aux flux de déploiement et de publication.',
