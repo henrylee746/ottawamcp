@@ -31,7 +31,7 @@ import {
 } from './tools/next-departures.ts';
 import { NEXT_DEPARTURES_APP_URI, nextDeparturesAppHtml } from './tools/next-departures-app.ts';
 import { parkAndRide, parkAndRideDescription, parkAndRideInput, parkAndRideOutput, parkAndRideText } from './tools/park-and-ride.ts';
-import { reliability, reliabilityDescription, reliabilityInput, reliabilityOutput, reliabilityText } from './tools/reliability.ts';
+import { reliabilityAnswer, reliabilityDescription, reliabilityInput, reliabilityOutput, reliabilityText } from './tools/reliability.ts';
 import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, roadEventsText } from './tools/road-events.ts';
 import {
   serviceStatus,
@@ -53,6 +53,8 @@ export type ServerOptions = {
   readonly places?: PlaceSearch | undefined;
   /** The delays recorded from the live feed, for `reliability`. Without it that tool says nothing was recorded. */
   readonly reliability?: ReliabilityHistory | undefined;
+  /** When this server has no history, read the hosted one at this base URL. */
+  readonly reliabilityRemote?: string | null | undefined;
   /** Counts every tool call by name. Share one with `readFeedStatus` to report the counts. */
   readonly usage?: UsageMeter | undefined;
 };
@@ -84,6 +86,7 @@ export function createServerFactory({
   alerts = NO_SERVICE_ALERTS,
   places = createLocalPlaceSearch(streetsPath),
   reliability: history,
+  reliabilityRemote,
   usage,
 }: ServerOptions): ServerFactory {
   let streets: Streets | null = null;
@@ -248,11 +251,13 @@ export function createServerFactory({
         description: reliabilityDescription,
         inputSchema: reliabilityInput,
         outputSchema: reliabilityOutput,
-        annotations: { readOnlyHint: true, openWorldHint: false },
+        annotations: { readOnlyHint: true, openWorldHint: Boolean(reliabilityRemote) },
       },
       (input) =>
         answer(() =>
-          store.withSchedule((schedule) => reply(reliability({ schedule, history, now: Temporal.Now.instant() }, input), reliabilityText)),
+          store.withSchedule(async (schedule) =>
+            reply(await reliabilityAnswer({ schedule, history, now: Temporal.Now.instant(), remote: reliabilityRemote }, input), reliabilityText),
+          ),
         ),
     );
     return server;

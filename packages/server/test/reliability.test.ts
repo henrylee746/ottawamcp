@@ -18,7 +18,8 @@ import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../src/r
 import type { Schedule, TripTimes } from '../src/schedule/schedule.ts';
 import { StopCodeSchema } from '../src/schedule/stop-code.ts';
 import { createServerFactory } from '../src/server.ts';
-import { reliability, reliabilityInput, reliabilityOutput, reliabilityText } from '../src/tools/reliability.ts';
+import { reliability, reliabilityAnswer, reliabilityInput, reliabilityOutput, reliabilityText } from '../src/tools/reliability.ts';
+import { reliabilityRemoteUrl } from '../src/reliability/remote.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { buildFixtureDb, fixtureSchedule } from './helpers.ts';
 import { liveFeedBytes, type Update } from './live-feed-bytes.ts';
@@ -388,6 +389,32 @@ describe('the reliability tool', () => {
     assert.equal(result.days_covered, 4);
   });
 
+  test('with no local history it reads the hosted figures, and a network failure does not throw', async (t) => {
+    t.mock.method(console, 'error', () => undefined);
+    const hosted = ask(seededHistory(), { route: '95', stop_code: '3009', hour: 8, day_type: 'weekday' });
+    const remote = await reliabilityAnswer(
+      { schedule, history: undefined, now: NOW, remote: 'https://example.test', fetchRemote: async () => hosted },
+      reliabilityInput.parse({ route: '95', stop_code: '3009', hour: 8, day_type: 'weekday' }),
+    );
+    assert.equal(remote.status, 'ok');
+    assert.equal(remote.n, 25);
+    assert.match(remote.reason ?? '', /example\.test/);
+    const failed = await reliabilityAnswer(
+      {
+        schedule,
+        history: undefined,
+        now: NOW,
+        remote: 'https://example.test',
+        fetchRemote: async () => {
+          throw new Error('network down');
+        },
+      },
+      reliabilityInput.parse({ route: '95' }),
+    );
+    assert.equal(failed.status, 'insufficient_data');
+    assert.equal(failed.reason, 'The hosted reliability history could not be reached.');
+  });
+
   test('with nothing recorded, or no history at all, it says that and not a guess', () => {
     for (const history of [undefined, createReliabilityHistory(tempFile(), { write: false }), historyAt(tempFile())]) {
       const result = ask(history, { route: '95' });
@@ -460,6 +487,9 @@ describe('starting the recorder', () => {
     assert.deepEqual(reliabilityConfig('/data/gtfs.sqlite', true, { OTTAWA_RELIABILITY_DB: '/x/h.sqlite', OTTAWA_RELIABILITY_DAYS: '14' }), { path: '/x/h.sqlite', retentionDays: 14, enabled: true });
     assert.equal(reliabilityConfig('/data/gtfs.sqlite', true, { OTTAWA_RELIABILITY_DAYS: 'soon' }).retentionDays, 90);
     assert.equal(reliabilityConfig('/data/gtfs.sqlite', true, { OTTAWA_RELIABILITY_DAYS: '0' }).retentionDays, 90);
+    assert.equal(reliabilityRemoteUrl({}), 'https://ottawa-trip-planner.fly.dev');
+    assert.equal(reliabilityRemoteUrl({ OTTAWA_RELIABILITY_URL: '0' }), null);
+    assert.equal(reliabilityRemoteUrl({ OTTAWA_RELIABILITY_URL: 'https://example.test/' }), 'https://example.test');
   });
 
   test('creates nothing and starts no timer when it is off', () => {

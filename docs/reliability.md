@@ -29,8 +29,11 @@ A trip is one row, and its observations are packed into it as 10-byte records (s
 | `OTTAWA_RELIABILITY` | `0` turns recording off, `1` on. Unset: on for the hosted server (`bun run start`), off for the stdio server, which lives only while a client is open. |
 | `OTTAWA_RELIABILITY_DAYS` | Days of history kept. Default 90. |
 | `OTTAWA_RELIABILITY_DB` | The file, if not beside the timetable. |
+| `OTTAWA_RELIABILITY_URL` | Hosted history for a stdio server with none of its own. Unset: `https://ottawa-trip-planner.fly.dev`. `0` or `off` turns the fetch off. The hosted server does not use this. |
 
 Recording is off, and says so in the log, when the folder cannot be written. A failure while recording is logged once and never reaches a tool answer. The tool still reads a history file that is there when recording is off.
+
+The hosted site also answers `GET /api/reliability` with the same JSON as the tool, under the same per-visitor rate limit as the other `/api` routes. A stdio server with no history of its own reads that endpoint, so `npx @ottawamcp/server` can return figures from the hosted recorder. If the network is off, the tool says the hosted history could not be reached and does not throw.
 
 ### Size
 
