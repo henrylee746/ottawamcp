@@ -1,3 +1,4 @@
+import type { Language } from './language.ts';
 import type { ToolReply } from './tools/caller.ts';
 
 /** Tools the departures page may forward from the board. */
@@ -6,6 +7,11 @@ export type BoardTool = (typeof BOARD_TOOLS)[number];
 
 export function isBoardTool(name: string): name is BoardTool {
   return (BOARD_TOOLS as readonly string[]).includes(name);
+}
+
+/** The call the page hands the board as its `tool-input`, and runs for it. The board speaks the call's `language`. */
+export function boardInput(stop: string, language: Language) {
+  return { stop_code: stop, limit: 5, language };
 }
 
 /** The MCP Apps tool result the board already understands. */

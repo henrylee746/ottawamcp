@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isBoardTool, toBoardResult } from '../src/departures-board.ts';
+import { nextDeparturesAppHtml } from '@ottawamcp/server';
+import { GET } from '../app/api/departures-board/route.ts';
+import { COPY } from '../src/copy.ts';
+import { boardInput, isBoardTool, toBoardResult } from '../src/departures-board.ts';
 import type { ToolReply } from '../src/tools/caller.ts';
 
 test('the board page forwards only the tools the board calls', () => {
@@ -18,4 +21,27 @@ test('a tool answer becomes the structured result the board draws', () => {
 test('a tool error becomes the text the board shows', () => {
   const reply: ToolReply = { ok: false, error: { code: 'UNKNOWN_STOP', message: 'No OC Transpo stop has code 9999.' }, ms: 4 };
   assert.deepEqual(toBoardResult(reply), { isError: true, content: [{ type: 'text', text: 'No OC Transpo stop has code 9999.' }] });
+});
+
+test('the board is told the page language, so /fr shows it in French', () => {
+  assert.deepEqual(boardInput('3011', 'fr'), { stop_code: '3011', limit: 5, language: 'fr' });
+  assert.equal(boardInput('3011', 'en').language, 'en');
+});
+
+test('the page serves the server board as written, and it carries French for the call to pick', async () => {
+  const response = GET();
+  assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
+  const html = await response.text();
+  assert.equal(html, nextDeparturesAppHtml);
+  assert.ok(html.includes('"fr":{') && html.includes('Où sont les bus'));
+});
+
+test('a failed tool on a French board shows the French message, and English keeps the server text', () => {
+  const reply: ToolReply = { ok: false, error: { code: 'UNKNOWN_STOP', message: 'No OC Transpo stop has code 9999.' }, ms: 4 };
+  assert.deepEqual(toBoardResult(reply, COPY.fr.errors), { isError: true, content: [{ type: 'text', text: COPY.fr.errors.UNKNOWN_STOP }] });
+});
+
+test('French page copy gives the same keys as English for the board and its map', () => {
+  assert.deepEqual(Object.keys(COPY.fr.mapControls).sort(), Object.keys(COPY.en.mapControls).sort());
+  assert.ok(COPY.fr.boardToolUnavailable.length > 0);
 });
