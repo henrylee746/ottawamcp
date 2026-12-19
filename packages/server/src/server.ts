@@ -30,6 +30,13 @@ import {
 import { NEXT_DEPARTURES_APP_URI, nextDeparturesAppHtml } from './tools/next-departures-app.ts';
 import { parkAndRide, parkAndRideDescription, parkAndRideInput, parkAndRideOutput, parkAndRideText } from './tools/park-and-ride.ts';
 import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, roadEventsText } from './tools/road-events.ts';
+import {
+  serviceStatus,
+  serviceStatusDescription,
+  serviceStatusInput,
+  serviceStatusOutput,
+  serviceStatusText,
+} from './tools/service-status.ts';
 
 export type ServerOptions = {
   readonly dbPath: string;
@@ -206,6 +213,20 @@ export function createServerFactory({
             const { result, meta } = await commuteAdvice({ schedule, live, alerts, traffic, now: Temporal.Now.instant() }, input);
             return { ...reply(result, commuteAdviceText), _meta: meta };
           }),
+        ),
+    );
+    server.registerTool(
+      'service_status',
+      {
+        title: 'OC Transpo service alerts',
+        description: serviceStatusDescription,
+        inputSchema: serviceStatusInput,
+        outputSchema: serviceStatusOutput,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      (input) =>
+        answer(() =>
+          store.withSchedule(async (schedule) => reply(serviceStatus({ schedule, alerts: await alerts.alerts(input.language) }, input), serviceStatusText)),
         ),
     );
     return server;

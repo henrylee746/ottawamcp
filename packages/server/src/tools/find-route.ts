@@ -37,7 +37,7 @@ export const findRouteDescription =
   'To find stops, use find_stop. Does not give a route\'s stops or times. Use next_departures for those.';
 
 /** `Route 7`, `bus 7`, `line 1` and `O-Train 1` all mean the number. */
-const NUMBER_PREFIX = /^(?:o-?train|train|route|line|bus)\s+/i;
+export const NUMBER_PREFIX = /^(?:o-?train|train|route|line|bus)\s+/i;
 
 function matchRoute(route: RouteSummary, query: string, queryWords: readonly string[]): number | null {
   const number = query.replace(NUMBER_PREFIX, '').toLowerCase();
