@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#137': {
+    en: 'The trip search form now reappears if you hide it on a phone with More map and widen the window to desktop size, and builds now check for unused code and tool-doc drift.',
+    fr: 'Le formulaire de recherche réapparaît maintenant si vous le masquez sur mobile avec Plus de carte puis agrandissez la fenêtre, et la compilation vérifie désormais le code inutilisé et la liste des outils.',
+  },
   '#130': {
     en: 'The eval tool was released as version 0.3.0.',
     fr: 'L’outil d’évaluation a été publié en version 0.3.0.',
