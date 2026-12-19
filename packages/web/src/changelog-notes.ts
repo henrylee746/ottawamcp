@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#115': {
+    en: 'The repository now tells GitHub Copilot what to look at when it reviews a pull request, such as changes to the deploy and release workflows.',
+    fr: 'Le dépôt indique maintenant à GitHub Copilot quoi examiner lors de la revue d’une demande de tirage, comme les changements aux flux de déploiement et de publication.',
+  },
   '#110': {
     en: 'The reliability tool now reports how many scheduled trips were cancelled, so a route that drops buses does not look more punctual than it is.',
     fr: 'L’outil de fiabilité indique maintenant combien de trajets prévus ont été annulés, pour qu’un circuit qui retire des autobus ne paraisse pas plus ponctuel qu’il ne l’est.',
