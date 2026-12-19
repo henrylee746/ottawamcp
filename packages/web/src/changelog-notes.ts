@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#101': {
+    en: 'The changelog now lists plain sentences for public changes. Open a row to see the commit message and pull request.',
+    fr: 'Le journal des modifications liste maintenant des phrases simples pour les changements publics. Ouvrez une ligne pour voir le message de commit et la demande de tirage.',
+  },
   '#94': {
     en: 'The MCP server was released as version 0.5.0, with the reliability tool, French next_departures text, and an icon in the MCP Registry.',
     fr: 'Le serveur MCP a été publié en version 0.5.0, avec l’outil de fiabilité, le texte de next_departures en français et une icône dans le registre MCP.',
