@@ -77,8 +77,9 @@ export type ReliabilityHistory = {
   close(): void;
 };
 
-/** Bumped when the tables or the record layout change. A file of another version is not read or written. */
+/** Bumped when the tables or the record layout change. Format 1 is upgraded in place. Any other version is refused. */
 const FORMAT = 2;
+const FORMAT_WITHOUT_CANCELLATIONS = 1;
 const RECORD_BYTES = 10;
 /** A delay beyond this is a feed fault, not a late bus. It also keeps a delay within 16 bits. */
 export const MAX_DELAY_SECONDS = 3 * 3600;
@@ -112,15 +113,18 @@ export function dayTypeOf(date: number): DayType {
 
 export const hourOf = (scheduled: number) => Math.floor(scheduled / 3600) % 24;
 
+const CANCELLED_TRIPS = `
+CREATE TABLE IF NOT EXISTS cancelled_trips (
+  route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, start INTEGER NOT NULL,
+  PRIMARY KEY (route, date, trip)
+) WITHOUT ROWID;
+`;
 const SCHEMA = `
 CREATE TABLE trip_observations (
   route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, data BLOB NOT NULL,
   PRIMARY KEY (route, date, trip)
 ) WITHOUT ROWID;
-CREATE TABLE cancelled_trips (
-  route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, start INTEGER NOT NULL,
-  PRIMARY KEY (route, date, trip)
-) WITHOUT ROWID;
+${CANCELLED_TRIPS}
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
@@ -133,6 +137,10 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
  */
 export function createReliabilityHistory(path: string, { write }: { readonly write: boolean }): ReliabilityHistory {
   let db: DatabaseSync | null = null;
+  let hasCancellations = true;
+
+  const tableExists = (history: DatabaseSync, name: string) =>
+    history.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
 
   /** Only recording makes the file. Reading before there is one finds nothing. */
   function open(create = false): DatabaseSync | null {
@@ -144,9 +152,13 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const version = Number(opened.prepare('PRAGMA user_version').get()?.['user_version']);
       if (version === 0 && write) {
         opened.exec(`BEGIN; ${SCHEMA} PRAGMA user_version = ${FORMAT}; COMMIT`);
-      } else if (version !== FORMAT) {
+      } else if (version === FORMAT_WITHOUT_CANCELLATIONS && write) {
+        // Format 1 kept the same trip rows. Add the cancellations table and keep those trips.
+        opened.exec(`BEGIN; ${CANCELLED_TRIPS} PRAGMA user_version = ${FORMAT}; COMMIT`);
+      } else if (version !== FORMAT && version !== FORMAT_WITHOUT_CANCELLATIONS) {
         throw new Error(`${path} is reliability history format ${version}, not ${FORMAT}. Delete it to start again.`);
       }
+      hasCancellations = tableExists(opened, 'cancelled_trips');
     } catch (error) {
       opened.close();
       throw error;
@@ -221,7 +233,7 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     },
     cancellations({ route, dayType }) {
       const history = open();
-      if (!history) return [];
+      if (!history || !hasCancellations) return [];
       const trips: CancelledTrip[] = [];
       for (const row of history.prepare('SELECT date, trip, start FROM cancelled_trips WHERE route = ?').iterate(route)) {
         const date = Number(row['date']);
@@ -234,7 +246,10 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const history = open();
       if (!history) return [];
       const dates = new Set<number>();
-      for (const row of history.prepare('SELECT date FROM trip_observations WHERE route = ? UNION SELECT date FROM cancelled_trips WHERE route = ?').iterate(route, route)) {
+      const rows = hasCancellations
+        ? history.prepare('SELECT date FROM trip_observations WHERE route = ? UNION SELECT date FROM cancelled_trips WHERE route = ?').iterate(route, route)
+        : history.prepare('SELECT date FROM trip_observations WHERE route = ?').iterate(route);
+      for (const row of rows) {
         const date = Number(row['date']);
         if (dayType !== null && dayTypeOf(date) !== dayType) continue;
         dates.add(date);
@@ -259,12 +274,13 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const history = open();
       if (!history) return 0;
       const observations = Number(history.prepare('DELETE FROM trip_observations WHERE date < ?').run(date).changes);
-      history.prepare('DELETE FROM cancelled_trips WHERE date < ?').run(date);
+      if (hasCancellations) history.prepare('DELETE FROM cancelled_trips WHERE date < ?').run(date);
       return observations;
     },
     close() {
       db?.close();
       db = null;
+      hasCancellations = true;
     },
   };
 }

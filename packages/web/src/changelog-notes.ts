@@ -8,6 +8,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'The eval tool can now run non-Claude models through codex exec alongside claude -p.',
     fr: 'L’outil d’évaluation peut maintenant lancer des modèles autres que Claude via codex exec en plus de claude -p.',
   },
+  '#118': {
+    en: 'An older reliability history file is now upgraded in place, so the trips already recorded are kept.',
+    fr: 'Un ancien fichier d’historique de fiabilité est maintenant mis à niveau sur place, pour conserver les trajets déjà enregistrés.',
+  },
   '#117': {
     en: 'The status endpoint now reports free and total disk space for the timetable volume, so storage can be watched without SSH.',
     fr: 'Le point de terminaison d’état indique maintenant l’espace disque libre et total du volume des horaires, afin de surveiller le stockage sans SSH.',
