@@ -67,7 +67,7 @@ export const reliabilityDescription =
   `It answers insufficient_data and gives no figure unless at least ${MIN_OBSERVATIONS} observations, ${MIN_TRIPS} trips and ${MIN_DAYS} distinct days match, which is the answer for a server that began recording recently. ` +
   'These are the live feed’s last prediction before each bus passed, not measured arrivals. cancelled_share is cancelled trips the feed named, divided by scheduled trips. Trips the feed never mentions cannot be counted. STO and the O-Train are not covered. ' +
   'It is history, not a forecast: next_departures and commute_advice use live predictions for a trip being planned. ' +
-  'A local server with no history of its own reads the hosted history at ottawa-trip-planner.fly.dev unless OTTAWA_RELIABILITY_URL turns that off.';
+  'A local server with no history of its own sends reliability queries (route, and optional stop_code, hour, time and day_type) to https://ottawa-trip-planner.fly.dev unless OTTAWA_RELIABILITY_URL=off turns that off; the hosted server counts only calls and errors per tool name, not what was asked or who made them.';
 
 const CLOCK_TIME = /^(\d{1,2}):(\d{2})$/;
 
