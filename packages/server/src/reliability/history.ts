@@ -40,6 +40,15 @@ export type DelayQuery = {
   readonly hour: number | null;
 };
 
+export type CancelledTrip = {
+  readonly route: string;
+  /** The service date as the timetable writes it, YYYYMMDD. */
+  readonly date: number;
+  readonly trip: string;
+  /** When the trip leaves its first stop, in seconds after the start of the service day. */
+  readonly start: number;
+};
+
 /** Matching delays, plus how many distinct runs and service dates they came from. */
 export type DelaySample = {
   readonly delays: number[];
@@ -51,8 +60,14 @@ export type DelaySample = {
 export type ReliabilityHistory = {
   /** Adds observations, skipping any whose trip and stop sequence are already there. Throws when the file cannot be written. */
   record(trips: readonly TripObservations[], now: Temporal.Instant): void;
+  /** Adds cancelled trips, skipping any already stored. Throws when the file cannot be written. */
+  recordCancellations(trips: readonly CancelledTrip[], now: Temporal.Instant): void;
   /** The delays in seconds of every observation that matches, in no particular order, with the trip and day counts. Empty when nothing was recorded. */
   delays(query: DelayQuery): DelaySample;
+  /** Cancelled trips of the route, filtered by day type. Stop and hour are applied by the caller from the timetable. */
+  cancellations(query: Pick<DelayQuery, 'route' | 'dayType'>): CancelledTrip[];
+  /** Service dates that have an observation or a cancellation for the route, filtered by day type. */
+  coveredDates(route: string, dayType: DayType | null): number[];
   /** When the first observation was recorded, or null when none has been. */
   recordingSince(): string | null;
   /** Deletes the observations of service dates before `date`, as YYYYMMDD. Returns how many trips went. */
@@ -61,7 +76,7 @@ export type ReliabilityHistory = {
 };
 
 /** Bumped when the tables or the record layout change. A file of another version is not read or written. */
-const FORMAT = 1;
+const FORMAT = 2;
 const RECORD_BYTES = 10;
 /** A delay beyond this is a feed fault, not a late bus. It also keeps a delay within 16 bits. */
 export const MAX_DELAY_SECONDS = 3 * 3600;
@@ -98,6 +113,10 @@ export const hourOf = (scheduled: number) => Math.floor(scheduled / 3600) % 24;
 const SCHEMA = `
 CREATE TABLE trip_observations (
   route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, data BLOB NOT NULL,
+  PRIMARY KEY (route, date, trip)
+) WITHOUT ROWID;
+CREATE TABLE cancelled_trips (
+  route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, start INTEGER NOT NULL,
   PRIMARY KEY (route, date, trip)
 ) WITHOUT ROWID;
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -162,6 +181,20 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
         throw error;
       }
     },
+    recordCancellations(trips, now) {
+      const history = open(true);
+      if (!history) return;
+      const save = history.prepare('INSERT OR IGNORE INTO cancelled_trips (route, date, trip, start) VALUES (?, ?, ?, ?)');
+      history.exec('BEGIN');
+      try {
+        for (const { route, date, trip, start } of trips) save.run(route, date, trip, start);
+        history.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES ('recording_since', ?)").run(now.toString());
+        history.exec('COMMIT');
+      } catch (error) {
+        history.exec('ROLLBACK');
+        throw error;
+      }
+    },
     delays({ route, stop, dayType, hour }) {
       const history = open();
       if (!history) return { delays: [], trips: 0, days: 0 };
@@ -184,6 +217,28 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       }
       return { delays, trips, days: days.size };
     },
+    cancellations({ route, dayType }) {
+      const history = open();
+      if (!history) return [];
+      const trips: CancelledTrip[] = [];
+      for (const row of history.prepare('SELECT date, trip, start FROM cancelled_trips WHERE route = ?').iterate(route)) {
+        const date = Number(row['date']);
+        if (dayType !== null && dayTypeOf(date) !== dayType) continue;
+        trips.push({ route, date, trip: String(row['trip']), start: Number(row['start']) });
+      }
+      return trips;
+    },
+    coveredDates(route, dayType) {
+      const history = open();
+      if (!history) return [];
+      const dates = new Set<number>();
+      for (const row of history.prepare('SELECT date FROM trip_observations WHERE route = ? UNION SELECT date FROM cancelled_trips WHERE route = ?').iterate(route, route)) {
+        const date = Number(row['date']);
+        if (dayType !== null && dayTypeOf(date) !== dayType) continue;
+        dates.add(date);
+      }
+      return [...dates];
+    },
     recordingSince() {
       const row = open()?.prepare("SELECT value FROM meta WHERE key = 'recording_since'").get();
       return row ? String(row['value']) : null;
@@ -191,7 +246,9 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     prune(date) {
       const history = open();
       if (!history) return 0;
-      return Number(history.prepare('DELETE FROM trip_observations WHERE date < ?').run(date).changes);
+      const observations = Number(history.prepare('DELETE FROM trip_observations WHERE date < ?').run(date).changes);
+      history.prepare('DELETE FROM cancelled_trips WHERE date < ?').run(date);
+      return observations;
     },
     close() {
       db?.close();

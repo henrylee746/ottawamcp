@@ -52,6 +52,7 @@ export type ScheduledTrip = { readonly gtfsId: string; readonly timing: number; 
 export type TripTimes = {
   readonly route: string;
   readonly agency: Agency;
+  readonly mode: Mode;
   readonly calls: ReadonlyMap<number, { readonly stop: StopCode | null; readonly arrive: number; readonly depart: number }>;
   /** When the trip leaves its first stop. */
   readonly start: number;
@@ -78,6 +79,13 @@ export type Schedule = {
   calls(trip: ScheduledTrip): Calls;
   /** A trip by its id in live data, or null when the timetable does not have it. */
   tripTimes(gtfsId: string): TripTimes | null;
+  /** How many OC Transpo trips of `route` run on `serviceDate`, optionally at one stop and hour. */
+  scheduledTrips(query: {
+    route: string;
+    stop: StopCode | null;
+    serviceDate: Temporal.PlainDate;
+    hour: number | null;
+  }): number;
   /** The platform of each stop with `code`, by its stop id in live data. */
   platforms(code: StopCode): ReadonlyMap<string, string | null>;
   /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
@@ -116,7 +124,8 @@ const RouteHeadsignRow = z.object({ route: z.number().int(), headsign: z.string(
 const HeadsignRow = z.object({ headsign: z.string() });
 const PlatformRow = z.object({ gtfs_id: z.string(), platform: z.string().nullable() });
 const CallRow = z.object({ sequence: z.number().int(), arrive: z.number().int(), depart: z.number().int() });
-const TripCallRow = CallRow.extend({ route: z.string(), agency: AgencySchema, code: z.string().nullable() });
+const TripCallRow = CallRow.extend({ route: z.string(), agency: AgencySchema, mode: ModeSchema, code: z.string().nullable() });
+const CountRow = z.object({ n: z.number().int() });
 
 const DEPARTURES_SQL = `
 WITH ${ACTIVE_SERVICES}
@@ -206,11 +215,25 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     WHERE ts.timing = ? ORDER BY ts.seq
   `);
   const tripTimesQuery = db.prepare(`
-    SELECT r.short_name AS route, r.agency, ps.sequence, s.code, t.start + ts.arrive AS arrive, t.start + ts.depart AS depart
+    SELECT r.short_name AS route, r.agency, r.mode, ps.sequence, s.code, t.start + ts.arrive AS arrive, t.start + ts.depart AS depart
     FROM trips t JOIN routes r ON r.id = t.route JOIN timing_stops ts ON ts.timing = t.timing
     JOIN timings tm ON tm.id = t.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
     JOIN stops s ON s.id = ps.stop
     WHERE t.gtfs_id = ? ORDER BY ts.seq
+  `);
+  const scheduledTripsQuery = db.prepare(`
+    WITH ${ACTIVE_SERVICES}
+    SELECT count(DISTINCT t.id) AS n
+    FROM trips t
+    JOIN routes r ON r.id = t.route
+    JOIN timings tm ON tm.id = t.timing
+    JOIN timing_stops ts ON ts.timing = tm.id
+    JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
+    JOIN stops s ON s.id = ps.stop
+    WHERE r.short_name = :route AND r.agency = 'oc-transpo'
+      AND t.service IN (SELECT service FROM active)
+      AND (:code IS NULL OR s.code = :code)
+      AND (:hour IS NULL OR ((t.start + ts.depart) / 3600) % 24 = :hour)
   `);
   const platformsQuery = db.prepare('SELECT gtfs_id, platform FROM stops WHERE code = ?');
   const headsignQuery = db.prepare('SELECT headsign FROM trips WHERE gtfs_id = ?');
@@ -252,7 +275,11 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       const first = rows[0];
       if (!first) return null;
       const calls = rows.map(({ sequence, code, arrive, depart }) => [sequence, { stop: code === null ? null : StopCodeSchema.parse(code), arrive, depart }] as const);
-      return { route: first.route, agency: first.agency, calls: new Map(calls), start: first.depart };
+      return { route: first.route, agency: first.agency, mode: first.mode, calls: new Map(calls), start: first.depart };
+    },
+    scheduledTrips({ route, stop, serviceDate, hour }) {
+      const row = scheduledTripsQuery.get({ ...serviceDateParams(serviceDate), route, code: stop, hour });
+      return CountRow.parse(row).n;
     },
     platforms(code) {
       return new Map(platformsQuery.all(code).map((row) => {

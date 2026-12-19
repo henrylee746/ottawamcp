@@ -5,7 +5,7 @@ import type { LiveTrips } from '../live/trip-updates.ts';
 import type { Schedule, TripTimes } from '../schedule/schedule.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
 import { createScheduleStore } from '../schedule/store.ts';
-import { createReliabilityHistory, MAX_DELAY_SECONDS, type Observation, type ReliabilityHistory, type TripObservations } from './history.ts';
+import { createReliabilityHistory, MAX_DELAY_SECONDS, type CancelledTrip, type Observation, type ReliabilityHistory, type TripObservations } from './history.ts';
 
 /** A stop enters the pending list when its predicted time is this close, since only these can be the last prediction before the bus passes. */
 const NEAR_SECONDS = 10 * 60;
@@ -58,6 +58,7 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
         return origin;
       };
       const finished: TripObservations[] = [];
+      const cancelled: CancelledTrip[] = [];
       const finish = (state: TripState) => {
         const observations = [...state.pending]
           .filter(([, { dueAt, seenAt }]) => dueAt - seenAt <= PASSED_WITHIN_SECONDS)
@@ -71,6 +72,8 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
         for (const [trip, update] of trips) {
           const key = `${date}:${trip}`;
           if (update.kind === 'cancelled') {
+            const times = schedule.tripTimes(trip);
+            if (times?.agency === 'oc-transpo' && times.mode === 'bus') cancelled.push({ route: times.route, date, trip, start: times.start });
             states.delete(key);
             continue;
           }
@@ -119,6 +122,7 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
         states.delete(key);
       }
       if (finished.length > 0) history.record(finished, now);
+      if (cancelled.length > 0) history.recordCancellations(cancelled, now);
     },
   };
 }
