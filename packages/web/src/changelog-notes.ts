@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#124': {
+    en: 'The /eval page now shows results from multiple AI models side by side, adding three runs of gpt-5.6-luna alongside Claude Sonnet 5.5.',
+    fr: 'La page /eval affiche maintenant les résultats de plusieurs modèles d’IA côte à côte, avec trois essais de gpt-5.6-luna en plus de Claude Sonnet 5.5.',
+  },
   '#119': {
     en: 'The eval tool can now run non-Claude models through codex exec alongside claude -p.',
     fr: 'L’outil d’évaluation peut maintenant lancer des modèles autres que Claude via codex exec en plus de claude -p.',
