@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#136': {
+    en: 'The verification feature map now matches all ten MCP tools and recent pages, and repository instructions were trimmed and point to the verification skill.',
+    fr: 'La carte de vérification couvre maintenant les dix outils MCP et les nouvelles pages, et les instructions du dépôt ont été allégées pour renvoyer à la vérification.',
+  },
   '#139': {
     en: 'The CI built-app check now skips launching headless Chrome for HTTP-only route and MCP verification, preventing cold-runner startup timeouts.',
     fr: 'La vérification de l’application compilée en intégration continue n’ouvre plus Chrome sans tête pour les tests HTTP et MCP, ce qui évite les délais dépassés au démarrage.',
