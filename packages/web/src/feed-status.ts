@@ -11,6 +11,10 @@ const WORDS = {
     timetable: 'Timetable',
     trips: 'Live predictions',
     buses: 'Bus positions',
+    ocTrips: 'OC Transpo predictions',
+    ocBuses: 'OC Transpo bus positions',
+    stoTrips: 'STO predictions',
+    stoBuses: 'STO bus positions',
     alerts: 'OC Transpo alerts',
     roadEvents: 'Road events',
     parkAndRide: 'Park & Ride lots',
@@ -33,6 +37,10 @@ const WORDS = {
     timetable: 'Horaire',
     trips: 'Prévisions en direct',
     buses: 'Positions des autobus',
+    ocTrips: 'Prévisions d’OC Transpo',
+    ocBuses: 'Positions des autobus d’OC Transpo',
+    stoTrips: 'Prévisions de la STO',
+    stoBuses: 'Positions des autobus de la STO',
     alerts: 'Avis d’OC Transpo',
     roadEvents: 'Événements routiers',
     parkAndRide: 'Parcs-o-bus',
@@ -91,15 +99,30 @@ export function describeStatus(status: FeedStatus, language: Language, nowMs: nu
     feed.status === 'ok' ? { key, label, health: 'ok', text: w.answering } : { key, label, health: 'warn', text: `${w.unavailable}: ${feed.reason}` };
 
   const trips = live('liveTrips', w.trips, status.liveTrips);
+  const agencies = status.liveAgencies;
+  const liveRows = agencies
+    ? [
+        live('liveTrips:ocTranspo', w.ocTrips, agencies.ocTranspo.trips),
+        live('liveBuses:ocTranspo', w.ocBuses, agencies.ocTranspo.buses),
+        live('liveTrips:sto', w.stoTrips, agencies.sto.trips),
+        live('liveBuses:sto', w.stoBuses, agencies.sto.buses),
+      ]
+    : [trips, live('liveBuses', w.buses, status.liveBuses)];
+  const downAgencies = agencies
+    ? [
+        ...(agencies.ocTranspo.trips.status === 'down' || agencies.ocTranspo.buses.status === 'down' ? ['OC Transpo'] : []),
+        ...(agencies.sto.trips.status === 'down' || agencies.sto.buses.status === 'down' ? ['STO'] : []),
+      ]
+    : [];
   const rows = [
-    trips,
-    live('liveBuses', w.buses, status.liveBuses),
+    ...liveRows,
     live('alerts', w.alerts, status.alerts),
     city('roadEvents', w.roadEvents, status.roadEvents),
     city('parkAndRide', w.parkAndRide, status.parkAndRide),
     timetable.row,
   ];
   const health: Health = timetable.row.health === 'bad' ? 'bad' : rows.some((row) => row.health !== 'ok') ? 'warn' : 'ok';
-  const liveText = trips.health === 'ok' ? `${w.live} ${trips.text}` : `${w.live} ${w.unavailable}`;
+  const liveNote = downAgencies.length > 0 ? ` (${downAgencies.join(', ')} ${w.unavailable})` : '';
+  const liveText = trips.health === 'ok' ? `${w.live} ${trips.text}${liveNote}` : `${w.live} ${w.unavailable}`;
   return { health, line: `${liveText} · ${w.timetable} ${timetable.short}`, rows };
 }

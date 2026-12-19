@@ -16,6 +16,7 @@ import { type Wheelchair, wheelchairOf } from './wheelchair.ts';
 
 /** A place a vehicle stops at. `name` is the rider-facing one shared by every platform of `code`. */
 export type Platform = {
+  readonly gtfsId: string;
   readonly code: StopCode | null;
   readonly name: string;
   readonly platform: string | null;
@@ -49,6 +50,7 @@ export type TripInfo = z.infer<typeof TripRow>;
 
 const PlatformRow = z.object({
   id: z.number().int(),
+  gtfs_id: z.string(),
   code: StopCodeSchema.nullable(),
   name: z.string(),
   platform: z.string().nullable(),
@@ -68,12 +70,12 @@ const CACHED_DAYS = 5;
 export function readTimetable(db: DatabaseSync, timeZone: string, streets: Streets | null): Timetable {
   const platforms = new Map<number, Platform>();
   const platformRows = db.prepare(`
-    SELECT s.id, s.code, coalesce(c.name, s.name) AS name, s.platform, s.lat, s.lon, s.wheelchair
+    SELECT s.id, s.gtfs_id, s.code, coalesce(c.name, s.name) AS name, s.platform, s.lat, s.lon, s.wheelchair
     FROM stops s LEFT JOIN stop_codes c ON c.code = s.code
   `);
   for (const row of platformRows.all()) {
-    const { id, lat, lon, ...rest } = PlatformRow.parse(row);
-    platforms.set(id, { ...rest, location: { lat, lon } });
+    const { id, gtfs_id: gtfsId, lat, lon, ...rest } = PlatformRow.parse(row);
+    platforms.set(id, { gtfsId, ...rest, location: { lat, lon } });
   }
   const platform = (stop: number): Platform => {
     const found = platforms.get(stop);
@@ -115,7 +117,11 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
       if (update?.kind === 'cancelled') continue;
       const { start, timing } = trip;
       const at = (seconds: Int32Array) => Float64Array.from(seconds, (offset) => start + offset);
-      const calls = () => ({ sequence: network.patterns.get(timing.pattern)!.sequence, arrive: at(timing.arrive), depart: at(timing.depart) });
+      const calls = () => {
+        const pattern = network.patterns.get(timing.pattern)!;
+        const stopId = update?.byStop ? Array.from(pattern.stops, (stop) => platform(stop).gtfsId) : undefined;
+        return { sequence: pattern.sequence, ...(stopId && { stopId }), arrive: at(timing.arrive), depart: at(timing.depart) };
+      };
       running.push(update ? { ...trip, live: predict(calls(), update, live.at) } : trip);
     }
     return buildServiceDay(network, running);

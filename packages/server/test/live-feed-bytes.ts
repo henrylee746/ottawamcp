@@ -18,15 +18,15 @@ const float = (field: number, value: number) => [(field << 3) | 5, ...new Uint8A
 const feed = (madeAt: string, entities: readonly number[][]) =>
   Uint8Array.from([...nested(1, [...text(1, '2.0'), ...number(3, unix(madeAt))]), ...entities.flat()]);
 
-type Vehicle = { trip: string; route: string; number: string; latitude: number; longitude: number; bearing?: number; seen: string };
+type Vehicle = { trip: string; date?: string; route: string; number: string; latitude: number; longitude: number; bearing?: number; seen: string };
 
 /** A GTFS-realtime VehiclePositions feed, as OC Transpo would send it. */
 export function vehicleFeedBytes(madeAt: string, vehicles: readonly Vehicle[]): Uint8Array {
-  const entities = vehicles.map(({ trip, route, number: painted, latitude, longitude, bearing, seen }, i) =>
+  const entities = vehicles.map(({ trip, date = '20270309', route, number: painted, latitude, longitude, bearing, seen }, i) =>
     nested(2, [
       ...text(1, String(i)),
       ...nested(4, [
-        ...nested(1, [...text(1, trip), ...text(3, '20270309'), ...text(5, route)]),
+        ...nested(1, [...text(1, trip), ...(date === '' ? [] : text(3, date)), ...text(5, route)]),
         ...nested(2, [...float(1, latitude), ...float(2, longitude), ...(bearing === undefined ? [] : float(3, bearing)), ...float(5, 8.5)]),
         ...number(5, unix(seen)),
         ...nested(8, text(1, painted)),
@@ -42,7 +42,7 @@ export function liveFeedBytes(madeAt: string, updates: readonly Update[]): Uint8
     nested(2, [
       ...text(1, String(i)),
       ...nested(3, [
-        ...nested(1, [...text(1, trip), ...text(3, date), ...number(4, cancelled ? 3 : extra ? 8 : 0), ...(extra ? text(5, extra.route) : [])]),
+        ...nested(1, [...text(1, trip), ...(date === '' ? [] : text(3, date)), ...number(4, cancelled ? 3 : extra ? 8 : 0), ...(extra ? text(5, extra.route) : [])]),
         ...calls.flatMap(({ sequence, stop, arrive, depart, skipped }) =>
           nested(2, [
             ...(sequence === undefined ? [] : number(1, sequence)),

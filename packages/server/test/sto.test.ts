@@ -6,13 +6,14 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createLiveFeed, mergeLiveFeeds } from '../src/live/live-feed.ts';
 import { createStoLiveFeed, stoRequestUrl } from '../src/live/sto-feed.ts';
-import { liveFeedBytes, unix } from './live-feed-bytes.ts';
+import { liveFeedBytes, unix, vehicleFeedBytes } from './live-feed-bytes.ts';
 import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
 import { importGtfs } from '../src/schedule/import.ts';
 import { openSchedule, type Schedule } from '../src/schedule/schedule.ts';
 import { directorySource } from '../src/schedule/sources.ts';
 import { isStopCode } from '../src/schedule/stop-code.ts';
 import { commuteAdvice, commuteAdviceInput, commuteAdviceOutput, commuteAdviceText } from '../src/tools/commute-advice.ts';
+import { liveBuses, liveBusesInput, liveBusesOutput } from '../src/tools/live-buses.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { FIXTURES } from './helpers.ts';
 
@@ -87,6 +88,47 @@ test('an STO live update uses the timetable trip id, even when OC Transpo has no
   const stoRide = advice.options[0]?.legs.find((leg) => leg.kind === 'ride' && leg.agency === 'sto');
   assert.equal(stoRide && stoRide.kind === 'ride' ? stoRide.depart.slice(11, 16) : '', '08:28');
   assert.equal(stoRide && stoRide.kind === 'ride' ? stoRide.status : '', 'predicted');
+});
+
+test('an STO live update uses the timetable trip id and stop id when start_date and stop_sequence are omitted', async () => {
+  const schedule = await scheduleOf([OC, STO]);
+  const traffic = createTrafficFeeds(async () => ({ events: [] }));
+  const now = Temporal.Instant.from('2027-03-09T07:30:00-05:00');
+  const bytes = liveFeedBytes('07:30', [{ trip: 'wk-0800', date: '', calls: [{ stop: 'RA', arrive: '08:26' }] }]);
+  const sto = createStoLiveFeed(undefined, async () => bytes, () => unix('07:30') * 1000);
+  const live = mergeLiveFeeds([createLiveFeed(undefined), sto]);
+  const input = commuteAdviceInput.parse({ from: { stop_code: '3009' }, to: { latitude: 45.4292, longitude: -75.7185 } });
+  const { result } = await commuteAdvice({ schedule, live, alerts: NO_SERVICE_ALERTS, traffic, now }, input);
+  const advice = commuteAdviceOutput.parse(result);
+  const stoRide = advice.options[0]?.legs.find((leg) => leg.kind === 'ride' && leg.agency === 'sto');
+  assert.equal(stoRide && stoRide.kind === 'ride' ? stoRide.depart.slice(11, 16) : '', '08:26');
+  assert.equal(stoRide && stoRide.kind === 'ride' ? stoRide.status : '', 'predicted');
+});
+
+test('an STO live vehicle position is prefixed, fills a missing start_date, and returns STO credit', async () => {
+  const schedule = await scheduleOf([OC, STO]);
+  const bytes = vehicleFeedBytes('07:30', [
+    { trip: 'wk-0800', date: '', route: '15', number: '8412', latitude: 45.429, longitude: -75.718, bearing: 90, seen: '07:29' },
+  ]);
+  const requested: string[] = [];
+  const sto = createStoLiveFeed(
+    undefined,
+    async (file) => {
+      requested.push(file);
+      return bytes;
+    },
+    () => unix('07:30') * 1000,
+  );
+  const reading = await sto.buses();
+  assert.deepEqual(requested, ['vehicule']);
+  assert.equal(reading.status, 'checked');
+  const result = liveBusesOutput.parse(liveBuses({ schedule, live: reading }, liveBusesInput.parse({ trip_ids: ['20270309:sto:wk-0800'] })));
+  assert.equal(result.total, 1);
+  assert.equal(result.buses[0]?.trip_id, '20270309:sto:wk-0800');
+  assert.equal(result.buses[0]?.bus_number, '8412');
+  assert.equal(result.buses[0]?.route, '15');
+  assert.equal(result.buses[0]?.headsign, 'Gatineau');
+  assert.match(result.sto_credit ?? '', /Société de transport de l'Outaouais \(STO\)/);
 });
 
 test('the STO download signs the private key and does not send it', () => {

@@ -1,4 +1,5 @@
 import { readFields } from '../protobuf.ts';
+import { toGtfsDate } from '../schedule/service-day.ts';
 
 /** The parts of a GTFS-realtime feed that its kinds share. Field numbers are those of gtfs-realtime.proto. */
 
@@ -44,3 +45,8 @@ export const readText = (bytes: Uint8Array) => Buffer.from(bytes).toString('utf8
  * ride can be matched with a vehicle. The timetable's trip id alone is not enough, because it repeats every day.
  */
 export const tripRun = (date: number, gtfsId: string) => `${date}:${gtfsId}`;
+
+/** Service date (YYYYMMDD) in Ottawa time for a Unix timestamp in seconds. */
+export function gtfsDateAt(epochSeconds: number, timeZone = 'America/Toronto'): number {
+  return toGtfsDate(Temporal.Instant.fromEpochMilliseconds(epochSeconds * 1000).toZonedDateTimeISO(timeZone).toPlainDate());
+}

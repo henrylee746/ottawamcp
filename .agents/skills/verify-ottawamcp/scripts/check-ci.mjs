@@ -66,7 +66,7 @@ async function checkApis(base) {
   const statusRes = await fetch(`${base}/api/status`, { signal: AbortSignal.timeout(10_000) });
   if (statusRes.status !== 200) throw new Error(`GET /api/status returned HTTP ${statusRes.status}`);
   const status = await statusRes.json();
-  for (const key of ['timetable', 'usage', 'reliability', 'disk']) {
+  for (const key of ['timetable', 'liveAgencies', 'usage', 'reliability', 'disk']) {
     if (!(key in status)) throw new Error(`GET /api/status missing key "${key}"`);
   }
 

@@ -15,6 +15,11 @@ const LiveStatusSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('down'), reason: z.string() }),
 ]);
 
+const AgencyLiveStatusSchema = z.object({
+  trips: LiveStatusSchema,
+  buses: LiveStatusSchema,
+});
+
 const DiskStatusSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('ok'), freeBytes: z.number(), totalBytes: z.number() }),
   z.object({ status: z.literal('unavailable'), reason: z.string() }),
@@ -36,6 +41,12 @@ export const feedStatusSchema = z.object({
   ]),
   liveTrips: LiveStatusSchema,
   liveBuses: LiveStatusSchema,
+  liveAgencies: z
+    .object({
+      ocTranspo: AgencyLiveStatusSchema,
+      sto: AgencyLiveStatusSchema,
+    })
+    .optional(),
   alerts: LiveStatusSchema,
   roadEvents: z.discriminatedUnion('status', [z.object({ status: z.literal('ok') }), z.object({ status: z.literal('down'), reason: z.string() })]),
   parkAndRide: z.discriminatedUnion('status', [z.object({ status: z.literal('ok') }), z.object({ status: z.literal('down'), reason: z.string() })]),
@@ -56,6 +67,8 @@ const ENDS_SOON_DAYS = 14;
 export type StatusDeps = {
   readonly dbPath: string;
   readonly live: LiveFeed;
+  /** Individual agency feeds that make up `live`, reported separately so one outage is not masked by the other. */
+  readonly liveAgencies?: { readonly ocTranspo: LiveFeed; readonly sto: LiveFeed };
   readonly alerts: ServiceAlertFeed;
   readonly traffic: TrafficFeeds;
   readonly now: Temporal.Instant;
@@ -115,7 +128,7 @@ function diskStatus(dbPath: string): FeedStatus['disk'] {
 }
 
 /** One look at every source the tools read. Reads the same cached feeds the tools do, so asking often costs nothing extra. */
-export async function readFeedStatus({ dbPath, live, alerts, traffic, now, usage, reliability }: StatusDeps): Promise<FeedStatus> {
+export async function readFeedStatus({ dbPath, live, liveAgencies, alerts, traffic, now, usage, reliability }: StatusDeps): Promise<FeedStatus> {
   const down = async (read: () => Promise<unknown>) => {
     try {
       await read();
@@ -124,9 +137,22 @@ export async function readFeedStatus({ dbPath, live, alerts, traffic, now, usage
       return { status: 'down' as const, reason: error instanceof Error ? error.message : String(error) };
     }
   };
-  const [trips, buses, alertReading, roadEvents, parkAndRide] = await Promise.all([
+  const readAgencies = async (agencies: NonNullable<StatusDeps['liveAgencies']>) => {
+    const [ocTrips, ocBuses, stoTrips, stoBuses] = await Promise.all([
+      agencies.ocTranspo.trips(),
+      agencies.ocTranspo.buses(),
+      agencies.sto.trips(),
+      agencies.sto.buses(),
+    ]);
+    return {
+      ocTranspo: { trips: liveStatus(ocTrips, now), buses: liveStatus(ocBuses, now) },
+      sto: { trips: liveStatus(stoTrips, now), buses: liveStatus(stoBuses, now) },
+    };
+  };
+  const [trips, buses, agencies, alertReading, roadEvents, parkAndRide] = await Promise.all([
     live.trips(),
     live.buses(),
+    liveAgencies ? readAgencies(liveAgencies) : Promise.resolve(undefined),
     alerts.alerts('en'),
     down(() => traffic.roadEvents('en')),
     down(() => traffic.parkAndRides()),
@@ -136,6 +162,7 @@ export async function readFeedStatus({ dbPath, live, alerts, traffic, now, usage
     timetable: timetableStatus(dbPath, now),
     liveTrips: liveStatus(trips, now),
     liveBuses: liveStatus(buses, now),
+    ...(agencies && { liveAgencies: agencies }),
     alerts: liveStatus(alertReading, now),
     roadEvents,
     parkAndRide,

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { StoKeys } from './api-key.ts';
-import type { TripDescriptor } from './feed-message.ts';
+import { gtfsDateAt, type TripDescriptor } from './feed-message.ts';
 import { cachedLiveReading, type LiveFeed } from './live-feed.ts';
 import { type ExtraTrip, type LiveTrip, type LiveTrips, readTripUpdates } from './trip-updates.ts';
 import { type LiveBuses, readVehicles } from './vehicles.ts';
@@ -51,7 +51,13 @@ function prefixTrips(feed: LiveTrips): LiveTrips {
 }
 
 function prefixBuses(feed: LiveBuses): LiveBuses {
-  return { at: feed.at, buses: feed.buses.map((bus) => ({ ...bus, trip: prefixDescriptor(bus.trip) })) };
+  return {
+    at: feed.at,
+    buses: feed.buses.map((bus) => {
+      const trip = prefixDescriptor(bus.trip);
+      return { ...bus, trip: trip.date === 0 ? { ...trip, date: gtfsDateAt(bus.seenAt) } : trip };
+    }),
+  };
 }
 
 function prefixDescriptor(trip: TripDescriptor): TripDescriptor {
@@ -66,7 +72,7 @@ export function createStoLiveFeed(keys: StoKeys | undefined, fetchFeed?: StoFetc
   const load = fetchFeed ?? (keys ? download(keys, clock) : fetchSto);
   const absent = keys || fetchFeed ? null : 'No STO API key is set up on this server.';
   return {
-    trips: cachedLiveReading('STO', absent, () => load(FILES.trips).then(readTripUpdates).then(prefixTrips), clock),
+    trips: cachedLiveReading('STO', absent, () => load(FILES.trips).then((bytes) => readTripUpdates(bytes, { defaultDate: gtfsDateAt })).then(prefixTrips), clock),
     buses: cachedLiveReading('STO', absent, () => load(FILES.buses).then(readVehicles).then(prefixBuses), clock),
   };
 }

@@ -1,7 +1,12 @@
 import type { LiveTrip } from './trip-updates.ts';
 
-/** One trip's times at each stop, in Unix seconds. `sequence` is the timetable's own stop number. */
-export type Calls = { readonly sequence: ArrayLike<number>; readonly arrive: ArrayLike<number>; readonly depart: ArrayLike<number> };
+/** One trip's times at each stop, in Unix seconds. `sequence` is the timetable's own stop number; `stopId` is used when live data omits stop_sequence. */
+export type Calls = {
+  readonly sequence: ArrayLike<number>;
+  readonly stopId?: ArrayLike<string>;
+  readonly arrive: ArrayLike<number>;
+  readonly depart: ArrayLike<number>;
+};
 
 export type Prediction = {
   readonly arrive: readonly number[];
@@ -19,7 +24,10 @@ export type Prediction = {
  *   minutes early. GPS shows them still waiting, so a trip that has not started is never early.
  */
 export function predict(scheduled: Calls, trip: Extract<LiveTrip, { kind: 'running' }>, feedMadeAt: number): Prediction | null {
-  const positions = Array.from(scheduled.sequence, (sequence, position) => ({ position, call: trip.calls.get(sequence) }));
+  const positions = Array.from(scheduled.sequence, (sequence, position) => ({
+    position,
+    call: trip.calls.get(sequence) ?? (scheduled.stopId ? trip.byStop?.get(scheduled.stopId[position]!) : undefined),
+  }));
   const skipped = positions.filter(({ call }) => call?.skipped).map(({ position }) => position);
   const arrive = Array.from(scheduled.arrive);
   const depart = Array.from(scheduled.depart);
