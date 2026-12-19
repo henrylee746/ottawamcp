@@ -142,7 +142,7 @@ export function createServerFactory({
               const [trips, buses, serviceAlerts] = await Promise.all([live.trips(), live.buses(), alerts.alerts(input.language)]);
               return reply(
                 nextDepartures({ schedule, live: trips, buses, alerts: serviceAlerts, now: Temporal.Now.instant() }, input),
-                nextDeparturesText,
+                (result) => nextDeparturesText(result, input.language),
               );
             }),
           input.language,

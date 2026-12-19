@@ -103,6 +103,55 @@ const fr: BoardCopy = {
 
 export const BOARD_COPY: Record<DeparturesLanguage, BoardCopy> = { en, fr };
 
+/*
+ * The words of the plain-text reply, per language. `{name}` marks a value filled in by `fill`. English is written first and
+ * French is typed from its keys, so a key missing in French is a type error.
+ */
+const textEn = {
+  header: '{code} {name}, from {time}:',
+  route: 'Route {route}',
+  oTrain: 'O-Train {route}',
+  to: 'to {headsign}',
+  extraTrip: '(extra trip)',
+  platform: ', platform {platform}',
+  cancelled: 'CANCELLED',
+  minutesAway: '{minutes} min',
+  scheduled: 'scheduled',
+  liveExtra: 'live, not in the timetable',
+  liveOnTime: 'live, on time',
+  liveLate: 'live, {minutes} min late',
+  liveEarly: 'live, {minutes} min early',
+  alert: 'OC Transpo alert: {header}. {description} {url}',
+  alertsUnchecked: 'OC Transpo alerts could not be checked: {reason}',
+};
+
+export type DeparturesTextCopy = { readonly [Key in keyof typeof textEn]: string };
+
+const textFr: DeparturesTextCopy = {
+  header: '{code} {name}, à partir de {time} :',
+  route: 'Ligne {route}',
+  oTrain: 'O-Train {route}',
+  to: 'vers {headsign}',
+  extraTrip: '(départ supplémentaire)',
+  platform: ', quai {platform}',
+  cancelled: 'ANNULÉ',
+  minutesAway: '{minutes} min',
+  scheduled: 'à l’horaire',
+  liveExtra: 'en temps réel, non prévu à l’horaire',
+  liveOnTime: 'en temps réel, à l’heure',
+  liveLate: 'en temps réel, {minutes} min de retard',
+  liveEarly: 'en temps réel, {minutes} min d’avance',
+  alert: 'Alerte d’OC Transpo : {header}. {description} {url}',
+  alertsUnchecked: 'Les alertes d’OC Transpo n’ont pas pu être vérifiées : {reason}',
+};
+
+export const TEXT_COPY: Record<DeparturesLanguage, DeparturesTextCopy> = { en: textEn, fr: textFr };
+
+/** Replaces each `{name}` in `template` with its value. A name with no value is left as written. */
+export function fill(template: string, values: Readonly<Record<string, string | number>>): string {
+  return template.replace(/\{(\w+)\}/g, (marker, name: string) => (name in values ? String(values[name]) : marker));
+}
+
 /** The sentences the server writes into a `next_departures` result. */
 export type DeparturesMessages = {
   readonly note: (live: 'checked' | 'unavailable', searchedDays: number | null) => string;
