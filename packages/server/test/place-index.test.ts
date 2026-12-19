@@ -12,6 +12,7 @@ import { readStreetGraph } from '../src/streets/street-graph.ts';
 import { writeStreetGraph } from '../src/streets/streets-file.ts';
 import { findPlace, findPlaceInput, findPlaceOutput } from '../src/tools/find-place.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
+import { RENAME_OVER_OPEN_FILE } from './open-file-rename.ts';
 import { osmFile } from './osm-file.ts';
 
 const LAURIER = { 'addr:housenumber': '110', 'addr:street': 'Laurier Avenue West' };
@@ -221,7 +222,7 @@ describe('find_place with the streets file', () => {
     assert.equal((await find(places, 'Ottawa City Hall'))[0]?.name, 'Ottawa City Hall');
   });
 
-  test('reads a street file replaced by a rename', async () => {
+  test('reads a street file replaced by a rename', { skip: RENAME_OVER_OPEN_FILE }, async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'ottawamcp-places-')), 'streets.sqlite');
     writeStreetGraph(path, readStreetGraph(OTTAWA), readPlaces(OTTAWA));
     const places = createLocalPlaceSearch(path);
