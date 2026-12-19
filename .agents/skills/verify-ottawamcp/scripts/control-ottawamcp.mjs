@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
@@ -21,17 +21,17 @@ import { parseArgs } from 'node:util';
 const REPO_ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
 const SERVER_BIN = join(REPO_ROOT, 'packages/server/dist/bin.js');
 const WEB_BUILD_ID = join(REPO_ROOT, 'packages/web/.next/BUILD_ID');
-const NEXT_BIN = join(REPO_ROOT, 'packages/web/node_modules/.bin/next');
+const findPackageFile = (pkgDir, relPath) => {
+  const local = join(REPO_ROOT, pkgDir, 'node_modules', relPath);
+  return existsSync(local) ? local : join(REPO_ROOT, 'node_modules', relPath);
+};
+const NEXT_BIN = findPackageFile('packages/web', 'next/dist/bin/next');
 const DEFAULT_DB = join(REPO_ROOT, 'packages/server/data/gtfs.sqlite');
 const FIXTURE_GTFS = join(REPO_ROOT, 'packages/server/test/fixtures/gtfs');
 const FIXTURE_STO_GTFS = join(REPO_ROOT, 'packages/server/test/fixtures/sto-gtfs');
 
-const CLIENT_MOD = pathToFileURL(
-  join(REPO_ROOT, 'packages/server/node_modules/@modelcontextprotocol/client/dist/index.mjs'),
-).href;
-const STDIO_MOD = pathToFileURL(
-  join(REPO_ROOT, 'packages/server/node_modules/@modelcontextprotocol/client/dist/stdio.mjs'),
-).href;
+const CLIENT_MOD = pathToFileURL(findPackageFile('packages/server', '@modelcontextprotocol/client/dist/index.mjs')).href;
+const STDIO_MOD = pathToFileURL(findPackageFile('packages/server', '@modelcontextprotocol/client/dist/stdio.mjs')).href;
 const IMPORT_MOD = pathToFileURL(join(REPO_ROOT, 'packages/server/dist/schedule/import.js')).href;
 const SOURCES_MOD = pathToFileURL(join(REPO_ROOT, 'packages/server/dist/schedule/sources.js')).href;
 
@@ -48,9 +48,10 @@ function sanitizeRunId(raw) {
 }
 
 function runPaths(runId, evidenceOverride) {
-  const runDir = process.env['OTTAWA_VERIFY_DIR'] || join('/tmp', `ottawamcp-verify-${runId}`);
+  const baseTmp = process.platform === 'win32' ? tmpdir() : '/tmp';
+  const runDir = process.env['OTTAWA_VERIFY_DIR'] || join(baseTmp, `ottawamcp-verify-${runId}`);
   const evidenceDir =
-    evidenceOverride || process.env['OTTAWA_VERIFY_EVIDENCE'] || join('/tmp', 'ottawamcp-evidence', runId);
+    evidenceOverride || process.env['OTTAWA_VERIFY_EVIDENCE'] || join(baseTmp, 'ottawamcp-evidence', runId);
   return { runDir, statePath: join(runDir, 'state.json'), evidenceDir };
 }
 
@@ -66,6 +67,18 @@ function isAlive(pid) {
 
 async function killPidGroup(pid) {
   if (!isAlive(pid)) return;
+  if (process.platform === 'win32') {
+    try {
+      execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+    } catch {
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch {}
+    }
+    const deadline = Date.now() + 3000;
+    while (Date.now() < deadline && isAlive(pid)) await sleep(100);
+    return;
+  }
   const signal = (sig) => {
     try {
       process.kill(-pid, sig);
@@ -91,8 +104,12 @@ function findChrome() {
     if (!existsSync(fromEnv)) throw new Error(`CHROME_PATH does not exist: ${fromEnv}`);
     return fromEnv;
   }
-  const cacheDir = join(homedir(), 'Library/Caches/ms-playwright');
-  if (existsSync(cacheDir)) {
+  const cacheDirs =
+    process.platform === 'win32'
+      ? [join(process.env['LOCALAPPDATA'] || join(homedir(), 'AppData/Local'), 'ms-playwright')]
+      : [join(homedir(), 'Library/Caches/ms-playwright'), join(homedir(), '.cache/ms-playwright')];
+  for (const cacheDir of cacheDirs) {
+    if (!existsSync(cacheDir)) continue;
     const dirs = readdirSync(cacheDir)
       .filter((d) => d.startsWith('chromium-'))
       .sort()
@@ -102,21 +119,36 @@ function findChrome() {
         join(cacheDir, dir, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'),
         join(cacheDir, dir, 'chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'),
         join(cacheDir, dir, 'chrome-linux/chrome'),
+        join(cacheDir, dir, 'chrome-win64/chrome.exe'),
+        join(cacheDir, dir, 'chrome-win/chrome.exe'),
       ];
       for (const candidate of candidates) {
         if (existsSync(candidate)) return candidate;
       }
     }
   }
-  for (const app of [
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  ]) {
-    if (existsSync(app)) return app;
+  const appCandidates =
+    process.platform === 'win32'
+      ? [
+          join(process.env['PROGRAMFILES'] || '', 'Google/Chrome/Application/chrome.exe'),
+          join(process.env['PROGRAMFILES(X86)'] || '', 'Google/Chrome/Application/chrome.exe'),
+          join(process.env['LOCALAPPDATA'] || '', 'Google/Chrome/Application/chrome.exe'),
+        ]
+      : [
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          '/Applications/Chromium.app/Contents/MacOS/Chromium',
+        ];
+  for (const app of appCandidates) {
+    if (app && existsSync(app)) return app;
   }
-  for (const cmd of ['google-chrome', 'chromium', 'chromium-browser']) {
+  const lookup = process.platform === 'win32' ? 'where' : 'which';
+  for (const cmd of ['google-chrome', 'chromium', 'chromium-browser', 'chrome']) {
     try {
-      return execFileSync('which', [cmd], { encoding: 'utf8' }).trim();
+      const found = execFileSync(lookup, [cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .find(Boolean);
+      if (found) return found;
     } catch {}
   }
   throw new Error('No Chrome/Chromium binary found. Install Playwright Chromium or set CHROME_PATH.');
@@ -279,9 +311,10 @@ async function cmdLaunch(argv) {
     const url = `http://127.0.0.1:${webPort}`;
 
     const webLogFd = openSync(join(runDir, 'web.log'), 'a');
-    webProc = spawn(NEXT_BIN, ['start', '--hostname', '127.0.0.1', '--port', String(webPort)], {
+    webProc = spawn(process.execPath, [NEXT_BIN, 'start', '--hostname', '127.0.0.1', '--port', String(webPort)], {
       cwd: join(REPO_ROOT, 'packages/web'),
       detached: true,
+      windowsHide: true,
       stdio: ['ignore', webLogFd, webLogFd],
       env: { ...process.env, OTTAWA_GTFS_DB: dbPath, OTTAWA_GTFS_AUTO_REFRESH: '0' },
     });
@@ -301,12 +334,13 @@ async function cmdLaunch(argv) {
         '--no-first-run',
         '--no-default-browser-check',
         '--disable-background-networking',
+        ...(process.env['CI'] ? ['--no-sandbox'] : []),
         `--remote-debugging-port=${cdpPort}`,
         `--user-data-dir=${profileDir}`,
         '--window-size=1280,900',
         'about:blank',
       ],
-      { detached: true, stdio: ['ignore', chromeLogFd, chromeLogFd] },
+      { detached: true, windowsHide: true, stdio: ['ignore', chromeLogFd, chromeLogFd] },
     );
     closeSync(chromeLogFd);
     chromeProc.unref();
@@ -443,6 +477,7 @@ async function cmdHoldViewport(argv) {
 async function holdViewport(runId) {
   const holder = spawn(process.execPath, [import.meta.filename, '__hold-viewport', '--run', runId], {
     detached: true,
+    windowsHide: true,
     stdio: ['ignore', 'pipe', 'ignore'],
   });
   await new Promise((done, fail) => {

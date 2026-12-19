@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 // check-hosting.mjs <run url>: MCP over HTTP at /mcp, then the per-visitor limit. Launch the run with OTTAWA_CLIENT_IP_HEADER=x-test-ip.
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const REPO_ROOT = join(import.meta.dirname, '../../../..');
 const base = process.argv[2];
 if (!base) throw new Error('Usage: check-hosting.mjs <run url>');
-const { Client, StreamableHTTPClientTransport } = await import(
-  pathToFileURL(join(REPO_ROOT, 'packages/server/node_modules/@modelcontextprotocol/client/dist/index.mjs')).href
-);
+const localClient = join(REPO_ROOT, 'packages/server/node_modules/@modelcontextprotocol/client/dist/index.mjs');
+const clientPath = existsSync(localClient)
+  ? localClient
+  : join(REPO_ROOT, 'node_modules/@modelcontextprotocol/client/dist/index.mjs');
+const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(clientPath).href);
 const out = (k, v) => console.log(k.padEnd(28), typeof v === 'string' ? v : JSON.stringify(v));
 const client = new Client({ name: 'check', version: '1' });
 await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base), { requestInit: { headers: { 'x-test-ip': 'mcp-client' } } }));
