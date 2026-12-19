@@ -48,5 +48,6 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 - [Eval results](./eval-results.md) covers `/en/eval` and `/fr/eval`, the with-server and without-server scores, and the link back to the setup guide.
 - [Hosted site and MCP over HTTP](./hosting.md) covers `/mcp` over Streamable HTTP, the per-visitor request limit shared with `/api/tools` and `GET /api/status`, visitor error wording, and data credits.
 - [Tool playground and data freshness](./playground-and-status.md) covers `/en/playground`, `/fr/playground`, the freshness line and `GET /api/status`.
+- [Public reliability page](./reliability-page.md) covers `/en/reliability` and `/fr/reliability`, empty history state, route picker, heatmap and table views, cell details, stop drill-down, bilingual links, and mobile layout.
 - [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all eight tools over stdio, and `NO_DATABASE` vs missing-file behavior.
 - [Stop board](./stop-board.md) covers `/en/departures` and `/fr/departures`, stop-code suggestions, the street map, and the embedded departures board.

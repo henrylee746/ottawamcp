@@ -1,8 +1,39 @@
-import { createMcpHandler, createServerFactory, createServiceAlertFeed, createTrafficFeeds, createUsageMeter, type FeedStatus, fetchJson, gtfsDbPath, ottawaLiveFeeds, type RefreshEvent, readFeedStatus, startGtfsRefresh, startReliability, streetsDbPath } from '@ottawamcp/server';
+import {
+  createMcpHandler,
+  createScheduleStore,
+  createServerFactory,
+  createServiceAlertFeed,
+  createTrafficFeeds,
+  createUsageMeter,
+  type FeedStatus,
+  fetchJson,
+  gtfsDbPath,
+  ottawaLiveFeeds,
+  type RefreshEvent,
+  readFeedStatus,
+  type ReliabilityGridResult,
+  reliabilityGrid,
+  type reliabilityGridInput,
+  reliabilityRoutes,
+  type reliabilityRoutesOutput,
+  startGtfsRefresh,
+  startReliability,
+  streetsDbPath,
+} from '@ottawamcp/server';
+import type * as z from 'zod/v4';
 import { connectTools, type ToolCaller } from './caller.ts';
 
 type McpHandler = ReturnType<typeof createMcpHandler>;
-type SharedServer = { readonly tools: Promise<ToolCaller>; readonly mcp: McpHandler; status(): Promise<FeedStatus>; stop(): void };
+type ReliabilityRoutes = z.output<typeof reliabilityRoutesOutput>;
+type GridInput = z.output<typeof reliabilityGridInput>;
+type SharedServer = {
+  readonly tools: Promise<ToolCaller>;
+  readonly mcp: McpHandler;
+  status(): Promise<FeedStatus>;
+  reliabilityRoutes(): Promise<ReliabilityRoutes>;
+  reliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
+  stop(): void;
+};
 
 // On globalThis because Next.js loads this module separately for the page and for the tool route.
 declare global {
@@ -38,6 +69,16 @@ export function sharedStatus(): Promise<FeedStatus> {
   return (globalThis.ottawaServer ??= startServer()).status();
 }
 
+/** The OC Transpo bus routes with recorded history, for the reliability page. Throws a ToolError when the timetable is missing. */
+export function sharedReliabilityRoutes(): Promise<ReliabilityRoutes> {
+  return (globalThis.ottawaServer ??= startServer()).reliabilityRoutes();
+}
+
+/** Every day type and hour of a route, or one stop of it. Throws a ToolError for a route or stop with no history. */
+export function sharedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult> {
+  return (globalThis.ottawaServer ??= startServer()).reliabilityGrid(input);
+}
+
 function startServer(): SharedServer {
   const dbPath = gtfsDbPath();
   const refresh = process.env['OTTAWA_GTFS_AUTO_REFRESH'] === '0' ? null : startGtfsRefresh({ dbPath, onEvent: logRefresh });
@@ -46,14 +87,19 @@ function startServer(): SharedServer {
   const alerts = createServiceAlertFeed();
   const usage = createUsageMeter();
   const reliability = startReliability({ dbPath, trips: ocTranspo.trips, enabledByDefault: true });
-  const createServer = createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts, usage, reliability: reliability.history });
+  const store = createScheduleStore(dbPath);
+  const history = reliability.history;
+  const createServer = createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts, usage, reliability: history });
   return {
     tools: connectTools(createServer),
     mcp: createMcpHandler(createServer),
     status: () => readFeedStatus({ dbPath, live, alerts, traffic, now: Temporal.Now.instant(), usage, reliability: reliability.health() }),
+    reliabilityRoutes: () => store.withSchedule((schedule) => reliabilityRoutes({ schedule, history, now: Temporal.Now.instant() })),
+    reliabilityGrid: (input) => store.withSchedule((schedule) => reliabilityGrid({ schedule, history, now: Temporal.Now.instant() }, input)),
     stop() {
       refresh?.stop();
       reliability.stop();
+      store.close();
     },
   };
 }

@@ -57,6 +57,14 @@ export type DelaySample = {
   readonly days: number;
 };
 
+export type HourCell = `${DayType}:${number}`;
+
+/** The samples of every day type and hour of a route, and of all of them together. A cell with nothing recorded is absent. */
+export type HourlySamples = {
+  readonly overall: DelaySample;
+  readonly cells: ReadonlyMap<HourCell, DelaySample>;
+};
+
 export type ReliabilityHistory = {
   /** Adds observations, skipping any whose trip and stop sequence are already there. Throws when the file cannot be written. */
   record(trips: readonly TripObservations[], now: Temporal.Instant): void;
@@ -64,6 +72,8 @@ export type ReliabilityHistory = {
   recordCancellations(trips: readonly CancelledTrip[], now: Temporal.Instant): void;
   /** The delays in seconds of every observation that matches, in no particular order, with the trip and day counts. Empty when nothing was recorded. */
   delays(query: DelayQuery): DelaySample;
+  /** What `delays` gives for each day type and hour of the route, and for none, read in one pass. */
+  sampleByHour(route: string, stop: string | null): HourlySamples;
   /** The recorded delay of one trip at one stop, or null when that stop was not recorded. */
   delayOf(route: string, date: number, trip: string, stop: string): number | null;
   /** Cancelled trips of the route, filtered by day type. Stop and hour are applied by the caller from the timetable. */
@@ -230,6 +240,34 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
         days.add(date);
       }
       return { delays, trips, days: days.size };
+    },
+    sampleByHour(route, stop) {
+      type Tally = { delays: number[]; trips: number; days: Set<number> };
+      const tally = (): Tally => ({ delays: [], trips: 0, days: new Set() });
+      const overall = tally();
+      const cells = new Map<HourCell, Tally>();
+      const history = open();
+      for (const row of history?.prepare('SELECT date, data FROM trip_observations WHERE route = ?').iterate(route) ?? []) {
+        const date = Number(row['date']);
+        const dayType = dayTypeOf(date);
+        const matched = new Set<Tally>();
+        for (const observation of unpackObservations(row['data'] as Uint8Array)) {
+          if (stop !== null && observation.stop !== stop) continue;
+          const key: HourCell = `${dayType}:${hourOf(observation.scheduled)}`;
+          let cell = cells.get(key);
+          if (!cell) cells.set(key, (cell = tally()));
+          for (const sample of [overall, cell]) {
+            sample.delays.push(observation.delay);
+            matched.add(sample);
+          }
+        }
+        for (const sample of matched) {
+          sample.trips += 1;
+          sample.days.add(date);
+        }
+      }
+      const sampleOf = ({ delays, trips, days }: Tally): DelaySample => ({ delays, trips, days: days.size });
+      return { overall: sampleOf(overall), cells: new Map([...cells].map(([key, cell]) => [key, sampleOf(cell)])) };
     },
     cancellations({ route, dayType }) {
       const history = open();
