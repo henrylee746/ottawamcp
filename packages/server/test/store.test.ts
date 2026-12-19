@@ -8,6 +8,7 @@ import { openSchedule, type Schedule } from '../src/schedule/schedule.ts';
 import { createScheduleStore } from '../src/schedule/store.ts';
 import { createServerFactory } from '../src/server.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
+import { RENAME_OVER_OPEN_FILE } from './open-file-rename.ts';
 import { tinyCity } from './tiny-city.ts';
 
 function wrapSchedule(schedule: Schedule) {
@@ -77,7 +78,7 @@ describe('createScheduleStore', () => {
     city.schedule.close();
   });
 
-  test('swaps in a replaced database and closes the previous handle', async () => {
+  test('swaps in a replaced database and closes the previous handle', { skip: RENAME_OVER_OPEN_FILE }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-store-'));
     const dbPath = join(dir, 'gtfs.sqlite');
     const v1 = await tinyCity({ stops: { FIRST: [0, 0], END: [1000, 0] }, trips: [{ route: '1', calls: ['FIRST 08:00', 'END 08:10'] }] });
@@ -108,7 +109,7 @@ describe('createScheduleStore', () => {
     v2.schedule.close();
   });
 
-  test('drains in-flight callers before closing the replaced schedule', async () => {
+  test('drains in-flight callers before closing the replaced schedule', { skip: RENAME_OVER_OPEN_FILE }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-store-'));
     const dbPath = join(dir, 'gtfs.sqlite');
     const v1 = await tinyCity({ stops: { ONE: [0, 0], END: [1000, 0] }, trips: [{ route: '1', calls: ['ONE 08:00', 'END 08:10'] }] });
@@ -149,7 +150,7 @@ describe('createScheduleStore', () => {
     v2.schedule.close();
   });
 
-  test('keeps the previous schedule if a replacement file is corrupt', async (t) => {
+  test('keeps the previous schedule if a replacement file is corrupt', { skip: RENAME_OVER_OPEN_FILE }, async (t) => {
     const errors: unknown[][] = [];
     t.mock.method(console, 'error', (...args: unknown[]) => errors.push(args));
 
@@ -174,7 +175,7 @@ describe('createScheduleStore', () => {
 });
 
 describe('server hot reload', () => {
-  test('find_stop picks up a replaced database without restarting the server', async () => {
+  test('find_stop picks up a replaced database without restarting the server', { skip: RENAME_OVER_OPEN_FILE }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-server-reload-'));
     const dbPath = join(dir, 'gtfs.sqlite');
     const v1 = await tinyCity({ stops: { OLDSTOP: [0, 0], END: [1000, 0] }, trips: [{ route: '1', calls: ['OLDSTOP 08:00', 'END 08:10'] }] });
@@ -200,7 +201,7 @@ describe('server hot reload', () => {
     v2.schedule.close();
   });
 
-  test('commute_advice drains cleanly when the database is swapped mid-request', async () => {
+  test('commute_advice drains cleanly when the database is swapped mid-request', { skip: RENAME_OVER_OPEN_FILE }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-server-race-'));
     const dbPath = join(dir, 'gtfs.sqlite');
     const v1 = await tinyCity({
