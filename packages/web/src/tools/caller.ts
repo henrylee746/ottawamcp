@@ -66,7 +66,7 @@ export type ToolReply<T extends ToolName = ToolName> =
   | { readonly ok: true; readonly answer: ToolAnswer<T>; readonly ms: number }
   | { readonly ok: false; readonly error: ToolFailure; readonly ms: number };
 
-export type ToolCaller = (request: ToolRequest) => Promise<ToolReply>;
+export type ToolCaller = <T extends ToolName>(request: Extract<ToolRequest, { tool: T }>) => Promise<ToolReply<T>>;
 
 /** Starts an MCP server from `createServer` in this process and returns a way to call its tools as an MCP client. */
 export async function connectTools(createServer: ServerFactory): Promise<ToolCaller> {
@@ -75,7 +75,7 @@ export async function connectTools(createServer: ServerFactory): Promise<ToolCal
   await createServer().connect(serverEnd);
   await client.connect(clientEnd);
 
-  return async ({ tool, arguments: input }) => {
+  return (async ({ tool, arguments: input }: ToolRequest) => {
     const started = performance.now();
     const elapsed = () => Math.round(performance.now() - started);
     try {
@@ -89,5 +89,5 @@ export async function connectTools(createServer: ServerFactory): Promise<ToolCal
       console.error(`${tool} failed`, error);
     }
     return { ok: false, error: { code: 'INTERNAL', message: 'The tool failed. See the server log.' }, ms: elapsed() };
-  };
+  }) as ToolCaller;
 }

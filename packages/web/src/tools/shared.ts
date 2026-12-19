@@ -23,6 +23,8 @@ import {
 } from '@ottawamcp/server';
 import type * as z from 'zod/v4';
 import { connectTools, type ToolCaller } from './caller.ts';
+import { gridCacheKey } from './reliability-grid.ts';
+import { createTtlCache, type TtlCache } from './ttl-cache.ts';
 
 type McpHandler = ReturnType<typeof createMcpHandler>;
 type ReliabilityRoutes = z.output<typeof reliabilityRoutesOutput>;
@@ -30,6 +32,7 @@ type GridInput = z.output<typeof reliabilityGridInput>;
 type SharedServer = {
   readonly tools: Promise<ToolCaller>;
   readonly mcp: McpHandler;
+  readonly gridCache: TtlCache<ReliabilityGridResult>;
   status(): Promise<FeedStatus>;
   reliabilityRoutes(): Promise<ReliabilityRoutes>;
   reliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
@@ -81,6 +84,11 @@ export function sharedReliabilityGrid(input: GridInput): Promise<ReliabilityGrid
   return (globalThis.ottawaServer ??= startServer()).reliabilityGrid(input);
 }
 
+/** Shared in-memory cache for `/api/reliability/grid` and SSR reliability pages. */
+export function sharedReliabilityGridCache(): TtlCache<ReliabilityGridResult> {
+  return (globalThis.ottawaServer ??= startServer()).gridCache;
+}
+
 /** The route-by-hour summary CSV of one service date, as YYYYMMDD, or null when nothing was recorded. Throws when the history cannot be read. */
 export function sharedDailyReliabilityCsv(date: number): string | null {
   return (globalThis.ottawaServer ??= startServer()).dailyReliabilityCsv(date);
@@ -97,12 +105,22 @@ function startServer(): SharedServer {
   const store = createScheduleStore(dbPath);
   const history = reliability.history;
   const createServer = createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts, usage, reliability: history });
+  const gridCache = createTtlCache<ReliabilityGridResult>();
   return {
     tools: connectTools(createServer),
     mcp: createMcpHandler(createServer),
+    gridCache,
     status: () => readFeedStatus({ dbPath, live, liveAgencies: { ocTranspo, sto }, alerts, traffic, now: Temporal.Now.instant(), usage, reliability: reliability.health() }),
     reliabilityRoutes: () => store.withSchedule((schedule) => reliabilityRoutes({ schedule, history, now: Temporal.Now.instant() })),
-    reliabilityGrid: (input) => store.withSchedule((schedule) => reliabilityGrid({ schedule, history, now: Temporal.Now.instant() }, input)),
+    reliabilityGrid: async (input) => {
+      const key = gridCacheKey(input);
+      const now = Date.now();
+      const cached = gridCache.get(key, now);
+      if (cached !== undefined) return cached;
+      const result = await store.withSchedule((schedule) => reliabilityGrid({ schedule, history, now: Temporal.Now.instant() }, input));
+      gridCache.set(key, result, now);
+      return result;
+    },
     dailyReliabilityCsv: (date) => dailyReliabilityCsv(history, date),
     stop() {
       refresh?.stop();

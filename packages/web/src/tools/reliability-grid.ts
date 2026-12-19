@@ -2,8 +2,21 @@ import { parseToolErrorText, type ReliabilityGridResult, reliabilityGridInput } 
 import type * as z from 'zod/v4';
 import type { ToolFailure } from './caller.ts';
 import { waitSeconds } from './rate-limit.ts';
+import { createTtlCache, RELIABILITY_CACHE_CONTROL, type TtlCache } from './ttl-cache.ts';
 
 export type ReliabilityGrid = (input: z.output<typeof reliabilityGridInput>) => Promise<ReliabilityGridResult>;
+export type GridCacheOptions = {
+  readonly cache?: TtlCache<ReliabilityGridResult> | undefined;
+  readonly now?: (() => number) | undefined;
+  readonly log?: ((message: string) => void) | undefined;
+  readonly slowMs?: number | undefined;
+};
+
+const defaultGridCache = createTtlCache<ReliabilityGridResult>();
+const DEFAULT_SLOW_MS = 50;
+
+export const gridCacheKey = ({ route, stop_code }: z.output<typeof reliabilityGridInput>) =>
+  JSON.stringify([route, stop_code ?? null]);
 
 /** The code and message of a ToolError thrown by a reliability helper, or INTERNAL for anything else. */
 export function toolFailure(error: unknown): ToolFailure {
@@ -19,7 +32,11 @@ const fail = (status: number, error: ToolFailure, headers: Record<string, string
   Response.json({ error }, { status, headers: { 'cache-control': 'no-store', ...headers } });
 
 /** Answers `?route=&stop_code=` with the reliability grid, or `{ error: { code, message } }`. */
-export async function handleReliabilityGrid(request: Request, grid: ReliabilityGrid): Promise<Response> {
+export async function handleReliabilityGrid(
+  request: Request,
+  grid: ReliabilityGrid,
+  { cache = defaultGridCache, now = Date.now, log = console.error, slowMs = DEFAULT_SLOW_MS }: GridCacheOptions = {},
+): Promise<Response> {
   const wait = waitSeconds(request);
   if (wait > 0) return fail(429, { code: 'RATE_LIMITED', message: `Retry in ${wait} s.` }, { 'retry-after': String(wait) });
   const url = new URL(request.url);
@@ -29,8 +46,19 @@ export async function handleReliabilityGrid(request: Request, grid: ReliabilityG
     const message = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
     return fail(400, { code: 'INVALID_INPUT', message });
   }
+  const key = gridCacheKey(parsed.data);
+  const ts = now();
+  const cached = cache.get(key, ts);
+  if (cached !== undefined) {
+    return Response.json(cached, { headers: { 'cache-control': RELIABILITY_CACHE_CONTROL } });
+  }
   try {
-    return Response.json(await grid(parsed.data), { headers: { 'cache-control': 'no-store' } });
+    const started = performance.now();
+    const result = await grid(parsed.data);
+    const ms = Math.round(performance.now() - started);
+    if (ms >= slowMs) log(`ottawamcp reliability/grid ${key} took ${ms} ms`);
+    cache.set(key, result, ts);
+    return Response.json(result, { headers: { 'cache-control': RELIABILITY_CACHE_CONTROL } });
   } catch (error) {
     const failure = toolFailure(error);
     return fail(STATUS[failure.code] ?? 400, failure);
