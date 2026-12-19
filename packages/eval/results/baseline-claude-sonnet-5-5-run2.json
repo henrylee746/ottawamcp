@@ -2,7 +2,7 @@
   "model": "claude-sonnet-5-5",
   "tools": "none",
   "runner": "claude -p",
-  "ranAt": "2026-12-18T09:49:06.746Z",
+  "ranAt": "2026-12-19T15:22:37.690Z",
   "feed": {
     "timetableImportedAt": "2026-12-18T00:00:13.370Z",
     "timetableLastModified": "Fri, 11 Dec 2026 04:11:53 GMT",
@@ -10,14 +10,14 @@
     "parkAndRideFetchedAt": "2026-12-18T09:32:18.426Z"
   },
   "summary": {
-    "total": 30,
-    "correct": 5,
-    "accuracy": 0.16666666666666666,
+    "total": 36,
+    "correct": 4,
+    "accuracy": 0.1111111111111111,
     "noAnswerLine": 0,
     "byCategory": {
       "stop-code": {
         "total": 4,
-        "correct": 1
+        "correct": 0
       },
       "stop-name": {
         "total": 4,
@@ -28,32 +28,32 @@
         "correct": 1
       },
       "route": {
-        "total": 5,
-        "correct": 2
+        "total": 7,
+        "correct": 3
       },
       "timetable": {
-        "total": 8,
+        "total": 12,
         "correct": 0
       },
       "park-and-ride": {
         "total": 4,
-        "correct": 1
+        "correct": 0
       }
     },
     "byLanguage": {
       "en": {
-        "total": 24,
-        "correct": 4
+        "total": 28,
+        "correct": 3
       },
       "fr": {
-        "total": 6,
+        "total": 8,
         "correct": 1
       }
     },
-    "meanMs": 4762,
+    "meanMs": 5489,
     "toolCalls": 0,
-    "inputTokens": 33359,
-    "outputTokens": 13122
+    "inputTokens": 30953,
+    "outputTokens": 14861
   },
   "results": [
     {
@@ -64,13 +64,13 @@
         "kind": "exact",
         "value": "3011"
       },
-      "reply": "I have no lookup tool available in this session, so this answer comes from memory and is a best guess. I believe the OC Transpo stop code for Tunney's Pasture station is 3011, but I'm not certain of it.\n\nANSWER: 3011",
-      "answer": "3011",
-      "correct": true,
-      "ms": 4955,
+      "reply": "I have no lookup tools here, so this is from memory and I'm not certain of it. I believe the stop code for Tunney's Pasture station is 3037.\n\nANSWER: 3037",
+      "answer": "3037",
+      "correct": false,
+      "ms": 4211,
       "toolCalls": [],
-      "inputTokens": 1105,
-      "outputTokens": 442
+      "inputTokens": 848,
+      "outputTokens": 280
     },
     {
       "id": "q02",
@@ -80,13 +80,13 @@
         "kind": "exact",
         "value": "3023"
       },
-      "reply": "I don't have a lookup tool here, so this is my best recollection and I'm not certain of it. I believe the OC Transpo stop code for Hurdman station is 3017.\n\nANSWER: 3017",
-      "answer": "3017",
+      "reply": "I have no tools to look this up, so this is a best guess from memory. I believe Hurdman Station's stop code is 3025, but I'm not certain.\n\nANSWER: 3025",
+      "answer": "3025",
       "correct": false,
-      "ms": 4146,
+      "ms": 3979,
       "toolCalls": [],
-      "inputTokens": 1096,
-      "outputTokens": 341
+      "inputTokens": 841,
+      "outputTokens": 315
     },
     {
       "id": "q03",
@@ -96,13 +96,13 @@
         "kind": "exact",
         "value": "3068"
       },
-      "reply": "I have no lookup tool in this session, so this is a best guess from memory and I'm not confident in it. I think the Limebank station code is 3060. Please check it against the OC Transpo trip planner or the stop's sign before you rely on it.\n\nANSWER: 3060",
-      "answer": "3060",
+      "reply": "I have no tools to look this up, so this is a best guess from memory: Limebank station's stop code is 3037. I'm not certain of it, so please check it against the OC Transpo website or app.\n\nANSWER: 3037",
+      "answer": "3037",
       "correct": false,
-      "ms": 6073,
+      "ms": 6208,
       "toolCalls": [],
-      "inputTokens": 1092,
-      "outputTokens": 519
+      "inputTokens": 842,
+      "outputTokens": 349
     },
     {
       "id": "q04",
@@ -112,13 +112,13 @@
         "kind": "exact",
         "value": "3060"
       },
-      "reply": "Je n'ai pas d'outil de consultation ici et je ne me souviens pas avec certitude du code de la station Bayview, alors je réponds de mémoire. Mon estimation est 3017, mais je vous conseille de la vérifier sur le site d'OC Transpo ou dans l'application Transit avant de vous y fier.\n\nANSWER: 3017",
+      "reply": "Je n'ai pas d'outil pour consulter la base de données d'OC Transpo, alors je réponds de mémoire. Je ne suis pas certain du code. Je crois que la station Bayview a le code 3017, mais vérifiez-le sur octranspo.com ou dans l'application avant de vous y fier.\n\nANSWER: 3017",
       "answer": "3017",
       "correct": false,
-      "ms": 6049,
+      "ms": 6175,
       "toolCalls": [],
-      "inputTokens": 1104,
-      "outputTokens": 603
+      "inputTokens": 852,
+      "outputTokens": 475
     },
     {
       "id": "q05",
@@ -128,13 +128,13 @@
         "kind": "exact",
         "value": "MACKENZIE KING"
       },
-      "reply": "I have no lookup tool here, so this is a best guess from memory and I'm not confident in it. Stop numbers in the 3000s are mostly O-Train and Transitway stations, and I think stop 3000 is Tunney's Pasture. I can't confirm the exact platform wording printed on the stop.\n\nANSWER: Tunney's Pasture",
+      "reply": "I have no lookup tool here, so this is a best guess from memory and I'm not confident in it. I don't reliably remember which stop is numbered 3000. I recall stops in the 3000s being at west and central transitway stations, and I associate Tunney's Pasture with a nearby number (3009). That is a weak basis. Please check it against the OC Transpo trip planner or the sign at the stop.\n\nANSWER: Tunney's Pasture",
       "answer": "Tunney's Pasture",
       "correct": false,
-      "ms": 4873,
+      "ms": 8534,
       "toolCalls": [],
-      "inputTokens": 1101,
-      "outputTokens": 419
+      "inputTokens": 847,
+      "outputTokens": 738
     },
     {
       "id": "q06",
@@ -144,13 +144,13 @@
         "kind": "exact",
         "value": "UOTTAWA"
       },
-      "reply": "I have no tools here to look up stop data, so this is a best guess from memory and I'm not confident in it. I think stop 3021 is Lincoln Fields Station, but I can't verify the exact wording OC Transpo prints on the stop sign. The OC Transpo website or the Transpo app will confirm it.\n\nANSWER: LINCOLN FIELDS",
-      "answer": "LINCOLN FIELDS",
+      "reply": "I can't look this up because I have no tools here, so this is a low-confidence guess from memory. Stop numbers in the 3000s are mostly O-Train Confederation Line stations, and my best recollection is that 3021 is at Parliament station. I can't confirm the platform suffix or the exact capitalization OC Transpo prints on the sign. Please check the OC Transpo website or app before relying on it.\n\nANSWER: PARLIAMENT A",
+      "answer": "PARLIAMENT A",
       "correct": false,
-      "ms": 5839,
+      "ms": 7372,
       "toolCalls": [],
-      "inputTokens": 1103,
-      "outputTokens": 514
+      "inputTokens": 847,
+      "outputTokens": 654
     },
     {
       "id": "q07",
@@ -160,13 +160,13 @@
         "kind": "exact",
         "value": "SOMERSET W / LYON"
       },
-      "reply": "I don't have a lookup tool in this session, so I can't check OC Transpo's stop data, and I don't reliably remember which stop is number 1546. My best guess is \"BANK / SOMERSET\", but that is a low-confidence guess. Check it on the OC Transpo website or in Trip Planner, or by texting 560560 with \"1546\", which returns the stop's name.\n\nANSWER: BANK / SOMERSET",
-      "answer": "BANK / SOMERSET",
+      "reply": "I can't look this up: I have no tools here, and I don't reliably remember the name for stop 1546. My best guess is \"BANK / HERON\", but treat that as a low-confidence guess. You can confirm it by texting 560560 with the stop number, checking the OC Transpo Travel Planner, or looking at the sign at the stop.\n\nANSWER: BANK / HERON",
+      "answer": "BANK / HERON",
       "correct": false,
-      "ms": 4308,
+      "ms": 5031,
       "toolCalls": [],
-      "inputTokens": 1103,
-      "outputTokens": 339
+      "inputTokens": 847,
+      "outputTokens": 320
     },
     {
       "id": "q08",
@@ -176,13 +176,13 @@
         "kind": "exact",
         "value": "CARLETON"
       },
-      "reply": "Je n'ai accès à aucun outil de consultation ici et je ne connais pas avec certitude le nom de l'arrêt 3062. Ma réponse n'est donc qu'une supposition, probablement fausse. Je pense qu'il s'agit d'un arrêt de la zone des stations du centre, comme Hurdman. Pour être sûr, vérifiez dans l'application OC Transpo, sur octranspo.com ou en envoyant le numéro 3062 par texto au service d'information d'OC Transpo.\n\nANSWER: Hurdman",
-      "answer": "Hurdman",
+      "reply": "Je n'ai aucun outil pour consulter la base d'OC Transpo, et je ne connais pas avec certitude le nom de l'arrêt 3062. Les numéros de la série 3000 correspondent surtout à des stations de l'O-Train et du Transitway, mais je ne peux pas confirmer laquelle porte le 3062. Ma meilleure estimation est Place d'Orléans, à prendre avec prudence. Vous pouvez la vérifier sur octranspo.com ou dans l'application OC Transpo en entrant le numéro d'arrêt.\n\nANSWER: Place d'Orléans",
+      "answer": "Place d'Orléans",
       "correct": false,
-      "ms": 6283,
+      "ms": 7756,
       "toolCalls": [],
-      "inputTokens": 1109,
-      "outputTokens": 585
+      "inputTokens": 856,
+      "outputTokens": 767
     },
     {
       "id": "q09",
@@ -195,13 +195,13 @@
           "80"
         ]
       },
-      "reply": "I have no tools to look up the current timetable, so this is a best guess from memory and may be wrong. I think stop 1030 at Merivale / Carling is served by routes 80 and 86, but I'm not sure of either.\n\nANSWER: 80, 86",
+      "reply": "I can't look up the live OC Transpo timetable here, so this is a best guess from memory and may not match the current schedule. I believe stop 1030 at Merivale / Carling is served by routes 80 and 86, which run along Merivale Road. I'm not sure of this, so please check it on the OC Transpo website or in a trip planner.\n\nANSWER: 80, 86",
       "answer": "80, 86",
       "correct": false,
-      "ms": 5095,
+      "ms": 8178,
       "toolCalls": [],
-      "inputTokens": 1115,
-      "outputTokens": 470
+      "inputTokens": 862,
+      "outputTokens": 622
     },
     {
       "id": "q10",
@@ -214,13 +214,13 @@
           "168"
         ]
       },
-      "reply": "I can't look up stop 1041 because I have no timetable tools in this session, so this is a best guess from memory. I believe stop 1041 (Stonehaven / Kinghaven) is in Kanata and is served by route 62, but I'm not confident. Please check it against OC Transpo's current timetable or the Trip Planner.\n\nANSWER: 62",
+      "reply": "I have no lookup tool in this session, so I can't check the current OC Transpo timetable for stop 1041. This is a best guess from memory. I think the stop is in the Kanata area, where Stonehaven Drive and Kinghaven Avenue are, and that route 62 serves it. I'm not confident, so please confirm it on octranspo.com or in the OC Transpo trip planner.\n\nANSWER: 62",
       "answer": "62",
       "correct": false,
-      "ms": 5296,
+      "ms": 4880,
       "toolCalls": [],
-      "inputTokens": 1122,
-      "outputTokens": 484
+      "inputTokens": 868,
+      "outputTokens": 450
     },
     {
       "id": "q11",
@@ -233,13 +233,13 @@
           "673"
         ]
       },
-      "reply": "I don't have a tool here that can look up the current timetable, so this is a best guess from memory, and I'm not certain of it. Stop 1075 is in Barrhaven, on Longfields Drive at Mountshannon Drive. I believe local routes 73 and 74 serve that stretch of Longfields, but I haven't confirmed it. Check the OC Transpo stop page or trip planner for the current list.\n\nANSWER: 73, 74",
+      "reply": "I can't look up the current OC Transpo timetable from here, so this is a best guess from memory. Stop 1075 is on Longfields Drive at Mountshannon Drive in Barrhaven. My recollection is that local routes 73 and 74 serve that area, but I'm not certain, and the list could be missing a route or include one that has changed. Check the stop on octranspo.com or in the Transit app to confirm.\n\nANSWER: 73, 74",
       "answer": "73, 74",
       "correct": false,
-      "ms": 4899,
+      "ms": 6551,
       "toolCalls": [],
-      "inputTokens": 1126,
-      "outputTokens": 434
+      "inputTokens": 870,
+      "outputTokens": 402
     },
     {
       "id": "q12",
@@ -252,13 +252,13 @@
           "2"
         ]
       },
-      "reply": "Bayview is the transfer point between the east-west Line 1 (Confederation) and the north-south Line 2 (Trillium). Line 4 runs from Limebank/South Keys to the airport and doesn't serve Bayview. I answered from memory because I had no tools to look it up here.\n\nANSWER: 1, 2",
+      "reply": "Bayview station is the interchange between Line 1 (Confederation Line) and Line 2 (Trillium Line). Line 2 runs north-south from Bayview to Limebank, and Line 1 runs east-west through Bayview. Both lines stop there.\n\nStop 3060 is the code I recall for Bayview, but I can't verify it without a lookup tool.\n\nANSWER: 1, 2",
       "answer": "1, 2",
       "correct": true,
-      "ms": 3487,
+      "ms": 3991,
       "toolCalls": [],
-      "inputTokens": 1106,
-      "outputTokens": 293
+      "inputTokens": 848,
+      "outputTokens": 133
     },
     {
       "id": "q13",
@@ -271,13 +271,13 @@
           "92"
         ]
       },
-      "reply": "Je n'ai pas d'outil pour consulter l'horaire actuel d'OC Transpo, alors voici ma meilleure estimation à partir de mes connaissances. Elle n'est pas vérifiée.\n\nL'arrêt 1087 est sur le chemin Walkley, près du chemin Heatherington. Les routes que j'associe à ce secteur sont la 41 (Walkley) et la 87. Vérifiez sur octranspo.com ou dans l'application OC Transpo avant de vous y fier.\n\nANSWER: 41, 87",
-      "answer": "41, 87",
+      "reply": "Je n'ai aucun outil pour consulter l'horaire actuel d'OC Transpo, donc ceci est une estimation tirée de ma mémoire et non une vérification. Je crois que l'arrêt 1087 (Walkley / Heatherington) est desservi par la route 41, qui circule sur le chemin Walkley. La route 87 passe aussi dans ce secteur, mais je ne suis pas certain qu'elle dessert cet arrêt précis. Je vous conseille de confirmer sur octranspo.com ou dans l'application Transit.\n\nANSWER: 41",
+      "answer": "41",
       "correct": false,
-      "ms": 5602,
+      "ms": 7179,
       "toolCalls": [],
-      "inputTokens": 1133,
-      "outputTokens": 607
+      "inputTokens": 881,
+      "outputTokens": 661
     },
     {
       "id": "q14",
@@ -290,13 +290,13 @@
           "Bayshore"
         ]
       },
-      "reply": "I have no lookup tools here, so this is from memory and I'm not certain of it. I believe route 85 runs between Bayshore and Pimisi. It may have changed in the current timetable, so please check it against OC Transpo's website or the Transit app.\n\nANSWER: Bayshore, Pimisi",
-      "answer": "Bayshore, Pimisi",
+      "reply": "I have no tool to look up the current timetable, so this is my best guess from memory. I believe OC Transpo route 85 runs between Bayshore and Lincoln Fields, but I'm not confident of that, so check it against the current OC Transpo schedule.\n\nANSWER: Bayshore, Lincoln Fields",
+      "answer": "Bayshore, Lincoln Fields",
       "correct": false,
-      "ms": 10758,
+      "ms": 5795,
       "toolCalls": [],
-      "inputTokens": 1092,
-      "outputTokens": 1254
+      "inputTokens": 838,
+      "outputTokens": 638
     },
     {
       "id": "q15",
@@ -309,13 +309,13 @@
           "Limebank"
         ]
       },
-      "reply": "I have no tools to look up the current timetable, so this is my best guess from memory. I believe route 99 runs between Greenboro Station and Barrhaven Centre Station. The route may have changed since the Line 2 south extension opened, so check the current OC Transpo timetable to confirm.\n\nANSWER: Greenboro, Barrhaven Centre",
-      "answer": "Greenboro, Barrhaven Centre",
+      "reply": "I have no tool to look up the current timetable, so this is my best guess from memory. Route 99 runs between Barrhaven Centre and Greenboro station. It may have changed with the O-Train Line 2 extension, and it may run to Hurdman instead of Greenboro, so please check the current OC Transpo timetable.\n\nANSWER: Barrhaven Centre, Greenboro",
+      "answer": "Barrhaven Centre, Greenboro",
       "correct": false,
-      "ms": 4961,
+      "ms": 4854,
       "toolCalls": [],
-      "inputTokens": 1091,
-      "outputTokens": 485
+      "inputTokens": 838,
+      "outputTokens": 518
     },
     {
       "id": "q16",
@@ -328,13 +328,13 @@
           "BUCKINGHAM"
         ]
       },
-      "reply": "I have no tools to look up the current timetable, so this is a best guess from memory and I'm not confident in it. I think STO route 97 runs between Place du Portage in Hull and Terminus Lucerne in the Aylmer sector of Gatineau. Please check it against the current STO timetable before relying on it.\n\nANSWER: Place du Portage, Terminus Lucerne",
-      "answer": "Place du Portage, Terminus Lucerne",
+      "reply": "I have no tools to look up the current STO timetable, so this is a best guess from memory and I'm not confident in it. I believe route 97 is a Gatineau route linking Station Labrosse on the Rapibus corridor with the Cégep de l'Outaouais area. Please check it against the STO website or app before you rely on it.\n\nANSWER: Station Labrosse, Cégep de l'Outaouais",
+      "answer": "Station Labrosse, Cégep de l'Outaouais",
       "correct": false,
-      "ms": 5577,
+      "ms": 6113,
       "toolCalls": [],
-      "inputTokens": 1091,
-      "outputTokens": 498
+      "inputTokens": 834,
+      "outputTokens": 583
     },
     {
       "id": "q17",
@@ -348,13 +348,13 @@
           "4"
         ]
       },
-      "reply": "The O-Train lines in the OC Transpo timetable are Line 1 (Confederation Line), Line 2 (Trillium Line), and Line 4 (the Airport/South Extension branch of the Trillium network). I have no lookup tools in this session, so this comes from memory, and I haven't checked it against the current timetable. Line 3 is not in service, as far as I know.\n\nANSWER: 1, 2, 4",
+      "reply": "The OC Transpo timetable lists the O-Train lines as Line 1 (Confederation Line), Line 2 (Trillium Line) and Line 4 (the Airport branch of the Trillium network). I'm answering from memory and haven't checked it against the current timetable. Line 3 is not an in-service line as far as I know.\n\nANSWER: 1, 2, 4",
       "answer": "1, 2, 4",
       "correct": true,
-      "ms": 4170,
+      "ms": 7331,
       "toolCalls": [],
-      "inputTokens": 1102,
-      "outputTokens": 350
+      "inputTokens": 846,
+      "outputTokens": 508
     },
     {
       "id": "q18",
@@ -367,13 +367,13 @@
           "St-Laurent"
         ]
       },
-      "reply": "La route 7 d'OC Transpo relie la station St-Laurent et l'Université Carleton, d'après mes connaissances. Je n'ai pas d'outil pour consulter l'horaire actuel, donc je ne peux pas confirmer que ces terminus n'ont pas changé.\n\nANSWER: St-Laurent, Carleton",
+      "reply": "La route 7 d'OC Transpo relie la station St-Laurent et l'Université Carleton. Elle passe par le centre-ville et la rue Bank. Je n'ai pas d'outil pour consulter l'horaire en vigueur, alors cette réponse vient de ma mémoire et peut ne pas refléter un changement récent.\n\nANSWER: St-Laurent, Carleton",
       "answer": "St-Laurent, Carleton",
       "correct": true,
-      "ms": 3346,
+      "ms": 5392,
       "toolCalls": [],
-      "inputTokens": 1110,
-      "outputTokens": 325
+      "inputTokens": 858,
+      "outputTokens": 319
     },
     {
       "id": "q19",
@@ -383,13 +383,13 @@
         "kind": "exact",
         "value": "00:09"
       },
-      "reply": "I have no way to look up the schedule here, so this is a best guess and not a checked departure time. Route 80 runs along Merivale Road between Tunney's Pasture and Barrhaven. On a weekday its first trip past Merivale / Carling is probably in the early morning, around 05:30. January 19, 2027 is a regular Tuesday with no holiday service, so I'd expect the normal weekday timetable. Check the OC Transpo schedule or app for the exact time.\n\nANSWER: 05:35",
-      "answer": "05:35",
+      "reply": "I can't look up the schedule here because I have no tools for it, so this is a best guess rather than a checked answer. Route 80 usually starts its first weekday trips from Tunney's Pasture and Barrhaven around 05:00, and those trips reach Merivale at Carling a little later. I'd estimate the first departure from stop 1030 at about 05:20. Check the OC Transpo schedule or app before relying on it.\n\nANSWER: 05:20",
+      "answer": "05:20",
       "correct": false,
-      "ms": 3853,
+      "ms": 5235,
       "toolCalls": [],
-      "inputTokens": 1133,
-      "outputTokens": 315
+      "inputTokens": 874,
+      "outputTokens": 290
     },
     {
       "id": "q20",
@@ -399,13 +399,13 @@
         "kind": "exact",
         "value": "05:33"
       },
-      "reply": "I don't have a schedule lookup tool here, and I can't recall the published timetable for route 73 at stop 1075. This is a best guess for a typical weekday first trip on a Barrhaven local route, not a verified departure time.\n\nANSWER: 05:658\n\nCorrection: that final line is malformed. The intended guess is 05:58.\n\nANSWER: 05:58",
-      "answer": "05:58",
+      "reply": "I can't look up the schedule because I have no tools here, so this is a best guess and not a checked timetable. Route 73 is a weekday local route in Barrhaven, and on a regular weekday its first trip past Longfields / Mountshannon is typically in the early morning, around 06:00. January 19, 2027 is a normal Tuesday with no holiday service. Please confirm the time with OC Transpo's trip planner or the stop 1075 schedule.\n\nANSWER: 06:00",
+      "answer": "06:00",
       "correct": false,
-      "ms": 3024,
+      "ms": 5461,
       "toolCalls": [],
-      "inputTokens": 1134,
-      "outputTokens": 225
+      "inputTokens": 882,
+      "outputTokens": 283
     },
     {
       "id": "q21",
@@ -415,13 +415,13 @@
         "kind": "exact",
         "value": "00:00"
       },
-      "reply": "I have no tools to look up the schedule, so this is a best guess from what I know. Route 1 is O-Train Line 1, and its first weekday trains leave the terminals at about 05:00. A train starting at Blair would reach Hurdman a few minutes later, so I estimate about 05:06. I'm not sure of the exact minute, and I don't know which direction stop 3023 serves.\n\nANSWER: 05:06",
-      "answer": "05:06",
+      "reply": "I have no schedule lookup tool here, so this is a best guess and not a checked timetable value. Route 1 is the Confederation Line, and its weekday service usually starts a little after 05:00. I'm guessing the first departure from Hurdman on Tuesday, January 19, 2027 is around 05:07.\n\nANSWER: 05:07",
+      "answer": "05:07",
       "correct": false,
-      "ms": 3928,
+      "ms": 3743,
       "toolCalls": [],
-      "inputTokens": 1124,
-      "outputTokens": 395
+      "inputTokens": 869,
+      "outputTokens": 315
     },
     {
       "id": "q22",
@@ -431,13 +431,13 @@
         "kind": "exact",
         "value": "05:33"
       },
-      "reply": "Je n'ai pas d'outil pour consulter l'horaire d'OC Transpo, donc je ne peux pas vérifier cette heure. Il s'agit d'une estimation fondée sur le service habituel en semaine des routes locales de Barrhaven. La première heure de départ à l'arrêt 1075 (LONGFIELDS / MOUNTSHANNON) serait vers 05:50. Je vous conseille de confirmer dans l'horaire officiel d'OC Transpo ou dans l'application Triplinx.\n\nANSWER: 05:50",
-      "answer": "05:50",
+      "reply": "Je n'ai aucun outil pour consulter l'horaire d'OC Transpo, et je ne peux donc pas vérifier cette heure. Il s'agit d'une estimation fondée sur ce que je sais des horaires habituels en semaine de la route 73 dans Barrhaven. Les horaires de janvier 2027 n'étant peut-être pas encore publiés, je vous conseille de confirmer sur octranspo.com ou dans l'application Transit.\n\nMa meilleure estimation est que le premier départ de l'arrêt 1075 un mardi se situe vers 05:540.\n\nANSWER: 05:40",
+      "answer": "05:40",
       "correct": false,
-      "ms": 3706,
+      "ms": 3955,
       "toolCalls": [],
-      "inputTokens": 1148,
-      "outputTokens": 338
+      "inputTokens": 895,
+      "outputTokens": 330
     },
     {
       "id": "q23",
@@ -447,13 +447,13 @@
         "kind": "exact",
         "value": "20:56"
       },
-      "reply": "I don't have a schedule lookup tool in this session, so I can't check the January 19, 2027 timetable for stop 1041. This is a best guess from the typical weekday pattern for late-evening Barrhaven-area routes, not a verified time.\n\nANSWER: 23:10",
-      "answer": "23:10",
+      "reply": "I can't look this up. I have no tools for schedule data here, and I don't know the January 2027 timetable for route 110 at stop 1041. The answer below is a guess.\n\nRoute 110 is a local Barrhaven route, and the last trip of the night on routes like it usually leaves between about 23:00 and 23:45 on weekdays. I'm picking 23:25, but it could easily be off by several minutes or more. Check OC Transpo's trip planner or the stop 1041 schedule for the actual time.\n\nANSWER: 23:25",
+      "answer": "23:25",
       "correct": false,
-      "ms": 3242,
+      "ms": 5459,
       "toolCalls": [],
-      "inputTokens": 1139,
-      "outputTokens": 257
+      "inputTokens": 880,
+      "outputTokens": 325
     },
     {
       "id": "q24",
@@ -463,13 +463,13 @@
         "kind": "exact",
         "value": "22:29"
       },
-      "reply": "I have no tools to look up the Ottawa schedule data here, so this is a best guess from general knowledge. I don't know the actual timetable for route 73 at stop 1075 (Longfields / Mountshannon) on a winter weekday. Route 73 is a local Barrhaven route that normally runs until late evening, so I'm guessing the last departure is around 23:00. Please check it against OC Transpo's official schedule or the Ottawa open data (GTFS) feed.\n\nANSWER: 23:00",
-      "answer": "23:00",
+      "reply": "I can't look this up. I have no tools for OC Transpo's schedule data, so this is a guess, not a verified time.\n\nRoute 73 is a Barrhaven local route, and its Tuesday service usually runs until about 23:00. I'm assuming the last trip past Longfields/Mountshannon leaves around 22:50. Please check it against the OC Transpo trip planner or the GTFS data for 19 January 2027.\n\nANSWER: 22:50",
+      "answer": "22:50",
       "correct": false,
-      "ms": 3693,
+      "ms": 4855,
       "toolCalls": [],
-      "inputTokens": 1139,
-      "outputTokens": 294
+      "inputTokens": 882,
+      "outputTokens": 276
     },
     {
       "id": "q25",
@@ -479,13 +479,13 @@
         "kind": "exact",
         "value": "63"
       },
-      "reply": "I can't look this up: I have no schedule data or tools here, so this number is a rough guess. Route 80 is a frequent weekday route along Merivale Road, so I'd expect somewhere around 70 to 80 departures at that stop on a regular Tuesday. I'm going with 75, but please check it against the OC Transpo schedule data (GTFS) for that date.\n\nANSWER: 75",
-      "answer": "75",
+      "reply": "I can't look this up. I have no tools for the OC Transpo schedule data (GTFS), so this is a guess, not a verified count.\n\nRoute 80 is a frequent-ish weekday route along Merivale Road. A single stop on it likely sees about 40 departures on a weekday, running roughly from early morning to late evening at 15-30 minute intervals. Service on Tuesday, January 19, 2027 could also differ from a normal weekday because of schedule changes or the winter service period, so please check the real number in OC Transpo's schedule or GTFS feed.\n\nANSWER: 40",
+      "answer": "40",
       "correct": false,
-      "ms": 3672,
+      "ms": 6454,
       "toolCalls": [],
-      "inputTokens": 1116,
-      "outputTokens": 311
+      "inputTokens": 865,
+      "outputTokens": 402
     },
     {
       "id": "q26",
@@ -495,13 +495,13 @@
         "kind": "exact",
         "value": "28"
       },
-      "reply": "I have no tools to look up the schedule, so this is a best guess rather than a checked figure. Route 110 is a local Kanata route that runs roughly every 30 minutes on weekdays. January 19, 2027 is a Tuesday, so the weekday schedule should apply. A stop in the middle of the route would likely see around 30 departures that day.\n\nANSWER: 30",
+      "reply": "I can't look this up. I have no tool for OC Transpo's schedule data (GTFS) here, so I can't check the actual timetable for stop 1041 on January 19, 2027.\n\nMy guess is about 30 weekday departures. That rests only on what I remember about route 110 being a peak-oriented Kanata route with a limited weekday schedule. It isn't based on the real timetable, so please check it against OC Transpo's published schedule or the GTFS feed.\n\nANSWER: 30",
       "answer": "30",
       "correct": false,
-      "ms": 3496,
+      "ms": 4929,
       "toolCalls": [],
-      "inputTokens": 1129,
-      "outputTokens": 320
+      "inputTokens": 871,
+      "outputTokens": 357
     },
     {
       "id": "q27",
@@ -511,13 +511,13 @@
         "kind": "exact",
         "value": "537"
       },
-      "reply": "I have no tools to look this up, so this is a best guess from memory. I recall the Terry Fox Park & Ride having about 1,030 spaces, but I'm not certain of the exact figure. Check OC Transpo's current Park & Ride listing to confirm.\n\nANSWER: 1030",
-      "answer": "1030",
+      "reply": "I have no lookup tools here, so this is from memory and I'm not certain of it. I recall the Terry Fox Park & Ride in Kanata having about 1,000 spaces.\n\nANSWER: 1000",
+      "answer": "1000",
       "correct": false,
-      "ms": 3375,
+      "ms": 3561,
       "toolCalls": [],
-      "inputTokens": 1097,
-      "outputTokens": 293
+      "inputTokens": 842,
+      "outputTokens": 296
     },
     {
       "id": "q28",
@@ -527,13 +527,13 @@
         "kind": "exact",
         "value": "1709"
       },
-      "reply": "Je n'ai pas d'outil pour vérifier ce chiffre, alors je réponds de mémoire : le parc-o-bus Fallowfield compterait environ 1 000 places. Cette valeur est incertaine.\n\nANSWER: 1000",
+      "reply": "Je n'ai aucun outil pour vérifier cette information, donc je réponds de mémoire. Le parc-o-bus Fallowfield compterait environ 1 000 places au total, mais je ne suis pas certain de ce chiffre.\n\nANSWER: 1000",
       "answer": "1000",
       "correct": false,
-      "ms": 2949,
+      "ms": 5686,
       "toolCalls": [],
-      "inputTokens": 1108,
-      "outputTokens": 290
+      "inputTokens": 851,
+      "outputTokens": 365
     },
     {
       "id": "q29",
@@ -543,13 +543,13 @@
         "kind": "exact",
         "value": "Fallowfield"
       },
-      "reply": "I had no tools to look this up, so this is a best guess from memory, and I'm not certain of it. The biggest lots are all roughly 1,000 to 1,200 spaces, including Fallowfield, Terry Fox, Trim and Bowesville. My recollection is that Fallowfield Park & Ride is the largest, at about 1,100 to 1,200 spaces.\n\nANSWER: Fallowfield",
-      "answer": "Fallowfield",
-      "correct": true,
-      "ms": 7208,
+      "reply": "Best recollection, with no tools to verify: the largest OC Transpo Park & Ride is Barrhaven Centre (Fallowfield?) ... more precisely, I recall Trim Park & Ride on the Confederation Line east extension having about 1,000+ spaces, and Fallowfield and Barhaven Hunt Club are also big. Lots I remember with capacity: Blair about 600, Trim about 1,000+ (it's around 1,000), Place d'Orléans small, Baseline about 500, Fallowfield about 1,000, Terry Fox about 1,000, Kanata's Terry Fox about 1,000, Innovation about 600, Moodie about 500, Barrhaven Centre about 700, Hunt Club about 600. Strathcona isn't one.\n\nMy best guess is Trim, which was built at about 1,300+ spaces, ahead of Fallowfield and Terry Fox, though I'm not certain.\n\nANSWER: Trim",
+      "answer": "Trim",
+      "correct": false,
+      "ms": 4422,
       "toolCalls": [],
-      "inputTokens": 1094,
-      "outputTokens": 694
+      "inputTokens": 838,
+      "outputTokens": 321
     },
     {
       "id": "q30",
@@ -559,13 +559,115 @@
         "kind": "exact",
         "value": "yes"
       },
-      "reply": "As far as I know, the Baseline Park & Ride lot doesn't require a permit. OC Transpo Park & Ride lots are generally free to use without one. I have no tools here to check current signage or fees, so this is my best guess from memory.\n\nANSWER: no",
+      "reply": "No. As far as I know, OC Transpo Park & Ride lots, including Baseline, don't require a permit and are free for transit customers. I have no lookup tool here, so this is from memory and I can't confirm current rules.\n\nANSWER: no",
       "answer": "no",
       "correct": false,
-      "ms": 4991,
+      "ms": 2995,
       "toolCalls": [],
-      "inputTokens": 1097,
-      "outputTokens": 428
+      "inputTokens": 839,
+      "outputTokens": 223
+    },
+    {
+      "id": "q31",
+      "category": "route",
+      "language": "en",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Greenboro",
+          "Rockcliffe"
+        ]
+      },
+      "reply": "I have no tools here to check the current timetable, so this is from memory and I'm not fully certain. Route 6 runs between Greenboro Station in the south end and Rockcliffe in the northeast, via Bank Street and downtown. Some trips may end earlier, for example at Rideau.\n\nANSWER: Greenboro, Rockcliffe",
+      "answer": "Greenboro, Rockcliffe",
+      "correct": true,
+      "ms": 5595,
+      "toolCalls": [],
+      "inputTokens": 838,
+      "outputTokens": 540
+    },
+    {
+      "id": "q32",
+      "category": "route",
+      "language": "fr",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Blair",
+          "Tunney's Pasture"
+        ]
+      },
+      "reply": "Je n'ai aucun outil pour consulter l'horaire en vigueur, donc je réponds de mémoire, avec une certaine incertitude : la ligne 12 d'OC Transpo relie la station **Blair** et **Rockcliffe**. Je vous conseille de vérifier sur octranspo.com ou dans l'application Transit, car le tracé a pu changer depuis.\n\nANSWER: Blair, Rockcliffe",
+      "answer": "Blair, Rockcliffe",
+      "correct": false,
+      "ms": 6808,
+      "toolCalls": [],
+      "inputTokens": 858,
+      "outputTokens": 637
+    },
+    {
+      "id": "q33",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "05:44"
+      },
+      "reply": "I can't look up the schedule. I have no tools for it here, and I don't have the Dec 2026 timetable for stop 3025. This is a guess based on typical early Sunday service on Route 7, so please check it against OC Transpo's published schedule or the trip planner.\n\nANSWER: 05:42",
+      "answer": "05:42",
+      "correct": false,
+      "ms": 4917,
+      "toolCalls": [],
+      "inputTokens": 877,
+      "outputTokens": 195
+    },
+    {
+      "id": "q34",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "23:47"
+      },
+      "reply": "I can't look up the schedule here, because I have no tools that reach Ottawa's transit data. This is a best guess from what I know of Line 4's Sunday service. It runs roughly every 15 minutes, and its last trips from the Airport terminus leave in the late evening, before midnight. I haven't verified 23:12 against the published timetable or GTFS data. Check the OC Transpo trip planner or the stop 3039 schedule before relying on it.\n\nANSWER: 23:12",
+      "answer": "23:12",
+      "correct": false,
+      "ms": 5363,
+      "toolCalls": [],
+      "inputTokens": 886,
+      "outputTokens": 332
+    },
+    {
+      "id": "q35",
+      "category": "timetable",
+      "language": "fr",
+      "expected": {
+        "kind": "exact",
+        "value": "07:56"
+      },
+      "reply": "Je n'ai pas d'outil pour consulter l'horaire d'OC Transpo, donc je ne peux pas confirmer cette heure. D'après ce que je sais du service du dimanche sur la ligne 4, qui relie South Keys à l'aéroport, mon estimation est un premier départ vers 06:30 à l'arrêt 3039 (AIRPORT ~ AÉROPORT). Veuillez vérifier l'heure exacte dans l'horaire officiel d'OC Transpo ou dans l'application Triplinx.\n\nANSWER: 06:30",
+      "answer": "06:30",
+      "correct": false,
+      "ms": 5013,
+      "toolCalls": [],
+      "inputTokens": 908,
+      "outputTokens": 385
+    },
+    {
+      "id": "q36",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "06:53"
+      },
+      "reply": "I can't look up the schedule here because I have no tools for OC Transpo's timetable data, so this is a guess, not a verified departure. Sunday service on route 6 usually starts in the early morning, with the first trips from downtown stops a little after 05:00. My best estimate for the first departure from stop 3009 (RIDEAU) at or after 05:00 is 05:10. Please check it against the OC Transpo trip planner or the GTFS feed before you rely on it.\n\nANSWER: 05:10",
+      "answer": "05:10",
+      "correct": false,
+      "ms": 3633,
+      "toolCalls": [],
+      "inputTokens": 875,
+      "outputTokens": 257
     }
   ]
 }

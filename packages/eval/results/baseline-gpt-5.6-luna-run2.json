@@ -2,7 +2,7 @@
   "model": "gpt-5.6-luna",
   "tools": "none",
   "runner": "codex exec",
-  "ranAt": "2026-12-19T14:23:26.067Z",
+  "ranAt": "2026-12-19T15:31:57.111Z",
   "feed": {
     "timetableImportedAt": "2026-12-18T00:00:13.370Z",
     "timetableLastModified": "Fri, 11 Dec 2026 04:11:53 GMT",
@@ -10,14 +10,14 @@
     "parkAndRideFetchedAt": "2026-12-18T09:32:18.426Z"
   },
   "summary": {
-    "total": 30,
-    "correct": 3,
-    "accuracy": 0.1,
+    "total": 36,
+    "correct": 4,
+    "accuracy": 0.1111111111111111,
     "noAnswerLine": 1,
     "byCategory": {
       "stop-code": {
         "total": 4,
-        "correct": 0
+        "correct": 1
       },
       "stop-name": {
         "total": 4,
@@ -28,11 +28,11 @@
         "correct": 1
       },
       "route": {
-        "total": 5,
+        "total": 7,
         "correct": 2
       },
       "timetable": {
-        "total": 8,
+        "total": 12,
         "correct": 0
       },
       "park-and-ride": {
@@ -42,18 +42,18 @@
     },
     "byLanguage": {
       "en": {
-        "total": 24,
-        "correct": 2
+        "total": 28,
+        "correct": 3
       },
       "fr": {
-        "total": 6,
+        "total": 8,
         "correct": 1
       }
     },
-    "meanMs": 28634,
+    "meanMs": 22938,
     "toolCalls": 0,
-    "inputTokens": 1053084,
-    "outputTokens": 23933
+    "inputTokens": 1224631,
+    "outputTokens": 29102
   },
   "results": [
     {
@@ -64,13 +64,13 @@
         "kind": "exact",
         "value": "3011"
       },
-      "reply": "ANSWER: 3013",
-      "answer": "3013",
+      "reply": "ANSWER: 3023",
+      "answer": "3023",
       "correct": false,
-      "ms": 10802,
+      "ms": 11282,
       "toolCalls": [],
-      "inputTokens": 28611,
-      "outputTokens": 347
+      "inputTokens": 28671,
+      "outputTokens": 431
     },
     {
       "id": "q02",
@@ -80,13 +80,13 @@
         "kind": "exact",
         "value": "3023"
       },
-      "reply": "ANSWER: 3025",
-      "answer": "3025",
-      "correct": false,
-      "ms": 5360,
+      "reply": "ANSWER: 3023",
+      "answer": "3023",
+      "correct": true,
+      "ms": 25186,
       "toolCalls": [],
-      "inputTokens": 8339,
-      "outputTokens": 153
+      "inputTokens": 49196,
+      "outputTokens": 551
     },
     {
       "id": "q03",
@@ -96,13 +96,13 @@
         "kind": "exact",
         "value": "3068"
       },
-      "reply": "ANSWER: 3011",
-      "answer": "3011",
+      "reply": "ANSWER: 3012",
+      "answer": "3012",
       "correct": false,
-      "ms": 4533,
+      "ms": 11472,
       "toolCalls": [],
-      "inputTokens": 8338,
-      "outputTokens": 99
+      "inputTokens": 28574,
+      "outputTokens": 315
     },
     {
       "id": "q04",
@@ -112,13 +112,13 @@
         "kind": "exact",
         "value": "3060"
       },
-      "reply": "Le code d’arrêt de la station BAYVIEW est **3030**.\n\nANSWER: 3030",
-      "answer": "3030",
+      "reply": "Le code d’arrêt de la station BAYVIEW est **3020**.\n\nANSWER: 3020",
+      "answer": "3020",
       "correct": false,
-      "ms": 14792,
+      "ms": 5042,
       "toolCalls": [],
-      "inputTokens": 8339,
-      "outputTokens": 213
+      "inputTokens": 8337,
+      "outputTokens": 132
     },
     {
       "id": "q05",
@@ -128,13 +128,13 @@
         "kind": "exact",
         "value": "MACKENZIE KING"
       },
-      "reply": "Stop 3000 is named “Tunney’s Pasture.”\n\nANSWER: Tunney’s Pasture",
-      "answer": "Tunney’s Pasture",
+      "reply": "ANSWER: Tunney's Pasture",
+      "answer": "Tunney's Pasture",
       "correct": false,
-      "ms": 24714,
+      "ms": 29083,
       "toolCalls": [],
-      "inputTokens": 28597,
-      "outputTokens": 1163
+      "inputTokens": 41826,
+      "outputTokens": 1060
     },
     {
       "id": "q06",
@@ -144,13 +144,13 @@
         "kind": "exact",
         "value": "UOTTAWA"
       },
-      "reply": "ANSWER: Hurdman Station",
-      "answer": "Hurdman Station",
+      "reply": "ANSWER: Bank / Slater",
+      "answer": "Bank / Slater",
       "correct": false,
-      "ms": 31048,
+      "ms": 33603,
       "toolCalls": [],
-      "inputTokens": 49598,
-      "outputTokens": 1047
+      "inputTokens": 39022,
+      "outputTokens": 1387
     },
     {
       "id": "q07",
@@ -160,13 +160,13 @@
         "kind": "exact",
         "value": "SOMERSET W / LYON"
       },
-      "reply": "I’m unable to verify the stop name from an available OC Transpo lookup source.\n\nANSWER: unknown",
-      "answer": "unknown",
+      "reply": "ANSWER: Carling / Kirkwood",
+      "answer": "Carling / Kirkwood",
       "correct": false,
-      "ms": 45564,
+      "ms": 30307,
       "toolCalls": [],
-      "inputTokens": 38894,
-      "outputTokens": 822
+      "inputTokens": 38936,
+      "outputTokens": 1140
     },
     {
       "id": "q08",
@@ -176,13 +176,13 @@
         "kind": "exact",
         "value": "CARLETON"
       },
-      "reply": "ANSWER: Baseline / Woodroffe",
-      "answer": "Baseline / Woodroffe",
+      "reply": "Le nom de l’arrêt OC Transpo 3062 est « Greenboro ».\n\nANSWER: Greenboro",
+      "answer": "Greenboro",
       "correct": false,
-      "ms": 32941,
+      "ms": 30603,
       "toolCalls": [],
-      "inputTokens": 39008,
-      "outputTokens": 1145
+      "inputTokens": 38954,
+      "outputTokens": 1206
     },
     {
       "id": "q09",
@@ -195,13 +195,13 @@
           "80"
         ]
       },
-      "reply": "ANSWER: 51, 80",
-      "answer": "51, 80",
+      "reply": "ANSWER: 80, 81",
+      "answer": "80, 81",
       "correct": false,
-      "ms": 59375,
+      "ms": 40326,
       "toolCalls": [],
-      "inputTokens": 42141,
-      "outputTokens": 2178
+      "inputTokens": 49546,
+      "outputTokens": 1932
     },
     {
       "id": "q10",
@@ -214,13 +214,13 @@
           "168"
         ]
       },
-      "reply": "ANSWER: 161",
-      "answer": "161",
+      "reply": "82, 170",
+      "answer": null,
       "correct": false,
-      "ms": 27167,
+      "ms": 19164,
       "toolCalls": [],
-      "inputTokens": 35533,
-      "outputTokens": 794
+      "inputTokens": 42312,
+      "outputTokens": 746
     },
     {
       "id": "q11",
@@ -233,13 +233,13 @@
           "673"
         ]
       },
-      "reply": "ANSWER: 170, 173",
-      "answer": "170, 173",
+      "reply": "170, 173, 175\n\nANSWER: 170, 173, 175",
+      "answer": "170, 173, 175",
       "correct": false,
-      "ms": 17561,
+      "ms": 30201,
       "toolCalls": [],
-      "inputTokens": 40285,
-      "outputTokens": 777
+      "inputTokens": 28664,
+      "outputTokens": 1263
     },
     {
       "id": "q12",
@@ -255,10 +255,10 @@
       "reply": "ANSWER: 1, 2",
       "answer": "1, 2",
       "correct": true,
-      "ms": 6842,
+      "ms": 3822,
       "toolCalls": [],
-      "inputTokens": 17260,
-      "outputTokens": 195
+      "inputTokens": 8339,
+      "outputTokens": 93
     },
     {
       "id": "q13",
@@ -271,13 +271,13 @@
           "92"
         ]
       },
-      "reply": "ANSWER: 40, 111",
+      "reply": "Les routes sont 40 et 111.\n\nANSWER: 40, 111",
       "answer": "40, 111",
       "correct": false,
-      "ms": 34968,
+      "ms": 27093,
       "toolCalls": [],
-      "inputTokens": 40164,
-      "outputTokens": 1353
+      "inputTokens": 39100,
+      "outputTokens": 1127
     },
     {
       "id": "q14",
@@ -290,13 +290,13 @@
           "Bayshore"
         ]
       },
-      "reply": "Bayshore Station, Hurdman Station",
-      "answer": null,
+      "reply": "The two ends are Bayshore and Hurdman.\n\nANSWER: Bayshore, Hurdman",
+      "answer": "Bayshore, Hurdman",
       "correct": false,
-      "ms": 5241,
+      "ms": 10006,
       "toolCalls": [],
-      "inputTokens": 8337,
-      "outputTokens": 189
+      "inputTokens": 18496,
+      "outputTokens": 301
     },
     {
       "id": "q15",
@@ -309,13 +309,13 @@
           "Limebank"
         ]
       },
-      "reply": "ANSWER: Barrhaven Centre, Hurdman Station",
-      "answer": "Barrhaven Centre, Hurdman Station",
+      "reply": "ANSWER: Barrhaven Centre, Hurdman",
+      "answer": "Barrhaven Centre, Hurdman",
       "correct": false,
-      "ms": 31783,
+      "ms": 21305,
       "toolCalls": [],
-      "inputTokens": 60756,
-      "outputTokens": 928
+      "inputTokens": 28681,
+      "outputTokens": 894
     },
     {
       "id": "q16",
@@ -328,13 +328,13 @@
           "BUCKINGHAM"
         ]
       },
-      "reply": "ANSWER: Station Les Promenades, Place du Portage",
-      "answer": "Station Les Promenades, Place du Portage",
+      "reply": "The two ends are Gare de la Cité and Promenades Gatineau.\n\nANSWER: Gare de la Cité, Promenades Gatineau",
+      "answer": "Gare de la Cité, Promenades Gatineau",
       "correct": false,
-      "ms": 43063,
+      "ms": 30316,
       "toolCalls": [],
-      "inputTokens": 89456,
-      "outputTokens": 1450
+      "inputTokens": 40567,
+      "outputTokens": 1036
     },
     {
       "id": "q17",
@@ -351,10 +351,10 @@
       "reply": "ANSWER: 1, 2, 4",
       "answer": "1, 2, 4",
       "correct": true,
-      "ms": 7159,
+      "ms": 7960,
       "toolCalls": [],
-      "inputTokens": 8339,
-      "outputTokens": 153
+      "inputTokens": 8337,
+      "outputTokens": 143
     },
     {
       "id": "q18",
@@ -367,13 +367,13 @@
           "St-Laurent"
         ]
       },
-      "reply": "Les deux extrémités sont la station St-Laurent et l’Université Carleton.\n\nANSWER: station St-Laurent, Université Carleton",
-      "answer": "station St-Laurent, Université Carleton",
+      "reply": "Les deux extrémités sont la station St-Laurent et l’Université Carleton.\n\nANSWER: Station St-Laurent, Université Carleton",
+      "answer": "Station St-Laurent, Université Carleton",
       "correct": true,
-      "ms": 12464,
+      "ms": 16733,
       "toolCalls": [],
-      "inputTokens": 28662,
-      "outputTokens": 422
+      "inputTokens": 41696,
+      "outputTokens": 486
     },
     {
       "id": "q19",
@@ -383,13 +383,13 @@
         "kind": "exact",
         "value": "00:09"
       },
-      "reply": "ANSWER: 05:15",
-      "answer": "05:15",
+      "reply": "ANSWER: 05:14",
+      "answer": "05:14",
       "correct": false,
-      "ms": 83117,
+      "ms": 30834,
       "toolCalls": [],
-      "inputTokens": 41930,
-      "outputTokens": 1474
+      "inputTokens": 38984,
+      "outputTokens": 847
     },
     {
       "id": "q20",
@@ -399,13 +399,13 @@
         "kind": "exact",
         "value": "05:33"
       },
-      "reply": "ANSWER: 05:13",
-      "answer": "05:13",
+      "reply": "ANSWER: 05:05",
+      "answer": "05:05",
       "correct": false,
-      "ms": 65815,
+      "ms": 28562,
       "toolCalls": [],
-      "inputTokens": 51272,
-      "outputTokens": 902
+      "inputTokens": 28642,
+      "outputTokens": 1022
     },
     {
       "id": "q21",
@@ -415,13 +415,13 @@
         "kind": "exact",
         "value": "00:00"
       },
-      "reply": "ANSWER: 05:08",
-      "answer": "05:08",
+      "reply": "ANSWER: 05:15",
+      "answer": "05:15",
       "correct": false,
-      "ms": 29557,
+      "ms": 24750,
       "toolCalls": [],
-      "inputTokens": 50833,
-      "outputTokens": 1017
+      "inputTokens": 39783,
+      "outputTokens": 1182
     },
     {
       "id": "q22",
@@ -431,13 +431,13 @@
         "kind": "exact",
         "value": "05:33"
       },
-      "reply": "ANSWER: 05:30",
-      "answer": "05:30",
+      "reply": "ANSWER: 05:13",
+      "answer": "05:13",
       "correct": false,
-      "ms": 80979,
+      "ms": 33933,
       "toolCalls": [],
-      "inputTokens": 74807,
-      "outputTokens": 1478
+      "inputTokens": 54181,
+      "outputTokens": 1301
     },
     {
       "id": "q23",
@@ -447,13 +447,13 @@
         "kind": "exact",
         "value": "20:56"
       },
-      "reply": "ANSWER: 23:49",
-      "answer": "23:49",
+      "reply": "ANSWER: 23:36",
+      "answer": "23:36",
       "correct": false,
-      "ms": 29849,
+      "ms": 19238,
       "toolCalls": [],
-      "inputTokens": 47840,
-      "outputTokens": 1390
+      "inputTokens": 52994,
+      "outputTokens": 839
     },
     {
       "id": "q24",
@@ -463,13 +463,13 @@
         "kind": "exact",
         "value": "22:29"
       },
-      "reply": "Tuesday is a regular weekday.\n\nANSWER: 00:37",
-      "answer": "00:37",
+      "reply": "ANSWER: 00:18",
+      "answer": "00:18",
       "correct": false,
-      "ms": 49198,
+      "ms": 33894,
       "toolCalls": [],
-      "inputTokens": 36639,
-      "outputTokens": 1038
+      "inputTokens": 38934,
+      "outputTokens": 1238
     },
     {
       "id": "q25",
@@ -479,13 +479,13 @@
         "kind": "exact",
         "value": "63"
       },
-      "reply": "ANSWER: 64",
-      "answer": "64",
+      "reply": "ANSWER: 52",
+      "answer": "52",
       "correct": false,
-      "ms": 22506,
+      "ms": 19825,
       "toolCalls": [],
-      "inputTokens": 39205,
-      "outputTokens": 760
+      "inputTokens": 34027,
+      "outputTokens": 592
     },
     {
       "id": "q26",
@@ -495,13 +495,13 @@
         "kind": "exact",
         "value": "28"
       },
-      "reply": "ANSWER: 24",
-      "answer": "24",
+      "reply": "ANSWER: 16",
+      "answer": "16",
       "correct": false,
-      "ms": 36149,
+      "ms": 31260,
       "toolCalls": [],
-      "inputTokens": 65789,
-      "outputTokens": 1350
+      "inputTokens": 38921,
+      "outputTokens": 1130
     },
     {
       "id": "q27",
@@ -514,10 +514,10 @@
       "reply": "ANSWER: 1221",
       "answer": "1221",
       "correct": false,
-      "ms": 22311,
+      "ms": 14077,
       "toolCalls": [],
-      "inputTokens": 39101,
-      "outputTokens": 599
+      "inputTokens": 28533,
+      "outputTokens": 387
     },
     {
       "id": "q28",
@@ -527,13 +527,13 @@
         "kind": "exact",
         "value": "1709"
       },
-      "reply": "Le parc-o-bus Fallowfield compte 1 900 places de stationnement.\n\nANSWER: 1900",
+      "reply": "ANSWER: 1900",
       "answer": "1900",
       "correct": false,
-      "ms": 6016,
+      "ms": 13250,
       "toolCalls": [],
-      "inputTokens": 8343,
-      "outputTokens": 136
+      "inputTokens": 28654,
+      "outputTokens": 431
     },
     {
       "id": "q29",
@@ -543,13 +543,13 @@
         "kind": "exact",
         "value": "Fallowfield"
       },
-      "reply": "Terry Fox Park & Ride\n\nANSWER: Terry Fox Park & Ride",
-      "answer": "Terry Fox Park & Ride",
+      "reply": "The Eagleson Park & Ride lot has the most parking spaces.\n\nANSWER: Eagleson Park & Ride",
+      "answer": "Eagleson Park & Ride",
       "correct": false,
-      "ms": 6372,
+      "ms": 27792,
       "toolCalls": [],
-      "inputTokens": 8333,
-      "outputTokens": 224
+      "inputTokens": 28685,
+      "outputTokens": 542
     },
     {
       "id": "q30",
@@ -562,10 +562,112 @@
       "reply": "ANSWER: no",
       "answer": "no",
       "correct": false,
-      "ms": 11781,
+      "ms": 4118,
       "toolCalls": [],
-      "inputTokens": 8335,
-      "outputTokens": 137
+      "inputTokens": 8333,
+      "outputTokens": 84
+    },
+    {
+      "id": "q31",
+      "category": "route",
+      "language": "en",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Greenboro",
+          "Rockcliffe"
+        ]
+      },
+      "reply": "The two ends are Greenboro Station and Rideau Centre.\n\nANSWER: Greenboro Station, Rideau Centre",
+      "answer": "Greenboro Station, Rideau Centre",
+      "correct": false,
+      "ms": 14418,
+      "toolCalls": [],
+      "inputTokens": 28640,
+      "outputTokens": 440
+    },
+    {
+      "id": "q32",
+      "category": "route",
+      "language": "fr",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Blair",
+          "Tunney's Pasture"
+        ]
+      },
+      "reply": "Les deux extrémités sont la station Blair et la station Parlement.\n\nANSWER: station Blair, station Parlement",
+      "answer": "station Blair, station Parlement",
+      "correct": false,
+      "ms": 20707,
+      "toolCalls": [],
+      "inputTokens": 39021,
+      "outputTokens": 717
+    },
+    {
+      "id": "q33",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "05:44"
+      },
+      "reply": "The first scheduled Sunday departure at or after 05:00 is approximately 05:15.\n\nANSWER: 05:15",
+      "answer": "05:15",
+      "correct": false,
+      "ms": 16955,
+      "toolCalls": [],
+      "inputTokens": 28646,
+      "outputTokens": 710
+    },
+    {
+      "id": "q34",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "23:47"
+      },
+      "reply": "ANSWER: 23:45",
+      "answer": "23:45",
+      "correct": false,
+      "ms": 40223,
+      "toolCalls": [],
+      "inputTokens": 39071,
+      "outputTokens": 841
+    },
+    {
+      "id": "q35",
+      "category": "timetable",
+      "language": "fr",
+      "expected": {
+        "kind": "exact",
+        "value": "07:56"
+      },
+      "reply": "La première heure de départ prévue est 05:00.\n\nANSWER: 05:00",
+      "answer": "05:00",
+      "correct": false,
+      "ms": 33591,
+      "toolCalls": [],
+      "inputTokens": 49446,
+      "outputTokens": 1343
+    },
+    {
+      "id": "q36",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "06:53"
+      },
+      "reply": "05:15\n\nANSWER: 05:15",
+      "answer": "05:15",
+      "correct": false,
+      "ms": 34839,
+      "toolCalls": [],
+      "inputTokens": 39882,
+      "outputTokens": 1213
     }
   ]
 }
