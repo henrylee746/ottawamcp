@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#154': {
+    en: 'The map now has separate checkboxes for OC Transpo buses and STO buses, so you can show or hide each agency independently.',
+    fr: 'La carte offre maintenant des cases séparées pour les autobus OC Transpo et les autobus STO afin d’afficher ou de masquer chaque réseau indépendamment.',
+  },
   '#153': {
     en: 'The departures board street map now draws STO buses with the blue, teal, and green STO livery instead of the OC Transpo bus icon.',
     fr: 'La carte du tableau des départs affiche maintenant les autobus de la STO avec leur livrée bleue, turquoise et verte plutôt que l’icône d’OC Transpo.',
