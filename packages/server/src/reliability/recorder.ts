@@ -5,6 +5,7 @@ import type { LiveTrips } from '../live/trip-updates.ts';
 import type { Schedule, TripTimes } from '../schedule/schedule.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
 import { createScheduleStore } from '../schedule/store.ts';
+import { pruneDailyExports, writeDailyReliabilityExport, yesterdayIn } from './export.ts';
 import { createReliabilityHistory, MAX_DELAY_SECONDS, type CancelledTrip, type Observation, type ReliabilityHistory, type TripObservations } from './history.ts';
 
 /** A stop enters the pending list when its predicted time is this close, since only these can be the last prediction before the bus passes. */
@@ -18,6 +19,8 @@ const PASSED_WITHIN_SECONDS = 3 * 60;
 const STALE_SECONDS = 15 * 60;
 const CHECK_EVERY_MS = 30_000;
 const PRUNE_EVERY_MS = 6 * 3600_000;
+/** Trips of a service date run past midnight, to about 3:00. Yesterday is exported from this local hour, once they are over. */
+export const EXPORT_FROM_HOUR = 4;
 export const DEFAULT_RETENTION_DAYS = 90;
 
 /** What the recorder needs from the timetable. A `Schedule` is one. */
@@ -186,6 +189,11 @@ export function reliabilityConfig(dbPath: string, enabledByDefault: boolean, env
   };
 }
 
+/** `OTTAWA_RELIABILITY_EXPORT_DIR`, else `exports` beside the history. Each day's summary CSV goes there. */
+export function reliabilityExportDir(config: Pick<ReliabilityConfig, 'path'>, env: NodeJS.ProcessEnv = process.env): string {
+  return env['OTTAWA_RELIABILITY_EXPORT_DIR'] || join(dirname(config.path), 'exports');
+}
+
 export type ReliabilityDeps = {
   /** The OC Transpo trip updates, the same cached reading the tools use, so a check fetches nothing a visitor's request would not. */
   readonly trips: () => Promise<LiveReading>;
@@ -193,6 +201,8 @@ export type ReliabilityDeps = {
   readonly withSchedule: <T>(use: (schedule: Schedule | null) => T | Promise<T>) => Promise<T>;
   readonly history: ReliabilityHistory;
   readonly retentionDays: number;
+  /** Where each day's summary CSV is written. No export when undefined. */
+  readonly exportDir?: string | undefined;
   readonly clock?: () => number;
   readonly log?: (message: string, error?: unknown) => void;
 };
@@ -204,9 +214,18 @@ export type ReliabilityRecorder = {
 };
 
 /** The recorder with its error handling and pruning, and no timer. `startReliability` adds the timer. */
-export function createReliabilityRecorder({ trips, withSchedule, history, retentionDays, clock = Date.now, log = (message, error) => console.error(message, error) }: ReliabilityDeps): ReliabilityRecorder {
+export function createReliabilityRecorder({
+  trips,
+  withSchedule,
+  history,
+  retentionDays,
+  exportDir,
+  clock = Date.now,
+  log = (message, error) => console.error(message, error),
+}: ReliabilityDeps): ReliabilityRecorder {
   const recorder = createRecorder({ history });
   let lastPrune = Number.NEGATIVE_INFINITY;
+  let lastExported: number | null = null;
   let lastFailure = '';
   return {
     async check() {
@@ -219,8 +238,15 @@ export function createReliabilityRecorder({ trips, withSchedule, history, retent
           recorder.observe(reading.feed, schedule, now);
           if (clock() - lastPrune >= PRUNE_EVERY_MS) {
             lastPrune = clock();
-            const today = now.toZonedDateTimeISO(schedule.timezone).toPlainDate().subtract({ days: retentionDays });
-            history.prune(today.year * 10_000 + today.month * 100 + today.day);
+            const cutoff = now.toZonedDateTimeISO(schedule.timezone).toPlainDate().subtract({ days: retentionDays });
+            const cutoffDate = cutoff.year * 10_000 + cutoff.month * 100 + cutoff.day;
+            history.prune(cutoffDate);
+            if (exportDir !== undefined) pruneDailyExports(exportDir, cutoffDate);
+          }
+          const yesterday = yesterdayIn(now, schedule.timezone);
+          if (exportDir !== undefined && yesterday !== lastExported && now.toZonedDateTimeISO(schedule.timezone).hour >= EXPORT_FROM_HOUR) {
+            writeDailyReliabilityExport(history, exportDir, yesterday);
+            lastExported = yesterday;
           }
         });
         lastFailure = '';
@@ -263,7 +289,14 @@ export function startReliability(
   }
   // Its own handle on the timetable: the store reopens the file when the daily refresh swaps it.
   const store = createScheduleStore(dbPath);
-  const recorder = createReliabilityRecorder({ trips, withSchedule: (use) => store.withSchedule(use), history, retentionDays: config.retentionDays, log });
+  const recorder = createReliabilityRecorder({
+    trips,
+    withSchedule: (use) => store.withSchedule(use),
+    history,
+    retentionDays: config.retentionDays,
+    exportDir: reliabilityExportDir(config, env),
+    log,
+  });
   let running = false;
   const timer = setInterval(() => {
     if (running) return;

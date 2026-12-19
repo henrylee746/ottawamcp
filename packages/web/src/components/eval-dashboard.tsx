@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { CATEGORIES, type Arm, type EvalReport, type QuestionRow } from '../eval-report.ts';
 import { EVAL_COPY, type EvalCopy } from '../eval-copy.ts';
 import type { Language } from '../language.ts';
+import { SiteNote } from './site-note.tsx';
 
 /** `claude-sonnet-5-5` reads as Claude Sonnet 5.5. Any other name is shown as it is. */
 function modelName(model: string): string {
@@ -40,19 +41,6 @@ export function EvalDashboard({ reports, language }: { reports: EvalReport[]; la
         <h1>{copy.title}</h1>
         <p className="guide-intro">{reports.length > 0 ? copy.overview(reports[0]!.rows.length, reports.length) : copy.noResults}</p>
       </div>
-      {reports.length > 1 && <Comparison reports={reports} copy={copy} format={format} />}
-      {reports.map((report) => {
-        const slug = modelSlug(report.model);
-        return (
-          <section key={report.model} id={slug} className="eval-model" aria-labelledby={`${slug}-name`}>
-            <div className="eval-model-head">
-              <h2 id={`${slug}-name`}>{modelName(report.model)}</h2>
-              <p className="guide-lead">{copy.intro(modelName(report.model), report.rows.length, report.without.runs, report.with.runs)}</p>
-            </div>
-            <Report report={report} slug={slug} copy={copy} format={format} />
-          </section>
-        );
-      })}
       {reports.length > 0 && (
         <section className="guide-section" aria-labelledby="eval-limits">
           <h2 id="eval-limits">{copy.limitsHeading}</h2>
@@ -63,6 +51,7 @@ export function EvalDashboard({ reports, language }: { reports: EvalReport[]; la
           </ul>
         </section>
       )}
+      <SiteNote />
     </main>
   );
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Problem } from '../../../src/components/problem.tsx';
+import { SiteNote } from '../../../src/components/site-note.tsx';
 import { ReliabilityExplorer, ReliabilityLanguageLink, type StopFailure } from '../../../src/components/reliability-explorer.tsx';
 import { COPY } from '../../../src/copy.ts';
 import { isLanguage, type Language } from '../../../src/language.ts';
@@ -86,6 +87,7 @@ export default async function Page({ params, searchParams }: Props) {
         <p className="guide-intro">{copy.intro}</p>
       </div>
       {content}
+      <SiteNote />
     </main>
   );
 

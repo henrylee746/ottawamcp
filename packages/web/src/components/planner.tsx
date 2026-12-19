@@ -16,6 +16,7 @@ import { useMinutes } from '../use-minutes.ts';
 import { assignLanguage, chosenPoint, devicePoint, namedPoint, optionKey, pointLabel, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
 import { FeedStatusBar } from './feed-status-bar.tsx';
+import { LICENCE_URL } from './site-note.tsx';
 import { StoCredit } from './sto-credit.tsx';
 import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
@@ -27,8 +28,6 @@ import { ToolLog } from './tool-log.tsx';
 import type { MapLeg } from './trip-map.tsx';
 import { WalkField } from './walk-field.tsx';
 import { WhenField } from './when-field.tsx';
-
-const LICENCE_URL = 'https://ottawa.ca/en/city-hall/get-know-your-city/open-data/open-data-licence-version-20';
 
 const TripMap = dynamic(() => import('./trip-map.tsx'), { ssr: false });
 

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { StopBoard } from '../../../src/components/stop-board.tsx';
+import { SiteNote } from '../../../src/components/site-note.tsx';
 import { StopSearch } from '../../../src/components/stop-search.tsx';
 import { COPY } from '../../../src/copy.ts';
 import { isLanguage, type Language } from '../../../src/language.ts';
@@ -38,6 +39,7 @@ export default async function Page({ params, searchParams }: Props) {
         </Link>
       </header>
       {stop ? <StopBoard language={language} stop={stop} /> : <p className="board-prompt">{copy.stopCodeHint}</p>}
+      <SiteNote />
     </div>
   );
 }
