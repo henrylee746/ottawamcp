@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#126': {
+    en: 'Every page now says that the site is unofficial and not affiliated with OC Transpo or the City of Ottawa, and the README lists the data credits.',
+    fr: 'Chaque page indique maintenant que le site est non officiel et pas affilié à OC Transpo ni à la Ville d’Ottawa, et le README liste les sources des données.',
+  },
   '#122': {
     en: 'The site now has a Reliability page showing how often each OC Transpo bus route has run on time by day and hour, with a stop filter and a table view.',
     fr: 'Le site a maintenant une page Fiabilité montrant à quelle fréquence chaque circuit d’autobus d’OC Transpo a été à l’heure par jour et par heure, avec un filtre par arrêt et une vue en tableau.',

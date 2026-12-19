@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CHANGELOG_COPY } from '../../../src/changelog-copy.ts';
+import { SiteNote } from '../../../src/components/site-note.tsx';
 import { noteFor } from '../../../src/changelog-notes.ts';
 import { parseChangelog, publicChangelog } from '../../../src/changelog.ts';
 import { isLanguage, LANGUAGES } from '../../../src/language.ts';
@@ -82,6 +83,7 @@ export default async function Page({ params }: Props) {
           </ul>
         </section>
       ))}
+      <SiteNote />
     </main>
   );
 }
