@@ -16,6 +16,7 @@ const base: FeedStatus = {
   parkAndRide: ok,
   usage: { since: '2027-03-09T10:00:00Z', tools: {} },
   reliability: { tripsTracked: 0, observationsLastHour: 0, finishedWithObservationShare: null },
+  disk: { status: 'ok', freeBytes: 500_000_000, totalBytes: 1_000_000_000 },
 };
 
 describe('ageText', () => {

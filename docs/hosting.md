@@ -27,6 +27,18 @@ The public site runs on Fly.io at https://ottawa-trip-planner.fly.dev from the `
 
 The server also records how late OC Transpo buses run, for the `reliability` tool, in `reliability.sqlite` beside the timetable. It is on by default here and off for the stdio server. `OTTAWA_RELIABILITY=0` turns it off, `OTTAWA_RELIABILITY_DAYS` sets how long it is kept (90 by default, about 330 MB), and `OTTAWA_RELIABILITY_DB` moves the file. [How late buses run](reliability.md) has what is stored and how.
 
+## Disk space
+
+`GET /api/status` has a `disk` field with the free and total bytes on the disk that holds the timetable. On Fly.io that disk is the `/data` volume, so you can watch it fill up without `fly ssh`.
+
+```json
+"disk": { "status": "ok", "freeBytes": 512000000, "totalBytes": 1023000000 }
+```
+
+- `freeBytes` counts only the space the server process can write to. `totalBytes` is the size of the whole disk.
+- The server reads both numbers again on each request.
+- When the server cannot read the disk, for example because the timetable folder does not exist, `status` is `unavailable` and `reason` says why. The rest of the answer is unchanged.
+
 ## Usage counts
 
 `GET /api/status` has a `usage` field: `since`, the time this server process started, and `tools`, which maps each tool name to `calls` and `errors`.

@@ -36,6 +36,8 @@ describe('readFeedStatus', () => {
     assert.equal(status.alerts.status, 'down');
     assert.deepEqual([status.roadEvents.status, status.parkAndRide.status], ['ok', 'ok']);
     assert.deepEqual(status.reliability, { tripsTracked: 0, observationsLastHour: 0, finishedWithObservationShare: null });
+    assert.equal(status.disk.status, 'ok');
+    assert.ok(status.disk.status === 'ok' && status.disk.freeBytes > 0 && status.disk.totalBytes >= status.disk.freeBytes);
   });
 
   test('includes recorder health when it is given', async () => {
@@ -86,5 +88,7 @@ describe('readFeedStatus', () => {
       usage,
     });
     assert.equal(status.timetable.status, 'missing');
+    assert.equal(status.disk.status, 'unavailable');
+    assert.ok(status.disk.status === 'unavailable' && status.disk.reason.length > 0);
   });
 });
