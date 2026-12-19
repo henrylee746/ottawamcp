@@ -44,7 +44,7 @@ async function setup() {
     ],
   });
   const live = createLiveFeed('key', async () => liveFeedBytes('07:29', [{ trip: 'trip0', calls: [{ sequence: 0, depart: '08:03' }, { sequence: 1, arrive: '08:13' }] }]), () => unix('07:30') * 1000);
-  const alerts = createServiceAlertFeed(async () => ALERTS);
+  const alerts = createServiceAlertFeed(async () => ALERTS, () => NOW.epochMilliseconds);
   const traffic = createTrafficFeeds(async () => ({ events: [event(1, [1500, 20])] }));
   return { city, live, alerts, traffic };
 }
