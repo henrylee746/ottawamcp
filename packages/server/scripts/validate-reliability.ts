@@ -2,8 +2,8 @@
  * Compares recorded delays with a measured arrival from the vehicle-position feed.
  * The first position within 50 m of a stop is treated as the bus arriving there.
  *
- *   node scripts/validate-reliability.ts
- *   node scripts/validate-reliability.ts --minutes 30
+ *   node --import temporal-polyfill/global scripts/validate-reliability.ts
+ *   node --import temporal-polyfill/global scripts/validate-reliability.ts --minutes 30
  *
  * Needs OC_TRANSPO_API_KEY or packages/server/data/oc-transpo.env. The key is never printed.
  */

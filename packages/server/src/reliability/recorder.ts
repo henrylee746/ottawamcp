@@ -154,6 +154,7 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
       if (finishedTrips.length > 0) {
         history.record(finishedTrips, now);
         writes.push({ at: now.epochMilliseconds, n: finishedTrips.reduce((sum, trip) => sum + trip.observations.length, 0) });
+        pruneWrites(now);
       }
       if (cancelled.length > 0) history.recordCancellations(cancelled, now);
     },
