@@ -14,17 +14,20 @@ export type ToolErrorCode = z.infer<typeof ToolErrorCodeSchema>;
 
 export class ToolError extends Error {
   readonly code: ToolErrorCode;
+  /** The message in French, for a tool that takes a `language` input. Without one, the English message is used. */
+  readonly french: string | undefined;
 
-  constructor(code: ToolErrorCode, message: string) {
+  constructor(code: ToolErrorCode, message: string, french?: string) {
     super(message);
     this.name = 'ToolError';
     this.code = code;
+    this.french = french;
   }
 }
 
-/** The text of an `isError` result. */
-export function toolErrorText({ code, message }: ToolError): string {
-  return `${code}: ${message}`;
+/** The text of an `isError` result. The code stays the same in every language. */
+export function toolErrorText(error: ToolError, language: 'en' | 'fr' = 'en'): string {
+  return `${error.code}: ${language === 'fr' ? (error.french ?? error.message) : error.message}`;
 }
 
 /** Reads `toolErrorText` back, or returns null when the text is some other error. */

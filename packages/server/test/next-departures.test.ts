@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
-import { ToolError } from '../src/errors.ts';
+import { ToolError, toolErrorText } from '../src/errors.ts';
 import type { Schedule } from '../src/schedule/schedule.ts';
 import { nextDepartures, nextDeparturesInput } from '../src/tools/next-departures.ts';
 import { fixtureSchedule } from './helpers.ts';
@@ -133,6 +133,28 @@ describe('next_departures', () => {
     assert.equal(errorCode(() => departures({ stop_code: '4444' })), 'UNKNOWN_STOP');
     assert.equal(errorCode(() => departures({ stop_code: '3009', route: '7' })), 'UNKNOWN_ROUTE');
     assert.equal(errorCode(() => departures({ stop_code: '3009', at: 'tomorrow' })), 'INVALID_INPUT');
+  });
+
+  test('writes the note and the errors in French when asked, and leaves the English alone', () => {
+    const fr = departures({ stop_code: '3009', language: 'fr' });
+    const en = departures({ stop_code: '3009' });
+    assert.match(fr.note, /^Heures de l’horaire/);
+    assert.match(en.note, /^Scheduled times from the timetable/);
+    assert.match(departures({ stop_code: '3009', at: '2027-03-09T07:55', limit: 1, language: 'fr' }).note, /^Heures de l’horaire/);
+    const message = (run: () => unknown, language: 'en' | 'fr') => {
+      try {
+        run();
+      } catch (error) {
+        if (error instanceof ToolError) return toolErrorText(error, language);
+      }
+      return assert.fail('expected a ToolError');
+    };
+    const unknownStop = () => departures({ stop_code: '4444', language: 'fr' });
+    assert.equal(message(unknownStop, 'en'), 'UNKNOWN_STOP: No OC Transpo stop has code 4444. Use find_stop to look it up.');
+    assert.equal(message(unknownStop, 'fr'), 'UNKNOWN_STOP: Aucun arrêt d’OC Transpo n’a le code 4444. Utilisez find_stop pour le trouver.');
+    assert.match(message(() => departures({ stop_code: '3009', route: '7' }), 'fr'), /^UNKNOWN_ROUTE: La ligne 7 n’est pas à l’horaire à l’arrêt 3009\. Lignes à cet arrêt : /);
+    assert.match(message(() => departures({ stop_code: '3009', at: 'tomorrow' }), 'fr'), /^INVALID_INPUT: « tomorrow » n’est pas une date-heure ISO 8601/);
+    assert.match(message(() => departures({ stop_code: '3009', at: '2020-01-01T08:00' }), 'fr'), /^OUT_OF_FEED_RANGE: L’horaire chargé couvre du /);
   });
 
   test('without a schedule database, names the command that builds it', () => {

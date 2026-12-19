@@ -59,12 +59,12 @@ function reply<T extends Record<string, unknown>>(result: T, text: (result: T) =
 }
 
 /** Known tool errors become `isError` results. */
-async function answer<T>(run: () => T | Promise<T>) {
+async function answer<T>(run: () => T | Promise<T>, language: 'en' | 'fr' = 'en') {
   try {
     return await run();
   } catch (error) {
     if (!(error instanceof ToolError)) throw error;
-    return { isError: true as const, content: [{ type: 'text' as const, text: toolErrorText(error) }] };
+    return { isError: true as const, content: [{ type: 'text' as const, text: toolErrorText(error, language) }] };
   }
 }
 
@@ -136,14 +136,16 @@ export function createServerFactory({
         _meta: { ui: { resourceUri: NEXT_DEPARTURES_APP_URI } },
       },
       (input) =>
-        answer(() =>
-          store.withSchedule(async (schedule) => {
-            const [trips, buses, serviceAlerts] = await Promise.all([live.trips(), live.buses(), alerts.alerts(input.language)]);
-            return reply(
-              nextDepartures({ schedule, live: trips, buses, alerts: serviceAlerts, now: Temporal.Now.instant() }, input),
-              nextDeparturesText,
-            );
-          }),
+        answer(
+          () =>
+            store.withSchedule(async (schedule) => {
+              const [trips, buses, serviceAlerts] = await Promise.all([live.trips(), live.buses(), alerts.alerts(input.language)]);
+              return reply(
+                nextDepartures({ schedule, live: trips, buses, alerts: serviceAlerts, now: Temporal.Now.instant() }, input),
+                nextDeparturesText,
+              );
+            }),
+          input.language,
         ),
     );
     registerAppResource(

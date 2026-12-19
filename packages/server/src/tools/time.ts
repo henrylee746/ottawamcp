@@ -9,7 +9,7 @@ export function parseTime(text: string, timeZone: string): Temporal.Instant {
     try {
       return Temporal.PlainDateTime.from(text).toZonedDateTime(timeZone).toInstant();
     } catch {
-      throw new ToolError('INVALID_INPUT', `"${text}" is not an ISO 8601 date-time, e.g. 2026-12-18T08:00.`);
+      throw new ToolError('INVALID_INPUT', `"${text}" is not an ISO 8601 date-time, e.g. 2026-12-18T08:00.`, `« ${text} » n’est pas une date-heure ISO 8601, p. ex. 2026-12-18T08:00.`);
     }
   }
 }
@@ -23,6 +23,8 @@ export function requireFeedDate(schedule: Schedule, time: Temporal.Instant): Tem
       'OUT_OF_FEED_RANGE',
       `The loaded timetable covers ${feedStart} to ${feedEnd}; ${date} is outside it. ` +
         'Pick a time in that range, or rebuild with `bun run build:gtfs` for a newer timetable.',
+      `L’horaire chargé couvre du ${feedStart} au ${feedEnd}; le ${date} est hors de cette période. ` +
+        'Choisissez une heure dans cette période, ou reconstruisez avec `bun run build:gtfs` pour un horaire plus récent.',
     );
   }
   return date;
