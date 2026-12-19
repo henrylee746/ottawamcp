@@ -34,6 +34,7 @@ const result = (overrides: Partial<NextDeparturesResult>): NextDeparturesResult 
   service_alerts: [],
   note: 'NOTE.',
   departures: [],
+  next_at: null,
   ...overrides,
 });
 
@@ -99,6 +100,13 @@ describe('next_departures text', () => {
     const unchecked = { alert_check: { status: 'unavailable', reason: 'no answer' } } as const;
     assert.deepEqual(text(unchecked, 'en'), ['OC Transpo alerts could not be checked: no answer']);
     assert.deepEqual(text(unchecked, 'fr'), ['Les alertes d’OC Transpo n’ont pas pu être vérifiées : no answer']);
+  });
+
+  test('when more departures follow, the line before the note says where the next page starts', () => {
+    const next_at = '2027-03-09T08:20:00-05:00';
+    assert.deepEqual(text({ next_at }, 'en'), ['More departures from 2027-03-09T08:20:00-05:00.']);
+    assert.deepEqual(text({ next_at }, 'fr'), ['Autres départs à partir de 2027-03-09T08:20:00-05:00.']);
+    assert.deepEqual(text({}, 'en'), []);
   });
 
   test('French has every key English has, filled with the same names', () => {

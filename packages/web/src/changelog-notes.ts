@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#127': {
+    en: 'find_route can now filter by mode and match "O-Train", and next_departures supports up to 50 departures with a next_at cursor for paging.',
+    fr: 'find_route peut maintenant filtrer par mode et trouver « O-Train », et next_departures accepte jusqu’à 50 départs avec un curseur next_at pour paginer.',
+  },
   '#124': {
     en: 'The /eval page now shows results from multiple AI models side by side, adding three runs of gpt-5.6-luna alongside Claude Sonnet 5.5.',
     fr: 'La page /eval affiche maintenant les résultats de plusieurs modèles d’IA côte à côte, avec trois essais de gpt-5.6-luna en plus de Claude Sonnet 5.5.',
