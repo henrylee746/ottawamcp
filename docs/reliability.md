@@ -20,7 +20,7 @@ Left out: STO (its feed is separate and its stops have no rider codes), the O-Tr
 
 ## Where it lives
 
-`reliability.sqlite` in the same folder as the timetable (`/data` on Fly.io), never inside `gtfs.sqlite`, whose file the daily timetable refresh swaps. The file format is 2. A format 1 file is refused: delete it to start recording again. The journal is SQLite's default rollback journal, not WAL: one process commits about once every 30 seconds, so WAL would speed up nothing and would leave two more files on the volume.
+`reliability.sqlite` in the same folder as the timetable (`/data` on Fly.io), never inside `gtfs.sqlite`, whose file the daily timetable refresh swaps. The file format is 2. A format 1 file is upgraded in place: the recorded trips stay, and a cancellations table is added. Any other version is refused. The journal is SQLite's default rollback journal, not WAL: one process commits about once every 30 seconds, so WAL would speed up nothing and would leave two more files on the volume.
 
 A trip is one row, and its observations are packed into it as 10-byte records (stop, sequence, scheduled time, delay). One row per observation would be about ten times the size. Data older than the retention is deleted every six hours.
 
