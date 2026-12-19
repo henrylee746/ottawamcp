@@ -11,6 +11,27 @@
   --arm: var(--arm-with);
 }
 
+.eval-model {
+  display: grid;
+  gap: 32px;
+  min-inline-size: 0;
+  padding-block-start: 24px;
+  border-block-start: 1px solid var(--line);
+}
+
+.eval-model-head {
+  display: grid;
+  gap: 8px;
+}
+
+.eval-model-head h2 {
+  font-size: 1.5rem;
+}
+
+.eval .guide-section h3 {
+  font-size: 1.25rem;
+}
+
 .eval-headline {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

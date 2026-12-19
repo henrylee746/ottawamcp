@@ -9,6 +9,7 @@ import {
   type McpEndpoint,
 } from '../mcp-guide.ts';
 import { useCopy } from './locale.tsx';
+import { SiteNote } from './site-note.tsx';
 
 type CopyState = { readonly key: string; readonly status: 'copied' | 'failed' } | null;
 
@@ -278,6 +279,8 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
           ))}
         </ul>
       </section>
+
+      <SiteNote />
 
       <p className="visually-hidden" role="status" aria-live="polite">
         {announcement}

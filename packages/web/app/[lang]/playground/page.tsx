@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FeedStatusBar } from '../../../src/components/feed-status-bar.tsx';
 import { Playground } from '../../../src/components/playground.tsx';
+import { SiteNote } from '../../../src/components/site-note.tsx';
 import { isLanguage } from '../../../src/language.ts';
 import { buildMcpGuide } from '../../../src/mcp-guide.ts';
 import { PLAYGROUND_COPY } from '../../../src/playground-copy.ts';
@@ -50,6 +51,7 @@ export default async function Page({ params }: Props) {
         <h2 id="playground-tools">{copy.toolsHeading}</h2>
         <Playground tools={playgroundTools()} docs={docs} />
       </section>
+      <SiteNote />
     </main>
   );
 }
