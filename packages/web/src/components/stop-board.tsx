@@ -2,7 +2,7 @@
 
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { BoardMap, type BoardBus, type BoardPlace } from './board-map.tsx';
-import { isBoardTool, toBoardResult } from '../departures-board.ts';
+import { boardInput, isBoardTool, toBoardResult } from '../departures-board.ts';
 import type { Language } from '../language.ts';
 import { COPY } from '../copy.ts';
 import { clampPanelWidth, PANEL_MIN } from '../panel-width.ts';
@@ -113,7 +113,7 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
         return;
       }
       if (message.method === 'ui/initialize') {
-        const input = { stop_code: stop, limit: 5, language };
+        const input = boardInput(stop, language);
         frame.contentWindow.postMessage(
           { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2026-01-26', hostCapabilities: { serverTools: {} }, hostContext: { theme: 'light' } } },
           '*',
@@ -138,7 +138,7 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
     const wide = window.matchMedia(WIDE_SCREEN);
     wide.addEventListener('change', onWideChange);
     window.addEventListener('message', onMessage);
-    frame.src = `/api/departures-board?lang=${language}`;
+    frame.src = '/api/departures-board';
     return () => {
       wide.removeEventListener('change', onWideChange);
       window.removeEventListener('message', onMessage);
