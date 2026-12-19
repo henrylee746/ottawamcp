@@ -9,6 +9,7 @@ before(async () => {
   schedule = await fixtureSchedule();
 });
 
+const search = (input: Record<string, unknown>) => findRoute({ schedule }, findRouteInput.parse(input)).routes.map((route) => route.route);
 const find = (query: string, limit?: number) => findRoute({ schedule }, findRouteInput.parse({ query, limit })).routes;
 
 describe('find_route', () => {
@@ -36,6 +37,26 @@ describe('find_route', () => {
     assert.deepEqual(find('trim barrhaven').map((route) => route.route), ['95']);
     assert.deepEqual(find('TUNNEYS pasture').map((route) => route.route), ['1']);
     assert.deepEqual(find('blair').map((route) => route.route), ['1']);
+  });
+
+  test('"O-Train" and "O-Train line" find every O-Train line, and no bus', () => {
+    assert.deepEqual(search({ query: 'O-Train' }), ['1']);
+    assert.deepEqual(search({ query: 'o-train line' }), ['1']);
+  });
+
+  test('mode alone lists every route of that mode, in number order', () => {
+    assert.deepEqual(search({ mode: 'o-train' }), ['1']);
+    assert.deepEqual(search({ mode: 'bus' }), ['95']);
+  });
+
+  test('mode narrows a query to routes of that mode', () => {
+    assert.deepEqual(search({ query: 'Barrhaven', mode: 'bus' }), ['95']);
+    assert.deepEqual(search({ query: 'Barrhaven', mode: 'o-train' }), []);
+  });
+
+  test('a call with neither a query nor a mode is rejected', () => {
+    assert.equal(findRouteInput.safeParse({}).success, false);
+    assert.equal(findRouteInput.safeParse({ query: '  ' }).success, false);
   });
 
   test('a query that matches nothing gives an empty list', () => {

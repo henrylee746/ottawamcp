@@ -1,19 +1,26 @@
 import * as z from 'zod/v4';
 import { AgencySchema } from '../schedule/agency.ts';
-import { ModeSchema } from '../schedule/mode.ts';
+import { type Mode, ModeSchema } from '../schedule/mode.ts';
 import type { RouteSummary, Schedule } from '../schedule/schedule.ts';
 import { words } from './find-stop.ts';
 import { stoCredit, stoUpdated } from '../sto-credit.ts';
 import { requireSchedule } from './require-schedule.ts';
 
-export const findRouteInput = z.object({
-  query: z
-    .string()
-    .trim()
-    .min(1)
-    .describe('A route number such as "7", "97" or "O-Train 1", or words from the route\'s name or a destination, e.g. "Bayshore" or "Hurdman".'),
-  limit: z.number().int().min(1).max(50).default(10).describe('Maximum number of routes to return.'),
-});
+export const findRouteInput = z
+  .object({
+    query: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'A route number such as "7", "97" or "O-Train 1", or words from the route\'s name or a destination, e.g. "Bayshore" or "Hurdman". ' +
+          '"O-Train" finds every O-Train line.',
+      ),
+    mode: ModeSchema.optional().describe('Only routes of this mode ("bus" or "o-train").'),
+    limit: z.number().int().min(1).max(50).default(10).describe('Maximum number of routes to return.'),
+  })
+  .refine((input) => input.query !== undefined || input.mode !== undefined, { message: 'Give a query or a mode.' });
 
 export const findRouteOutput = z.object({
   routes: z.array(
@@ -34,15 +41,18 @@ export const findRouteDescription =
   'Find OC Transpo and STO routes by number or by words from the route name or a destination. Returns each route\'s ' +
   'agency, mode, its name as the timetable prints it (for most OC Transpo routes the two ends, such as "Lees <> Bayshore") ' +
   'and the destinations its trips display. Use this to learn where a route runs or which routes go to a place. ' +
+  'Search "O-Train" or set mode to "o-train" to list the O-Train lines; mode alone lists every route of that mode. ' +
   'To find stops, use find_stop. Does not give a route\'s stops or times. Use next_departures for those.';
 
 /** `Route 7`, `bus 7`, `line 1` and `O-Train 1` all mean the number. */
 export const NUMBER_PREFIX = /^(?:o-?train|train|route|line|bus)\s+/i;
 
+const MODE_SEARCH_ALIASES: Readonly<Record<Mode, string>> = { 'o-train': 'o-train line', bus: 'bus', other: '' };
+
 function matchRoute(route: RouteSummary, query: string, queryWords: readonly string[]): number | null {
   const number = query.replace(NUMBER_PREFIX, '').toLowerCase();
   if (route.route.toLowerCase() === number) return 0;
-  const nameWords = words(`${route.name} ${route.headsigns.join(' ')}`);
+  const nameWords = words(`${route.name} ${route.headsigns.join(' ')} ${MODE_SEARCH_ALIASES[route.mode]}`);
   let exact = 0;
   for (const queryWord of queryWords) {
     if (nameWords.includes(queryWord)) exact++;
@@ -53,9 +63,11 @@ function matchRoute(route: RouteSummary, query: string, queryWords: readonly str
 
 export function findRoute(deps: { schedule: Schedule | null }, input: z.output<typeof findRouteInput>): FindRouteResult {
   const schedule = requireSchedule(deps.schedule);
-  const queryWords = words(input.query);
+  const { query, mode } = input;
+  const queryWords = query === undefined ? [] : words(query);
   const matches = schedule.routes.flatMap((route) => {
-    const rank = matchRoute(route, input.query, queryWords);
+    if (mode !== undefined && route.mode !== mode) return [];
+    const rank = query === undefined ? 0 : matchRoute(route, query, queryWords);
     return rank === null ? [] : [{ route, rank }];
   });
   // Array.prototype.sort is stable, and the routes are already in number order.

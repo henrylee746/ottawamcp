@@ -120,6 +120,38 @@ describe('next_departures', () => {
     ]);
   });
 
+  test('next_at pages through the departures one call with a larger limit returns, skipping none', () => {
+    const key = ({ trip_id, departure_time }: { trip_id: string; departure_time: string }) => `${trip_id} ${departure_time}`;
+    const all = departures({ stop_code: '3009', at: '2027-03-09T07:55', limit: 50 }).departures.map(key);
+    assert.ok(all.length > 2);
+    for (const limit of [1, 2]) {
+      const seen: string[] = [];
+      let at: string | null = '2027-03-09T07:55';
+      while (at !== null && seen.length < all.length) {
+        const page = departures({ stop_code: '3009', at, limit });
+        assert.ok(page.departures.length <= limit);
+        seen.push(...page.departures.map(key).filter((departure) => !seen.includes(departure)));
+        at = page.next_at;
+      }
+      assert.deepEqual(seen.slice(0, all.length), all, `limit ${limit}`);
+    }
+  });
+
+  test('next_at is null when no departure follows the page in the search window', () => {
+    const end = departures({ stop_code: '3009', at: '2027-11-10T00:00', limit: 50 });
+    assert.ok(end.departures.length > 0);
+    assert.equal(end.next_at, null);
+    const page = departures({ stop_code: '3009', at: '2027-11-10T00:00', limit: end.departures.length });
+    assert.equal(page.next_at, null);
+    assert.notEqual(departures({ stop_code: '3009', at: '2027-11-10T00:00', limit: end.departures.length - 1 }).next_at, null);
+  });
+
+  test('next_at is the time of the first departure past the page', () => {
+    const [first, second] = departures({ stop_code: '3009', at: '2027-03-09T07:55', limit: 2 }).departures;
+    assert.equal(departures({ stop_code: '3009', at: '2027-03-09T07:55', limit: 1 }).next_at, second!.departure_time);
+    assert.notEqual(first!.departure_time, second!.departure_time);
+  });
+
   test('a time outside the feed date range is an explicit error, not an empty list', () => {
     assert.equal(errorCode(() => departures({ stop_code: '3009', at: '2027-03-01T08:00' })), 'OUT_OF_FEED_RANGE');
     assert.equal(errorCode(() => departures({ stop_code: '3009', at: '2027-11-11T08:00' })), 'OUT_OF_FEED_RANGE');

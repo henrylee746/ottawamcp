@@ -123,6 +123,7 @@ const textEn = {
   liveEarly: 'live, {minutes} min early',
   alert: 'OC Transpo alert: {header}. {description} {url}',
   alertsUnchecked: 'OC Transpo alerts could not be checked: {reason}',
+  nextPage: 'More departures from {at}.',
 };
 
 export type DeparturesTextCopy = { readonly [Key in keyof typeof textEn]: string };
@@ -143,6 +144,7 @@ const textFr: DeparturesTextCopy = {
   liveEarly: 'en temps réel, {minutes} min d’avance',
   alert: 'Alerte d’OC Transpo : {header}. {description} {url}',
   alertsUnchecked: 'Les alertes d’OC Transpo n’ont pas pu être vérifiées : {reason}',
+  nextPage: 'Autres départs à partir de {at}.',
 };
 
 export const TEXT_COPY: Record<DeparturesLanguage, DeparturesTextCopy> = { en: textEn, fr: textFr };

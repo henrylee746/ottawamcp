@@ -19,7 +19,7 @@ import { isoTime, parseTime, requireFeedDate } from './time.ts';
 export const nextDeparturesInput = z.object({
   stop_code: StopCodeSchema.describe('4-digit stop code from find_stop, e.g. "3009". Covers every platform with that code.'),
   route: z.string().trim().min(1).optional().describe('Only this route short name, e.g. "1" (O-Train Line 1) or "95".'),
-  limit: z.number().int().min(1).max(20).default(5).describe('Maximum number of departures to return. Cancelled ones come on top of it.'),
+  limit: z.number().int().min(1).max(50).default(5).describe('Maximum number of departures to return. Cancelled ones come on top of it.'),
   at: z
     .string()
     .optional()
@@ -58,6 +58,10 @@ export const nextDeparturesOutput = z.object({
       trip_id: z.string().describe('Identifies this bus trip on this date. Give it to live_buses to see where the bus is.'),
     }),
   ),
+  next_at: z
+    .string()
+    .nullable()
+    .describe('Start time (ISO 8601 with Ottawa offset) for the next page of departures when more follow in the search window, or null at the end.'),
 });
 
 export type NextDeparturesResult = z.infer<typeof nextDeparturesOutput>;
@@ -66,8 +70,9 @@ export const nextDeparturesDescription =
   'Upcoming OC Transpo departures (bus and O-Train) at a stop code, across all of its platforms. Buses have live ' +
   'predictions and cancellations for the next few hours when live_check is "checked", and extra buses that are not in the ' +
   'timetable; the O-Train and later departures have timetable times. Returns route, headsign, status, departure time with Ottawa offset, minutes away and platform. ' +
-  'Times do not reflect detours, but service_alerts lists OC Transpo’s notices for this stop and the routes listed. '
-  'Call find_stop first if you only have a stop name. When service has ended for the day, the next service day is searched.';
+  'Times do not reflect detours, but service_alerts lists OC Transpo’s notices for this stop and the routes listed. ' +
+  'Call find_stop first if you only have a stop name. When service has ended for the day, the next service day is searched. ' +
+  'When more departures follow, next_at is the `at` to pass for the next page.';
 
 const SEARCH_DAYS_AHEAD = 7;
 
@@ -119,8 +124,8 @@ export function nextDepartures(
   const lastDay = Temporal.PlainDate.compare(horizon, feedEnd) < 0 ? horizon : feedEnd;
   for (let date = today.subtract({ days: 1 }); Temporal.PlainDate.compare(date, lastDay) <= 0; date = date.add({ days: 1 })) {
     const origin = serviceDayOrigin(date, timezone);
-    const last = running(found)[input.limit - 1];
-    if (last && Temporal.Instant.compare(last.at, origin) <= 0) break;
+    const next = running(found)[input.limit];
+    if (next && Temporal.Instant.compare(next.at, origin) <= 0) break;
     const fromSecs = Math.max(0, Math.ceil(reference.since(origin).total('seconds')));
     const query = { code: stop.code, serviceDate: date, route };
     const updates = trips?.byDate.get(toGtfsDate(date));
@@ -128,16 +133,18 @@ export function nextDepartures(
       ? [
           // Departures due earlier that are late enough to still be coming.
           ...schedule.departures({ ...query, fromSecs: fromSecs - MAX_LATE_SECONDS, toSecs: fromSecs, limit: NO_LIMIT }),
-          ...schedule.departures({ ...query, fromSecs, limit: input.limit + SPARE }),
+          ...schedule.departures({ ...query, fromSecs, limit: input.limit + 1 + SPARE }),
         ]
-      : schedule.departures({ ...query, fromSecs, limit: input.limit });
+      : schedule.departures({ ...query, fromSecs, limit: input.limit + 1 });
     const day = rows
       .map((departure) => withLive(schedule, departure, origin, date, trips))
       .filter(({ at }) => Temporal.Instant.compare(at, reference) >= 0);
     found = [...found, ...day].sort((a, b) => Temporal.Instant.compare(a.at, b.at));
   }
   const last = running(found)[input.limit - 1];
-  if (last) found = found.slice(0, found.indexOf(last) + 1);
+  const cut = last ? found.indexOf(last) + 1 : found.length;
+  const nextAt = running(found)[input.limit] ? (found[cut]?.at ?? null) : null;
+  found = found.slice(0, cut);
 
   const routes = route === null ? found.map((departure) => departure.route) : [route];
   const alerts = deps.alerts.status === 'checked' ? alertsFor(deps.alerts.feed.alerts, routes, [stop.code]) : [];
@@ -160,6 +167,7 @@ export function nextDepartures(
       platform: departure.platform,
       trip_id: departure.run,
     })),
+    next_at: nextAt && isoTime(nextAt, timezone),
   };
 }
 
@@ -221,7 +229,8 @@ export function nextDeparturesText(result: NextDeparturesResult, language: Depar
           fill(copy.alert, { header: alert.header.replace(/[.!?]$/, ''), description: alert.description, url: alert.url }),
         )
       : [fill(copy.alertsUnchecked, { reason: result.alert_check.reason })];
-  return [header, ...lines, ...alerts, result.note].join('\n');
+  const nextPage = result.next_at === null ? [] : [fill(copy.nextPage, { at: result.next_at })];
+  return [header, ...lines, ...alerts, ...nextPage, result.note].join('\n');
 }
 
 /** "scheduled", "live, on time", "live, 4 min late" or "live, 2 min early", in minutes as a clock shows them. */
