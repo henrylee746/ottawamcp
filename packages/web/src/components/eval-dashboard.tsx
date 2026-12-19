@@ -9,9 +9,11 @@ function modelName(model: string): string {
   return match ? `Claude ${match[1]![0]!.toUpperCase()}${match[1]!.slice(1)} ${match[2]}.${match[3]}` : model;
 }
 
+const modelSlug = (model: string) => `model-${model.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+
 type Format = { percent: (share: number) => string; number: (value: number, digits?: number) => string; date: (iso: string) => string };
 
-export function EvalDashboard({ report, language }: { report: EvalReport | null; language: Language }) {
+export function EvalDashboard({ reports, language }: { reports: EvalReport[]; language: Language }) {
   const copy = EVAL_COPY[language];
   const other = language === 'en' ? 'fr' : 'en';
   const locale = `${language}-CA`;
@@ -36,14 +38,74 @@ export function EvalDashboard({ report, language }: { report: EvalReport | null;
       </header>
       <div className="guide-hero">
         <h1>{copy.title}</h1>
-        <p className="guide-intro">{report ? copy.intro(modelName(report.model), report.rows.length, report.without.runs, report.with.runs) : copy.noResults}</p>
+        <p className="guide-intro">{reports.length > 0 ? copy.overview(reports[0]!.rows.length, reports.length) : copy.noResults}</p>
       </div>
-      {report && <Report report={report} copy={copy} format={format} />}
+      {reports.length > 1 && <Comparison reports={reports} copy={copy} format={format} />}
+      {reports.map((report) => {
+        const slug = modelSlug(report.model);
+        return (
+          <section key={report.model} id={slug} className="eval-model" aria-labelledby={`${slug}-name`}>
+            <div className="eval-model-head">
+              <h2 id={`${slug}-name`}>{modelName(report.model)}</h2>
+              <p className="guide-lead">{copy.intro(modelName(report.model), report.rows.length, report.without.runs, report.with.runs)}</p>
+            </div>
+            <Report report={report} slug={slug} copy={copy} format={format} />
+          </section>
+        );
+      })}
+      {reports.length > 0 && (
+        <section className="guide-section" aria-labelledby="eval-limits">
+          <h2 id="eval-limits">{copy.limitsHeading}</h2>
+          <ul className="eval-limits">
+            {copy.limits(format.date(`${reports[0]!.serviceDate}T12:00:00-05:00`), format.date(reports.map((report) => report.ranAt).sort().at(-1)!)).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }
 
-function Report({ report, copy, format }: { report: EvalReport; copy: EvalCopy; format: Format }) {
+function Comparison({ reports, copy, format }: { reports: EvalReport[]; copy: EvalCopy; format: Format }) {
+  const { percent, number } = format;
+  return (
+    <section className="guide-section" aria-labelledby="eval-compare">
+      <h2 id="eval-compare">{copy.compareHeading}</h2>
+      <p className="guide-lead">{copy.compareIntro}</p>
+      <div className="eval-table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{copy.model}</th>
+              <th scope="col" className="number">{copy.runs}</th>
+              <th scope="col" className="number">{copy.without}</th>
+              <th scope="col" className="number">{copy.withServer}</th>
+              <th scope="col" className="number">{copy.toolCalls}</th>
+              <th scope="col" className="number">{copy.seconds}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reports.map((report) => (
+              <tr key={report.model}>
+                <th scope="row">
+                  <a href={`#${modelSlug(report.model)}`}>{modelName(report.model)}</a>
+                </th>
+                <td className="number">{`${report.without.runs} / ${report.with.runs}`}</td>
+                <td className="number">{percent(report.without.accuracy)}</td>
+                <td className="number">{percent(report.with.accuracy)}</td>
+                <td className="number">{number(report.with.toolCallsPerQuestion, 1)}</td>
+                <td className="number">{number(report.with.secondsPerQuestion, 1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Report({ report, slug, copy, format }: { report: EvalReport; slug: string; copy: EvalCopy; format: Format }) {
   const { percent, number } = format;
   const total = report.rows.length;
   const rightCounts = (arm: Arm) => arm.accuracyPerRun.map((share) => Math.round(share * total));
@@ -68,8 +130,8 @@ function Report({ report, copy, format }: { report: EvalReport; copy: EvalCopy; 
         ))}
       </section>
 
-      <section className="guide-section" aria-labelledby="eval-accuracy">
-        <h2 id="eval-accuracy">{copy.accuracyHeading}</h2>
+      <section className="guide-section" aria-labelledby={`${slug}-accuracy`}>
+        <h3 id={`${slug}-accuracy`}>{copy.accuracyHeading}</h3>
         <p className="guide-lead">{copy.accuracyIntro}</p>
         <Legend copy={copy} />
         <ul className="eval-bars">
@@ -93,8 +155,8 @@ function Report({ report, copy, format }: { report: EvalReport; copy: EvalCopy; 
         </ul>
       </section>
 
-      <section className="guide-section" aria-labelledby="eval-strength">
-        <h2 id="eval-strength">{copy.strengthHeading}</h2>
+      <section className="guide-section" aria-labelledby={`${slug}-strength`}>
+        <h3 id={`${slug}-strength`}>{copy.strengthHeading}</h3>
         <p className="guide-lead">{copy.strengthIntro}</p>
         <Legend copy={copy} />
         <div className="eval-strips">
@@ -152,8 +214,8 @@ function Report({ report, copy, format }: { report: EvalReport; copy: EvalCopy; 
         </details>
       </section>
 
-      <section className="guide-section" aria-labelledby="eval-cost">
-        <h2 id="eval-cost">{copy.costHeading}</h2>
+      <section className="guide-section" aria-labelledby={`${slug}-cost`}>
+        <h3 id={`${slug}-cost`}>{copy.costHeading}</h3>
         <p className="guide-lead">{copy.costIntro}</p>
         <div className="eval-table-scroll">
           <table>
@@ -178,8 +240,8 @@ function Report({ report, copy, format }: { report: EvalReport; copy: EvalCopy; 
       </section>
 
       {misses.length > 0 && (
-        <section className="guide-section" aria-labelledby="eval-misses">
-          <h2 id="eval-misses">{copy.missesHeading}</h2>
+        <section className="guide-section" aria-labelledby={`${slug}-misses`}>
+          <h3 id={`${slug}-misses`}>{copy.missesHeading}</h3>
           <p className="guide-lead">{copy.missesIntro}</p>
           <ul className="eval-misses">
             {misses.map((row) => (
@@ -188,15 +250,6 @@ function Report({ report, copy, format }: { report: EvalReport; copy: EvalCopy; 
           </ul>
         </section>
       )}
-
-      <section className="guide-section" aria-labelledby="eval-limits">
-        <h2 id="eval-limits">{copy.limitsHeading}</h2>
-        <ul className="eval-limits">
-          {copy.limits(format.date(`${report.serviceDate}T12:00:00-05:00`), format.date(report.ranAt)).map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      </section>
     </>
   );
 }

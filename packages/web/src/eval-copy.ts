@@ -7,7 +7,12 @@ export type EvalCopy = {
   navLabel: string;
   backToGuide: string;
   otherLanguage: string;
+  overview: (questions: number, models: number) => string;
   intro: (model: string, questions: number, withoutRuns: number, withRuns: number) => string;
+  compareHeading: string;
+  compareIntro: string;
+  model: string;
+  runs: string;
   without: string;
   withServer: string;
   rightInRuns: (rights: number[], questions: number) => string;
@@ -46,16 +51,28 @@ export type EvalCopy = {
 
 export const EVAL_COPY: Record<Language, EvalCopy> = {
   en: {
-    title: 'Does the server make Claude better at Ottawa transit?',
-    description: 'The same 30 Ottawa transit and parking questions put to Claude with and without the ottawamcp server, scored against answers computed from the timetable.',
+    title: 'Does the server make AI models better at Ottawa transit?',
+    description: 'The same 30 Ottawa transit and parking questions put to AI models with and without the ottawamcp server, scored against answers computed from the timetable.',
     navLabel: 'Page navigation',
     backToGuide: 'Connect Claude or other AI tools',
     otherLanguage: 'Français',
-    intro: (model, questions, withoutRuns, withRuns) =>
-      `We put ${questions} questions about Ottawa stops, routes, timetables and Park & Ride lots to ${model}. It answered ${withoutRuns} times from what it knows and ${withRuns} times with the ottawamcp server's tools. Every question has one right answer, computed from OC Transpo's timetable or the City of Ottawa's Park & Ride list.`,
+    overview: (questions, models) =>
+      `We put ${questions} questions about Ottawa stops, routes, timetables and Park & Ride lots to ${models === 1 ? 'an AI model' : `${models} AI models`}, with and without the ottawamcp server's tools. Every question has one right answer, computed from OC Transpo's timetable or the City of Ottawa's Park & Ride list.`,
+    intro: (model, questions, withoutRuns, withRuns) => {
+      const times = (count: number) => (count === 1 ? 'once' : count === 2 ? 'twice' : `${count} times`);
+      return `${model} answered the ${questions} questions ${times(withoutRuns)} from what it knows and ${times(withRuns)} with the server's tools.`;
+    },
+    compareHeading: 'Models side by side',
+    compareIntro: 'Accuracy is the share of questions answered right, averaged over the runs. Tool calls and seconds are averages per question with the server.',
+    model: 'Model',
+    runs: 'Runs (without / with)',
     without: 'Without the server',
     withServer: 'With the server',
-    rightInRuns: (rights, questions) => (new Set(rights).size === 1 ? `${rights[0]} of ${questions} right in each run` : `${rights.join(' and ')} of ${questions} right`),
+    rightInRuns: (rights, questions) => {
+      if (new Set(rights).size === 1) return `${rights[0]} of ${questions} right in each run`;
+      const head = rights.slice(0, -1).join(', ');
+      return `${head} and ${rights.at(-1)} of ${questions} right`;
+    },
     accuracyHeading: 'Accuracy by kind of question',
     accuracyIntro: 'Each bar is the share of that kind of question answered right, averaged over the runs.',
     category: {
@@ -75,7 +92,7 @@ export const EVAL_COPY: Record<Language, EvalCopy> = {
     noneRight: 'Never right',
     cellLabel: (arm, id, rightRuns, runs) => `${arm}, ${id}: right in ${rightRuns} of ${runs} runs`,
     costHeading: 'What it costs',
-    costIntro: 'Averages per question. The server’s tools make Claude read the data it needs, so each question uses far more input than an answer from memory.',
+    costIntro: 'Averages per question. The server’s tools make the model read the data it needs, so each question uses far more input than an answer from memory.',
     metric: 'Per question',
     toolCalls: 'Tool calls',
     seconds: 'Seconds',
@@ -84,7 +101,7 @@ export const EVAL_COPY: Record<Language, EvalCopy> = {
     missesHeading: 'Questions it still gets wrong',
     missesIntro: 'These are the questions that the runs with the server did not always get right.',
     expected: 'Right answer',
-    answered: 'Claude answered',
+    answered: 'The model answered',
     noAnswer: 'no answer',
     tableSummary: 'Show all questions as a table',
     tableId: 'No.',
@@ -94,23 +111,35 @@ export const EVAL_COPY: Record<Language, EvalCopy> = {
     limitsHeading: 'What this does not show',
     limits: (serviceDate, ranAt) => [
       'The questions are lookups that the server was built to answer. The score on them is a ceiling, not a score for real trip questions.',
-      'There are two runs of each arm and one model. A gap of one or two questions is noise.',
+      'Each model answered the questions only a few times with and without the server. A gap of one or two questions is noise.',
       `Timetable answers are for ${serviceDate}. The Park & Ride sizes were read from the City's list when the set was written.`,
       `Trip planning, live bus positions and road events have no fixed answer, so none are included. The last run finished ${ranAt}.`,
     ],
     noResults: 'No results yet. Run the questions with and without the server to fill this page.',
   },
   fr: {
-    title: 'Le serveur rend-il Claude meilleur pour le transport à Ottawa?',
-    description: 'Les mêmes 30 questions sur le transport en commun et le stationnement à Ottawa, posées à Claude avec et sans le serveur ottawamcp, et notées d’après des réponses tirées de l’horaire.',
+    title: 'Le serveur aide-t-il les modèles d’IA à mieux répondre sur le transport à Ottawa?',
+    description: 'Les mêmes 30 questions sur le transport en commun et le stationnement à Ottawa, posées à des modèles d’IA avec et sans le serveur ottawamcp, et notées d’après des réponses tirées de l’horaire.',
     navLabel: 'Navigation de la page',
     backToGuide: 'Connecter Claude ou d’autres outils d’IA',
     otherLanguage: 'English',
-    intro: (model, questions, withoutRuns, withRuns) =>
-      `Nous avons posé ${questions} questions sur les arrêts, les routes, les horaires et les parcs-o-bus d’Ottawa à ${model}. Il a répondu ${withoutRuns} fois de mémoire et ${withRuns} fois avec les outils du serveur ottawamcp. Chaque question a une seule bonne réponse, tirée de l’horaire d’OC Transpo ou de la liste des parcs-o-bus de la Ville d’Ottawa.`,
+    overview: (questions, models) =>
+      `Nous avons posé ${questions} questions sur les arrêts, les routes, les horaires et les parcs-o-bus d’Ottawa à ${models === 1 ? 'un modèle d’IA' : `${models} modèles d’IA`}, avec et sans les outils du serveur ottawamcp. Chaque question a une seule bonne réponse, tirée de l’horaire d’OC Transpo ou de la liste des parcs-o-bus de la Ville d’Ottawa.`,
+    intro: (model, questions, withoutRuns, withRuns) => {
+      const times = (count: number) => (count === 1 ? 'une fois' : `${count} fois`);
+      return `${model} a répondu aux ${questions} questions ${times(withoutRuns)} de mémoire et ${times(withRuns)} avec les outils du serveur.`;
+    },
+    compareHeading: 'Les modèles côte à côte',
+    compareIntro: 'L’exactitude est la part des questions qui ont reçu une bonne réponse, en moyenne sur les essais. Les appels d’outils et les secondes sont des moyennes par question avec le serveur.',
+    model: 'Modèle',
+    runs: 'Essais (sans / avec)',
     without: 'Sans le serveur',
     withServer: 'Avec le serveur',
-    rightInRuns: (rights, questions) => (new Set(rights).size === 1 ? `${rights[0]} bonnes réponses sur ${questions} à chaque essai` : `${rights.join(' et ')} bonnes réponses sur ${questions}`),
+    rightInRuns: (rights, questions) => {
+      if (new Set(rights).size === 1) return `${rights[0]} bonnes réponses sur ${questions} à chaque essai`;
+      const head = rights.slice(0, -1).join(', ');
+      return `${head} et ${rights.at(-1)} bonnes réponses sur ${questions}`;
+    },
     accuracyHeading: 'Exactitude selon le type de question',
     accuracyIntro: 'Chaque barre est la part des questions de ce type qui ont reçu une bonne réponse, en moyenne sur les essais.',
     category: {
@@ -130,7 +159,7 @@ export const EVAL_COPY: Record<Language, EvalCopy> = {
     noneRight: 'Jamais juste',
     cellLabel: (arm, id, rightRuns, runs) => `${arm}, ${id} : juste à ${rightRuns} essais sur ${runs}`,
     costHeading: 'Ce que ça coûte',
-    costIntro: 'Moyennes par question. Les outils du serveur font lire à Claude les données dont il a besoin, si bien que chaque question utilise beaucoup plus d’entrée qu’une réponse de mémoire.',
+    costIntro: 'Moyennes par question. Les outils du serveur font lire au modèle les données dont il a besoin, si bien que chaque question utilise beaucoup plus d’entrée qu’une réponse de mémoire.',
     metric: 'Par question',
     toolCalls: 'Appels d’outils',
     seconds: 'Secondes',
@@ -139,7 +168,7 @@ export const EVAL_COPY: Record<Language, EvalCopy> = {
     missesHeading: 'Les questions qui restent fausses',
     missesIntro: 'Ce sont les questions que les essais avec le serveur n’ont pas toujours réussies.',
     expected: 'Bonne réponse',
-    answered: 'Réponse de Claude',
+    answered: 'Réponse du modèle',
     noAnswer: 'aucune réponse',
     tableSummary: 'Afficher toutes les questions dans un tableau',
     tableId: 'No',
@@ -149,7 +178,7 @@ export const EVAL_COPY: Record<Language, EvalCopy> = {
     limitsHeading: 'Ce que ceci ne montre pas',
     limits: (serviceDate, ranAt) => [
       'Les questions sont des recherches que le serveur est fait pour résoudre. Le score est un plafond, pas une note pour de vraies questions de trajet.',
-      'Il y a deux essais de chaque série et un seul modèle. Un écart d’une ou deux questions est du bruit.',
+      'Chaque modèle n’a répondu aux questions que quelques fois avec et sans le serveur. Un écart d’une ou deux questions est du bruit.',
       `Les réponses d’horaire valent pour le ${serviceDate}. La taille des parcs-o-bus vient de la liste de la Ville au moment où l’ensemble a été écrit.`,
       `La planification de trajet, les positions des autobus en direct et les événements routiers n’ont pas de réponse fixe et ne sont donc pas inclus. Le dernier essai s’est terminé le ${ranAt}.`,
     ],

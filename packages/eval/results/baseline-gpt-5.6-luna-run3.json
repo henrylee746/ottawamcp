@@ -1,0 +1,571 @@
+{
+  "model": "gpt-5.6-luna",
+  "tools": "none",
+  "runner": "codex exec",
+  "ranAt": "2026-12-19T14:29:46.612Z",
+  "feed": {
+    "timetableImportedAt": "2026-12-18T00:00:13.370Z",
+    "timetableLastModified": "Fri, 11 Dec 2026 04:11:53 GMT",
+    "serviceDate": "2027-01-19",
+    "parkAndRideFetchedAt": "2026-12-18T09:32:18.426Z"
+  },
+  "summary": {
+    "total": 30,
+    "correct": 3,
+    "accuracy": 0.1,
+    "noAnswerLine": 0,
+    "byCategory": {
+      "stop-code": {
+        "total": 4,
+        "correct": 0
+      },
+      "stop-name": {
+        "total": 4,
+        "correct": 0
+      },
+      "routes": {
+        "total": 5,
+        "correct": 1
+      },
+      "route": {
+        "total": 5,
+        "correct": 2
+      },
+      "timetable": {
+        "total": 8,
+        "correct": 0
+      },
+      "park-and-ride": {
+        "total": 4,
+        "correct": 0
+      }
+    },
+    "byLanguage": {
+      "en": {
+        "total": 24,
+        "correct": 2
+      },
+      "fr": {
+        "total": 6,
+        "correct": 1
+      }
+    },
+    "meanMs": 20533,
+    "toolCalls": 0,
+    "inputTokens": 1062510,
+    "outputTokens": 22490
+  },
+  "results": [
+    {
+      "id": "q01",
+      "category": "stop-code",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "3011"
+      },
+      "reply": "ANSWER: 3022",
+      "answer": "3022",
+      "correct": false,
+      "ms": 10992,
+      "toolCalls": [],
+      "inputTokens": 28658,
+      "outputTokens": 314
+    },
+    {
+      "id": "q02",
+      "category": "stop-code",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "3023"
+      },
+      "reply": "ANSWER: 3016",
+      "answer": "3016",
+      "correct": false,
+      "ms": 9411,
+      "toolCalls": [],
+      "inputTokens": 16824,
+      "outputTokens": 252
+    },
+    {
+      "id": "q03",
+      "category": "stop-code",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "3068"
+      },
+      "reply": "ANSWER: 3040",
+      "answer": "3040",
+      "correct": false,
+      "ms": 42652,
+      "toolCalls": [],
+      "inputTokens": 49343,
+      "outputTokens": 1568
+    },
+    {
+      "id": "q04",
+      "category": "stop-code",
+      "language": "fr",
+      "expected": {
+        "kind": "exact",
+        "value": "3060"
+      },
+      "reply": "Le code d’arrêt OC Transpo de la station BAYVIEW est **3015**.\n\nANSWER: 3015",
+      "answer": "3015",
+      "correct": false,
+      "ms": 5977,
+      "toolCalls": [],
+      "inputTokens": 8335,
+      "outputTokens": 164
+    },
+    {
+      "id": "q05",
+      "category": "stop-name",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "MACKENZIE KING"
+      },
+      "reply": "ANSWER: Queen / Metcalfe",
+      "answer": "Queen / Metcalfe",
+      "correct": false,
+      "ms": 37367,
+      "toolCalls": [],
+      "inputTokens": 38924,
+      "outputTokens": 1320
+    },
+    {
+      "id": "q06",
+      "category": "stop-name",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "UOTTAWA"
+      },
+      "reply": "ANSWER: Baseline / Navaho",
+      "answer": "Baseline / Navaho",
+      "correct": false,
+      "ms": 27239,
+      "toolCalls": [],
+      "inputTokens": 37145,
+      "outputTokens": 1118
+    },
+    {
+      "id": "q07",
+      "category": "stop-name",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "SOMERSET W / LYON"
+      },
+      "reply": "ANSWER: Unknown",
+      "answer": "Unknown",
+      "correct": false,
+      "ms": 10631,
+      "toolCalls": [],
+      "inputTokens": 28555,
+      "outputTokens": 392
+    },
+    {
+      "id": "q08",
+      "category": "stop-name",
+      "language": "fr",
+      "expected": {
+        "kind": "exact",
+        "value": "CARLETON"
+      },
+      "reply": "L’arrêt OC Transpo 3062 s’appelle « Bank / Slater ».\n\nANSWER: Bank / Slater",
+      "answer": "Bank / Slater",
+      "correct": false,
+      "ms": 30952,
+      "toolCalls": [],
+      "inputTokens": 35978,
+      "outputTokens": 1087
+    },
+    {
+      "id": "q09",
+      "category": "routes",
+      "language": "en",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "53",
+          "80"
+        ]
+      },
+      "reply": "ANSWER: 51, 86, 111",
+      "answer": "51, 86, 111",
+      "correct": false,
+      "ms": 27230,
+      "toolCalls": [],
+      "inputTokens": 95598,
+      "outputTokens": 807
+    },
+    {
+      "id": "q10",
+      "category": "routes",
+      "language": "en",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "110",
+          "168"
+        ]
+      },
+      "reply": "ANSWER: 82,170",
+      "answer": "82,170",
+      "correct": false,
+      "ms": 22689,
+      "toolCalls": [],
+      "inputTokens": 38937,
+      "outputTokens": 804
+    },
+    {
+      "id": "q11",
+      "category": "routes",
+      "language": "en",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "73",
+          "673"
+        ]
+      },
+      "reply": "ANSWER: 75, 170",
+      "answer": "75, 170",
+      "correct": false,
+      "ms": 31062,
+      "toolCalls": [],
+      "inputTokens": 51465,
+      "outputTokens": 1163
+    },
+    {
+      "id": "q12",
+      "category": "routes",
+      "language": "en",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "1",
+          "2"
+        ]
+      },
+      "reply": "ANSWER: 1, 2",
+      "answer": "1, 2",
+      "correct": true,
+      "ms": 7132,
+      "toolCalls": [],
+      "inputTokens": 18404,
+      "outputTokens": 209
+    },
+    {
+      "id": "q13",
+      "category": "routes",
+      "language": "fr",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "44",
+          "92"
+        ]
+      },
+      "reply": "ANSWER: 40, 111, 116",
+      "answer": "40, 111, 116",
+      "correct": false,
+      "ms": 25547,
+      "toolCalls": [],
+      "inputTokens": 28608,
+      "outputTokens": 1209
+    },
+    {
+      "id": "q14",
+      "category": "route",
+      "language": "en",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Lees",
+          "Bayshore"
+        ]
+      },
+      "reply": "The two ends are Bayshore and Hurdman.\n\nANSWER: Bayshore, Hurdman",
+      "answer": "Bayshore, Hurdman",
+      "correct": false,
+      "ms": 13316,
+      "toolCalls": [],
+      "inputTokens": 38867,
+      "outputTokens": 487
+    },
+    {
+      "id": "q15",
+      "category": "route",
+      "language": "en",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Barrhaven Centre",
+          "Limebank"
+        ]
+      },
+      "reply": "Barrhaven Centre, Hurdman\n\nANSWER: Barrhaven Centre, Hurdman",
+      "answer": "Barrhaven Centre, Hurdman",
+      "correct": false,
+      "ms": 13183,
+      "toolCalls": [],
+      "inputTokens": 40292,
+      "outputTokens": 495
+    },
+    {
+      "id": "q16",
+      "category": "route",
+      "language": "en",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "MASSON-ANGERS",
+          "BUCKINGHAM"
+        ]
+      },
+      "reply": "The two ends of STO route 97 are Gare de l’Ouest and Promenades de l’Outaouais.\n\nANSWER: Gare de l’Ouest, Promenades de l’Outaouais",
+      "answer": "Gare de l’Ouest, Promenades de l’Outaouais",
+      "correct": false,
+      "ms": 21305,
+      "toolCalls": [],
+      "inputTokens": 28596,
+      "outputTokens": 751
+    },
+    {
+      "id": "q17",
+      "category": "route",
+      "language": "en",
+      "expected": {
+        "kind": "set",
+        "items": [
+          "1",
+          "2",
+          "4"
+        ]
+      },
+      "reply": "ANSWER: 1, 2, 4",
+      "answer": "1, 2, 4",
+      "correct": true,
+      "ms": 4092,
+      "toolCalls": [],
+      "inputTokens": 8335,
+      "outputTokens": 103
+    },
+    {
+      "id": "q18",
+      "category": "route",
+      "language": "fr",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Carleton",
+          "St-Laurent"
+        ]
+      },
+      "reply": "Les deux extrémités sont St-Laurent et Carleton.\n\nANSWER: St-Laurent, Carleton",
+      "answer": "St-Laurent, Carleton",
+      "correct": true,
+      "ms": 13327,
+      "toolCalls": [],
+      "inputTokens": 38969,
+      "outputTokens": 464
+    },
+    {
+      "id": "q19",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "00:09"
+      },
+      "reply": "The first scheduled departure is 05:24.\n\nANSWER: 05:24",
+      "answer": "05:24",
+      "correct": false,
+      "ms": 26958,
+      "toolCalls": [],
+      "inputTokens": 39782,
+      "outputTokens": 871
+    },
+    {
+      "id": "q20",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "05:33"
+      },
+      "reply": "ANSWER: 05:35",
+      "answer": "05:35",
+      "correct": false,
+      "ms": 26955,
+      "toolCalls": [],
+      "inputTokens": 28679,
+      "outputTokens": 838
+    },
+    {
+      "id": "q21",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "00:00"
+      },
+      "reply": "ANSWER: 05:00",
+      "answer": "05:00",
+      "correct": false,
+      "ms": 29625,
+      "toolCalls": [],
+      "inputTokens": 50527,
+      "outputTokens": 1014
+    },
+    {
+      "id": "q22",
+      "category": "timetable",
+      "language": "fr",
+      "expected": {
+        "kind": "exact",
+        "value": "05:33"
+      },
+      "reply": "La première heure prévue est 05:16.\n\nANSWER: 05:16",
+      "answer": "05:16",
+      "correct": false,
+      "ms": 29891,
+      "toolCalls": [],
+      "inputTokens": 52208,
+      "outputTokens": 1340
+    },
+    {
+      "id": "q23",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "20:56"
+      },
+      "reply": "ANSWER: 23:18",
+      "answer": "23:18",
+      "correct": false,
+      "ms": 25946,
+      "toolCalls": [],
+      "inputTokens": 26324,
+      "outputTokens": 1231
+    },
+    {
+      "id": "q24",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "22:29"
+      },
+      "reply": "ANSWER: 00:30",
+      "answer": "00:30",
+      "correct": false,
+      "ms": 23942,
+      "toolCalls": [],
+      "inputTokens": 44826,
+      "outputTokens": 905
+    },
+    {
+      "id": "q25",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "63"
+      },
+      "reply": "ANSWER: 54",
+      "answer": "54",
+      "correct": false,
+      "ms": 24418,
+      "toolCalls": [],
+      "inputTokens": 51368,
+      "outputTokens": 1002
+    },
+    {
+      "id": "q26",
+      "category": "timetable",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "28"
+      },
+      "reply": "36\n\nANSWER: 36",
+      "answer": "36",
+      "correct": false,
+      "ms": 28188,
+      "toolCalls": [],
+      "inputTokens": 42828,
+      "outputTokens": 1190
+    },
+    {
+      "id": "q27",
+      "category": "park-and-ride",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "537"
+      },
+      "reply": "ANSWER: 1212",
+      "answer": "1212",
+      "correct": false,
+      "ms": 20542,
+      "toolCalls": [],
+      "inputTokens": 38792,
+      "outputTokens": 623
+    },
+    {
+      "id": "q28",
+      "category": "park-and-ride",
+      "language": "fr",
+      "expected": {
+        "kind": "exact",
+        "value": "1709"
+      },
+      "reply": "ANSWER: 1900",
+      "answer": "1900",
+      "correct": false,
+      "ms": 12396,
+      "toolCalls": [],
+      "inputTokens": 28626,
+      "outputTokens": 372
+    },
+    {
+      "id": "q29",
+      "category": "park-and-ride",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "Fallowfield"
+      },
+      "reply": "The Eagleson Park & Ride lot has the most parking spaces.\n\nANSWER: Eagleson Park & Ride",
+      "answer": "Eagleson Park & Ride",
+      "correct": false,
+      "ms": 9700,
+      "toolCalls": [],
+      "inputTokens": 18386,
+      "outputTokens": 331
+    },
+    {
+      "id": "q30",
+      "category": "park-and-ride",
+      "language": "en",
+      "expected": {
+        "kind": "exact",
+        "value": "yes"
+      },
+      "reply": "No.\n\nANSWER: no",
+      "answer": "no",
+      "correct": false,
+      "ms": 3319,
+      "toolCalls": [],
+      "inputTokens": 8331,
+      "outputTokens": 66
+    }
+  ]
+}

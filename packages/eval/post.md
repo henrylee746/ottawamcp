@@ -1,36 +1,32 @@
 # With the server and without it
 
-Claude Sonnet 5.5 answered the same 30 Ottawa questions twice from memory and twice with the ottawamcp tools. The questions, the right answers, and the saved replies are in this directory. The timetable day is Tuesday 19 January 2027. Park & Ride sizes come from the City of Ottawa list fetched on 18 December 2026. The page at `/en/eval` shows the same runs.
+Two models answered the same 30 Ottawa questions with and without the ottawamcp tools. Claude Sonnet 5.5 ran twice per arm through `claude -p`, and `gpt-5.6-luna` ran three times per arm through `codex exec`. The questions, the right answers, and the saved replies are in this directory. The timetable day is Tuesday 19 January 2027. Park & Ride sizes come from the City of Ottawa list fetched on 18 December 2026. The page at `/en/eval` shows the same runs.
 
 ## What the scores were
 
-Without the server the model got 4 of 30 right, then 5 of 30. With the server it got 30 of 30 both times. The gaps are 26 questions and then 25. The two memory runs differ by one question, so that spread does not account for the gap.
+| Model | Runs per arm | Without the server | With the server |
+| --- | --- | --- | --- |
+| Claude Sonnet 5.5 | 2 | 4, then 5 (15%) | 30, then 30 (100%) |
+| `gpt-5.6-luna` | 3 | 3, 3, 3 (10%) | 28, 29, 29 (96%) |
 
-Both memory runs got these four right.
+Without the server, Claude Sonnet 5.5 got four questions right in both runs (stop 3011 for Tunney's Pasture, lines 1 and 2 at Bayview, O-Train lines 1, 2 and 4, and route 7 between St-Laurent and Carleton) plus Fallowfield in run 2. `gpt-5.6-luna` got three right in each run (routes at Bayview, O-Train line numbers, and route 7 ends). Both models scored 0 of 4 on stop names from a code and 0 of 8 on timetable times and counts. Those answers are clock times and departure counts on a date in 2027, so memory cannot hold them.
 
-- The stop code for Tunney's Pasture is 3011.
-- Bayview is served by O-Train lines 1 and 2.
-- The timetable's O-Train lines are 1, 2 and 4.
-- Route 7 runs between St-Laurent and Carleton.
+With the tools, Claude Sonnet 5.5 answered all 30 right in both runs. `gpt-5.6-luna` answered 28, 29, and 29 right, and hit two real rough edges in the tools.
 
-The second memory run also named Fallowfield as the largest Park & Ride. The first did not. Stop names from a code were 0 of 4 both times. Timetable times and counts were 0 of 8 both times. That category is the bound. Those answers are clock times and departure counts on a date in 2027, and they are not something the model can remember.
-
-With the tools, both runs were right on every question in every category. That is 4 of 4 stop codes, 4 of 4 stop names, 5 of 5 route lists, 5 of 5 route facts, 8 of 8 timetable answers and 4 of 4 Park & Ride answers.
+- **O-Train line numbers (`q17`).** `gpt-5.6-luna` answered `1, 2, 4` from memory in all three baseline runs, then missed Line 4 (`1, 2`) in all three runs with the tools. `find_route` searches route numbers, route names, and headsigns, and none of the O-Train route names contains "O-Train" or "Line", nor can `find_route` filter by mode. Searching `"O-Train"` returned nothing, searching `"Line"` returned bus routes on Tenth Line, and querying `"1"` and `"2"` stopped before `"4"`.
+- **Departure counts (`q25`).** In run 1, `gpt-5.6-luna` answered `62` instead of `63` for route 80 departures at stop 1030. `next_departures` returns at most 20 departures per call, so the model paged forward by guessing `at` timestamps and skipped the `21:50` trip between a window ending at `21:21` and the next query at `21:51`.
 
 The tools and the answer key read the same timetable. An importer bug would move the tool's answer and the key together, so this score would stay high. [README.md](README.md) in this directory says the same thing. Live bus positions, road events and trip planning are not in the set, because they have no fixed answer.
 
 ## What a question cost
 
-These are means of the two runs, then divided by 30.
+These are means across each arm's runs, divided by 30. Token counts are not directly comparable across runners: `claude -p` counts uncached and cached prompt blocks separately, while `codex exec` keeps Codex's built-in non-shell agent tools enabled and reports total `input_tokens`.
 
-| | Without the server | With the server |
-| --- | --- | --- |
-| Right answers | 4, then 5 | 30, then 30 |
-| Tool calls per question | 0 | 1.7 (49 calls, then 51) |
-| Seconds per question | 4.6 | 4.9 |
-| Input tokens per question | 1,113 | 17,793 |
-| Output tokens per question | 423 | 257 |
+| Model and arm | Tool calls per question | Seconds per question | Input tokens per question | Output tokens per question |
+| --- | --- | --- | --- | --- |
+| Claude Sonnet 5.5 without tools | 0 | 4.6 | 1,113 | 423 |
+| Claude Sonnet 5.5 with tools | 1.7 | 4.9 | 17,793 | 257 |
+| `gpt-5.6-luna` without tools | 0 | 24.7 | 35,766 | 758 |
+| `gpt-5.6-luna` with tools | 2.5 | 14.2 | 52,009 | 262 |
 
-Time barely moved. Input grew 16 times, because the model reads what the tools return. Output shrank, because the reply can stop once the tool has the figure. The counters are the `summary` blocks in the four result files. Grading every saved reply again, with `grade` in `src/score.ts`, matched the stored `correct` flags.
-
-This is one model and two runs. It is not a score for another model, and it is not a score for a question the server cannot answer.
+For both models, output tokens shrank with the server because the reply stops once a tool returns the figure. The counters are the `summary` blocks in the ten files under `results/`.

@@ -68,25 +68,32 @@ export type EvalReport = {
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 const written = (matcher: z.infer<typeof MatcherSchema>) => (matcher.kind === 'exact' ? matcher.value : matcher.items.join(', '));
 
-/**
- * Joins the runs of the two arms with the question set. The files are untrusted JSON read from disk, so they are
- * parsed here. Returns null until both arms have at least one run, because one arm alone shows nothing.
- */
-export function buildEvalReport(questionsJson: unknown, runFiles: unknown[]): EvalReport | null {
+type QuestionSet = z.infer<typeof QuestionSetSchema>;
+type Run = z.infer<typeof RunSchema>;
+
+function parse(questionsJson: unknown, runFiles: unknown[]) {
   const set = QuestionSetSchema.parse(questionsJson);
   const runs = runFiles.map((file) => RunSchema.parse(file));
-  const noTools = runs.filter((run) => run.tools === 'none');
-  const withTools = runs.filter((run) => run.tools === 'ottawa');
-  if (noTools.length === 0 || withTools.length === 0) return null;
-  const model = withTools[0]!.model;
-  if (runs.some((run) => run.model !== model)) throw new Error('The result files are for more than one model.');
   for (const run of runs) {
     if (run.results.length !== set.questions.length || run.results.some((result, index) => result.id !== set.questions[index]!.id)) {
       throw new Error('A result file does not match the question set. Run the questions again.');
     }
   }
+  return { set, runs };
+}
 
-  const arm = (group: typeof runs): Arm => {
+export function buildEvalReports(questionsJson: unknown, runFiles: unknown[]): EvalReport[] {
+  const { set, runs } = parse(questionsJson, runFiles);
+  const modelsInAppearanceOrder = [...new Set(runs.map((run) => run.model))];
+  return modelsInAppearanceOrder.flatMap((model) => pairedArmReport(set, runs.filter((run) => run.model === model)) ?? []);
+}
+
+function pairedArmReport(set: QuestionSet, runs: Run[]): EvalReport | null {
+  const noTools = runs.filter((run) => run.tools === 'none');
+  const withTools = runs.filter((run) => run.tools === 'ottawa');
+  if (noTools.length === 0 || withTools.length === 0) return null;
+
+  const arm = (group: Run[]): Arm => {
     const categories = Object.fromEntries(CATEGORIES.map((category) => [category, { correct: 0, total: 0 }])) as Arm['byCategory'];
     for (const [index, question] of set.questions.entries()) {
       const cell = categories[question.category];
@@ -106,13 +113,13 @@ export function buildEvalReport(questionsJson: unknown, runFiles: unknown[]): Ev
     };
   };
 
-  const cell = (group: typeof runs, index: number) => ({
+  const cell = (group: Run[], index: number) => ({
     right: group.filter((run) => run.results[index]!.correct).length,
     answers: group.map((run) => run.results[index]!.answer),
   });
 
   return {
-    model,
+    model: runs[0]!.model,
     ranAt: withTools.map((run) => run.ranAt).sort().at(-1)!,
     serviceDate: set.feed.serviceDate,
     without: arm(noTools),

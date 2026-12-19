@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#124': {
+    en: 'The /eval page now shows results from multiple AI models side by side, adding three runs of gpt-5.6-luna alongside Claude Sonnet 5.5.',
+    fr: 'La page /eval affiche maintenant les résultats de plusieurs modèles d’IA côte à côte, avec trois essais de gpt-5.6-luna en plus de Claude Sonnet 5.5.',
+  },
   '#122': {
     en: 'The site now has a Reliability page showing how often each OC Transpo bus route has run on time by day and hour, with a stop filter and a table view.',
     fr: 'Le site a maintenant une page Fiabilité montrant à quelle fréquence chaque circuit d’autobus d’OC Transpo a été à l’heure par jour et par heure, avec un filtre par arrêt et une vue en tableau.',
