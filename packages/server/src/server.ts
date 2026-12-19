@@ -9,6 +9,7 @@ import { createScheduleStore } from './schedule/store.ts';
 import { openStreets } from './streets/streets-file.ts';
 import type { Streets } from './streets/streets.ts';
 import type { TrafficFeeds } from './traffic/feeds.ts';
+import type { ReliabilityHistory } from './reliability/history.ts';
 import { meterTools, type UsageMeter } from './usage.ts';
 import {
   commuteAdvice,
@@ -30,6 +31,7 @@ import {
 } from './tools/next-departures.ts';
 import { NEXT_DEPARTURES_APP_URI, nextDeparturesAppHtml } from './tools/next-departures-app.ts';
 import { parkAndRide, parkAndRideDescription, parkAndRideInput, parkAndRideOutput, parkAndRideText } from './tools/park-and-ride.ts';
+import { reliability, reliabilityDescription, reliabilityInput, reliabilityOutput, reliabilityText } from './tools/reliability.ts';
 import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, roadEventsText } from './tools/road-events.ts';
 import {
   serviceStatus,
@@ -49,6 +51,8 @@ export type ServerOptions = {
   /** OC Transpo's detour and disruption notices. Answers say they were not checked without it. */
   readonly alerts?: ServiceAlertFeed | undefined;
   readonly places?: PlaceSearch | undefined;
+  /** The delays recorded from the live feed, for `reliability`. Without it that tool says nothing was recorded. */
+  readonly reliability?: ReliabilityHistory | undefined;
   /** Counts every tool call by name. Share one with `readFeedStatus` to report the counts. */
   readonly usage?: UsageMeter | undefined;
 };
@@ -79,6 +83,7 @@ export function createServerFactory({
   live = createLiveFeed(undefined),
   alerts = NO_SERVICE_ALERTS,
   places = createLocalPlaceSearch(streetsPath),
+  reliability: history,
   usage,
 }: ServerOptions): ServerFactory {
   let streets: Streets | null = null;
@@ -232,6 +237,20 @@ export function createServerFactory({
       (input) =>
         answer(() =>
           store.withSchedule(async (schedule) => reply(serviceStatus({ schedule, alerts: await alerts.alerts(input.language) }, input), serviceStatusText)),
+        ),
+    );
+    server.registerTool(
+      'reliability',
+      {
+        title: 'How often a bus route runs late',
+        description: reliabilityDescription,
+        inputSchema: reliabilityInput,
+        outputSchema: reliabilityOutput,
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      (input) =>
+        answer(() =>
+          store.withSchedule((schedule) => reply(reliability({ schedule, history, now: Temporal.Now.instant() }, input), reliabilityText)),
         ),
     );
     return server;

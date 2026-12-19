@@ -1,0 +1,240 @@
+import { accessSync, constants, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { LiveReading } from '../live/live-feed.ts';
+import type { LiveTrips } from '../live/trip-updates.ts';
+import type { Schedule, TripTimes } from '../schedule/schedule.ts';
+import { serviceDayOrigin } from '../schedule/service-day.ts';
+import { createScheduleStore } from '../schedule/store.ts';
+import { createReliabilityHistory, MAX_DELAY_SECONDS, type Observation, type ReliabilityHistory, type TripObservations } from './history.ts';
+
+/** A stop enters the pending list when its predicted time is this close, since only these can be the last prediction before the bus passes. */
+const NEAR_SECONDS = 10 * 60;
+/**
+ * A stop that leaves the feed was passed only if the bus was due within this many seconds at the last check. A stop that
+ * vanishes while the bus was farther away left because the trip was cancelled, detoured or dropped by the feed, and says nothing about lateness.
+ */
+const PASSED_WITHIN_SECONDS = 3 * 60;
+/** Predictions this long in the past are stale: the feed has not moved that vehicle. */
+const STALE_SECONDS = 15 * 60;
+const CHECK_EVERY_MS = 30_000;
+const PRUNE_EVERY_MS = 6 * 3600_000;
+export const DEFAULT_RETENTION_DAYS = 90;
+
+/** What the recorder needs from the timetable. A `Schedule` is one. */
+export type TripSource = Pick<Schedule, 'timezone' | 'tripTimes'>;
+
+/** The last prediction seen for one stop of a running trip. */
+type Pending = { readonly stop: string; readonly scheduled: number; readonly delay: number; readonly dueAt: number; readonly seenAt: number };
+type TripState = { readonly route: string; readonly date: number; readonly trip: string; readonly times: TripTimes | null; readonly origin: number; readonly pending: Map<number, Pending> };
+
+export type Recorder = {
+  /** Reads the trips of one live reading. Throws when the history cannot be written. */
+  observe(feed: LiveTrips, source: TripSource, now: Temporal.Instant): void;
+};
+
+/**
+ * Turns successive readings of the live trip feed into one observation per trip and stop.
+ *
+ * Each check, the stops a bus is due at within 10 minutes keep their latest predicted delay. When a stop leaves the feed
+ * the bus has passed it, and that last prediction, the nearest to the real passage, is the observation. It is written
+ * once: later checks cannot add the stop again, and neither can a restart, because the history skips stops it has.
+ */
+export function createRecorder({ history }: { readonly history: ReliabilityHistory }): Recorder {
+  const states = new Map<string, TripState>();
+  let source: TripSource | null = null;
+
+  return {
+    observe(feed, schedule, now) {
+      // A new timetable may have other times for a trip id, so what was read from the old one is dropped.
+      if (source !== null && source !== schedule) states.clear();
+      source = schedule;
+      const origins = new Map<number, number>();
+      const originOf = (date: number) => {
+        let origin = origins.get(date);
+        if (origin === undefined) {
+          const day = Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
+          origins.set(date, (origin = serviceDayOrigin(day, schedule.timezone).epochMilliseconds / 1000));
+        }
+        return origin;
+      };
+      const finished: TripObservations[] = [];
+      const finish = (state: TripState) => {
+        const observations = [...state.pending]
+          .filter(([, { dueAt, seenAt }]) => dueAt - seenAt <= PASSED_WITHIN_SECONDS)
+          .sort(([a], [b]) => a - b)
+          .map(([sequence, { stop, scheduled, delay }]): Observation => ({ sequence, stop, scheduled, delay }));
+        if (state.times && observations.length > 0) finished.push({ route: state.route, date: state.date, trip: state.trip, observations });
+      };
+
+      const alive = new Set<string>();
+      for (const [date, trips] of feed.byDate) {
+        for (const [trip, update] of trips) {
+          const key = `${date}:${trip}`;
+          if (update.kind === 'cancelled') {
+            states.delete(key);
+            continue;
+          }
+          alive.add(key);
+          let state = states.get(key);
+          if (!state) {
+            // Looking a trip up costs a query, so it waits until the trip has a stop due soon.
+            const soon = [...update.calls.values()].some((call) => isNear(due(call), feed.at));
+            if (!soon) continue;
+            const times = schedule.tripTimes(trip);
+            state = { route: times?.route ?? '', date, trip, times: times?.agency === 'oc-transpo' ? times : null, origin: originOf(date), pending: new Map() };
+            states.set(key, state);
+          }
+          const { times, origin } = state;
+          if (!times) continue;
+          const present = new Set<number>();
+          for (const [sequence, call] of update.calls) {
+            const dueAt = due(call);
+            const scheduled = times.calls.get(sequence);
+            if (call.skipped || dueAt === null || !scheduled?.stop) continue;
+            present.add(sequence);
+            if (!state.pending.has(sequence) && !isNear(dueAt, feed.at)) continue;
+            if (dueAt < feed.at - STALE_SECONDS) {
+              state.pending.delete(sequence);
+              continue;
+            }
+            const at = call.depart === null ? scheduled.arrive : scheduled.depart;
+            let delay = dueAt - (origin + at);
+            // As in predict(): before its first departure the feed counts a waiting bus as leaving at once, so a bus that has not started is never early.
+            if (feed.at < origin + times.start) delay = Math.max(0, delay);
+            if (Math.abs(delay) > MAX_DELAY_SECONDS) state.pending.delete(sequence);
+            else state.pending.set(sequence, { stop: scheduled.stop, scheduled: at, delay, dueAt, seenAt: feed.at });
+          }
+          // Stops no longer in the feed were passed.
+          const passed = new Map([...state.pending].filter(([sequence]) => !present.has(sequence)));
+          if (passed.size > 0) {
+            finish({ ...state, pending: passed });
+            for (const sequence of passed.keys()) state.pending.delete(sequence);
+          }
+        }
+      }
+      // A trip that left the feed is over, or was cancelled. Its last stops are told apart by how near the bus was.
+      for (const [key, state] of states) {
+        if (alive.has(key)) continue;
+        finish(state);
+        states.delete(key);
+      }
+      if (finished.length > 0) history.record(finished, now);
+    },
+  };
+}
+
+const due = (call: { readonly arrive: number | null; readonly depart: number | null }) => call.depart ?? call.arrive;
+const isNear = (dueAt: number | null, feedAt: number) => dueAt !== null && dueAt >= feedAt - 60 && dueAt <= feedAt + NEAR_SECONDS;
+
+export type ReliabilityConfig = {
+  /** Where the history lives. */
+  readonly path: string;
+  readonly retentionDays: number;
+  /** Whether to record. The history can be read either way. */
+  readonly enabled: boolean;
+};
+
+/**
+ * - `OTTAWA_RELIABILITY`: `0` turns recording off, `1` on. Unset follows `enabledByDefault`: the hosted server records, a stdio server on someone's machine does not.
+ * - `OTTAWA_RELIABILITY_DB`: the file, else `reliability.sqlite` beside the timetable.
+ * - `OTTAWA_RELIABILITY_DAYS`: how many days of history to keep, 90 unless set.
+ */
+export function reliabilityConfig(dbPath: string, enabledByDefault: boolean, env: NodeJS.ProcessEnv = process.env): ReliabilityConfig {
+  const days = Number(env['OTTAWA_RELIABILITY_DAYS']);
+  return {
+    path: env['OTTAWA_RELIABILITY_DB'] || join(dirname(dbPath), 'reliability.sqlite'),
+    retentionDays: Number.isInteger(days) && days > 0 ? days : DEFAULT_RETENTION_DAYS,
+    enabled: env['OTTAWA_RELIABILITY'] === '1' ? true : env['OTTAWA_RELIABILITY'] === '0' ? false : enabledByDefault,
+  };
+}
+
+export type ReliabilityDeps = {
+  /** The OC Transpo trip updates, the same cached reading the tools use, so a check fetches nothing a visitor's request would not. */
+  readonly trips: () => Promise<LiveReading>;
+  /** Runs `use` with the current timetable. A `ScheduleStore` does this. */
+  readonly withSchedule: <T>(use: (schedule: Schedule | null) => T | Promise<T>) => Promise<T>;
+  readonly history: ReliabilityHistory;
+  readonly retentionDays: number;
+  readonly clock?: () => number;
+  readonly log?: (message: string, error?: unknown) => void;
+};
+
+export type ReliabilityRecorder = {
+  /** One live-feed check. It never rejects: a failure is logged and the next check goes on. */
+  check(): Promise<void>;
+};
+
+/** The recorder with its error handling and pruning, and no timer. `startReliability` adds the timer. */
+export function createReliabilityRecorder({ trips, withSchedule, history, retentionDays, clock = Date.now, log = (message, error) => console.error(message, error) }: ReliabilityDeps): ReliabilityRecorder {
+  const recorder = createRecorder({ history });
+  let lastPrune = Number.NEGATIVE_INFINITY;
+  let lastFailure = '';
+  return {
+    async check() {
+      try {
+        const reading = await trips();
+        if (reading.status === 'unavailable') return;
+        const now = Temporal.Instant.fromEpochMilliseconds(clock());
+        await withSchedule((schedule) => {
+          if (!schedule) return;
+          recorder.observe(reading.feed, schedule, now);
+          if (clock() - lastPrune >= PRUNE_EVERY_MS) {
+            lastPrune = clock();
+            const today = now.toZonedDateTimeISO(schedule.timezone).toPlainDate().subtract({ days: retentionDays });
+            history.prune(today.year * 10_000 + today.month * 100 + today.day);
+          }
+        });
+        lastFailure = '';
+      } catch (error) {
+        // The same failure every 30 seconds would drown the log, so it is told once until something else happens.
+        const message = error instanceof Error ? error.message : String(error);
+        if (message !== lastFailure) log('ottawamcp reliability recording failed:', error);
+        lastFailure = message;
+      }
+    },
+  };
+}
+
+export type Reliability = {
+  /** For the `reliability` tool. It reads the file whether or not recording is on. */
+  readonly history: ReliabilityHistory;
+  stop(): void;
+};
+
+/**
+ * Starts recording with the server, unless it is off by `OTTAWA_RELIABILITY` or the data folder cannot be written. The timer
+ * does not keep the process alive.
+ */
+export function startReliability(
+  { dbPath, trips, enabledByDefault, log = (message, error) => console.error(message, error) }: Pick<ReliabilityDeps, 'trips' | 'log'> & { readonly dbPath: string; readonly enabledByDefault: boolean },
+  env: NodeJS.ProcessEnv = process.env,
+): Reliability {
+  const config = reliabilityConfig(dbPath, enabledByDefault, env);
+  const history = createReliabilityHistory(config.path, { write: config.enabled });
+  if (!config.enabled) return { history, stop: () => history.close() };
+  try {
+    mkdirSync(dirname(config.path), { recursive: true });
+    accessSync(dirname(config.path), constants.W_OK);
+  } catch (error) {
+    log(`ottawamcp reliability recording is off: ${dirname(config.path)} cannot be written.`, error);
+    return { history: createReliabilityHistory(config.path, { write: false }), stop: () => undefined };
+  }
+  // Its own handle on the timetable: the store reopens the file when the daily refresh swaps it.
+  const store = createScheduleStore(dbPath);
+  const recorder = createReliabilityRecorder({ trips, withSchedule: (use) => store.withSchedule(use), history, retentionDays: config.retentionDays, log });
+  let running = false;
+  const timer = setInterval(() => {
+    if (running) return;
+    running = true;
+    void recorder.check().finally(() => (running = false));
+  }, CHECK_EVERY_MS);
+  timer.unref();
+  return {
+    history,
+    stop() {
+      clearInterval(timer);
+      store.close();
+      history.close();
+    },
+  };
+}

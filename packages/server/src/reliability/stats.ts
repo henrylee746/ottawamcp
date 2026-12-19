@@ -1,0 +1,35 @@
+/** On time is from this many seconds early up to this many seconds late, both included: 1 minute early to 5 minutes late, the usual transit definition. */
+export const ON_TIME_EARLIEST = -60;
+export const ON_TIME_LATEST = 300;
+/** Fewer observations than this are not summarised. */
+export const MIN_OBSERVATIONS = 20;
+
+export type DelaySummary = {
+  readonly n: number;
+  /** Shares of n, from 0 to 1. The three add up to 1. */
+  readonly onTime: number;
+  readonly early: number;
+  readonly late: number;
+  readonly median: number;
+  readonly p90: number;
+};
+
+/** The value at rank ceil(p * n) of the sorted values, so a percentile is always a delay that was observed. */
+const nearestRank = (sorted: ArrayLike<number>, p: number) => sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)]!;
+
+/** Null for no delays. Callers decide whether n is enough to report. */
+export function summariseDelays(delays: readonly number[]): DelaySummary | null {
+  if (delays.length === 0) return null;
+  const sorted = Float64Array.from(delays).sort();
+  const share = (count: number) => count / delays.length;
+  const early = delays.filter((delay) => delay < ON_TIME_EARLIEST).length;
+  const late = delays.filter((delay) => delay > ON_TIME_LATEST).length;
+  return {
+    n: delays.length,
+    onTime: share(delays.length - early - late),
+    early: share(early),
+    late: share(late),
+    median: nearestRank(sorted, 0.5),
+    p90: nearestRank(sorted, 0.9),
+  };
+}

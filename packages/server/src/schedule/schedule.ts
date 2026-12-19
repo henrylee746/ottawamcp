@@ -48,6 +48,15 @@ export type ScheduledDeparture = {
 /** `gtfsId` is the trip's id in live data. `timing` and `start` identify its times in this database. */
 export type ScheduledTrip = { readonly gtfsId: string; readonly timing: number; readonly start: number };
 
+/** One trip's calls by stop sequence, in seconds after the start of the service day. `stop` is the stop's rider-facing code, null when it has none. */
+export type TripTimes = {
+  readonly route: string;
+  readonly agency: Agency;
+  readonly calls: ReadonlyMap<number, { readonly stop: StopCode | null; readonly arrive: number; readonly depart: number }>;
+  /** When the trip leaves its first stop. */
+  readonly start: number;
+};
+
 export type Schedule = {
   readonly timezone: string;
   readonly feedStart: Temporal.PlainDate;
@@ -67,6 +76,8 @@ export type Schedule = {
   }): ScheduledDeparture[];
   /** Every call of a trip, in seconds after the start of its service day. */
   calls(trip: ScheduledTrip): Calls;
+  /** A trip by its id in live data, or null when the timetable does not have it. */
+  tripTimes(gtfsId: string): TripTimes | null;
   /** The platform of each stop with `code`, by its stop id in live data. */
   platforms(code: StopCode): ReadonlyMap<string, string | null>;
   /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
@@ -105,6 +116,7 @@ const RouteHeadsignRow = z.object({ route: z.number().int(), headsign: z.string(
 const HeadsignRow = z.object({ headsign: z.string() });
 const PlatformRow = z.object({ gtfs_id: z.string(), platform: z.string().nullable() });
 const CallRow = z.object({ sequence: z.number().int(), arrive: z.number().int(), depart: z.number().int() });
+const TripCallRow = CallRow.extend({ route: z.string(), agency: AgencySchema, code: z.string().nullable() });
 
 const DEPARTURES_SQL = `
 WITH ${ACTIVE_SERVICES}
@@ -192,6 +204,13 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     JOIN timings tm ON tm.id = ts.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
     WHERE ts.timing = ? ORDER BY ts.seq
   `);
+  const tripTimesQuery = db.prepare(`
+    SELECT r.short_name AS route, r.agency, ps.sequence, s.code, t.start + ts.arrive AS arrive, t.start + ts.depart AS depart
+    FROM trips t JOIN routes r ON r.id = t.route JOIN timing_stops ts ON ts.timing = t.timing
+    JOIN timings tm ON tm.id = t.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
+    JOIN stops s ON s.id = ps.stop
+    WHERE t.gtfs_id = ? ORDER BY ts.seq
+  `);
   const platformsQuery = db.prepare('SELECT gtfs_id, platform FROM stops WHERE code = ?');
   const headsignQuery = db.prepare('SELECT headsign FROM trips WHERE gtfs_id = ?');
   const stopNameQuery = db.prepare('SELECT name FROM stops WHERE gtfs_id = ?');
@@ -226,6 +245,13 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
         arrive: rows.map((row) => start + row.arrive),
         depart: rows.map((row) => start + row.depart),
       };
+    },
+    tripTimes(gtfsId) {
+      const rows = tripTimesQuery.all(gtfsId).map((row) => TripCallRow.parse(row));
+      const first = rows[0];
+      if (!first) return null;
+      const calls = rows.map(({ sequence, code, arrive, depart }) => [sequence, { stop: code === null ? null : StopCodeSchema.parse(code), arrive, depart }] as const);
+      return { route: first.route, agency: first.agency, calls: new Map(calls), start: first.depart };
     },
     platforms(code) {
       return new Map(platformsQuery.all(code).map((row) => {

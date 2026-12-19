@@ -2,11 +2,11 @@
 
 Back to the [README](../README.md).
 
-The web page, Claude on your machine, and Claude anywhere else call the same nine tools. Those tools read the timetable, the street file, and the OC Transpo and STO live feeds.
+The web page, Claude on your machine, and Claude anywhere else call the same ten tools. Those tools read the timetable, the street file, and the OC Transpo and STO live feeds.
 
 ```mermaid
 flowchart LR
-  Page[Web page] -- /api/tools --> Tools[9 tools]
+  Page[Web page] -- /api/tools --> Tools[10 tools]
   Claude[Claude on your machine] -- stdio --> Tools
   Remote[Claude anywhere] -- /mcp --> Tools
   Timetable[gtfs.sqlite] --> Tools
@@ -22,6 +22,10 @@ One server can run the web app and the MCP server for everyone, so nobody instal
 `/en/playground` lets anyone call each tool with their own arguments. `GET /api/status` says how old each live feed is and when the timetable ends, and the planner shows the same on one line. It also says whether anyone uses the server (see "Usage counts" below). Then run `bun run build` and `bun run start`. People add `https://<your site>/mcp` to Claude or another MCP client, and `/en/mcp` explains how. Run a single instance: each live feed and its 30-second cache are shared by every visitor, so each agency sees about four requests a minute however many people use the site. STO's own cap is 120 downloads per 10 minutes. The page credits OC Transpo, the STO, the City of Ottawa and OpenStreetMap.
 
 The public site runs on Fly.io at https://ottawa-trip-planner.fly.dev from the `Dockerfile` and `fly.toml` here. The image holds the street file. The timetable lives on a volume at `/data`. It is built on first boot and refreshed daily. A push to `main` deploys after the tests pass, with `flyctl deploy --remote-only --ha=false`. The same command deploys from a checkout. The workflow reads `FLY_API_TOKEN` from the repository secrets. The keys are Fly secrets: `fly secrets import < packages/server/data/oc-transpo.env` and `fly secrets import < packages/server/data/sto.env`.
+
+## Delay history
+
+The server also records how late OC Transpo buses run, for the `reliability` tool, in `reliability.sqlite` beside the timetable. It is on by default here and off for the stdio server. `OTTAWA_RELIABILITY=0` turns it off, `OTTAWA_RELIABILITY_DAYS` sets how long it is kept (90 by default, about 330 MB), and `OTTAWA_RELIABILITY_DB` moves the file. [How late buses run](reliability.md) has what is stored and how.
 
 ## Usage counts
 

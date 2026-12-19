@@ -4,9 +4,10 @@ import 'temporal-polyfill/global';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { ottawaLiveFeed } from './live/sources.ts';
+import { ottawaLiveFeeds } from './live/sources.ts';
 import { createServiceAlertFeed } from './live/service-alerts.ts';
 import { gtfsDbPath } from './schedule/db-path.ts';
+import { startReliability } from './reliability/recorder.ts';
 import { type RefreshEvent, refreshGtfs, startGtfsRefresh } from './schedule/refresh.ts';
 import { createServerFactory } from './server.ts';
 import { streetsDbPath } from './streets/streets-file.ts';
@@ -23,7 +24,7 @@ function logRefresh(event: RefreshEvent): void {
 
 const dbPath = gtfsDbPath();
 const traffic = createTrafficFeeds(fetchJson);
-const live = ottawaLiveFeed();
+const { all: live, ocTranspo } = ottawaLiveFeeds();
 let downloading = false;
 if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
   // The refresh below only keeps a timetable up to date. With none yet, as on a first run from npx, download it now.
@@ -38,7 +39,9 @@ if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
   }
   startGtfsRefresh({ dbPath, onEvent: logRefresh });
 }
-serveStdio(createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts: createServiceAlertFeed() }));
+// On a laptop the server lives only while a client is open, so it records delays only when OTTAWA_RELIABILITY=1.
+const { history } = startReliability({ dbPath, trips: ocTranspo.trips, enabledByDefault: false });
+serveStdio(createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts: createServiceAlertFeed(), reliability: history }));
 console.error(
   existsSync(dbPath) || downloading
     ? `ottawamcp on stdio, schedule database ${dbPath}`
