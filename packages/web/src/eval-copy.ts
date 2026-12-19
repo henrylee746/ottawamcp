@@ -52,7 +52,7 @@ export type EvalCopy = {
 export const EVAL_COPY: Record<Language, EvalCopy> = {
   en: {
     title: 'Does the server make AI models better at Ottawa transit?',
-    description: 'The same 30 Ottawa transit and parking questions put to AI models with and without the ottawamcp server, scored against answers computed from the timetable.',
+    description: 'Ottawa transit and parking questions put to AI models with and without the ottawamcp server, scored against answers from the timetable and OC Transpo schedules.',
     navLabel: 'Page navigation',
     backToGuide: 'Connect Claude or other AI tools',
     otherLanguage: 'Français',
@@ -119,7 +119,7 @@ export const EVAL_COPY: Record<Language, EvalCopy> = {
   },
   fr: {
     title: 'Le serveur aide-t-il les modèles d’IA à mieux répondre sur le transport à Ottawa?',
-    description: 'Les mêmes 30 questions sur le transport en commun et le stationnement à Ottawa, posées à des modèles d’IA avec et sans le serveur ottawamcp, et notées d’après des réponses tirées de l’horaire.',
+    description: 'Des questions sur le transport en commun et le stationnement à Ottawa, posées à des modèles d’IA avec et sans le serveur ottawamcp, et notées d’après l’horaire et les fiches d’OC Transpo.',
     navLabel: 'Navigation de la page',
     backToGuide: 'Connecter Claude ou d’autres outils d’IA',
     otherLanguage: 'English',

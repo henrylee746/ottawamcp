@@ -181,6 +181,50 @@ add(
   'City park_and_ride feed, Baseline permits_required',
 );
 
+// Hand-checked against OC Transpo's published schedules and route list on octranspo.com (2026-12-19), not from gtfs.sqlite.
+add(
+  'route',
+  'en',
+  'What are the two ends of OC Transpo route 6 in the current timetable? Give both place names.',
+  contains(['Greenboro', 'Rockcliffe']),
+  'OC Transpo published route list (https://www.octranspo.com/en/plan-your-trip/schedules-maps/), route 6',
+);
+add(
+  'route',
+  'fr',
+  'Quelles sont les deux extrémités de la route OC Transpo 12 dans l’horaire actuel? Donnez les deux noms de lieux.',
+  contains(['Blair', "Tunney's Pasture"]),
+  'OC Transpo published route list (https://www.octranspo.com/en/plan-your-trip/schedules-maps/), route 12',
+);
+add(
+  'timetable',
+  'en',
+  'On Sunday, December 20, 2026, what is the first scheduled departure of route 7 from stop 3025 (ST-LAURENT) at or after 05:00? Answer in 24-hour HH:MM.',
+  exact('05:44'),
+  'OC Transpo published timetable rte=7 date=20261220 dir0 (https://www.octranspo.com/en/plan-your-trip/schedules-maps/?rte=7&date=20261220)',
+);
+add(
+  'timetable',
+  'en',
+  'On Sunday, December 20, 2026, what is the last scheduled departure of O-Train line 4 from stop 3039 (AIRPORT ~ AÉROPORT) before midnight? Answer in 24-hour HH:MM.',
+  exact('23:47'),
+  'OC Transpo published timetable rte=4 date=20261220 dir0 (https://www.octranspo.com/en/plan-your-trip/schedules-maps/?rte=4&date=20261220)',
+);
+add(
+  'timetable',
+  'fr',
+  'Pour le dimanche 20 décembre 2026, quelle est la première heure de départ prévue de l’O-Train ligne 4 à l’arrêt 3039 (AIRPORT ~ AÉROPORT) à partir de 05:00? Répondez en format 24 heures HH:MM.',
+  exact('07:56'),
+  'OC Transpo published timetable rte=4 date=20261220 dir0 (https://www.octranspo.com/en/plan-your-trip/schedules-maps/?rte=4&date=20261220)',
+);
+add(
+  'timetable',
+  'en',
+  'On Sunday, December 20, 2026, what is the first scheduled departure of route 6 from stop 3009 (RIDEAU) at or after 05:00? Answer in 24-hour HH:MM.',
+  exact('06:53'),
+  'OC Transpo published timetable rte=6 date=20261220 dir0 (https://www.octranspo.com/en/plan-your-trip/schedules-maps/?rte=6&date=20261220)',
+);
+
 const meta = Object.fromEntries((rows('SELECT key, value FROM meta') as { key: string; value: string }[]).map((row) => [row.key, row.value]));
 const set_: QuestionSet = {
   about: 'public transit and parking in Ottawa, Canada',

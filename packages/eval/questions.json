@@ -367,6 +367,78 @@
         "value": "yes"
       },
       "source": "City park_and_ride feed, Baseline permits_required"
+    },
+    {
+      "id": "q31",
+      "category": "route",
+      "language": "en",
+      "question": "What are the two ends of OC Transpo route 6 in the current timetable? Give both place names.",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Greenboro",
+          "Rockcliffe"
+        ]
+      },
+      "source": "OC Transpo published route list (https://www.octranspo.com/en/plan-your-trip/schedules-maps/), route 6"
+    },
+    {
+      "id": "q32",
+      "category": "route",
+      "language": "fr",
+      "question": "Quelles sont les deux extrémités de la route OC Transpo 12 dans l’horaire actuel? Donnez les deux noms de lieux.",
+      "expected": {
+        "kind": "contains",
+        "items": [
+          "Blair",
+          "Tunney's Pasture"
+        ]
+      },
+      "source": "OC Transpo published route list (https://www.octranspo.com/en/plan-your-trip/schedules-maps/), route 12"
+    },
+    {
+      "id": "q33",
+      "category": "timetable",
+      "language": "en",
+      "question": "On Sunday, December 20, 2026, what is the first scheduled departure of route 7 from stop 3025 (ST-LAURENT) at or after 05:00? Answer in 24-hour HH:MM.",
+      "expected": {
+        "kind": "exact",
+        "value": "05:44"
+      },
+      "source": "OC Transpo published timetable rte=7 date=20261220 dir0 (https://www.octranspo.com/en/plan-your-trip/schedules-maps/?rte=7&date=20261220)"
+    },
+    {
+      "id": "q34",
+      "category": "timetable",
+      "language": "en",
+      "question": "On Sunday, December 20, 2026, what is the last scheduled departure of O-Train line 4 from stop 3039 (AIRPORT ~ AÉROPORT) before midnight? Answer in 24-hour HH:MM.",
+      "expected": {
+        "kind": "exact",
+        "value": "23:47"
+      },
+      "source": "OC Transpo published timetable rte=4 date=20261220 dir0 (https://www.octranspo.com/en/plan-your-trip/schedules-maps/?rte=4&date=20261220)"
+    },
+    {
+      "id": "q35",
+      "category": "timetable",
+      "language": "fr",
+      "question": "Pour le dimanche 20 décembre 2026, quelle est la première heure de départ prévue de l’O-Train ligne 4 à l’arrêt 3039 (AIRPORT ~ AÉROPORT) à partir de 05:00? Répondez en format 24 heures HH:MM.",
+      "expected": {
+        "kind": "exact",
+        "value": "07:56"
+      },
+      "source": "OC Transpo published timetable rte=4 date=20261220 dir0 (https://www.octranspo.com/en/plan-your-trip/schedules-maps/?rte=4&date=20261220)"
+    },
+    {
+      "id": "q36",
+      "category": "timetable",
+      "language": "en",
+      "question": "On Sunday, December 20, 2026, what is the first scheduled departure of route 6 from stop 3009 (RIDEAU) at or after 05:00? Answer in 24-hour HH:MM.",
+      "expected": {
+        "kind": "exact",
+        "value": "06:53"
+      },
+      "source": "OC Transpo published timetable rte=6 date=20261220 dir0 (https://www.octranspo.com/en/plan-your-trip/schedules-maps/?rte=6&date=20261220)"
     }
   ]
 }

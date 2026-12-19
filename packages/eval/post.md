@@ -1,32 +1,33 @@
 # With the server and without it
 
-Two models answered the same 30 Ottawa questions with and without the ottawamcp tools. Claude Sonnet 5.5 ran twice per arm through `claude -p`, and `gpt-5.6-luna` ran three times per arm through `codex exec`. The questions, the right answers, and the saved replies are in this directory. The timetable day is Tuesday 19 January 2027. Park & Ride sizes come from the City of Ottawa list fetched on 18 December 2026. The page at `/en/eval` shows the same runs.
+Two models answered the same 36 Ottawa questions three times per arm with and without the ottawamcp tools. Claude Sonnet 5.5 ran through `claude -p`, and `gpt-5.6-luna` ran through `codex exec`. Thirty questions come from the timetable database (`2027-01-19`) and the City of Ottawa Park & Ride feed (`2026-12-18`), and six (`q31` to `q36`) were checked by hand against OC Transpo's published route list and Sunday `2026-12-20` timetables on `octranspo.com`. The page at `/en/eval` shows the same runs.
 
 ## What the scores were
 
 | Model | Runs per arm | Without the server | With the server |
 | --- | --- | --- | --- |
-| Claude Sonnet 5.5 | 2 | 4, then 5 (15%) | 30, then 30 (100%) |
-| `gpt-5.6-luna` | 3 | 3, 3, 3 (10%) | 28, 29, 29 (96%) |
+| Claude Sonnet 5.5 | 3 | 5, 4, 5 (13%) | 36, 35, 35 (98%) |
+| `gpt-5.6-luna` | 3 | 3, 4, 4 (10%) | 35, 34, 36 (97%) |
 
-Without the server, Claude Sonnet 5.5 got four questions right in both runs (stop 3011 for Tunney's Pasture, lines 1 and 2 at Bayview, O-Train lines 1, 2 and 4, and route 7 between St-Laurent and Carleton) plus Fallowfield in run 2. `gpt-5.6-luna` got three right in each run (routes at Bayview, O-Train line numbers, and route 7 ends). Both models scored 0 of 4 on stop names from a code and 0 of 8 on timetable times and counts. Those answers are clock times and departure counts on a date in 2027, so memory cannot hold them.
+Without the server, Claude Sonnet 5.5 answered 4 or 5 questions right per run, and `gpt-5.6-luna` answered 3 or 4 right. Both models scored 0 of 4 on stop names from a code and 0 of 12 on timetable times and counts. Those answers are clock times and departure counts in 2026 and 2027, so memory cannot hold them.
 
-With the tools, Claude Sonnet 5.5 answered all 30 right in both runs. `gpt-5.6-luna` answered 28, 29, and 29 right, and hit two real rough edges in the tools.
+With the tools, both models answered all 6 hand-checked `octranspo.com` questions (`q31` to `q36`) right in all three runs, and neither model was hurt on any question (`p < 0.001`, sign test). Earlier 30-question runs on `gpt-5.6-luna` missed `q17` (O-Train line numbers) and `q25` (paging >20 departures). Adding mode search aliases and a `mode` filter to `find_route`, plus `next_at` pagination and `limit` up to 50 to `next_departures`, resolved both misses across all three runs on both models.
 
-- **O-Train line numbers (`q17`).** `gpt-5.6-luna` answered `1, 2, 4` from memory in all three baseline runs, then missed Line 4 (`1, 2`) in all three runs with the tools. `find_route` searches route numbers, route names, and headsigns, and none of the O-Train route names contains "O-Train" or "Line", nor can `find_route` filter by mode. Searching `"O-Train"` returned nothing, searching `"Line"` returned bus routes on Tenth Line, and querying `"1"` and `"2"` stopped before `"4"`.
-- **Departure counts (`q25`).** In run 1, `gpt-5.6-luna` answered `62` instead of `63` for route 80 departures at stop 1030. `next_departures` returns at most 20 departures per call, so the model paged forward by guessing `at` timestamps and skipped the `21:50` trip between a window ending at `21:21` and the next query at `21:51`.
+Remaining misses with the tools:
+- **After-midnight service (`q21`).** In runs 2 and 3, Claude Sonnet 5.5 answered `05:00` instead of `00:00` for Line 1's first Tuesday departure at Hurdman (`q21`), skipping the `00:00` carry-over trip from the Monday service day.
+- **STO route name vs headsigns (`q16`).** In runs 1 and 2, `gpt-5.6-luna` answered with STO route 97's trip headsigns (`Ar Masson, Lorrain`) instead of its route ends (`MASSON-ANGERS`, `BUCKINGHAM`), and in run 2 it omitted the `ANSWER:` line on `q28`.
 
-The tools and the answer key read the same timetable. An importer bug would move the tool's answer and the key together, so this score would stay high. [README.md](README.md) in this directory says the same thing. Live bus positions, road events and trip planning are not in the set, because they have no fixed answer.
+The first 30 questions and the tools read the same timetable, while `q31` to `q36` check against OC Transpo's published pages independently. Live bus positions, road events and trip planning are not in the set, because they have no fixed answer.
 
 ## What a question cost
 
-These are means across each arm's runs, divided by 30. Token counts are not directly comparable across runners: `claude -p` counts uncached and cached prompt blocks separately, while `codex exec` keeps Codex's built-in non-shell agent tools enabled and reports total `input_tokens`.
+These are means across the three runs per arm, divided by 36. Token counts are not directly comparable across runners: `claude -p` counts uncached and cached prompt blocks separately, while `codex exec` keeps Codex's built-in non-shell agent tools enabled and reports total `input_tokens`.
 
 | Model and arm | Tool calls per question | Seconds per question | Input tokens per question | Output tokens per question |
 | --- | --- | --- | --- | --- |
-| Claude Sonnet 5.5 without tools | 0 | 4.6 | 1,113 | 423 |
-| Claude Sonnet 5.5 with tools | 1.7 | 4.9 | 17,793 | 257 |
-| `gpt-5.6-luna` without tools | 0 | 24.7 | 35,766 | 758 |
-| `gpt-5.6-luna` with tools | 2.5 | 14.2 | 52,009 | 262 |
+| Claude Sonnet 5.5 without tools | 0.0 | 5.1 | 859 | 423 |
+| Claude Sonnet 5.5 with tools | 1.1 | 3.6 | 17,786 | 219 |
+| `gpt-5.6-luna` without tools | 0.0 | 28.2 | 36,350 | 816 |
+| `gpt-5.6-luna` with tools | 1.3 | 9.8 | 48,518 | 216 |
 
-For both models, output tokens shrank with the server because the reply stops once a tool returns the figure. The counters are the `summary` blocks in the ten files under `results/`.
+With the server, both models used fewer output tokens and answered faster than from memory. The counters are the `summary` blocks in the twelve files under `results/`.
