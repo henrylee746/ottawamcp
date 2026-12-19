@@ -7,7 +7,7 @@ swap_size_mb = 512
 [mounts]
   source = "data"
   destination = "/data"
-  snapshot_retention = 30
+  snapshot_retention = 7
 
 [http_service]
   internal_port = 3000
