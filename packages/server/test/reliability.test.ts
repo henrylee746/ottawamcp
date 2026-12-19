@@ -33,6 +33,7 @@ import { createServerFactory } from '../src/server.ts';
 import {
   reliability,
   reliabilityAnswer,
+  reliabilityDescription,
   reliabilityGrid,
   reliabilityGridInput,
   reliabilityGridOutput,
@@ -494,6 +495,13 @@ describe('the reliability tool', () => {
     );
     assert.equal(failed.status, 'insufficient_data');
     assert.equal(failed.reason, 'The hosted reliability history could not be reached.');
+  });
+
+  test('tool description states what local installs send to the hosted history, how to disable it, and what is kept', () => {
+    assert.match(reliabilityDescription, /https:\/\/ottawa-trip-planner\.fly\.dev/);
+    assert.match(reliabilityDescription, /route.*stop_code.*hour.*time.*day_type/);
+    assert.match(reliabilityDescription, /OTTAWA_RELIABILITY_URL=off/);
+    assert.match(reliabilityDescription, /counts only calls and errors per tool name, not what was asked or who made them/);
   });
 
   test('with nothing recorded, or no history at all, it says that and not a guess', () => {

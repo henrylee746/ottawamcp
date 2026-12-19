@@ -46,6 +46,8 @@ For Claude Desktop, a local clone, live bus times and street-accurate walks, see
 
 In a client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude Desktop, `next_departures` also shows a departures board. [Tools](docs/tools.md) describes the refresh and the map.
 
+A local install with no delay history of its own sends `reliability` queries (`route`, and optional `stop_code`, `hour`, `time` and `day_type`) to `https://ottawa-trip-planner.fly.dev`; `OTTAWA_RELIABILITY_URL=off` turns that off, and the hosted server counts only calls and errors per tool name, not what was asked or who made them.
+
 ## Web app
 
 ```sh
