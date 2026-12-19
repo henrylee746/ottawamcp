@@ -1,17 +1,26 @@
+import { BOARD_COPY } from './next-departures-copy.ts';
+
 export const NEXT_DEPARTURES_APP_URI = 'ui://ottawamcp/next-departures.html';
+
+const E = BOARD_COPY.en;
+/** Both languages' words for the script. `<` is escaped so no word can end the script block. */
+const COPY_JSON = JSON.stringify(BOARD_COPY).replaceAll('<', '\\u003c');
 
 /**
  * The departures board that MCP Apps clients show for `next_departures`, drawn from its `NextDeparturesResult`.
  * A string, not a file, because Next.js bundles this package and would leave a file behind. The script speaks the
  * MCP Apps messages itself because inlining the ext-apps client would add 260 KB.
+ *
+ * It is written in English and speaks French when asked: the `language` the tool was called with (from the host's
+ * `ui/notifications/tool-input`), else the host's `locale` from its context. The words come from `BOARD_COPY`.
  */
 export const nextDeparturesAppHtml = /* html */ `<!doctype html>
-<html lang="en">
+<html lang="${E.htmlLang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Next departures</title>
+<title>${E.title}</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -71,27 +80,27 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
 </head>
 <body>
 <main>
-  <p id="message" role="status">Loading departures…</p>
+  <p id="message" role="status">${E.loading}</p>
   <div id="board" hidden>
     <h1 id="stop"></h1>
     <p id="from" class="quiet"></p>
     <div class="bar">
-      <button type="button" id="refresh" hidden>Refresh</button>
+      <button type="button" id="refresh" hidden>${E.refresh}</button>
       <p id="refresh-error" class="off" role="alert" hidden></p>
     </div>
     <table aria-labelledby="stop">
       <thead>
-        <tr><th scope="col">Route</th><th scope="col">Destination</th><th scope="col">Departs</th><th scope="col">Status</th><th scope="col" id="platform">Platform</th></tr>
+        <tr><th scope="col">${E.route}</th><th scope="col">${E.destination}</th><th scope="col">${E.departs}</th><th scope="col">${E.status}</th><th scope="col" id="platform">${E.platform}</th></tr>
       </thead>
       <tbody id="rows"></tbody>
     </table>
-    <p id="empty" hidden>No upcoming departures.</p>
-    <section id="alerts" aria-label="OC Transpo alerts"></section>
+    <p id="empty" hidden>${E.noDepartures}</p>
+    <section id="alerts" aria-label="${E.alertsLabel}"></section>
     <p id="notes" class="quiet"></p>
     <section aria-labelledby="where">
-      <h2 id="where">Where the buses are</h2>
+      <h2 id="where">${E.whereBuses}</h2>
       <p id="map-note" class="quiet"></p>
-      <svg id="map" role="img" aria-label="0 buses" hidden></svg>
+      <svg id="map" role="img" aria-label="${E.noBuses}" hidden></svg>
       <p id="map-caption" class="quiet" hidden></p>
     </section>
   </div>
@@ -101,13 +110,22 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   'use strict';
   var METRES_PER_LAT = 110540;
   var METRES_PER_LON = 111320;
-  var MAP_NOTE = {
-    pending: 'Finding the stop and its buses…',
-    unsupported: 'The client cannot ask the server for bus positions.',
-    failed: 'Bus positions could not be loaded.',
-    'no-stop': 'This stop has no location on the map.'
-  };
+  var COPY = ${COPY_JSON};
+  var MAP_NOTE = { pending: 'mapPending', unsupported: 'mapUnsupported', failed: 'mapFailed', 'no-stop': 'mapNoStop' };
   var byId = function (id) { return document.getElementById(id); };
+
+  // The language is the one the tool was called with, else the host's locale, else English.
+  function language() {
+    var asked = state.input && state.input.language;
+    if (asked === 'en' || asked === 'fr') return asked;
+    return /^fr([-_]|$)/i.test(state.locale) ? 'fr' : 'en';
+  }
+
+  function t(key, values) {
+    var text = COPY[language()][key];
+    if (!values) return text;
+    return text.replace(/[{]([A-Za-z]+)[}]/g, function (_, name) { return String(values[name]); });
+  }
 
   function element(tag, className, children) {
     var node = document.createElement(tag);
@@ -118,26 +136,27 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
 
   // Times carry Ottawa's offset, so their own digits are Ottawa's clock whatever the reader's time zone.
   function clock(time, reference) {
-    var text = time.slice(11, 16);
+    var hour = time.slice(11, 13);
+    var text = t('clock', { hour: hour, shortHour: String(Number(hour)), minute: time.slice(14, 16) });
     if (time.slice(0, 10) === reference.slice(0, 10)) return text;
-    var day = new Date(time.slice(0, 10) + 'T00:00Z').toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    var day = new Date(time.slice(0, 10) + 'T00:00Z').toLocaleDateString(t('dateLocale'), { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
     return day + ', ' + text;
   }
 
   function wait(minutes) {
-    if (minutes < 1) return 'Now';
-    if (minutes < 60) return minutes + ' min';
-    if (minutes < 1440) return Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min';
-    return Math.floor(minutes / 1440) + (minutes < 2880 ? ' day' : ' days');
+    if (minutes < 1) return t('now');
+    if (minutes < 60) return t('minutes', { count: minutes });
+    if (minutes < 1440) return t('hoursMinutes', { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+    return Math.floor(minutes / 1440) + ' ' + (minutes < 2880 ? t('oneDay') : t('manyDays'));
   }
 
   function status(departure) {
-    if (departure.status === 'cancelled') return element('span', 'off', ['Cancelled']);
-    if (departure.status === 'scheduled') return element('span', '', ['Scheduled']);
-    if (departure.status === 'extra') return element('span', 'live', ['Live, extra trip']);
+    if (departure.status === 'cancelled') return element('span', 'off', [t('cancelled')]);
+    if (departure.status === 'scheduled') return element('span', '', [t('scheduled')]);
+    if (departure.status === 'extra') return element('span', 'live', [t('liveExtra')]);
     var minute = function (time) { return Math.floor(Date.parse(time) / 60000); };
     var late = minute(departure.departure_time) - minute(departure.scheduled_time);
-    return element('span', 'live', [late === 0 ? 'Live, on time' : 'Live, ' + Math.abs(late) + ' min ' + (late > 0 ? 'late' : 'early')]);
+    return element('span', 'live', [late === 0 ? t('liveOnTime') : t(late > 0 ? 'liveLate' : 'liveEarly', { minutes: Math.abs(late) })]);
   }
 
   function row(departure, reference, platforms, current, missing) {
@@ -146,11 +165,11 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     var line = departure.mode === 'o-train' ? ' line-' + departure.route : '';
     var cells = [
       element('td', '', [element('span', 'route' + line, [text(departure.route)])]),
-      element('td', '', [text(departure.headsign === null ? 'Not given' : departure.headsign)]),
+      element('td', '', [text(departure.headsign === null ? t('notGiven') : departure.headsign)]),
       element('td', '', [element('span', 'wait', [text(wait(departure.minutes_away))]), element('span', 'quiet', [text(clock(departure.departure_time, reference))])]),
       element('td', '', [status(departure)])
     ];
-    if (missing) cells[3].appendChild(element('span', 'quiet road', ['Not on the road']));
+    if (missing) cells[3].appendChild(element('span', 'quiet road', [t('notOnRoad')]));
     if (platforms) cells.push(element('td', '', [departure.platform === null ? '' : text(departure.platform)]));
     var node = element('tr', cancelled ? 'cancelled' : '', cells);
     if (typeof departure.trip_id === 'string' && departure.trip_id) {
@@ -248,8 +267,8 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   function captionFor(view) {
     var bus = selectedBus(view);
     if (!bus) return '';
-    var near = bus.near_stop ? 'near ' + bus.near_stop : 'not near a stop';
-    return 'Route ' + bus.route + ', bus ' + bus.bus_number + ', ' + near + ', seen at ' + clock(bus.seen_at, view.board.reference_time);
+    var near = bus.near_stop ? t('nearStop', { stop: bus.near_stop }) : t('notNearStop');
+    return t('busCaption', { route: bus.route, bus: bus.bus_number, near: near, seen: clock(bus.seen_at, view.board.reference_time) });
   }
 
   function drawMap(svg, view) {
@@ -273,7 +292,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
       markup += '<circle class="' + cls + '" cx="' + mark.x + '" cy="' + mark.y + '" r="' + (mark.selected ? radius * 1.6 : radius) + '"></circle>';
     }
     svg.setAttribute('viewBox', box.minX + ' ' + box.minY + ' ' + box.width + ' ' + box.height);
-    svg.setAttribute('aria-label', count === 1 ? '1 bus' : count + ' buses');
+    svg.setAttribute('aria-label', count === 1 ? t('oneBus') : t('manyBuses', { count: count }));
     svg.innerHTML = markup;
   }
 
@@ -282,6 +301,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     input: null,
     generation: 0,
     theme: '',
+    locale: '',
     view: { kind: 'loading' }
   };
   var nextId = 2;
@@ -308,15 +328,27 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     };
   }
 
+  function applyLanguage() {
+    document.documentElement.lang = t('htmlLang');
+    document.title = t('title');
+    byId('refresh').textContent = t('refresh');
+    var heads = document.querySelectorAll('thead th');
+    ['route', 'destination', 'departs', 'status', 'platform'].forEach(function (key, i) { heads[i].textContent = t(key); });
+    byId('empty').textContent = t('noDepartures');
+    byId('alerts').setAttribute('aria-label', t('alertsLabel'));
+    byId('where').textContent = t('whereBuses');
+  }
+
   function render() {
     if (state.theme) document.documentElement.style.colorScheme = state.theme;
+    applyLanguage();
     var message = byId('message');
     var board = byId('board');
     var view = state.view;
     if (view.kind !== 'board') {
       message.hidden = false;
       message.className = view.kind === 'message' && view.error ? 'error' : '';
-      message.textContent = view.kind === 'message' ? view.text : 'Loading departures…';
+      message.textContent = view.kind === 'message' ? view.text : t('loading');
       board.hidden = true;
       return;
     }
@@ -330,7 +362,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     var some = data.departures.length > 0;
     var platforms = data.departures.some(function (departure) { return departure.platform !== null; });
     byId('stop').textContent = data.stop_name + ' (' + data.stop_code + ')';
-    byId('from').textContent = 'Minutes counted from ' + clock(data.reference_time, '') + ', Ottawa time';
+    byId('from').textContent = t('minutesCountedFrom', { time: clock(data.reference_time, '') });
     var refresh = byId('refresh');
     refresh.hidden = !state.tools;
     refresh.disabled = view.refreshing;
@@ -351,11 +383,11 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     document.querySelector('table').hidden = !some;
     byId('empty').hidden = some;
     byId('alerts').replaceChildren.apply(byId('alerts'), data.service_alerts.map(function (alert) {
-      return element('details', '', [element('summary', '', ['Alert: ' + alert.header]), element('p', '', [alert.description])]);
+      return element('details', '', [element('summary', '', [t('alert', { header: alert.header })]), element('p', '', [alert.description])]);
     }));
     byId('alerts').hidden = data.service_alerts.length === 0;
-    byId('notes').textContent = data.note + (data.alert_check.status === 'checked' ? '' : ' OC Transpo alerts could not be checked.');
-    var note = MAP_NOTE[view.map] || '';
+    byId('notes').textContent = data.note + (data.alert_check.status === 'checked' ? '' : t('alertsUnchecked'));
+    var note = MAP_NOTE[view.map] ? t(MAP_NOTE[view.map]) : '';
     byId('map-note').textContent = note;
     byId('map-note').hidden = !note;
     var caption = captionFor(view);
@@ -368,7 +400,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     } else {
       svg.setAttribute('hidden', '');
       svg.replaceChildren();
-      svg.setAttribute('aria-label', '0 buses');
+      svg.setAttribute('aria-label', t('noBuses'));
     }
     message.hidden = true;
     board.hidden = false;
@@ -454,7 +486,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   function failureText(message) {
     var text = message.result ? textOf(message.result) : '';
     if (!text && message.error && typeof message.error.message === 'string') text = message.error.message;
-    return text || 'Could not refresh departures.';
+    return text || t('refreshFailed');
   }
   function settle(generation) {
     var flight = flights[generation];
@@ -495,6 +527,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     var caps = result.hostCapabilities;
     state.tools = !!(caps && caps.serverTools !== null && typeof caps.serverTools === 'object');
     if (result.hostContext && result.hostContext.theme) state.theme = result.hostContext.theme;
+    if (result.hostContext && typeof result.hostContext.locale === 'string') state.locale = result.hostContext.locale;
     send({ method: 'ui/notifications/initialized' });
     syncMap();
     if (!watching && typeof ResizeObserver === 'function') {
@@ -509,7 +542,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   function onToolResult(result) {
     result = result || {};
     if (!result.isError && isBoard(result.structuredContent)) showBoard(result.structuredContent);
-    else showMessage(textOf(result) || 'Departures could not be loaded.', result.isError === true);
+    else showMessage(textOf(result) || t('loadFailed'), result.isError === true);
   }
   function choose(tripId) {
     if (state.view.kind !== 'board' || !tripId) return;
@@ -523,6 +556,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     render();
     var args = state.input;
     if (!args) args = { stop_code: board.stop_code, limit: Math.max(board.departures.length, 5) };
+    if (!args.language && language() === 'fr') args = Object.assign({}, args, { language: 'fr' });
     sendCall('next_departures', args);
   }
 
@@ -553,15 +587,14 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     }
     if (message.method === 'ui/notifications/tool-result') onToolResult(message.params);
     else if (message.method === 'ui/notifications/tool-input') onToolInput(message.params);
-    else if (message.method === 'ui/notifications/tool-cancelled') showMessage('The departures request was cancelled.', false);
+    else if (message.method === 'ui/notifications/tool-cancelled') showMessage(t('cancelledRequest'), false);
     else if (message.method === 'ottawamcp/host-map') {
       var mapSection = byId('where');
       if (mapSection && mapSection.parentElement) mapSection.parentElement.hidden = true;
     } else if (message.method === 'ui/notifications/host-context-changed') {
-      if (message.params && message.params.theme) {
-        state.theme = message.params.theme;
-        render();
-      }
+      if (message.params && message.params.theme) state.theme = message.params.theme;
+      if (message.params && typeof message.params.locale === 'string') state.locale = message.params.locale;
+      render();
     } else if (message.id !== undefined) {
       if (message.method === 'ping' || message.method === 'ui/resource-teardown') send({ id: message.id, result: {} });
       else send({ id: message.id, error: { code: -32601, message: 'Method not found' } });

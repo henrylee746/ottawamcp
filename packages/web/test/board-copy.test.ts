@@ -15,22 +15,6 @@ test('French gives every key English gives, and none is left blank', () => {
   assert.ok(COPY.fr.boardToolUnavailable.length > 0);
 });
 
-test('every French edit finds its English source in the board page as often as expected', () => {
-  for (const { find, count } of boardEdits('fr')) {
-    assert.equal(nextDeparturesAppHtml.split(find).length - 1, count, find);
-  }
-});
-
-test('the French board says its words in French', () => {
-  const html = localizeBoard(nextDeparturesAppHtml, 'fr');
-  for (const text of ['<html lang="fr-CA">', '>Actualiser</button>', '>Où sont les bus</h2>', 'Aucun départ à venir.', 'Annulé', 'À l’horaire', 'En temps réel, à l’heure', 'min de retard', 'min d’avance', 'Maintenant', "'fr-CA'", "' h ' + time.slice(14, 16)", 'Alerte : ', 'heure d’Ottawa']) {
-    assert.ok(html.includes(text), text);
-  }
-  for (const text of ['>Refresh<', 'Where the buses are', 'No upcoming departures', 'Cancelled', 'Loading departures', 'Not on the road', 'Ottawa time', "'en-CA'", "'Live, "]) {
-    assert.ok(!html.includes(text), text);
-  }
-});
-
 test('the French board page is valid script', () => {
   const script = localizeBoard(nextDeparturesAppHtml, 'fr').match(/<script>([\s\S]*)<\/script>/)?.[1] ?? '';
   assert.doesNotThrow(() => new Function(script));

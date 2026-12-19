@@ -11,7 +11,8 @@ import { type Mode, ModeSchema } from '../schedule/mode.ts';
 import type { Schedule, ScheduledDeparture } from '../schedule/schedule.ts';
 import { serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
 import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
-import { alertCheckOutput, alertLine, LIVE_NOTES, lateness, liveCheck, liveCheckOutput, serviceAlertOutput, serviceAlertResult } from './live-check.ts';
+import { alertCheckOutput, alertLine, lateness, liveCheck, liveCheckOutput, serviceAlertOutput, serviceAlertResult } from './live-check.ts';
+import { DEPARTURES_MESSAGES } from './next-departures-copy.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime, parseTime, requireFeedDate } from './time.ts';
 
@@ -96,11 +97,15 @@ export function nextDepartures(
   const schedule = requireSchedule(deps.schedule);
   const { timezone } = schedule;
   const stop = schedule.stop(input.stop_code);
-  if (!stop) throw new ToolError('UNKNOWN_STOP', `No OC Transpo stop has code ${input.stop_code}. Use find_stop to look it up.`);
+  if (!stop) throw new ToolError('UNKNOWN_STOP', `No OC Transpo stop has code ${input.stop_code}. Use find_stop to look it up.`, `Aucun arrêt d’OC Transpo n’a le code ${input.stop_code}. Utilisez find_stop pour le trouver.`);
   const route = input.route ?? null;
   if (route !== null && !stop.routes.some((ref) => ref.route === route)) {
-    const served = stop.routes.map((ref) => ref.route).join(', ') || 'none';
-    throw new ToolError('UNKNOWN_ROUTE', `Route ${route} is not scheduled at stop ${stop.code}. Routes there: ${served}.`);
+    const names = stop.routes.map((ref) => ref.route).join(', ');
+    throw new ToolError(
+      'UNKNOWN_ROUTE',
+      `Route ${route} is not scheduled at stop ${stop.code}. Routes there: ${names || 'none'}.`,
+      `La ligne ${route} n’est pas à l’horaire à l’arrêt ${stop.code}. Lignes à cet arrêt : ${names || 'aucune'}.`,
+    );
   }
 
   const reference = input.at === undefined ? deps.now : parseTime(input.at, timezone);
@@ -134,7 +139,6 @@ export function nextDepartures(
   const last = running(found)[input.limit - 1];
   if (last) found = found.slice(0, found.indexOf(last) + 1);
 
-  const note = LIVE_NOTES[deps.live.status];
   const routes = route === null ? found.map((departure) => departure.route) : [route];
   const alerts = deps.alerts.status === 'checked' ? alertsFor(deps.alerts.feed.alerts, routes, [stop.code]) : [];
   return {
@@ -144,10 +148,7 @@ export function nextDepartures(
     live_check: liveCheck(deps.live, timezone),
     alert_check: liveCheck(deps.alerts, timezone),
     service_alerts: alerts.map((alert) => serviceAlertResult(alert, timezone)),
-    note:
-      found.length > 0
-        ? note
-        : `${note} No scheduled departures in the ${SEARCH_DAYS_AHEAD} days after the reference time.`,
+    note: DEPARTURES_MESSAGES[input.language].note(deps.live.status, found.length > 0 ? null : SEARCH_DAYS_AHEAD),
     departures: found.map((departure) => ({
       route: departure.route,
       mode: departure.mode,

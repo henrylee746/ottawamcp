@@ -165,6 +165,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     throw new ToolError(
       'OUTDATED_DATABASE',
       `The schedule database at ${path} was built by another version of ottawamcp. Rebuild with \`bun run build:gtfs\`, then retry.`,
+      `La base de données de l’horaire à ${path} a été créée par une autre version d’ottawamcp. Reconstruisez-la avec \`bun run build:gtfs\`, puis réessayez.`,
     );
   }
   const meta = new Map(db.prepare('SELECT key, value FROM meta').all().map((row) => {

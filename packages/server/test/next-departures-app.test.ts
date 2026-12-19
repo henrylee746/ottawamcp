@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Window } from 'happy-dom';
 import { nextDeparturesAppHtml } from '../src/tools/next-departures-app.ts';
+import { BOARD_COPY } from '../src/tools/next-departures-copy.ts';
 
 type Rpc = {
   id?: number;
@@ -277,4 +278,84 @@ test('an error result shows the text and hides the board', async () => {
   } finally {
     await page.host.happyDOM.abort();
   }
+});
+
+async function frenchBoard(host: Record<string, unknown>, input?: Record<string, unknown>) {
+  const page = await loadPage();
+  deliver(page.frame, { jsonrpc: '2.0', id: 1, result: { hostCapabilities: { serverTools: {} }, hostContext: host } });
+  if (input) deliver(page.frame, { jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: input } });
+  deliver(page.frame, { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: board(TWO_DEPARTURES) } });
+  await page.host.happyDOM.waitUntilComplete();
+  return page;
+}
+
+function frenchText(frame: Frame) {
+  return (frame.document.querySelector('main')?.textContent ?? '').replace(/\s+/g, ' ');
+}
+
+test('the board speaks French when the tool was called with language "fr", and keeps stop and headsign as they are', async () => {
+  const page = await frenchBoard({}, { ...INPUT, language: 'fr' });
+  try {
+    const text = frenchText(page.frame);
+    for (const word of ['Où sont les bus', 'Actualiser', 'Ligne', 'Destination', 'Départ', 'Annulé', 'En temps réel', 'Minutes comptées à partir de ven. 18 déc., 8 h 00, heure d’Ottawa']) {
+      assert.ok(text.includes(word), word);
+    }
+    for (const word of ['Where the buses', 'Refresh', 'Cancelled', 'Minutes counted']) assert.ok(!text.includes(word), word);
+    assert.ok(text.includes('Bank / Rideau (1234)'));
+    assert.ok(text.includes('Rockcliffe') && text.includes('Carleton'));
+    assert.equal(page.frame.document.documentElement.lang, 'fr-CA');
+    assert.equal(page.frame.document.title, 'Prochains départs');
+  } finally {
+    await page.host.happyDOM.abort();
+  }
+});
+
+test('the board speaks French when the host says its locale is French and the call named no language', async () => {
+  const page = await frenchBoard({ locale: 'fr-CA' }, INPUT);
+  try {
+    assert.ok(frenchText(page.frame).includes('Actualiser'));
+    (page.frame.document.querySelector('button') as unknown as Shown).click();
+    await page.host.happyDOM.waitUntilComplete();
+    assert.deepEqual(argsOf(toolCalls(page.messages, 'next_departures')[0]), { ...INPUT, language: 'fr' });
+  } finally {
+    await page.host.happyDOM.abort();
+  }
+});
+
+test('an explicit language beats the host locale, and no signal means English', async () => {
+  const asked = await frenchBoard({ locale: 'fr-CA' }, { ...INPUT, language: 'en' });
+  const none = await frenchBoard({ locale: 'en-US' }, INPUT);
+  try {
+    assert.ok(frenchText(asked.frame).includes('Refresh'));
+    assert.ok(frenchText(none.frame).includes('Refresh'));
+    assert.equal(none.frame.document.documentElement.lang, 'en');
+  } finally {
+    await asked.host.happyDOM.abort();
+    await none.host.happyDOM.abort();
+  }
+});
+
+test('a locale change from the host switches the board to French', async () => {
+  const page = await frenchBoard({}, INPUT);
+  try {
+    assert.ok(frenchText(page.frame).includes('Refresh'));
+    deliver(page.frame, { jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { locale: 'fr' } });
+    assert.ok(frenchText(page.frame).includes('Actualiser'));
+  } finally {
+    await page.host.happyDOM.abort();
+  }
+});
+
+test('the French dictionary has every English key, every placeholder, and no blank value', () => {
+  assert.deepEqual(Object.keys(BOARD_COPY.fr).sort(), Object.keys(BOARD_COPY.en).sort());
+  const placeholders = (text: string) => (text.match(/\{[A-Za-z]+\}/g) ?? []).sort().join();
+  for (const key of Object.keys(BOARD_COPY.en) as (keyof typeof BOARD_COPY.en)[]) {
+    assert.notEqual(BOARD_COPY.fr[key].trim(), '', key);
+    if (key !== 'clock') assert.equal(placeholders(BOARD_COPY.fr[key]), placeholders(BOARD_COPY.en[key]), key);
+  }
+});
+
+test('every dictionary key is used by the page', () => {
+  const unused = Object.keys(BOARD_COPY.en).filter((key) => !nextDeparturesAppHtml.includes(`'${key}'`) && !nextDeparturesAppHtml.includes(`E.${key}`));
+  assert.deepEqual(unused.filter((key) => !['htmlLang', 'minutes', 'noBuses'].includes(key)), []);
 });
