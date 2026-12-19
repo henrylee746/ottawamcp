@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#139': {
+    en: 'The CI built-app check now skips launching headless Chrome for HTTP-only route and MCP verification, preventing cold-runner startup timeouts.',
+    fr: 'La vérification de l’application compilée en intégration continue n’ouvre plus Chrome sans tête pour les tests HTTP et MCP, ce qui évite les délais dépassés au démarrage.',
+  },
   '#138': {
     en: 'CI now launches the built app against the fixture timetable and checks key pages, API endpoints, /mcp over HTTP, and the per-visitor rate limit on every pull request.',
     fr: 'L’intégration continue lance maintenant l’application compilée avec l’horaire de test et vérifie les pages principales, les points de terminaison API, /mcp sur HTTP et la limite de requêtes sur chaque demande de tirage.',
