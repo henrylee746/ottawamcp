@@ -2,11 +2,11 @@
 
 Back to the [README](../README.md).
 
-The web page, Claude on your machine, and Claude anywhere else call the same eight tools. Those tools read the timetable, the street file, and the OC Transpo and STO live feeds.
+The web page, Claude on your machine, and Claude anywhere else call the same nine tools. Those tools read the timetable, the street file, and the OC Transpo and STO live feeds.
 
 ```mermaid
 flowchart LR
-  Page[Web page] -- /api/tools --> Tools[8 tools]
+  Page[Web page] -- /api/tools --> Tools[9 tools]
   Claude[Claude on your machine] -- stdio --> Tools
   Remote[Claude anywhere] -- /mcp --> Tools
   Timetable[gtfs.sqlite] --> Tools

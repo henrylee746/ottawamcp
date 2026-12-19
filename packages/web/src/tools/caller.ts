@@ -18,6 +18,8 @@ import {
   parseToolErrorText,
   roadEventsInput,
   roadEventsOutput,
+  serviceStatusInput,
+  serviceStatusOutput,
   type ServerFactory,
   type ToolErrorCode,
 } from '@ottawamcp/server';
@@ -30,6 +32,7 @@ export const ToolRequest = z.discriminatedUnion('tool', [
   z.object({ tool: z.literal('find_stop'), arguments: findStopInput }),
   z.object({ tool: z.literal('next_departures'), arguments: nextDeparturesInput }),
   z.object({ tool: z.literal('live_buses'), arguments: liveBusesInput }),
+  z.object({ tool: z.literal('service_status'), arguments: serviceStatusInput }),
   z.object({ tool: z.literal('road_events'), arguments: roadEventsInput }),
   z.object({ tool: z.literal('park_and_ride'), arguments: parkAndRideInput }),
   z.object({ tool: z.literal('commute_advice'), arguments: commuteAdviceInput }),
@@ -44,6 +47,7 @@ const readAnswer = {
   find_stop: ({ structuredContent }: CallToolResult) => findStopOutput.parse(structuredContent),
   next_departures: ({ structuredContent }: CallToolResult) => nextDeparturesOutput.parse(structuredContent),
   live_buses: ({ structuredContent }: CallToolResult) => liveBusesOutput.parse(structuredContent),
+  service_status: ({ structuredContent }: CallToolResult) => serviceStatusOutput.parse(structuredContent),
   road_events: ({ structuredContent }: CallToolResult) => roadEventsOutput.parse(structuredContent),
   park_and_ride: ({ structuredContent }: CallToolResult) => parkAndRideOutput.parse(structuredContent),
   commute_advice: ({ structuredContent, _meta }: CallToolResult) => {

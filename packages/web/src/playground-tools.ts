@@ -7,6 +7,7 @@ import {
   nextDeparturesInput,
   parkAndRideInput,
   roadEventsInput,
+  serviceStatusInput,
 } from '@ottawamcp/server';
 import * as z from 'zod/v4';
 import { type Field, fieldsOf } from './playground.ts';
@@ -20,6 +21,7 @@ const PLAYGROUND: Readonly<Record<ToolName, { readonly input: z.ZodType; readonl
   next_departures: { input: nextDeparturesInput, example: { stop_code: '3011' } },
   commute_advice: { input: commuteAdviceInput, example: { from: { stop_code: '3011' }, to: { stop_code: '3009' } } },
   live_buses: { input: liveBusesInput, example: { route: '95' } },
+  service_status: { input: serviceStatusInput, example: { route: '1' } },
   road_events: { input: roadEventsInput, example: { stop_code: '3011' } },
   park_and_ride: { input: parkAndRideInput, example: { stop_code: '3011' } },
 };

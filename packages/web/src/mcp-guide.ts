@@ -328,6 +328,10 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
       summary: 'Current bus positions with nearest stop, direction, and report time, filtered by trip_id, route, or city-wide.',
     },
     {
+      name: 'service_status',
+      summary: 'Active OC Transpo alerts (detours, closures, O-Train disruptions) grouped by route, or for one route such as "1", in English or French.',
+    },
+    {
       name: 'road_events',
       summary: 'Active construction, special events, and incidents nearest a stop or point, or city-wide by priority, in English or French.',
     },
@@ -363,6 +367,10 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
     {
       name: 'live_buses',
       summary: 'Positions actuelles des autobus avec arrêt le plus proche, direction et heure du relevé, par trip_id, par circuit ou dans toute la ville.',
+    },
+    {
+      name: 'service_status',
+      summary: 'Avis d’OC Transpo en vigueur (détours, fermetures, perturbations de l’O-Train), regroupés par circuit ou pour un seul circuit comme « 1 », en français ou en anglais.',
     },
     {
       name: 'road_events',
