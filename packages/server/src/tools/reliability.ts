@@ -6,6 +6,7 @@ import type { Schedule } from '../schedule/schedule.ts';
 import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
 import { NUMBER_PREFIX } from './find-route.ts';
 import { requireSchedule } from './require-schedule.ts';
+import { fetchRemoteReliability } from '../reliability/remote.ts';
 import { parseTime } from './time.ts';
 
 export const reliabilityInput = z.object({
@@ -55,7 +56,8 @@ export const reliabilityDescription =
   'optionally at one stop, hour of the day and day type (weekday, saturday, sunday). Use it for "how often is route 7 late at stop 3009 around 8 am on weekdays?". ' +
   `It answers insufficient_data and gives no figure unless at least ${MIN_OBSERVATIONS} observations, ${MIN_TRIPS} trips and ${MIN_DAYS} distinct days match, which is the answer for a server that began recording recently. ` +
   'These are the live feed’s last prediction before each bus passed, not measured arrivals. cancelled_share is cancelled trips the feed named, divided by scheduled trips. Trips the feed never mentions cannot be counted. STO and the O-Train are not covered. ' +
-  'It is history, not a forecast: next_departures and commute_advice use live predictions for a trip being planned.';
+  'It is history, not a forecast: next_departures and commute_advice use live predictions for a trip being planned. ' +
+  'A local server with no history of its own reads the hosted history at ottawa-trip-planner.fly.dev unless OTTAWA_RELIABILITY_URL turns that off.';
 
 const CLOCK_TIME = /^(\d{1,2}):(\d{2})$/;
 
@@ -165,6 +167,30 @@ function missedThresholds(n: number, trips: number, days: number): string {
   if (trips < MIN_TRIPS) missed.push(`${trips} trip${trips === 1 ? '' : 's'} (need ${MIN_TRIPS})`);
   if (days < MIN_DAYS) missed.push(`${days} day${days === 1 ? '' : 's'} (need ${MIN_DAYS})`);
   return `Not enough history: ${missed.join(', ')}. A share or percentile needs every threshold.`;
+}
+
+/** Local history when this server has recorded, else the hosted history when `remote` is set. */
+export async function reliabilityAnswer(
+  deps: {
+    schedule: Schedule | null;
+    history: ReliabilityHistory | undefined;
+    now: Temporal.Instant;
+    remote?: string | null | undefined;
+    fetchRemote?: typeof fetchRemoteReliability | undefined;
+  },
+  input: z.output<typeof reliabilityInput>,
+): Promise<ReliabilityResult> {
+  const local = reliability(deps, input);
+  if (!deps.remote || local.recording.since !== null) return local;
+  try {
+    return reliabilityOutput.parse(await (deps.fetchRemote ?? fetchRemoteReliability)(deps.remote, input));
+  } catch (error) {
+    console.error('ottawamcp hosted reliability history could not be reached:', error);
+    return {
+      ...local,
+      reason: 'The hosted reliability history could not be reached.',
+    };
+  }
 }
 
 const round = (share: number) => Math.round(share * 1000) / 1000;

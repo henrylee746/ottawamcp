@@ -8,6 +8,7 @@ import { ottawaLiveFeeds } from './live/sources.ts';
 import { createServiceAlertFeed } from './live/service-alerts.ts';
 import { gtfsDbPath } from './schedule/db-path.ts';
 import { startReliability } from './reliability/recorder.ts';
+import { reliabilityRemoteUrl } from './reliability/remote.ts';
 import { type RefreshEvent, refreshGtfs, startGtfsRefresh } from './schedule/refresh.ts';
 import { createServerFactory } from './server.ts';
 import { streetsDbPath } from './streets/streets-file.ts';
@@ -41,7 +42,7 @@ if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
 }
 // On a laptop the server lives only while a client is open, so it records delays only when OTTAWA_RELIABILITY=1.
 const { history } = startReliability({ dbPath, trips: ocTranspo.trips, enabledByDefault: false });
-serveStdio(createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts: createServiceAlertFeed(), reliability: history }));
+serveStdio(createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts: createServiceAlertFeed(), reliability: history, reliabilityRemote: reliabilityRemoteUrl() }));
 console.error(
   existsSync(dbPath) || downloading
     ? `ottawamcp on stdio, schedule database ${dbPath}`
