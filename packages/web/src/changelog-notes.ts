@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#97': {
+    en: 'The MCP Registry listing now has an icon, so directories like mcptry can show it.',
+    fr: 'La fiche du registre MCP a maintenant une icône, donc les annuaires comme mcptry peuvent l’afficher.',
+  },
   '#96': {
     en: 'The changelog now leads with a plain sentence, and still shows the commit message for developers.',
     fr: 'Le journal des modifications commence maintenant par une phrase simple, et montre encore le message de commit pour les développeurs.',
