@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#153': {
+    en: 'The departures board street map now draws STO buses with the blue, teal, and green STO livery instead of the OC Transpo bus icon.',
+    fr: 'La carte du tableau des départs affiche maintenant les autobus de la STO avec leur livrée bleue, turquoise et verte plutôt que l’icône d’OC Transpo.',
+  },
   '#152': {
     en: 'STO live bus positions and predictions now work even when STO leaves out the start date or stop sequence, STO buses have their own blue, teal, and green livery on the map, and the data status bar shows OC Transpo and STO separately so a missing key or outage is not hidden.',
     fr: 'Les positions et prévisions en direct de la STO fonctionnent maintenant même quand la STO omet la date de début ou la séquence d’arrêt, les autobus de la STO ont leur propre livrée bleue, turquoise et verte sur la carte, et la barre d’état des données affiche OC Transpo et la STO séparément pour qu’une clé manquante ou une panne ne passe pas inaperçue.',

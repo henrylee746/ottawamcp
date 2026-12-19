@@ -28,6 +28,10 @@ export type Feature = {
 const SOURCES = ['legs', 'badges', 'stops', 'lots', 'events', 'buses', 'inspected', 'ends', 'own-buses'] as const;
 export type SourceName = (typeof SOURCES)[number];
 
+export function busBody(tripId: string): 'sto-bus-body' | 'bus-body' {
+  return tripId.includes(':sto:') ? 'sto-bus-body' : 'bus-body';
+}
+
 export function point(coordinates: Position, properties: Feature['properties'] = {}): Feature {
   return { type: 'Feature', geometry: { type: 'Point', coordinates }, properties };
 }

@@ -3,7 +3,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { LngLatBounds, Map as MapLibre, NavigationControl, setWorkerUrl } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
-import { addOverlay, busImage, point, setFeatures } from './map-overlay.ts';
+import { addOverlay, busBody, busImage, point, setFeatures } from './map-overlay.ts';
 
 setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
 
@@ -49,6 +49,7 @@ export function BoardMap({ place, buses, label, controls }: { place: BoardPlace 
       buses.map((bus) =>
         point([bus.longitude, bus.latitude], {
           id: bus.trip_id,
+          body: busBody(bus.trip_id),
           icon: busImage(map, bus.route, true, fontFamily),
           scale: 1,
           ...(bus.bearing !== null && { bearing: bus.bearing }),

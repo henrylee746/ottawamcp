@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
-import { addOverlay, badgeImage, busImage, type Feature, middleOf, point, type Position, setFeatures } from './map-overlay.ts';
+import { addOverlay, badgeImage, busBody, busImage, type Feature, middleOf, point, type Position, setFeatures } from './map-overlay.ts';
 
 setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
 
@@ -144,7 +144,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     const draw = (bus: Bus, own: boolean) =>
       point([bus.longitude, bus.latitude], {
         id: bus.trip_id,
-        body: bus.trip_id.includes(':sto:') ? 'sto-bus-body' : 'bus-body',
+        body: busBody(bus.trip_id),
         icon: busImage(map, bus.route, own, fontFamily),
         scale: own ? 1.1 : 0.85,
         ...(bus.bearing !== null && { bearing: bus.bearing }),
