@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#117': {
+    en: 'The status endpoint now reports free and total disk space for the timetable volume, so storage can be watched without SSH.',
+    fr: 'Le point de terminaison d’état indique maintenant l’espace disque libre et total du volume des horaires, afin de surveiller le stockage sans SSH.',
+  },
   '#116': {
     en: 'Fly health checks now use a small /api/health endpoint instead of loading the full English home page.',
     fr: 'Les vérifications d’état sur Fly utilisent maintenant une petite route /api/health au lieu de charger toute la page d’accueil en anglais.',

@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statfsSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import * as z from 'zod/v4';
 import type { LiveFeed, LiveReading } from './live/live-feed.ts';
@@ -12,6 +13,11 @@ import { type UsageMeter, usageSchema } from './usage.ts';
 const LiveStatusSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('ok'), asOf: z.string(), ageSeconds: z.number() }),
   z.object({ status: z.literal('down'), reason: z.string() }),
+]);
+
+const DiskStatusSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('ok'), freeBytes: z.number(), totalBytes: z.number() }),
+  z.object({ status: z.literal('unavailable'), reason: z.string() }),
 ]);
 
 /** How the answers' data stand right now. Times are ISO instants, so the page can show them in its own language. */
@@ -39,6 +45,7 @@ export const feedStatusSchema = z.object({
     observationsLastHour: z.number().int().describe('Observations written in the last hour.'),
     finishedWithObservationShare: z.number().nullable().describe('Share of finished trips that produced at least one observation. Null when none have finished.'),
   }),
+  disk: DiskStatusSchema.describe('Free and total space on the disk that holds the timetable.'),
 });
 
 export type FeedStatus = z.infer<typeof feedStatusSchema>;
@@ -98,6 +105,15 @@ function timetableStatus(dbPath: string, now: Temporal.Instant): FeedStatus['tim
   }
 }
 
+function diskStatus(dbPath: string): FeedStatus['disk'] {
+  try {
+    const stats = statfsSync(dirname(dbPath));
+    return { status: 'ok', freeBytes: stats.bsize * stats.bavail, totalBytes: stats.bsize * stats.blocks };
+  } catch (error) {
+    return { status: 'unavailable', reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 /** One look at every source the tools read. Reads the same cached feeds the tools do, so asking often costs nothing extra. */
 export async function readFeedStatus({ dbPath, live, alerts, traffic, now, usage, reliability }: StatusDeps): Promise<FeedStatus> {
   const down = async (read: () => Promise<unknown>) => {
@@ -125,5 +141,6 @@ export async function readFeedStatus({ dbPath, live, alerts, traffic, now, usage
     parkAndRide,
     usage: usage.snapshot(),
     reliability: reliability ?? { tripsTracked: 0, observationsLastHour: 0, finishedWithObservationShare: null },
+    disk: diskStatus(dbPath),
   };
 }
