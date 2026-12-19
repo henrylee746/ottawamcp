@@ -15,7 +15,7 @@ A pure function takes the PR title and the changed paths and returns a tier and 
 A PR is `tier:auto` only if all of these hold. Anything else is `tier:manual`, and the reasons say which rule it failed.
 
 - The type is `docs`, `test`, `chore` or `ci`, with no `!`. `feat`, `fix`, `refactor`, `perf`, `build`, `style`, `revert` and `deps` are manual.
-- Every changed path (and every old path of a rename) is on the allowlist: `docs/`, Markdown files, `packages/*/test/`, `*.test.*` and `.gitignore`. A path nobody has classified is manual.
+- Every changed path (and every old path of a rename) is on the allowlist: `docs/`, Markdown files, README screenshots (PNG, JPEG, WebP or GIF in `assets/` or `docs/`, never SVG), `packages/*/test/`, `*.test.*` and `.gitignore`. A path nobody has classified is manual.
 - It touches none of these, which are named so the reasons are readable: `.github/` (workflows, and the scripts that decide the tier), `bun.lock`, any `package.json`, `Dockerfile`, `.dockerignore`, `fly.toml`, `release-please-config.json`, `.release-please-manifest.json`, `CHANGELOG.md`, `server.json`, `AGENTS.md`, `CLAUDE.md`, and `src/` of any package.
 - It is not a release PR (title `chore(main): release ...`, branch `release-please--...`, or any release file above), it targets `main`, and it changes 1 to 25 files.
 
@@ -39,7 +39,8 @@ CI cannot see an edit nobody explained. A worker added the Node matrix to the `d
 
 - Author and reviewer differ. The runner takes the author's model and refuses to review as the same one.
 - The diff is untrusted input. The reviewer has no tools, its output is checked against the schema, and it can only withhold a merge. Even a successful injection cannot widen what the tier allows, because the tier is decided from paths, not by the model.
-- Merge needs `tier:auto` and `verdict: pass`. A missing, malformed or timed-out review is a `block`.
+- Merge needs `tier:auto` and `verdict: pass`. A missing key, an API error, a refusal, a reply that breaks the schema and a timeout are each a `block`.
+- Code sets a floor under the verdict. Whatever the model says, any unexplained edit, any unsupported claim, or a Verification section with no evidence caps it at `flag`.
 - A diff over the size limit is not truncated into a pass. It is `block` with "too large to review".
 
 **Verification section.** Every PR body already uses `## Verification`. The reviewer treats a missing section, or one with no evidence, as a `flag`. This is the answer to a feature PR that passed CI while nobody had seen it work in a browser: passing CI is a floor, and the evidence has to be in the body.
@@ -77,6 +78,15 @@ Quick manual rollback: `fly releases` lists the images and `fly deploy --image <
 | A feature PR passed CI with no one seeing it work | Manual tier for `feat` and `fix`, and the reviewer checks `## Verification` for evidence. |
 | 8 Windows-only failures | CI on Linux is the signal. Local runs are advice, and nothing here reads them. |
 | Release PRs publish to npm | `tier:manual` by title, branch and files. The smoke test never reverts one. |
+
+## What is built
+
+| Piece | Where | State |
+| --- | --- | --- |
+| Tier script, tests and labelling workflow | `.github/scripts/pr-tier.mjs`, `.github/workflows/pr-tier.yml` | Labels only |
+| Smoke test and revert planner, with dry run | `.github/scripts/smoke.mjs`, `revert-plan.mjs`, `.github/workflows/smoke.yml` | Needs `RELEASE_PLEASE_TOKEN` for a real revert PR |
+| Reviewer prompt, schema and local runner | `.github/reviewer/` | No workflow, and no key |
+| Arming workflow, and the reviewer in CI | not built | Waits for the owner decisions below |
 
 ## Rollout
 
