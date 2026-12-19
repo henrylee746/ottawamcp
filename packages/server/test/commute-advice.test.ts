@@ -10,7 +10,11 @@ import {
   type CommuteAdviceResult,
   commuteAdviceText,
 } from '../src/tools/commute-advice.ts';
+import { createReliabilityHistory } from '../src/reliability/history.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { readFixture } from './helpers.ts';
 import { place, type Spot, tinyCity, type TinyCity } from './tiny-city.ts';
 
@@ -663,5 +667,46 @@ describe('commute_advice road events', () => {
     const warning = /more than a day ahead/;
     assert.match((await advise(city, { ...ends, depart_at: '2027-03-11T08:00' })).notes.join(), warning);
     assert.doesNotMatch((await advise(city, ends)).notes.join(), warning);
+  });
+
+  test('shows late share on a bus leg with enough history and omits it when history is thin', async () => {
+    const city = await tinyCity({
+      stops: { A: far(0), B: far(3), C: far(6) },
+      trips: [
+        { route: '7', calls: ['A 08:00', 'B 08:10'] },
+        { route: '8', calls: ['B 08:15', 'C 08:25'] },
+      ],
+    });
+    const history = createReliabilityHistory(join(mkdtempSync(join(tmpdir(), 'ottawamcp-leg-')), 'reliability.sqlite'), { write: true });
+    const dates = [20270309, 20270310, 20270311, 20270312];
+    history.record(
+      Array.from({ length: 12 }, (_, i) => ({
+        route: '7',
+        date: dates[i % 4]!,
+        trip: `t${i}`,
+        observations: [
+          { sequence: 1, stop: '1001', scheduled: 8 * 3600, delay: 600 },
+          ...(i < 8 ? [{ sequence: 2, stop: '1001', scheduled: 8 * 3600 + 60, delay: 600 }] : []),
+        ],
+      })),
+      NOW,
+    );
+    history.record([{ route: '8', date: 20270309, trip: 'thin', observations: [{ sequence: 1, stop: '1002', scheduled: 8 * 3600 + 15 * 60, delay: 600 }] }], NOW);
+    const { result } = await commuteAdvice(
+      { schedule: city.schedule, live: createLiveFeed(undefined), alerts: NO_SERVICE_ALERTS, traffic: cityReporting(), now: NOW, reliability: history },
+      commuteAdviceInput.parse({ from: city.stop('A'), to: city.stop('C') }),
+    );
+    const rides = commuteAdviceOutput.parse(result).options[0]!.legs.filter((leg) => leg.kind === 'ride');
+    assert.equal(rides[0]?.late_share, 1);
+    assert.equal(rides[0]?.trips, 12);
+    assert.equal(rides[1]?.late_share, undefined);
+    assert.equal(rides[1]?.trips, undefined);
+    const brief = await commuteAdvice(
+      { schedule: city.schedule, live: createLiveFeed(undefined), alerts: NO_SERVICE_ALERTS, traffic: cityReporting(), now: NOW, reliability: history },
+      commuteAdviceInput.parse({ from: city.stop('A'), to: city.stop('C'), brief: true }),
+    );
+    const briefRide = brief.result.options[0]!.legs.find((leg) => leg.kind === 'ride');
+    assert.equal(briefRide && 'late_share' in briefRide ? briefRide.late_share : undefined, undefined);
+    history.close();
   });
 });
