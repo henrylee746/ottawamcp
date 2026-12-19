@@ -64,6 +64,8 @@ export type ReliabilityHistory = {
   recordCancellations(trips: readonly CancelledTrip[], now: Temporal.Instant): void;
   /** The delays in seconds of every observation that matches, in no particular order, with the trip and day counts. Empty when nothing was recorded. */
   delays(query: DelayQuery): DelaySample;
+  /** The recorded delay of one trip at one stop, or null when that stop was not recorded. */
+  delayOf(route: string, date: number, trip: string, stop: string): number | null;
   /** Cancelled trips of the route, filtered by day type. Stop and hour are applied by the caller from the timetable. */
   cancellations(query: Pick<DelayQuery, 'route' | 'dayType'>): CancelledTrip[];
   /** Service dates that have an observation or a cancellation for the route, filtered by day type. */
@@ -238,6 +240,16 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
         dates.add(date);
       }
       return [...dates];
+    },
+    delayOf(route, date, trip, stop) {
+      const history = open();
+      if (!history) return null;
+      const row = history.prepare('SELECT data FROM trip_observations WHERE route = ? AND date = ? AND trip = ?').get(route, date, trip);
+      if (!row) return null;
+      for (const observation of unpackObservations(row['data'] as Uint8Array)) {
+        if (observation.stop === stop) return observation.delay;
+      }
+      return null;
     },
     recordingSince() {
       const row = open()?.prepare("SELECT value FROM meta WHERE key = 'recording_since'").get();

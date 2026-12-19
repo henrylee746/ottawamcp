@@ -15,6 +15,7 @@ const base: FeedStatus = {
   roadEvents: ok,
   parkAndRide: ok,
   usage: { since: '2027-03-09T10:00:00Z', tools: {} },
+  reliability: { tripsTracked: 0, observationsLastHour: 0, finishedWithObservationShare: null },
 };
 
 describe('ageText', () => {

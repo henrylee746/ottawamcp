@@ -27,9 +27,19 @@ export type TripSource = Pick<Schedule, 'timezone' | 'tripTimes'>;
 type Pending = { readonly stop: string; readonly scheduled: number; readonly delay: number; readonly dueAt: number; readonly seenAt: number };
 type TripState = { readonly route: string; readonly date: number; readonly trip: string; readonly times: TripTimes | null; readonly origin: number; readonly pending: Map<number, Pending> };
 
+export type RecorderHealth = {
+  /** Trips the recorder is watching right now. */
+  readonly tripsTracked: number;
+  /** Observations written in the last hour. */
+  readonly observationsLastHour: number;
+  /** Share of trips that left the feed and produced at least one observation. Null when none have finished. */
+  readonly finishedWithObservationShare: number | null;
+};
+
 export type Recorder = {
   /** Reads the trips of one live reading. Throws when the history cannot be written. */
   observe(feed: LiveTrips, source: TripSource, now: Temporal.Instant): void;
+  health(now?: Temporal.Instant): RecorderHealth;
 };
 
 /**
@@ -42,8 +52,20 @@ export type Recorder = {
 export function createRecorder({ history }: { readonly history: ReliabilityHistory }): Recorder {
   const states = new Map<string, TripState>();
   let source: TripSource | null = null;
+  const writes: { at: number; n: number }[] = [];
+  let finished = 0;
+  let finishedWithObservation = 0;
 
   return {
+    health(now = Temporal.Now.instant()) {
+      const cutoff = now.epochMilliseconds - 3_600_000;
+      while (writes.length > 0 && writes[0]!.at < cutoff) writes.shift();
+      return {
+        tripsTracked: states.size,
+        observationsLastHour: writes.reduce((sum, write) => sum + write.n, 0),
+        finishedWithObservationShare: finished === 0 ? null : finishedWithObservation / finished,
+      };
+    },
     observe(feed, schedule, now) {
       // A new timetable may have other times for a trip id, so what was read from the old one is dropped.
       if (source !== null && source !== schedule) states.clear();
@@ -57,14 +79,15 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
         }
         return origin;
       };
-      const finished: TripObservations[] = [];
+      const finishedTrips: TripObservations[] = [];
       const cancelled: CancelledTrip[] = [];
       const finish = (state: TripState) => {
         const observations = [...state.pending]
           .filter(([, { dueAt, seenAt }]) => dueAt - seenAt <= PASSED_WITHIN_SECONDS)
           .sort(([a], [b]) => a - b)
           .map(([sequence, { stop, scheduled, delay }]): Observation => ({ sequence, stop, scheduled, delay }));
-        if (state.times && observations.length > 0) finished.push({ route: state.route, date: state.date, trip: state.trip, observations });
+        if (state.times && observations.length > 0) finishedTrips.push({ route: state.route, date: state.date, trip: state.trip, observations });
+        return observations.length;
       };
 
       const alive = new Set<string>();
@@ -118,10 +141,17 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
       // A trip that left the feed is over, or was cancelled. Its last stops are told apart by how near the bus was.
       for (const [key, state] of states) {
         if (alive.has(key)) continue;
-        finish(state);
+        const wrote = finish(state);
+        if (state.times) {
+          finished += 1;
+          if (wrote > 0) finishedWithObservation += 1;
+        }
         states.delete(key);
       }
-      if (finished.length > 0) history.record(finished, now);
+      if (finishedTrips.length > 0) {
+        history.record(finishedTrips, now);
+        writes.push({ at: now.epochMilliseconds, n: finishedTrips.reduce((sum, trip) => sum + trip.observations.length, 0) });
+      }
       if (cancelled.length > 0) history.recordCancellations(cancelled, now);
     },
   };
@@ -166,6 +196,7 @@ export type ReliabilityDeps = {
 export type ReliabilityRecorder = {
   /** One live-feed check. It never rejects: a failure is logged and the next check goes on. */
   check(): Promise<void>;
+  health(): RecorderHealth;
 };
 
 /** The recorder with its error handling and pruning, and no timer. `startReliability` adds the timer. */
@@ -196,12 +227,14 @@ export function createReliabilityRecorder({ trips, withSchedule, history, retent
         lastFailure = message;
       }
     },
+    health: () => recorder.health(Temporal.Instant.fromEpochMilliseconds(clock())),
   };
 }
 
 export type Reliability = {
   /** For the `reliability` tool. It reads the file whether or not recording is on. */
   readonly history: ReliabilityHistory;
+  health(): RecorderHealth;
   stop(): void;
 };
 
@@ -215,13 +248,14 @@ export function startReliability(
 ): Reliability {
   const config = reliabilityConfig(dbPath, enabledByDefault, env);
   const history = createReliabilityHistory(config.path, { write: config.enabled });
-  if (!config.enabled) return { history, stop: () => history.close() };
+  const idle = { tripsTracked: 0, observationsLastHour: 0, finishedWithObservationShare: null };
+  if (!config.enabled) return { history, health: () => idle, stop: () => history.close() };
   try {
     mkdirSync(dirname(config.path), { recursive: true });
     accessSync(dirname(config.path), constants.W_OK);
   } catch (error) {
     log(`ottawamcp reliability recording is off: ${dirname(config.path)} cannot be written.`, error);
-    return { history: createReliabilityHistory(config.path, { write: false }), stop: () => undefined };
+    return { history: createReliabilityHistory(config.path, { write: false }), health: () => idle, stop: () => undefined };
   }
   // Its own handle on the timetable: the store reopens the file when the daily refresh swaps it.
   const store = createScheduleStore(dbPath);
@@ -235,6 +269,7 @@ export function startReliability(
   timer.unref();
   return {
     history,
+    health: () => recorder.health(),
     stop() {
       clearInterval(timer);
       store.close();

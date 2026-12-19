@@ -50,7 +50,7 @@ function startServer(): SharedServer {
   return {
     tools: connectTools(createServer),
     mcp: createMcpHandler(createServer),
-    status: () => readFeedStatus({ dbPath, live, alerts, traffic, now: Temporal.Now.instant(), usage }),
+    status: () => readFeedStatus({ dbPath, live, alerts, traffic, now: Temporal.Now.instant(), usage, reliability: reliability.health() }),
     stop() {
       refresh?.stop();
       reliability.stop();
