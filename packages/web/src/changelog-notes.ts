@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#124': {
+    en: 'The /eval page now shows results from multiple AI models side by side, adding three runs of gpt-5.6-luna alongside Claude Sonnet 5.5.',
+    fr: 'La page /eval affiche maintenant les résultats de plusieurs modèles d’IA côte à côte, avec trois essais de gpt-5.6-luna en plus de Claude Sonnet 5.5.',
+  },
   '#128': {
     en: 'Daily route-by-hour reliability summaries are now exported as CSV files and copied nightly to a GitHub release off the Fly volume.',
     fr: 'Les résumés quotidiens de fiabilité par circuit et par heure sont maintenant exportés en CSV et copiés chaque nuit dans une publication GitHub hors du volume Fly.',
