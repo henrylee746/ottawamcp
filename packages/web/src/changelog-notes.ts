@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#155': {
+    en: 'Fly volume snapshot retention for /data was tuned to 7 days, keeping a full week of raw snapshots within the free snapshot tier.',
+    fr: 'La rétention des instantanés du volume Fly pour /data a été réglée à 7 jours, gardant une semaine complète d’instantanés bruts dans la tranche gratuite.',
+  },
   '#144': {
     en: 'The MCP server was released as version 0.6.1.',
     fr: 'Le serveur MCP a été publié en version 0.6.1.',
