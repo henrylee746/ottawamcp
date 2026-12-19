@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#118': {
+    en: 'An older reliability history file is now upgraded in place, so the trips already recorded are kept.',
+    fr: 'Un ancien fichier d’historique de fiabilité est maintenant mis à niveau sur place, pour conserver les trajets déjà enregistrés.',
+  },
   '#117': {
     en: 'The status endpoint now reports free and total disk space for the timetable volume, so storage can be watched without SSH.',
     fr: 'Le point de terminaison d’état indique maintenant l’espace disque libre et total du volume des horaires, afin de surveiller le stockage sans SSH.',

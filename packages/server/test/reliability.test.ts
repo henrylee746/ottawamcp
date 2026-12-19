@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { before, describe, test } from 'node:test';
@@ -224,6 +225,48 @@ describe('the history file', () => {
     const other = tempFile();
     writeFileSync(other, 'not a database');
     assert.throws(() => createReliabilityHistory(other, { write: false }).delays({ route: '95', stop: null, dayType: null, hour: null }));
+  });
+
+  test('a format 1 file keeps its trips and is upgraded when recording opens it', () => {
+    const path = tempFile();
+    const format1 = new DatabaseSync(path);
+    format1.exec(`
+      CREATE TABLE trip_observations (
+        route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, data BLOB NOT NULL,
+        PRIMARY KEY (route, date, trip)
+      ) WITHOUT ROWID;
+      CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      PRAGMA user_version = 1;
+    `);
+    format1
+      .prepare('INSERT INTO trip_observations (route, date, trip, data) VALUES (?, ?, ?, ?)')
+      .run('95', 20270309, 'wk-0800', packObservations([{ sequence: 1, stop: '3009', scheduled: 28_800, delay: 90 }]));
+    format1.prepare("INSERT INTO meta (key, value) VALUES ('recording_since', ?)").run(NOW.toString());
+    format1.close();
+
+    const reader = createReliabilityHistory(path, { write: false });
+    assert.deepEqual(reader.delays({ route: '95', stop: null, dayType: null, hour: null }), { delays: [90], trips: 1, days: 1 });
+    assert.equal(reader.recordingSince(), NOW.toString());
+    assert.deepEqual(reader.cancellations({ route: '95', dayType: null }), []);
+    reader.close();
+
+    const writer = historyAt(path);
+    assert.deepEqual(writer.delays({ route: '95', stop: '3009', dayType: null, hour: null }), { delays: [90], trips: 1, days: 1 });
+    writer.recordCancellations([{ route: '95', date: 20270309, trip: 'wk-2350', start: 23 * 3600 + 50 * 60 }], NOW);
+    assert.equal(writer.cancellations({ route: '95', dayType: null }).length, 1);
+    writer.close();
+
+    const upgraded = new DatabaseSync(path, { readOnly: true });
+    assert.equal(Number(upgraded.prepare('PRAGMA user_version').get()?.['user_version']), 2);
+    upgraded.close();
+  });
+
+  test('refuses a history file of an unknown version', () => {
+    const path = tempFile();
+    const other = new DatabaseSync(path);
+    other.exec('PRAGMA user_version = 3; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);');
+    other.close();
+    assert.throws(() => createReliabilityHistory(path, { write: false }).recordingSince(), /format 3, not 2/);
   });
 });
 
