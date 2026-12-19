@@ -398,7 +398,7 @@ describe('the reliability tool', () => {
     );
     assert.equal(remote.status, 'ok');
     assert.equal(remote.n, 25);
-    assert.match(remote.reason ?? '', /example\.test/);
+    assert.equal(remote.reason, null);
     const failed = await reliabilityAnswer(
       {
         schedule,

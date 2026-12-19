@@ -183,8 +183,7 @@ export async function reliabilityAnswer(
   const local = reliability(deps, input);
   if (!deps.remote || local.recording.since !== null) return local;
   try {
-    const remote = reliabilityOutput.parse(await (deps.fetchRemote ?? fetchRemoteReliability)(deps.remote, input));
-    return { ...remote, reason: remote.reason ?? (remote.status === 'ok' ? `Figures from ${deps.remote}.` : remote.reason) };
+    return reliabilityOutput.parse(await (deps.fetchRemote ?? fetchRemoteReliability)(deps.remote, input));
   } catch (error) {
     console.error('ottawamcp hosted reliability history could not be reached:', error);
     return {
