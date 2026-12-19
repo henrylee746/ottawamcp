@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#113': {
+    en: 'The MCP server was released as version 0.6.0.',
+    fr: 'Le serveur MCP a été publié en version 0.6.0.',
+  },
   '#127': {
     en: 'find_route can now filter by mode and match "O-Train", and next_departures supports up to 50 departures with a next_at cursor for paging.',
     fr: 'find_route peut maintenant filtrer par mode et trouver « O-Train », et next_departures accepte jusqu’à 50 départs avec un curseur next_at pour paginer.',
