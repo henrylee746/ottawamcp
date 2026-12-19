@@ -1,4 +1,4 @@
-import { createMcpHandler, createServerFactory, createServiceAlertFeed, createTrafficFeeds, type FeedStatus, fetchJson, gtfsDbPath, ottawaLiveFeed, type RefreshEvent, readFeedStatus, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
+import { createMcpHandler, createServerFactory, createServiceAlertFeed, createTrafficFeeds, createUsageMeter, type FeedStatus, fetchJson, gtfsDbPath, ottawaLiveFeed, type RefreshEvent, readFeedStatus, startGtfsRefresh, streetsDbPath } from '@ottawamcp/server';
 import { connectTools, type ToolCaller } from './caller.ts';
 
 type McpHandler = ReturnType<typeof createMcpHandler>;
@@ -44,11 +44,12 @@ function startServer(): SharedServer {
   const traffic = createTrafficFeeds(fetchJson);
   const live = ottawaLiveFeed();
   const alerts = createServiceAlertFeed();
-  const createServer = createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts });
+  const usage = createUsageMeter();
+  const createServer = createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts, usage });
   return {
     tools: connectTools(createServer),
     mcp: createMcpHandler(createServer),
-    status: () => readFeedStatus({ dbPath, live, alerts, traffic, now: Temporal.Now.instant() }),
+    status: () => readFeedStatus({ dbPath, live, alerts, traffic, now: Temporal.Now.instant(), usage }),
     stop: () => refresh?.stop(),
   };
 }

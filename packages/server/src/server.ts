@@ -9,6 +9,7 @@ import { createScheduleStore } from './schedule/store.ts';
 import { openStreets } from './streets/streets-file.ts';
 import type { Streets } from './streets/streets.ts';
 import type { TrafficFeeds } from './traffic/feeds.ts';
+import { meterTools, type UsageMeter } from './usage.ts';
 import {
   commuteAdvice,
   commuteAdviceDescription,
@@ -48,6 +49,8 @@ export type ServerOptions = {
   /** OC Transpo's detour and disruption notices. Answers say they were not checked without it. */
   readonly alerts?: ServiceAlertFeed | undefined;
   readonly places?: PlaceSearch | undefined;
+  /** Counts every tool call by name. Share one with `readFeedStatus` to report the counts. */
+  readonly usage?: UsageMeter | undefined;
 };
 
 /** Wraps a tool result as compact text plus structured content. */
@@ -76,6 +79,7 @@ export function createServerFactory({
   live = createLiveFeed(undefined),
   alerts = NO_SERVICE_ALERTS,
   places = createLocalPlaceSearch(streetsPath),
+  usage,
 }: ServerOptions): ServerFactory {
   let streets: Streets | null = null;
   const readStreets = () => (streets ??= streetsPath === undefined ? null : openStreets(streetsPath));
@@ -86,6 +90,7 @@ export function createServerFactory({
 
   return () => {
     const server = new McpServer({ name: 'ottawamcp', version: '0.3.1' }); // x-release-please-version
+    if (usage) meterTools(server, usage);
     server.registerTool(
       'find_place',
       {

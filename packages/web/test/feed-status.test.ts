@@ -14,6 +14,7 @@ const base: FeedStatus = {
   alerts: { status: 'ok', asOf: '2027-03-09T12:54:00Z', ageSeconds: 60 },
   roadEvents: ok,
   parkAndRide: ok,
+  usage: { since: '2027-03-09T10:00:00Z', tools: {} },
 };
 
 describe('ageText', () => {

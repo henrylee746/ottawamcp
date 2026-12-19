@@ -23,6 +23,7 @@ export {
 } from './schedule/refresh.ts';
 export { createServerFactory, type ServerFactory, type ServerOptions } from './server.ts';
 export { type FeedStatus, feedStatusSchema, readFeedStatus } from './status.ts';
+export { createUsageMeter, type ToolUsage, type Usage, type UsageMeter } from './usage.ts';
 export { streetsDbPath } from './streets/streets-file.ts';
 export { commuteAdviceInput, commuteAdviceMeta, commuteAdviceOutput } from './tools/commute-advice.ts';
 export { findPlaceInput, findPlaceOutput } from './tools/find-place.ts';
