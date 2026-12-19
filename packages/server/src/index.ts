@@ -24,6 +24,15 @@ export {
 export { createServerFactory, type ServerFactory, type ServerOptions } from './server.ts';
 export { type FeedStatus, feedStatusSchema, readFeedStatus } from './status.ts';
 export { type Reliability, startReliability } from './reliability/recorder.ts';
+export {
+  dailyReliabilityCsv,
+  type DailyReliabilityRow,
+  dailyReliabilityRows,
+  exportFileName,
+  formatGtfsDate,
+  parseIsoDate,
+  yesterdayIn,
+} from './reliability/export.ts';
 export { createUsageMeter, type ToolUsage, type Usage, type UsageMeter } from './usage.ts';
 export { streetsDbPath } from './streets/streets-file.ts';
 export { commuteAdviceInput, commuteAdviceMeta, commuteAdviceOutput } from './tools/commute-advice.ts';

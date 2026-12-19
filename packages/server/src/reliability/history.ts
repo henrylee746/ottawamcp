@@ -65,6 +65,18 @@ export type HourlySamples = {
   readonly cells: ReadonlyMap<HourCell, DelaySample>;
 };
 
+/** Every delay of one route in one hour of one service date. */
+export type DailyBucket = {
+  readonly route: string;
+  /** The hour of the scheduled time on the service day's clock, 0 to 23. */
+  readonly hour: number;
+  readonly delays: readonly number[];
+  /** Trip rows with at least one observation in this hour. */
+  readonly trips: number;
+};
+
+const routeOrder = new Intl.Collator('en', { numeric: true });
+
 export type ReliabilityHistory = {
   /** Adds observations, skipping any whose trip and stop sequence are already there. Throws when the file cannot be written. */
   record(trips: readonly TripObservations[], now: Temporal.Instant): void;
@@ -74,6 +86,10 @@ export type ReliabilityHistory = {
   delays(query: DelayQuery): DelaySample;
   /** What `delays` gives for each day type and hour of the route, and for none, read in one pass. */
   sampleByHour(route: string, stop: string | null): HourlySamples;
+  /** Every route and hour of one service date, as YYYYMMDD, read in one pass, in route number order then hour. Empty when nothing was recorded. */
+  dailyBuckets(date: number): DailyBucket[];
+  /** Service dates with an observation, as YYYYMMDD, oldest first. */
+  recordedDates(): number[];
   /** The recorded delay of one trip at one stop, or null when that stop was not recorded. */
   delayOf(route: string, date: number, trip: string, stop: string): number | null;
   /** Cancelled trips of the route, filtered by day type. Stop and hour are applied by the caller from the timetable. */
@@ -268,6 +284,28 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       }
       const sampleOf = ({ delays, trips, days }: Tally): DelaySample => ({ delays, trips, days: days.size });
       return { overall: sampleOf(overall), cells: new Map([...cells].map(([key, cell]) => [key, sampleOf(cell)])) };
+    },
+    dailyBuckets(date) {
+      type Tally = { route: string; hour: number; delays: number[]; trips: number };
+      const buckets = new Map<string, Tally>();
+      for (const row of open()?.prepare('SELECT route, data FROM trip_observations WHERE date = ?').iterate(date) ?? []) {
+        const route = String(row['route']);
+        const touched = new Set<Tally>();
+        for (const observation of unpackObservations(row['data'] as Uint8Array)) {
+          const hour = hourOf(observation.scheduled);
+          const key = `${route}:${hour}`;
+          let bucket = buckets.get(key);
+          if (!bucket) buckets.set(key, (bucket = { route, hour, delays: [], trips: 0 }));
+          bucket.delays.push(observation.delay);
+          touched.add(bucket);
+        }
+        for (const bucket of touched) bucket.trips += 1;
+      }
+      return [...buckets.values()].sort((a, b) => routeOrder.compare(a.route, b.route) || a.hour - b.hour);
+    },
+    recordedDates() {
+      const rows = open()?.prepare('SELECT DISTINCT date FROM trip_observations ORDER BY date').all() ?? [];
+      return rows.map((row) => Number(row['date']));
     },
     cancellations({ route, dayType }) {
       const history = open();
