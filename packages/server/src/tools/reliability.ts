@@ -1,9 +1,9 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
-import { DAY_TYPES, type DayType, type ReliabilityHistory } from '../reliability/history.ts';
+import { DAY_TYPES, hourOf, type CancelledTrip, type DayType, type ReliabilityHistory } from '../reliability/history.ts';
 import { MIN_OBSERVATIONS, summariseDelays } from '../reliability/stats.ts';
 import type { Schedule } from '../schedule/schedule.ts';
-import { StopCodeSchema } from '../schedule/stop-code.ts';
+import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
 import { NUMBER_PREFIX } from './find-route.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { parseTime } from './time.ts';
@@ -40,6 +40,7 @@ export const reliabilityOutput = z.object({
   late_share: z.number().nullable().describe('Share of n more than 5 minutes late.'),
   median_delay_seconds: z.number().nullable().describe('Negative is early.'),
   p90_delay_seconds: z.number().nullable().describe('9 in 10 observations were no later than this.'),
+  cancelled_share: z.number().nullable().describe('Cancelled trips divided by scheduled trips that match. Null when the timetable count is 0 or no day has been recorded.'),
 });
 
 export type ReliabilityResult = z.infer<typeof reliabilityOutput>;
@@ -49,7 +50,7 @@ export const reliabilityDescription =
   'share on time (1 minute early to 5 minutes late), share more than 5 minutes late, median and 90th percentile delay, for a route, ' +
   'optionally at one stop, hour of the day and day type (weekday, saturday, sunday). Use it for "how often is route 7 late at stop 3009 around 8 am on weekdays?". ' +
   `With fewer than ${MIN_OBSERVATIONS} matching observations it answers insufficient_data and gives no figure, which is the answer for a server that began recording recently. ` +
-  'These are the live feed’s last prediction before each bus passed, not measured arrivals. STO and the O-Train are not covered. ' +
+  'These are the live feed’s last prediction before each bus passed, not measured arrivals. cancelled_share is cancelled trips the feed named, divided by scheduled trips. Trips the feed never mentions cannot be counted. STO and the O-Train are not covered. ' +
   'It is history, not a forecast: next_departures and commute_advice use live predictions for a trip being planned.';
 
 const CLOCK_TIME = /^(\d{1,2}):(\d{2})$/;
@@ -91,10 +92,12 @@ export function reliability(
 
   const selection = { route: served.route, stop_code: stop?.code ?? null, stop_name: stop?.name ?? null, day_type: dayType, hour, min_observations: MIN_OBSERVATIONS };
   let delays: number[] = [];
+  let cancelledShare: number | null = null;
   let since: string | null = null;
   let problem: string | null = null;
   try {
     delays = deps.history?.delays({ route: served.route, stop: stop?.code ?? null, dayType, hour }) ?? [];
+    cancelledShare = cancelledShareOf(schedule, deps.history, { route: served.route, stop: stop?.code ?? null, dayType, hour });
     since = deps.history?.recordingSince() ?? null;
   } catch (error) {
     console.error('ottawamcp reliability history could not be read:', error);
@@ -115,6 +118,7 @@ export function reliability(
       late_share: round(summary.late),
       median_delay_seconds: summary.median,
       p90_delay_seconds: summary.p90,
+      cancelled_share: cancelledShare,
     };
   }
   const reason =
@@ -133,10 +137,40 @@ export function reliability(
     late_share: null,
     median_delay_seconds: null,
     p90_delay_seconds: null,
+    cancelled_share: cancelledShare,
   };
 }
 
 const round = (share: number) => Math.round(share * 1000) / 1000;
+
+function fromGtfsDate(date: number): Temporal.PlainDate {
+  return Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
+}
+
+function cancellationMatches(schedule: Schedule, trip: CancelledTrip, stop: string | null, hour: number | null): boolean {
+  const times = schedule.tripTimes(trip.trip);
+  if (!times) return stop === null && (hour === null || hourOf(trip.start) === hour);
+  for (const call of times.calls.values()) {
+    if ((stop === null || call.stop === stop) && (hour === null || hourOf(call.depart) === hour)) return true;
+  }
+  return false;
+}
+
+function cancelledShareOf(
+  schedule: Schedule,
+  history: ReliabilityHistory | undefined,
+  query: { route: string; stop: StopCode | null; dayType: DayType | null; hour: number | null },
+): number | null {
+  if (!history) return null;
+  const dates = history.coveredDates(query.route, query.dayType);
+  if (dates.length === 0) return null;
+  let scheduled = 0;
+  for (const date of dates) scheduled += schedule.scheduledTrips({ route: query.route, stop: query.stop, serviceDate: fromGtfsDate(date), hour: query.hour });
+  if (scheduled === 0) return null;
+  const cancelled = history.cancellations({ route: query.route, dayType: query.dayType }).filter((trip) => cancellationMatches(schedule, trip, query.stop, query.hour)).length;
+  return round(cancelled / scheduled);
+}
+
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 /** "2.5 min late", "0.5 min early" or "0 min". */
 const minutes = (seconds: number) => {
@@ -154,14 +188,15 @@ export function reliabilityText(result: ReliabilityResult): string {
   const hour = result.hour === null ? 'all day' : `${String(result.hour).padStart(2, '0')}:00-${String(result.hour).padStart(2, '0')}:59`;
   const where = result.stop_code === null ? '' : ` at stop ${result.stop_code}${result.stop_name === null ? '' : ` ${result.stop_name}`}`;
   const what = `Route ${result.route}${where}, ${day}, ${hour}`;
+  const cancelled = result.cancelled_share !== null && result.cancelled_share > 0 ? ` Cancelled ${percent(result.cancelled_share)} of scheduled trips.` : '';
   if (result.status === 'insufficient_data') {
     const running = result.recording.since === null ? '' : ` ${runningFor(result.recording)}`;
-    return `${what}: not enough data to say (${result.n} of ${result.min_observations} observations needed). ${result.reason}${running} No estimate is given.`;
+    return `${what}: not enough data to say (${result.n} of ${result.min_observations} observations needed). ${result.reason}${running}${cancelled} No estimate is given.`;
   }
   return [
     `${what}: ${result.n} observations.`,
     `On time ${percent(result.on_time_share!)} (1 min early to 5 min late), more than 5 min late ${percent(result.late_share!)}, more than 1 min early ${percent(result.early_share!)}.`,
-    `Median ${minutes(result.median_delay_seconds!)}, 90th percentile ${minutes(result.p90_delay_seconds!)}.`,
+    `Median ${minutes(result.median_delay_seconds!)}, 90th percentile ${minutes(result.p90_delay_seconds!)}.${cancelled}`,
     `${runningFor(result.recording)} Delays are the feed's last prediction before each bus passed.`,
   ].join('\n');
 }

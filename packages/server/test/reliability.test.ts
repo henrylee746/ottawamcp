@@ -16,6 +16,7 @@ import {
 import { createRecorder, createReliabilityRecorder, reliabilityConfig, startReliability } from '../src/reliability/recorder.ts';
 import { MIN_OBSERVATIONS, summariseDelays } from '../src/reliability/stats.ts';
 import type { Schedule, TripTimes } from '../src/schedule/schedule.ts';
+import { StopCodeSchema } from '../src/schedule/stop-code.ts';
 import { createServerFactory } from '../src/server.ts';
 import { reliability, reliabilityInput, reliabilityOutput, reliabilityText } from '../src/tools/reliability.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
@@ -75,6 +76,7 @@ describe('recording', () => {
     recorder.observe(feedAt('07:57', [bus([{ sequence: 1, depart: '08:03' }])]), schedule, NOW);
     recorder.observe(feedAt('07:58', [{ trip: 'wk-0800', cancelled: true }]), schedule, NOW);
     assert.deepEqual(recordedDelays(history), []);
+    assert.deepEqual(history.cancellations({ route: '95', dayType: null }), [{ route: '95', date: 20270309, trip: 'wk-0800', start: 28_800 }]);
   });
 
   test('a bus that has not started is never early, and a delay beyond 3 hours is a feed fault', () => {
@@ -98,7 +100,7 @@ describe('recording', () => {
       tripTimes: (id: string) => {
         asked.push(id);
         const sto = id === 'sto:1';
-        return { route: sto ? '20' : '95', agency: sto ? 'sto' : 'oc-transpo', start: 28_800, calls: new Map([[1, call(sto ? '1111' : null)]]) } as TripTimes;
+        return { route: sto ? '20' : '95', agency: sto ? 'sto' : 'oc-transpo', mode: 'bus', start: 28_800, calls: new Map([[1, call(sto ? '1111' : null)]]) } as TripTimes;
       },
     };
     const recorder = createRecorder({ history });
@@ -164,12 +166,14 @@ describe('recording', () => {
 describe('the timetable', () => {
   test('gives a trip’s stops by sequence, with the stop code and times after the start of the service day', () => {
     const trip = schedule.tripTimes('wk-0800')!;
-    assert.deepEqual([trip.route, trip.agency, trip.start], ['95', 'oc-transpo', 28_800]);
+    assert.deepEqual([trip.route, trip.agency, trip.mode, trip.start], ['95', 'oc-transpo', 'bus', 28_800]);
     assert.deepEqual([...trip.calls], [
       [1, { stop: '3009', arrive: 28_800, depart: 28_800 }],
       [2, { stop: '1234', arrive: 29_400, depart: 29_400 }],
     ]);
     assert.equal(schedule.tripTimes('no-such-trip'), null);
+    assert.equal(schedule.scheduledTrips({ route: '95', stop: null, serviceDate: Temporal.PlainDate.from('2027-03-09'), hour: null }), 4);
+    assert.equal(schedule.scheduledTrips({ route: '95', stop: StopCodeSchema.parse('3009'), serviceDate: Temporal.PlainDate.from('2027-03-09'), hour: 8 }), 1);
   });
 });
 
@@ -259,6 +263,7 @@ describe('the reliability tool', () => {
       late_share: 0.28,
       median_delay_seconds: 120,
       p90_delay_seconds: 600,
+      cancelled_share: 0,
     });
     assert.equal(
       reliabilityText(result),
@@ -296,6 +301,27 @@ describe('the reliability tool', () => {
       reliabilityText(result),
       'Route 95 at stop 3009 RIDEAU, saturdays, 08:00-08:59: not enough data to say (1 of 20 observations needed). Only 1 observation matches, and 20 are needed before a share or percentile means anything. Recording has run for 1.5 days, since 2027-03-08. No estimate is given.',
     );
+  });
+
+  test('2 of 10 scheduled trips cancelled returns a cancelled share of 0.2', () => {
+    const history = historyAt(tempFile());
+    history.recordCancellations(
+      [
+        { route: '95', date: 20270309, trip: 'wk-0800', start: 28_800 },
+        { route: '95', date: 20270309, trip: 'wk-2350', start: 23 * 3600 + 50 * 60 },
+      ],
+      NOW,
+    );
+    const tenTrips = { ...schedule, scheduledTrips: () => 10 };
+    const result = reliabilityOutput.parse(reliability({ schedule: tenTrips, history, now: NOW }, reliabilityInput.parse({ route: '95' })));
+    assert.equal(result.cancelled_share, 0.2);
+    assert.match(reliabilityText(result), /Cancelled 20% of scheduled trips/);
+  });
+
+  test('the text leaves cancellations out when none were recorded', () => {
+    const result = ask(seededHistory(), { route: '95', stop_code: '3009', hour: 8, day_type: 'weekday' });
+    assert.equal(result.cancelled_share, 0);
+    assert.doesNotMatch(reliabilityText(result), /Cancel/);
   });
 
   test('with nothing recorded, or no history at all, it says that and not a guess', () => {

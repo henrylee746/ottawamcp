@@ -12,6 +12,7 @@ One observation is a service date, a route, a trip id, a stop code, the schedule
 - A stop enters the pending list when its bus is predicted there within 10 minutes. Each check replaces that stop's prediction with the newest one.
 - When a stop leaves the feed, the bus has passed it. Its last prediction, the nearest to the real passage, becomes the observation, written once. This is a deliberate choice over "the last prediction before the scheduled time", which would record a bus that is 8 minutes late as however late it was 8 minutes earlier.
 - A stop that vanishes while its bus was still more than 3 minutes away is dropped: the trip was cancelled or the feed lost it, which says nothing about lateness. So is a prediction that puts a bus more than 3 hours from its schedule, or one in the past by more than 15 minutes.
+- When the feed marks a trip `TRIP_CANCELED` or `TRIP_DELETED`, the recorder stores the route, service date, trip id and scheduled start. A cancellation here means the feed said the trip would not run. Trips the feed never mentions cannot be counted.
 - Before its first departure a bus counts as no earlier than on time, as in `next_departures`, because the feed counts a waiting bus as leaving at once.
 - The delay is the departure prediction minus the scheduled departure, or arrival against arrival when the feed gives only that.
 
@@ -19,7 +20,7 @@ Left out: STO (its feed is separate and its stops have no rider codes), the O-Tr
 
 ## Where it lives
 
-`reliability.sqlite` in the same folder as the timetable (`/data` on Fly.io), never inside `gtfs.sqlite`, whose file the daily timetable refresh swaps. The journal is SQLite's default rollback journal, not WAL: one process commits about once every 30 seconds, so WAL would speed up nothing and would leave two more files on the volume.
+`reliability.sqlite` in the same folder as the timetable (`/data` on Fly.io), never inside `gtfs.sqlite`, whose file the daily timetable refresh swaps. The file format is 2. A format 1 file is refused: delete it to start recording again. The journal is SQLite's default rollback journal, not WAL: one process commits about once every 30 seconds, so WAL would speed up nothing and would leave two more files on the volume.
 
 A trip is one row, and its observations are packed into it as 10-byte records (stop, sequence, scheduled time, delay). One row per observation would be about ten times the size. Data older than the retention is deleted every six hours.
 
@@ -50,6 +51,7 @@ At 90 days that is about 22 million observations in 570,000 rows and 330 MB. Che
 - `n`, the number of observations.
 - On time: from 1 minute early to 5 minutes late, both included. Also the share more than 1 minute early and the share more than 5 minutes late. The three add up to 1.
 - The median and 90th percentile delay, by nearest rank, so each is a delay that was observed.
+- `cancelled_share`: cancelled trips divided by scheduled trips that match the same route, day type and hour, and stop when given. The scheduled count comes from the timetable, summed over the service dates that have an observation or a cancellation.
 - How long recording has run.
 
 With fewer than 20 observations it answers `insufficient_data` with the count, the reason and how long recording has run, and no figure.
