@@ -5,6 +5,7 @@ import {
   createServiceAlertFeed,
   createTrafficFeeds,
   createUsageMeter,
+  dailyReliabilityCsv,
   type FeedStatus,
   fetchJson,
   gtfsDbPath,
@@ -32,6 +33,7 @@ type SharedServer = {
   status(): Promise<FeedStatus>;
   reliabilityRoutes(): Promise<ReliabilityRoutes>;
   reliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
+  dailyReliabilityCsv(date: number): string | null;
   stop(): void;
 };
 
@@ -79,6 +81,11 @@ export function sharedReliabilityGrid(input: GridInput): Promise<ReliabilityGrid
   return (globalThis.ottawaServer ??= startServer()).reliabilityGrid(input);
 }
 
+/** The route-by-hour summary CSV of one service date, as YYYYMMDD, or null when nothing was recorded. Throws when the history cannot be read. */
+export function sharedDailyReliabilityCsv(date: number): string | null {
+  return (globalThis.ottawaServer ??= startServer()).dailyReliabilityCsv(date);
+}
+
 function startServer(): SharedServer {
   const dbPath = gtfsDbPath();
   const refresh = process.env['OTTAWA_GTFS_AUTO_REFRESH'] === '0' ? null : startGtfsRefresh({ dbPath, onEvent: logRefresh });
@@ -96,6 +103,7 @@ function startServer(): SharedServer {
     status: () => readFeedStatus({ dbPath, live, alerts, traffic, now: Temporal.Now.instant(), usage, reliability: reliability.health() }),
     reliabilityRoutes: () => store.withSchedule((schedule) => reliabilityRoutes({ schedule, history, now: Temporal.Now.instant() })),
     reliabilityGrid: (input) => store.withSchedule((schedule) => reliabilityGrid({ schedule, history, now: Temporal.Now.instant() }, input)),
+    dailyReliabilityCsv: (date) => dailyReliabilityCsv(history, date),
     stop() {
       refresh?.stop();
       reliability.stop();

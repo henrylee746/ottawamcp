@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,7 +16,16 @@ import {
   type ReliabilityHistory,
   unpackObservations,
 } from '../src/reliability/history.ts';
-import { createRecorder, createReliabilityRecorder, reliabilityConfig, startReliability } from '../src/reliability/recorder.ts';
+import {
+  DAILY_CSV_HEADER,
+  dailyReliabilityCsv,
+  exportFileName,
+  formatGtfsDate,
+  parseIsoDate,
+  pruneDailyExports,
+  writeDailyReliabilityExport,
+} from '../src/reliability/export.ts';
+import { createRecorder, createReliabilityRecorder, reliabilityConfig, reliabilityExportDir, startReliability } from '../src/reliability/recorder.ts';
 import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../src/reliability/stats.ts';
 import type { Schedule, TripTimes } from '../src/schedule/schedule.ts';
 import { StopCodeSchema } from '../src/schedule/stop-code.ts';
@@ -696,6 +705,8 @@ describe('starting the recorder', () => {
     assert.deepEqual(reliabilityConfig('/data/gtfs.sqlite', true, { OTTAWA_RELIABILITY_DB: '/x/h.sqlite', OTTAWA_RELIABILITY_DAYS: '14' }), { path: '/x/h.sqlite', retentionDays: 14, enabled: true });
     assert.equal(reliabilityConfig('/data/gtfs.sqlite', true, { OTTAWA_RELIABILITY_DAYS: 'soon' }).retentionDays, 90);
     assert.equal(reliabilityConfig('/data/gtfs.sqlite', true, { OTTAWA_RELIABILITY_DAYS: '0' }).retentionDays, 90);
+    assert.equal(reliabilityExportDir({ path: join('/data', 'reliability.sqlite') }, {}), join('/data', 'exports'));
+    assert.equal(reliabilityExportDir({ path: join('/data', 'reliability.sqlite') }, { OTTAWA_RELIABILITY_EXPORT_DIR: '/backups' }), '/backups');
     assert.equal(reliabilityRemoteUrl({}), 'https://ottawa-trip-planner.fly.dev');
     assert.equal(reliabilityRemoteUrl({ OTTAWA_RELIABILITY_URL: '0' }), null);
     assert.equal(reliabilityRemoteUrl({ OTTAWA_RELIABILITY_URL: 'https://example.test/' }), 'https://example.test');
@@ -724,5 +735,122 @@ describe('starting the recorder', () => {
     assert.deepEqual(started.history.delays({ route: '95', stop: null, dayType: null, hour: null }), { delays: [], trips: 0, days: 0 });
     assert.equal(existsSync(join(dir, 'reliability.sqlite')), false);
     started.stop();
+  });
+});
+
+describe('the daily summary export', () => {
+  const at = (hour: number, minute = 0) => hour * 3600 + minute * 60;
+  const observation = (sequence: number, scheduled: number, delay: number): Observation => ({ sequence, stop: '3009', scheduled, delay });
+
+  /** On 2027-03-09: routes 95, 10 and 7, one trip of route 10 spanning 8 and 9 o'clock. On 2027-03-08: one route 95 trip. */
+  function dayHistory() {
+    const history = historyAt(tempFile());
+    const delays = [-61, -60, -1, 0, 299, 300, 301, 600, 900, 1_800];
+    history.record(
+      [
+        ...delays.map((delay, i) => ({ route: '95', date: 20270309, trip: `t${i}`, observations: [observation(1, at(8, i), delay)] })),
+        { route: '10', date: 20270309, trip: 'span', observations: [observation(1, at(8, 50), 0), observation(2, at(8, 55), 0), observation(3, at(9, 5), 400)] },
+        { route: '10', date: 20270309, trip: 'nine', observations: [observation(1, at(9, 10), 0)] },
+        { route: '7', date: 20270309, trip: 'late-night', observations: [observation(1, at(25, 10), 120)] },
+        { route: '95', date: 20270308, trip: 'before', observations: [observation(1, at(8), 30)] },
+      ],
+      NOW,
+    );
+    return history;
+  }
+
+  test('buckets one service date by route and hour, counting a trip once in each hour it touched, in route number order', () => {
+    const history = dayHistory();
+    const buckets = history.dailyBuckets(20270309).map(({ route, hour, delays, trips }) => ({ route, hour, delays: [...delays].sort((a, b) => a - b), trips }));
+    assert.deepEqual(
+      buckets.map(({ route, hour, trips }) => [route, hour, trips]),
+      [
+        ['7', 1, 1],
+        ['10', 8, 1],
+        ['10', 9, 2],
+        ['95', 8, 10],
+      ],
+    );
+    assert.deepEqual(buckets.find((bucket) => bucket.route === '10' && bucket.hour === 9)?.delays, [0, 400]);
+    assert.deepEqual(history.dailyBuckets(20270310), []);
+    assert.deepEqual(history.recordedDates(), [20270308, 20270309]);
+    const missing = createReliabilityHistory(tempFile(), { write: false });
+    assert.deepEqual(missing.dailyBuckets(20270309), []);
+    assert.deepEqual(missing.recordedDates(), []);
+  });
+
+  test('writes a CSV row per route and hour with shares to 3 decimals and observed percentiles', () => {
+    const csv = dailyReliabilityCsv(dayHistory(), 20270309);
+    assert.equal(
+      csv,
+      [
+        DAILY_CSV_HEADER,
+        '7,1,weekday,1,1,1,0,120,120',
+        '10,8,weekday,2,1,1,0,0,0',
+        '10,9,weekday,2,2,0.5,0.5,0,400',
+        '95,8,weekday,10,10,0.5,0.4,299,900',
+        '',
+      ].join('\n'),
+    );
+    assert.equal(DAILY_CSV_HEADER, 'route,hour,day_type,observations,trips,on_time_share,late_share,median_delay_seconds,p90_delay_seconds');
+    assert.equal(dailyReliabilityCsv(dayHistory(), 20270310), null);
+
+    const thirds = historyAt(tempFile());
+    thirds.record([0, 0, 400].map((delay, i) => ({ route: '95', date: 20270313, trip: `s${i}`, observations: [observation(1, at(8), delay)] })), NOW);
+    assert.equal(dailyReliabilityCsv(thirds, 20270313)?.split('\n')[1], '95,8,saturday,3,3,0.667,0.333,0,400');
+  });
+
+  test('writes a date once, whole, and leaves a date with nothing recorded alone', () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'ottawamcp-export-')), 'exports');
+    const history = dayHistory();
+    const first = writeDailyReliabilityExport(history, dir, 20270309);
+    assert.deepEqual(first, { written: true, path: join(dir, 'reliability-2027-03-09.csv'), rows: 4 });
+    assert.equal(readFileSync(first.path, 'utf8'), dailyReliabilityCsv(history, 20270309));
+    assert.deepEqual(readdirSync(dir), ['reliability-2027-03-09.csv'], 'no temporary file is left');
+
+    const unread: ReliabilityHistory = { ...history, dailyBuckets: () => assert.fail('an existing export is not read again') };
+    assert.deepEqual(writeDailyReliabilityExport(unread, dir, 20270309), { written: false, path: first.path, rows: 0 });
+
+    assert.deepEqual(writeDailyReliabilityExport(history, dir, 20270310), { written: false, path: join(dir, 'reliability-2027-03-10.csv'), rows: 0 });
+    assert.equal(existsSync(join(dir, 'reliability-2027-03-10.csv')), false);
+  });
+
+  test('prunes exports of dates before the cutoff and nothing else', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-prune-'));
+    for (const name of ['reliability-2027-01-31.csv', 'reliability-2027-02-01.csv', 'reliability-2027-02-02.csv', 'notes.txt', 'reliability-old.csv']) writeFileSync(join(dir, name), '');
+    assert.equal(pruneDailyExports(dir, 20270201), 1);
+    assert.deepEqual(readdirSync(dir).sort(), ['notes.txt', 'reliability-2027-02-01.csv', 'reliability-2027-02-02.csv', 'reliability-old.csv']);
+    assert.equal(pruneDailyExports(join(dir, 'missing'), 20270201), 0);
+  });
+
+  test('reads only real calendar dates written YYYY-MM-DD', () => {
+    assert.equal(parseIsoDate('2027-03-09'), 20270309);
+    assert.equal(parseIsoDate('2024-02-29'), 20240229);
+    for (const bad of ['2026-02-30', '2027-13-01', '2027-3-9', '20270309', 'yesterday', '', '2027-03-09T00:00']) assert.equal(parseIsoDate(bad), null, bad);
+    assert.equal(formatGtfsDate(20270309), '2027-03-09');
+    assert.equal(exportFileName(20270309), 'reliability-2027-03-09.csv');
+  });
+
+  test('the recorder exports yesterday once its last trips are over, and prunes exports with the history', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-recorder-export-'));
+    writeFileSync(join(dir, 'reliability-2027-01-01.csv'), 'old');
+    const history = dayHistory();
+    // 03:00 in Ottawa on 2027-03-09: yesterday's trips may still be running.
+    let clock = Date.parse('2027-03-09T08:00:00Z');
+    const check = createReliabilityRecorder({
+      trips: async () => ({ status: 'checked', feed: feedAt('08:00', []) }),
+      withSchedule: async (use) => use(schedule),
+      history,
+      retentionDays: 30,
+      exportDir: dir,
+      clock: () => clock,
+      log: (message, error) => assert.fail(`${message} ${String(error)}`),
+    });
+    await check.check();
+    assert.deepEqual(readdirSync(dir), [], 'the old export is pruned and yesterday waits');
+    clock = Date.parse('2027-03-09T09:00:00Z');
+    await check.check();
+    assert.deepEqual(readdirSync(dir), ['reliability-2027-03-08.csv']);
+    assert.equal(readFileSync(join(dir, 'reliability-2027-03-08.csv'), 'utf8'), `${DAILY_CSV_HEADER}\n95,8,weekday,1,1,1,0,30,30\n`);
   });
 });
