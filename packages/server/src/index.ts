@@ -34,4 +34,5 @@ export { NEXT_DEPARTURES_APP_URI, nextDeparturesAppHtml } from './tools/next-dep
 export { nextDeparturesInput, nextDeparturesOutput } from './tools/next-departures.ts';
 export { parkAndRideInput, parkAndRideOutput } from './tools/park-and-ride.ts';
 export { roadEventsInput, roadEventsOutput } from './tools/road-events.ts';
+export { serviceStatusInput, serviceStatusOutput } from './tools/service-status.ts';
 export { createTrafficFeeds, fetchJson } from './traffic/feeds.ts';
