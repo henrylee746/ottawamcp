@@ -8,6 +8,14 @@ An MCP server that answers Ottawa transit and road questions from public data. A
 - **Roads:** City of Ottawa construction, events, incidents and Park & Ride lots.
 - **Live site:** https://ottawa-trip-planner.fly.dev
 
+![Departures board for Tunney's Pasture (stop 3011): a table of the next buses with live status, and a street map of nearby buses.](assets/screenshot-departures.webp)
+
+*The departures board for stop 3011, with live predicted times and the buses on a street map.*
+
+![Trip planner showing a direct route 75 trip from Tunney's Pasture (3011) to Rideau (3009), drawn on the map with the road events layer on.](assets/screenshot-trip-planner.webp)
+
+*The trip planner for stop 3011 to stop 3009: options on the left, the chosen route on the map.*
+
 ## Quick start
 
 Add it to Claude with no clone:
