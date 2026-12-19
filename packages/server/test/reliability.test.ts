@@ -14,7 +14,7 @@ import {
   unpackObservations,
 } from '../src/reliability/history.ts';
 import { createRecorder, createReliabilityRecorder, reliabilityConfig, startReliability } from '../src/reliability/recorder.ts';
-import { MIN_OBSERVATIONS, summariseDelays } from '../src/reliability/stats.ts';
+import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../src/reliability/stats.ts';
 import type { Schedule, TripTimes } from '../src/schedule/schedule.ts';
 import { createServerFactory } from '../src/server.ts';
 import { reliability, reliabilityInput, reliabilityOutput, reliabilityText } from '../src/tools/reliability.ts';
@@ -36,7 +36,7 @@ const feedAt = (madeAt: string, updates: readonly Update[]) => readTripUpdates(l
 const bus = (calls: NonNullable<Update['calls']>, trip = 'wk-0800'): Update => ({ trip, calls });
 
 function recordedDelays(history: ReliabilityHistory, stop: string | null = null) {
-  return history.delays({ route: '95', stop, dayType: null, hour: null }).sort((a, b) => a - b);
+  return history.delays({ route: '95', stop, dayType: null, hour: null }).delays.sort((a, b) => a - b);
 }
 
 describe('recording', () => {
@@ -199,11 +199,11 @@ describe('the history file', () => {
   test('is a file of its own that is only read when recording is off, and refuses a file of another version', () => {
     const path = tempFile();
     const reader = createReliabilityHistory(path, { write: false });
-    assert.deepEqual(reader.delays({ route: '95', stop: null, dayType: null, hour: null }), []);
+    assert.deepEqual(reader.delays({ route: '95', stop: null, dayType: null, hour: null }), { delays: [], trips: 0, days: 0 });
     assert.equal(reader.recordingSince(), null);
     assert.equal(existsSync(path), false, 'reading does not create it');
     historyAt(path).record([{ route: '95', date: 20270309, trip: 'a', observations: [{ sequence: 1, stop: '3009', scheduled: 1, delay: 5 }] }], NOW);
-    assert.deepEqual(reader.delays({ route: '95', stop: null, dayType: null, hour: null }), [5]);
+    assert.deepEqual(reader.delays({ route: '95', stop: null, dayType: null, hour: null }), { delays: [5], trips: 1, days: 1 });
     const other = tempFile();
     writeFileSync(other, 'not a database');
     assert.throws(() => createReliabilityHistory(other, { write: false }).delays({ route: '95', stop: null, dayType: null, hour: null }));
@@ -251,7 +251,11 @@ describe('the reliability tool', () => {
       day_type: 'weekday',
       hour: 8,
       n: 25,
+      trips: 25,
+      days_covered: 4,
       min_observations: MIN_OBSERVATIONS,
+      min_trips: MIN_TRIPS,
+      min_days: MIN_DAYS,
       recording: { since: '2027-03-08T01:00:00Z', days: 1.5 },
       reason: null,
       on_time_share: 0.64,
@@ -263,7 +267,7 @@ describe('the reliability tool', () => {
     assert.equal(
       reliabilityText(result),
       [
-        'Route 95 at stop 3009 RIDEAU, weekdays, 08:00-08:59: 25 observations.',
+        'Route 95 at stop 3009 RIDEAU, weekdays, 08:00-08:59: 25 observations from 25 trips over 4 days.',
         'On time 64% (1 min early to 5 min late), more than 5 min late 28%, more than 1 min early 8%.',
         'Median 2 min late, 90th percentile 10 min late.',
         'Recording has run for 1.5 days, since 2027-03-08. Delays are the feed\'s last prediction before each bus passed.',
@@ -294,8 +298,56 @@ describe('the reliability tool', () => {
     assert.deepEqual([result.on_time_share, result.late_share, result.median_delay_seconds, result.p90_delay_seconds], [null, null, null, null]);
     assert.equal(
       reliabilityText(result),
-      'Route 95 at stop 3009 RIDEAU, saturdays, 08:00-08:59: not enough data to say (1 of 20 observations needed). Only 1 observation matches, and 20 are needed before a share or percentile means anything. Recording has run for 1.5 days, since 2027-03-08. No estimate is given.',
+      'Route 95 at stop 3009 RIDEAU, saturdays, 08:00-08:59: not enough data to say (1 of 20 observations, 1 of 10 trips, 1 of 3 days). Not enough history: 1 observation (need 20), 1 trip (need 10), 1 day (need 3). A share or percentile needs every threshold. Recording has run for 1.5 days, since 2027-03-08. No estimate is given.',
     );
+  });
+
+  test('one trip with many stops is not enough for a whole-route figure', () => {
+    const history = historyAt(tempFile());
+    history.record(
+      [
+        {
+          route: '95',
+          date: 20270309,
+          trip: 'one-trip',
+          observations: Array.from({ length: 40 }, (_, i) => ({
+            sequence: i + 1,
+            stop: String(3000 + i).padStart(4, '0'),
+            scheduled: 28_800 + i,
+            delay: 60,
+          })),
+        },
+      ],
+      NOW,
+    );
+    const result = ask(history, { route: '95' });
+    assert.equal(result.status, 'insufficient_data');
+    assert.equal(result.n, 40);
+    assert.deepEqual([result.on_time_share, result.late_share, result.median_delay_seconds, result.p90_delay_seconds], [null, null, null, null]);
+    assert.match(result.reason ?? '', /trip/);
+    assert.match(result.reason ?? '', /day/);
+  });
+
+  test('12 trips over 4 days at one stop and hour return a figure', () => {
+    const history = historyAt(tempFile());
+    const dates = [20270309, 20270310, 20270311, 20270312];
+    history.record(
+      Array.from({ length: 12 }, (_, i) => ({
+        route: '95',
+        date: dates[i % 4]!,
+        trip: `t${i}`,
+        observations: [
+          { sequence: 1, stop: '3009', scheduled: 8 * 3600 + 15 * 60, delay: 60 },
+          ...(i < 8 ? [{ sequence: 2, stop: '3009', scheduled: 8 * 3600 + 20 * 60, delay: 90 }] : []),
+        ],
+      })),
+      NOW,
+    );
+    const result = ask(history, { route: '95', stop_code: '3009', hour: 8, day_type: 'weekday' });
+    assert.equal(result.status, 'ok');
+    assert.equal(result.n, 20);
+    assert.equal(result.trips, 12);
+    assert.equal(result.days_covered, 4);
   });
 
   test('with nothing recorded, or no history at all, it says that and not a guess', () => {
@@ -392,7 +444,7 @@ describe('starting the recorder', () => {
   test('is on in a folder it can write, writes nothing until a bus has passed, and stops its timer when stopped', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-on-'));
     const started = startReliability({ ...quiet, dbPath: join(dir, 'gtfs.sqlite'), enabledByDefault: true }, {});
-    assert.deepEqual(started.history.delays({ route: '95', stop: null, dayType: null, hour: null }), []);
+    assert.deepEqual(started.history.delays({ route: '95', stop: null, dayType: null, hour: null }), { delays: [], trips: 0, days: 0 });
     assert.equal(existsSync(join(dir, 'reliability.sqlite')), false);
     started.stop();
   });

@@ -40,11 +40,19 @@ export type DelayQuery = {
   readonly hour: number | null;
 };
 
+/** Matching delays, plus how many distinct runs and service dates they came from. */
+export type DelaySample = {
+  readonly delays: number[];
+  /** Matching trip rows. Each row is one trip on one service date. */
+  readonly trips: number;
+  readonly days: number;
+};
+
 export type ReliabilityHistory = {
   /** Adds observations, skipping any whose trip and stop sequence are already there. Throws when the file cannot be written. */
   record(trips: readonly TripObservations[], now: Temporal.Instant): void;
-  /** The delays in seconds of every observation that matches, in no particular order. Empty when nothing was recorded. */
-  delays(query: DelayQuery): number[];
+  /** The delays in seconds of every observation that matches, in no particular order, with the trip and day counts. Empty when nothing was recorded. */
+  delays(query: DelayQuery): DelaySample;
   /** When the first observation was recorded, or null when none has been. */
   recordingSince(): string | null;
   /** Deletes the observations of service dates before `date`, as YYYYMMDD. Returns how many trips went. */
@@ -156,15 +164,25 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     },
     delays({ route, stop, dayType, hour }) {
       const history = open();
-      if (!history) return [];
+      if (!history) return { delays: [], trips: 0, days: 0 };
       const delays: number[] = [];
+      let trips = 0;
+      const days = new Set<number>();
       for (const row of history.prepare('SELECT date, data FROM trip_observations WHERE route = ?').iterate(route)) {
-        if (dayType !== null && dayTypeOf(Number(row['date'])) !== dayType) continue;
+        const date = Number(row['date']);
+        if (dayType !== null && dayTypeOf(date) !== dayType) continue;
+        let matched = false;
         for (const observation of unpackObservations(row['data'] as Uint8Array)) {
-          if ((stop === null || observation.stop === stop) && (hour === null || hourOf(observation.scheduled) === hour)) delays.push(observation.delay);
+          if ((stop === null || observation.stop === stop) && (hour === null || hourOf(observation.scheduled) === hour)) {
+            delays.push(observation.delay);
+            matched = true;
+          }
         }
+        if (!matched) continue;
+        trips += 1;
+        days.add(date);
       }
-      return delays;
+      return { delays, trips, days: days.size };
     },
     recordingSince() {
       const row = open()?.prepare("SELECT value FROM meta WHERE key = 'recording_since'").get();
