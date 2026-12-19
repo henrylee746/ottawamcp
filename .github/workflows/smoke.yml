@@ -1,0 +1,151 @@
+name: Smoke test
+
+# After the CI workflow finishes on a push to main, which is after its deploy job, this checks the live site: GET
+# /api/status, and one real MCP tool call (find_stop). If a check fails it opens a revert PR for the commit that
+# deployed, and never merges it. It opens an issue and reverts nothing for a release commit, a revert, a commit main has
+# moved past, or a revert that conflicts. See docs/auto-merge.md.
+#
+# Dry run: Actions, Smoke test, Run workflow, with `dry_run` on (the default). It does the same checks and prints what it
+# would open, and opens nothing. `force_fail` makes the checks fail on purpose to prove the failure path, and it always
+# dry-runs. The run is green when the live site passed and the forced failure was detected. A pull request that edits
+# this workflow or its scripts runs the same forced dry run.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check and report, and open nothing
+        type: boolean
+        default: true
+      force_fail:
+        description: Fail on purpose to prove the revert path (always a dry run)
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - .github/workflows/smoke.yml
+      - .github/scripts/smoke.mjs
+      - .github/scripts/smoke.test.mjs
+      - .github/scripts/revert-plan.mjs
+
+permissions:
+  contents: read
+  issues: write # the issue for a failure a person must decide
+
+concurrency:
+  group: smoke-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    env:
+      FORCE_FAIL: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.force_fail) }}
+      DRY_RUN: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.dry_run || inputs.force_fail)) }}
+      TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false # the revert push uses the personal access token below, not this one
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Test the smoke checks
+        run: node --test ".github/scripts/smoke.test.mjs"
+
+      - name: Check the live site
+        id: smoke
+        continue-on-error: true
+        run: |
+          flag=""
+          if [ "$FORCE_FAIL" = true ]; then flag="--force-fail"; fi
+          node .github/scripts/smoke.mjs $flag | tee smoke.json
+
+      - name: Plan and open the revert
+        if: steps.smoke.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }} # a PR opened with the built-in token never runs CI, so it could not pass `check`
+          REPO: ${{ github.repository }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tip=$(git rev-parse origin/main)
+          sha="${TARGET_SHA:-$tip}"
+          subject=$(git log -1 --format=%s "$sha")
+          plan=$(node .github/scripts/revert-plan.mjs --sha "$sha" --tip "$tip" --subject "$subject" \
+            --files "$(git show --name-only --format= "$sha")")
+          action=$(jq -r .action <<<"$plan")
+          reason=$(jq -r .reason <<<"$plan")
+          failures=$(jq -r '.failures | map("- " + .) | join("\n")' smoke.json)
+          echo "Plan for ${sha:0:7} ($subject): $action, because $reason"
+
+          # Try the revert on a scratch branch either way, so a dry run proves it would apply.
+          branch="revert/${sha:0:7}"
+          if [ "$action" = revert ]; then
+            git switch -q -c "$branch" "$tip"
+            if ! git revert --no-edit "$sha"; then
+              git revert --abort || true
+              action=issue
+              reason="the revert conflicts"
+            fi
+          fi
+
+          {
+            echo "### Smoke test failed after ${sha:0:7}"
+            echo "$failures"
+            echo
+            echo "Plan: **$action**, because $reason."
+            if [ "$DRY_RUN" = true ]; then echo "Dry run: nothing was opened."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$DRY_RUN" = true ]; then exit 0; fi
+
+          if [ "$action" = revert ]; then
+            cat > body.md <<EOF
+          ## Why
+          The smoke test failed after \`${sha:0:7}\` deployed. [Run]($RUN_URL).
+
+          $failures
+
+          ## What changed
+          \`git revert\` of \`${sha:0:7}\`: $subject
+
+          ## Blast Radius
+          Merging this deploys the previous state of \`main\`. It is not merged automatically: a person decides.
+
+          ## Verification
+          The smoke test runs again after this merges and its deploy finishes.
+          EOF
+            GH_TOKEN="$PR_TOKEN" gh auth setup-git
+            GH_TOKEN="$PR_TOKEN" git push origin "$branch"
+            GH_TOKEN="$PR_TOKEN" gh pr create --repo "$REPO" --base main --head "$branch" \
+              --title "revert: $subject" --body-file body.md
+          else
+            gh issue create --repo "$REPO" --title "Smoke test failed after ${sha:0:7}, a person must decide" \
+              --body "Commit \`$sha\` ($subject). Nothing was reverted, because $reason. [Run]($RUN_URL).
+
+          $failures"
+          fi
+
+      - name: Verdict
+        run: |
+          if [ "$FORCE_FAIL" = true ]; then
+            # The live site must pass its real checks, and the forced failure must be the only failure.
+            jq -e '.failures == ["forced failure (--force-fail)"]' smoke.json
+            echo "Forced failure detected, live checks passed." >> "$GITHUB_STEP_SUMMARY"
+          else
+            jq -e .ok smoke.json
+          fi
