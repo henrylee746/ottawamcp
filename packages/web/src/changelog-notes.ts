@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#120': {
+    en: 'The server now shares internal helpers to read a route’s hourly delay grid and OC Transpo bus route list in one pass.',
+    fr: 'Le serveur partage maintenant des fonctions internes pour lire en une passe la grille horaire des retards d’un circuit et la liste des circuits d’autobus d’OC Transpo.',
+  },
   '#119': {
     en: 'The eval tool can now run non-Claude models through codex exec alongside claude -p.',
     fr: 'L’outil d’évaluation peut maintenant lancer des modèles autres que Claude via codex exec en plus de claude -p.',
