@@ -64,4 +64,33 @@ describe('describeStatus', () => {
     const summary = describeStatus(base, 'fr', NOW);
     assert.match(summary.line, /^Données en direct de 30 s · Horaire jusqu’au 10 nov\. 2027$/);
   });
+
+  test('reports a down agency even when the merged live feed is ok', () => {
+    const stoDown: FeedStatus = {
+      ...base,
+      liveAgencies: {
+        ocTranspo: {
+          trips: { status: 'ok', asOf: '2027-03-09T12:54:30Z', ageSeconds: 30 },
+          buses: { status: 'ok', asOf: '2027-03-09T12:54:30Z', ageSeconds: 30 },
+        },
+        sto: {
+          trips: { status: 'down', reason: 'No STO API key is set up on this server.' },
+          buses: { status: 'down', reason: 'No STO API key is set up on this server.' },
+        },
+      },
+    };
+    const en = describeStatus(stoDown, 'en', NOW);
+    assert.equal(en.health, 'warn');
+    assert.equal(en.line, 'Live data 30 s old (STO unavailable) · Timetable to Nov 10, 2027');
+    assert.equal(en.rows.length, 8);
+    assert.deepEqual(
+      en.rows.filter((row) => row.health === 'warn').map((row) => row.key),
+      ['liveTrips:sto', 'liveBuses:sto'],
+    );
+    assert.match(en.rows.find((row) => row.key === 'liveBuses:sto')!.text, /No STO API key/);
+
+    const fr = describeStatus(stoDown, 'fr', NOW);
+    assert.equal(fr.health, 'warn');
+    assert.equal(fr.line, 'Données en direct de 30 s (STO indisponible) · Horaire jusqu’au 10 nov. 2027');
+  });
 });

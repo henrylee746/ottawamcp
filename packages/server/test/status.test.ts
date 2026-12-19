@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { createLiveFeed } from '../src/live/live-feed.ts';
+import { createLiveFeed, mergeLiveFeeds } from '../src/live/live-feed.ts';
 import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
+import { createStoLiveFeed } from '../src/live/sto-feed.ts';
 import { feedStatusSchema, readFeedStatus } from '../src/status.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { createUsageMeter } from '../src/usage.ts';
@@ -65,6 +66,27 @@ describe('readFeedStatus', () => {
     assert.deepEqual(status.liveTrips, { status: 'down', reason: 'No OC Transpo API key is set up on this server.' });
     assert.equal(status.roadEvents.status, 'down');
     assert.match(status.parkAndRide.status === 'down' ? status.parkAndRide.reason : '', /did not answer/);
+  });
+
+  test('reports each agency separately so a missing STO key is not hidden by OC Transpo', async () => {
+    const ocTranspo = liveWith('07:54');
+    const sto = createStoLiveFeed(undefined);
+    const status = await readFeedStatus({
+      dbPath: await buildFixtureDb(),
+      live: mergeLiveFeeds([ocTranspo, sto]),
+      liveAgencies: { ocTranspo, sto },
+      alerts: NO_SERVICE_ALERTS,
+      traffic: fixtureTraffic().traffic,
+      now: Temporal.Instant.fromEpochMilliseconds(clock()),
+      usage,
+    });
+    assert.doesNotThrow(() => feedStatusSchema.parse(status));
+    assert.equal(status.liveTrips.status, 'ok');
+    assert.equal(status.liveBuses.status, 'ok');
+    assert.deepEqual(status.liveAgencies?.ocTranspo.trips, { status: 'ok', asOf: '2027-03-09T12:54:00Z', ageSeconds: 60 });
+    assert.deepEqual(status.liveAgencies?.ocTranspo.buses, { status: 'ok', asOf: '2027-03-09T12:54:00Z', ageSeconds: 60 });
+    assert.deepEqual(status.liveAgencies?.sto.trips, { status: 'down', reason: 'No STO API key is set up on this server.' });
+    assert.deepEqual(status.liveAgencies?.sto.buses, { status: 'down', reason: 'No STO API key is set up on this server.' });
   });
 
   test('the timetable is current, ends soon, ended or not started by the day', async () => {

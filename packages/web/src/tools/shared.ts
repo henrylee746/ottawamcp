@@ -90,7 +90,7 @@ function startServer(): SharedServer {
   const dbPath = gtfsDbPath();
   const refresh = process.env['OTTAWA_GTFS_AUTO_REFRESH'] === '0' ? null : startGtfsRefresh({ dbPath, onEvent: logRefresh });
   const traffic = createTrafficFeeds(fetchJson);
-  const { all: live, ocTranspo } = ottawaLiveFeeds();
+  const { all: live, ocTranspo, sto } = ottawaLiveFeeds();
   const alerts = createServiceAlertFeed();
   const usage = createUsageMeter();
   const reliability = startReliability({ dbPath, trips: ocTranspo.trips, enabledByDefault: true });
@@ -100,7 +100,7 @@ function startServer(): SharedServer {
   return {
     tools: connectTools(createServer),
     mcp: createMcpHandler(createServer),
-    status: () => readFeedStatus({ dbPath, live, alerts, traffic, now: Temporal.Now.instant(), usage, reliability: reliability.health() }),
+    status: () => readFeedStatus({ dbPath, live, liveAgencies: { ocTranspo, sto }, alerts, traffic, now: Temporal.Now.instant(), usage, reliability: reliability.health() }),
     reliabilityRoutes: () => store.withSchedule((schedule) => reliabilityRoutes({ schedule, history, now: Temporal.Now.instant() })),
     reliabilityGrid: (input) => store.withSchedule((schedule) => reliabilityGrid({ schedule, history, now: Temporal.Now.instant() }, input)),
     dailyReliabilityCsv: (date) => dailyReliabilityCsv(history, date),

@@ -10,6 +10,9 @@ const BUS_WHITE = '#F4F6F8';
 const BUS_GREY = '#5B6673';
 const BUS_GLASS = '#A9B8C2';
 const BUS_BUMPER = '#2C3034';
+const STO_BLUE = '#163A95';
+const STO_TEAL = '#1D8BC0';
+const STO_GREEN = '#92C83E';
 
 /** Closer than this there is room for route numbers on all the buses in the city. */
 const BUS_NUMBERS_ZOOM = 12.5;
@@ -56,6 +59,16 @@ export function addOverlay(map: MapLibre) {
     (draw) => {
       draw.scale(28 / 40, 56 / 80);
       bus(draw);
+    },
+    56,
+  );
+  addImage(
+    map,
+    'sto-bus-body',
+    28,
+    (draw) => {
+      draw.scale(28 / 40, 56 / 80);
+      stoBus(draw);
     },
     56,
   );
@@ -116,7 +129,12 @@ export function addOverlay(map: MapLibre) {
     type: 'circle',
     source: 'buses',
     maxzoom: BUS_NUMBERS_ZOOM,
-    paint: { 'circle-radius': 4, 'circle-color': BUS_BLUE, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 },
+    paint: {
+      'circle-radius': 4,
+      'circle-color': ['case', ['==', ['get', 'body'], 'sto-bus-body'], STO_BLUE, BUS_BLUE],
+      'circle-stroke-color': ['case', ['==', ['get', 'body'], 'sto-bus-body'], STO_GREEN, '#fff'],
+      'circle-stroke-width': ['case', ['==', ['get', 'body'], 'sto-bus-body'], 1.5, 1],
+    },
   });
   map.addLayer({
     id: 'bus-dot-arrows',
@@ -146,7 +164,7 @@ function addBuses(map: MapLibre, source: 'buses' | 'own-buses', minzoom = 0) {
     source,
     minzoom,
     layout: {
-      'icon-image': 'bus-body',
+      'icon-image': ['coalesce', ['get', 'body'], 'bus-body'],
       'icon-size': ['get', 'scale'],
       'icon-rotate': ['coalesce', ['get', 'bearing'], 0],
       'icon-rotation-alignment': 'map',
@@ -299,6 +317,89 @@ function bus(draw: CanvasRenderingContext2D) {
   draw.lineTo(21.2, 65.2);
   draw.closePath();
   draw.fill();
+  draw.restore();
+  body();
+  draw.strokeStyle = INK;
+  draw.lineWidth = 2.2;
+  draw.stroke();
+}
+
+/** Top-down STO electric bus in a 40x80 space, nose pointing up, matching the blue/teal/lime chevron livery. */
+function stoBus(draw: CanvasRenderingContext2D) {
+  const body = () => {
+    draw.beginPath();
+    draw.roundRect(7, 4, 26, 72, 9);
+  };
+  const pane = (x: number, y: number) => {
+    draw.beginPath();
+    draw.roundRect(x, y, 2.7, 7, 0.4);
+    draw.fill();
+  };
+  const chevron = (topY: number, band: number, fill: string) => {
+    draw.fillStyle = fill;
+    draw.beginPath();
+    draw.moveTo(20, topY);
+    draw.lineTo(33, topY + 13);
+    draw.lineTo(33, topY + 13 + band);
+    draw.lineTo(20, topY + band);
+    draw.lineTo(7, topY + 13 + band);
+    draw.lineTo(7, topY + 13);
+    draw.closePath();
+    draw.fill();
+  };
+  body();
+  draw.fillStyle = BUS_WHITE;
+  draw.fill();
+  draw.save();
+  body();
+  draw.clip();
+  // Royal blue nose cap, matching the OC Transpo windshield framing.
+  draw.fillStyle = STO_BLUE;
+  draw.beginPath();
+  draw.moveTo(7, 22);
+  draw.lineTo(7, 13);
+  draw.arcTo(7, 4, 20, 4, 9);
+  draw.arcTo(33, 4, 33, 13, 9);
+  draw.lineTo(33, 22);
+  draw.closePath();
+  draw.fill();
+  // Forward-pointing lime green, teal, and royal blue chevrons with even white gaps.
+  chevron(25, 10, STO_GREEN);
+  chevron(38, 10, STO_TEAL);
+  draw.fillStyle = STO_BLUE;
+  draw.beginPath();
+  draw.moveTo(20, 51);
+  draw.lineTo(33, 64);
+  draw.lineTo(33, 76);
+  draw.lineTo(7, 76);
+  draw.lineTo(7, 64);
+  draw.closePath();
+  draw.fill();
+  // Windshield and rear bumper.
+  draw.beginPath();
+  draw.roundRect(11, 8, 18, 12, 3.5);
+  draw.fillStyle = BUS_GLASS;
+  draw.fill();
+  draw.strokeStyle = INK;
+  draw.lineWidth = 1.2;
+  draw.stroke();
+  draw.beginPath();
+  draw.roundRect(11, 70, 18, 4, 1);
+  draw.fillStyle = BUS_BUMPER;
+  draw.fill();
+  // Side window frames and glass panes, matching the OC Transpo bus icon.
+  draw.fillStyle = BUS_GREY;
+  draw.beginPath();
+  draw.roundRect(11, 26, 3.5, 34, 1);
+  draw.fill();
+  draw.beginPath();
+  draw.roundRect(25.5, 26, 3.5, 34, 1);
+  draw.fill();
+  draw.fillStyle = BUS_GLASS;
+  for (const y of [30, 40, 50]) {
+    pane(11.4, y);
+    pane(25.9, y);
+  }
   draw.restore();
   body();
   draw.strokeStyle = INK;
