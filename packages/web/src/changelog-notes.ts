@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#96': {
+    en: 'The changelog now leads with a plain sentence, and still shows the commit message for developers.',
+    fr: 'Le journal des modifications commence maintenant par une phrase simple, et montre encore le message de commit pour les développeurs.',
+  },
   '#89': {
     en: 'After each deploy, the live site is now smoke-tested.',
     fr: 'Après chaque déploiement, le site en ligne passe maintenant un test de fumée.',
