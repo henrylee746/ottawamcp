@@ -1,21 +1,18 @@
-# Instructions for Copilot code review
+# Copilot code review instructions
 
-Commit and PR title rules are in `AGENTS.md`. This file lists what to look at in a review.
+## Flag first
 
-## Flag these first
+- `.github/workflows/` changes: `main` pushes deploy to Fly (`ci.yml`), and `release.yml` publishes to npm and the MCP Registry. State effects on secrets, permissions, triggers, and required `check`/`pr-title` jobs.
+- Hand edits to versions, `CHANGELOG.md`, or `packages/server/server.json` version fields (owned by the release PR).
+- `feat` or `fix` PRs touching `packages/server` or `packages/eval` when a package release is unintended.
+- New secrets, tokens, or API keys in code, workflows, or docs.
 
-- Any change to `.github/workflows/`. A push to `main` deploys to Fly (the `deploy` job in `ci.yml`), and `release.yml` publishes to npm and the MCP Registry. Say what the change does to secrets, permissions, triggers and the `check` and `pr-title` jobs that `main` requires.
-- A hand edit to a version or a `CHANGELOG.md`, or to the version fields in `packages/server/server.json`. The release PR owns those.
-- A `feat` or `fix` title on a PR that edits `packages/server` or `packages/eval`, when the change is not meant to release that package. release-please goes by the files touched.
-- A new secret, token or API key in code, a workflow or a doc.
+## Check in code
 
-## Check these in code
-
-- A change to a tool's name, inputs or output shape in `packages/server/src`. MCP clients and `packages/web` depend on them, so it should be a `feat!` or `fix!`, and `docs/tools.md` should still match.
-- A new network call without a timeout, or one that throws when a feed is down. The existing feeds return `{ status: 'unavailable', reason }` instead, so an answer can say the data is missing.
-- A behaviour change with no test in the package's `test/` folder. Tests run with `node:test` and no network.
+- Breaking changes to an MCP tool's name, inputs, or output shape in `packages/server/src` need `feat!` or `fix!`.
+- New network calls need a timeout and must return `{ status: 'unavailable', reason }` on feed failure instead of throwing.
+- Behaviour changes need tests in the package's `test/` directory (using `node:test`, no network).
 
 ## Leave alone
 
-- Style and formatting. The repository's own typecheck and tests cover them.
-- Generated files, lockfiles and `assets/`.
+- Style, formatting, generated files, lockfiles, and `assets/`.

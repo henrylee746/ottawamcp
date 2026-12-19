@@ -78,7 +78,7 @@ The map is a canvas with no accessible elements. Click it with `browser click --
 
 ## Evidence
 
-Save all proof under `/tmp/ottawamcp-evidence/<id>/` (relative `--path` and `--out` values resolve inside that directory automatically).
+Save all proof under `/tmp/ottawamcp-evidence/<id>/` on macOS/Linux or `%TEMP%\ottawamcp-evidence\<id>\` on Windows (relative `--path` and `--out` values resolve inside that directory automatically).
 
 - Capture both the user action state (for example, an open suggestion list) and the settled result state.
 - Save an ARIA snapshot (`browser snapshot --aria --path <name>.aria.txt`) and a PNG screenshot (`browser screenshot --path <name>.png`) for UI proof, and inspect screenshots visually.
@@ -107,6 +107,11 @@ All verification runs go through the executable Node 26 script [control-ottawamc
 | `browser` | Drive Chrome via CDP | `goto`, `viewport`, `click`, `fill`, `press`, `wait`, `snapshot`, `screenshot`, `url`, `eval` |
 | `mcp` | Drive stdio `packages/server/dist/bin.js` | `list`, `call <tool> '<json>'`, `--run`, `--db`, `--out` |
 | `cleanup` | Stop run PIDs and clear scratch dir | `--run` |
+
+Additional scripts in `./scripts/`:
+
+- `node .agents/skills/verify-ottawamcp/scripts/check-hosting.mjs <run url>`: verifies Streamable HTTP `/mcp` and the per-visitor rate limit.
+- `node .agents/skills/verify-ottawamcp/scripts/check-ci.mjs`: launches an isolated `--fixture` run, runs `doctor`, checks SSR HTML on `/en`, `/fr`, `/en/eval`, `/fr/eval`, `/en/mcp`, `/en/playground`, `/en/reliability`, and `/en/departures`, checks `/api/health`, `/api/status`, and `/api/reliability/daily?date=bad`, runs `check-hosting.mjs`, and cleans up. Also run in CI.
 
 Environment overrides:
 

@@ -32,7 +32,7 @@ Preconditions:
 
 ## Gotchas
 
-- `Leave from here` and `Go here` are hidden when the inspected stop already matches that end of the trip, and both are hidden in single-stop view when no other end is set.
+- `Leave from here` and `Go here` are hidden when the inspected stop already matches that end of the trip, and both are always hidden in single-stop view.
 - Only the stops where a ride is boarded or left are buttons.
 - The `Departures` heading renders while rows are still loading. Wait for lowercase `live`, which is in the line above the rows with and without live data. The freshness line says `Live data` with a capital L, so it does not satisfy that wait.
 - A one-end board counts from now. A board opened from a trip counts from that stop's get-on or get-off time. A daytime trip whose ride is hours away can show no `Live` or `Cancelled` labels even with an API key.

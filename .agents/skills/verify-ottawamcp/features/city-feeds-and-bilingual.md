@@ -41,5 +41,5 @@ Preconditions:
 - `Road events` and `Park & Ride lots` summaries start collapsed (`<details>`) and show `(<count>)` only after the City feed loads.
 - Map checkboxes use custom styling inside `<label>`, so always use `browser click --role checkbox --name ...` instead of guessing coordinates.
 - If `traffic.ottawa.ca` is down, each footer list holds `The City traffic service did not answer.` with a retry button, visible once the list is expanded. Trips with a ride say `Road events could not be checked for this trip.` Address search uses a different sentence. (From source; an outage was not reproduced.)
-- After `/api/status` returns a timetable date, a second `.credits` paragraph names the Société de transport de l'Outaouais. It stays empty until that answer arrives.
+- After `/api/status` returns a timetable date, a second `.credits` paragraph naming the Société de transport de l'Outaouais appears. It is not rendered until that answer arrives.
 - Switching between `/en` and `/fr` keeps stop codes and coordinates. A place name is shown for the language it was stored in. A one-language name becomes `Point on the map (lat, lon)` on the English page and `Point sur la carte (lat, lon)` on the French page. A place with both names shows the name for the current page. City event headlines follow the page language. Lot names stay the single City name.

@@ -1,15 +1,15 @@
 # Stdio MCP tools
 
-Stdio MCP tools expose all eight `ottawamcp` tools (`commute_advice`, `find_place`, `find_route`, `find_stop`, `live_buses`, `next_departures`, `park_and_ride`, and `road_events`) from the compiled server binary over standard input and output.
+Stdio MCP tools expose all ten `ottawamcp` tools (`commute_advice`, `find_place`, `find_route`, `find_stop`, `live_buses`, `next_departures`, `park_and_ride`, `reliability`, `road_events`, and `service_status`) from the compiled server binary over standard input and output.
 
 ## Sub-features
 
-- `mcp-list-tools` registers all eight tools with titles.
-- `mcp-transit-tools` answers `find_stop`, `find_route`, `next_departures`, and `commute_advice` from the loaded SQLite schedule.
+- `mcp-list-tools` registers all ten tools with titles.
+- `mcp-transit-tools` answers `find_stop`, `find_route` (including `mode` filter), `next_departures` (including `next_at` pagination up to `limit` 50), `commute_advice` (including bus leg reliability when recorded), `service_status`, and `reliability` from the loaded SQLite schedule.
 - `mcp-departures-board` serves the HTML page that MCP Apps clients show for `next_departures`. The page contains no URL. It has a Refresh button and a map titled Where the buses are.
 - `mcp-live-buses` answers where a bus is from the `trip_id` of a departure or ride.
 - `mcp-point-tools` answers `find_place`, `road_events`, and `park_and_ride` without needing a schedule database.
-- `mcp-no-database` returns structured `NO_DATABASE` errors for transit tools when `gtfs.sqlite` does not exist while keeping point-based `find_place`, `road_events`, and `park_and_ride` working.
+- `mcp-no-database` returns structured `NO_DATABASE` errors for transit tools (including `service_status` and `reliability`) when `gtfs.sqlite` does not exist while keeping point-based `find_place`, `road_events`, and `park_and_ride` working.
 
 ## How to get to it (user POV)
 
@@ -23,10 +23,11 @@ Preconditions:
 - Workspace is built with `bun run build`. `mcp` checks for both the server and the web build.
 - For real transit queries, a `--run <id>` with a copied `gtfs.sqlite` is launched (or pass `--db <path>`).
 
-- **List tools.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp list --run <id>`. Output lists `commute_advice`, `find_place`, `find_route`, `find_stop`, `live_buses`, `next_departures`, `park_and_ride`, and `road_events`.
+- **List tools.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp list --run <id>`. Output lists `commute_advice`, `find_place`, `find_route`, `find_stop`, `live_buses`, `next_departures`, `park_and_ride`, `reliability`, `road_events`, and `service_status`.
 - **Find stop.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_stop '{"query":"tunneys pasture","limit":2}' --run <id> --out mcp/find-stop.json`. `isError` is `false` and `structuredContent.stops` includes stop code `3011`.
-- **Find route.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_route '{"query":"7"}' --run <id> --out mcp/find-route.json`. `isError` is `false` and `structuredContent.routes` has an OC Transpo route 7 named `Carleton <> St-Laurent`. This needs the real timetable. The fixture timetable has routes 1 and 95 only.
-- **Next departures.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call next_departures '{"stop_code":"3011","limit":3}' --run <id> --out mcp/next-departures.json`. `isError` is `false` and `structuredContent.departures` lists up to 3 departures in Ottawa time, plus any cancelled ones. An extra bus has status `extra`, no scheduled time, and a headsign that is the last stop's timetable name, or null when that stop is unknown. `live_check.status` is `checked` with an API key and `unavailable` without one.
+- **Find route.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_route '{"query":"7"}' --run <id> --out mcp/find-route.json`. `isError` is `false` and `structuredContent.routes` has an OC Transpo route 7 named `Carleton <> St-Laurent`. This needs the real timetable. The fixture timetable has routes 1 and 95 only. Also verify `mode` filtering (`mcp call find_route '{"mode":"o-train"}' --run <id>` returns only O-Train routes, and `mcp call find_route '{}' --run <id>` returns a validation error requiring a query or mode).
+- **Next departures.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call next_departures '{"stop_code":"3011","limit":3}' --run <id> --out mcp/next-departures.json`. `isError` is `false`, `structuredContent.departures` lists up to 3 departures in Ottawa time (plus any cancelled ones), and `structuredContent.next_at` holds the ISO timestamp for the next page (or `null` when no more follow in the 7-day search window), matching the `More departures from ...` text line. An extra bus has status `extra`, no scheduled time, and a headsign that is the last stop's timetable name, or null when that stop is unknown. `live_check.status` is `checked` with an API key and `unavailable` without one.
+- **Service status and reliability.** Run `mcp call service_status '{}' --run <id>` (`isError` is `false` with `structuredContent.alerts` and `by_route`) and `mcp call reliability '{"route":"95"}' --run <id>` (`isError` is `false` with `status: "ok"` when enough history is recorded or `"insufficient_data"` otherwise).
 - **Departures board.** From `packages/server`, run the command below. It prints `ui://ottawamcp/next-departures.html text/html;profile=mcp-app true`. The page contains no URL. It has a Refresh button and a map titled Where the buses are.
 
   ```sh
@@ -45,7 +46,7 @@ Preconditions:
   To see the page, load it in a sandboxed iframe with `AppBridge` from `@modelcontextprotocol/ext-apps/app-bridge` as the host, and pass a `next_departures` result to `sendToolResult`. When you emulate a narrow screen on a 2x display, set the device scale factor to 2. With 1, Chromium lays the sandboxed iframe out at twice its width.
 - **Live buses.** Take the `trip_id` of a bus from the departures above and run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call live_buses '{"trip_ids":["<trip_id>"]}' --run <id> --out mcp/live-buses.json`. With an API key, `structuredContent.buses` holds that bus, with `near_stop` and `seen_at`, or is empty when its trip has not started. Without a key, `live_check.status` is `unavailable` and `isError` is `false`.
 - **Find place.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_place '{"query":"110 Laurier Ave W","limit":3}' --run <id> --out mcp/find-place.json`. `isError` is `false` and `structuredContent.places` includes `Ottawa City Hall` coordinates.
-- **Commute advice.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call commute_advice '{"from":{"stop_code":"3011"},"to":{"stop_code":"3009"},"limit":2}' --run <id> --out mcp/commute-advice.json`. `isError` is `false`, `structuredContent.options` is non-empty (within the feed range), and `meta["ottawamcp/paths"]` holds encoded leg polylines.
+- **Commute advice.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call commute_advice '{"from":{"stop_code":"3011"},"to":{"stop_code":"3009"},"limit":2}' --run <id> --out mcp/commute-advice.json`. `isError` is `false`, `structuredContent.options` is non-empty (within the feed range), OC Transpo bus ride legs include optional `late_share` and `trips` when enough reliability history exists, and `meta["ottawamcp/paths"]` holds encoded leg polylines.
 - **City tools.** Run `mcp call road_events '{"latitude":45.4215,"longitude":-75.6972,"limit":3}' --run <id>` and the same arguments with `park_and_ride`. Both return `isError: false`.
 - **Verify missing-DB behavior.** Launch a run with `--no-db` (`launch --run no-db-check --no-db`), run `mcp call find_stop '{"query":"rideau"}' --run no-db-check` and `mcp call find_place '{"query":"Rideau Centre"}' --run no-db-check`, then run `cleanup --run no-db-check`. `find_stop` returns `isError: true` naming `NO_DATABASE` and `bun run build:gtfs`, while `find_place` returns `isError: false`. With the same run, `road_events` and `park_and_ride` at a point return `isError: false`, and `road_events '{"stop_code":"3011"}'` returns `NO_DATABASE`.
 
