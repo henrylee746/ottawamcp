@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { LanguageProvider } from '../../src/components/locale.tsx';
 import { COPY } from '../../src/copy.ts';
 import { isLanguage } from '../../src/language.ts';
+import 'react-day-picker/style.css';
 import './styles.css';
 
 const overpass = Overpass({ subsets: ['latin'], variable: '--overpass' });

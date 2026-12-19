@@ -70,7 +70,7 @@ Stdio MCP example:
 .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_place '{"query":"110 Laurier Ave W","language":"en"}' --run <id> --out find-place.json
 ```
 
-If a browser `click` or `fill` needs a specific match among several options, pass `--index <n>` or `--exact`. For `datetime-local` inputs (`"Date and time in Ottawa"`), pass an ISO local value like `"2026-12-18T08:30"` to `browser fill --role DateTime --name "Date and time in Ottawa"`. Chrome does not expose them as `textbox`.
+If a browser `click` or `fill` needs a specific match among several options, pass `--index <n>` or `--exact`. `Date and time in Ottawa` is a button that opens a calendar popover. Click a day button by its full name, then pass `HH:mm` like `"08:30"` to `browser fill --role InputTime --name "Time"`. Chrome does not expose date and time inputs as `textbox`.
 
 The map is a canvas with no accessible elements. Click it with `browser click --at <x>,<y>` in viewport pixels, after taking a screenshot to choose the point.
 

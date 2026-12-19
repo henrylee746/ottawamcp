@@ -1,11 +1,15 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { ottawaNow } from '../ottawa-time.ts';
+import { DayPicker, TZDate } from 'react-day-picker';
+import { enCA, frCA } from 'react-day-picker/locale';
+import { dateAndClock, ottawaNow } from '../ottawa-time.ts';
 import type { When } from '../trip-url.ts';
 import { useCopy } from './locale.tsx';
 
 const COMMIT_MS = 600;
+const OTTAWA = 'America/Toronto';
+const CALENDAR_LOCALE = { en: enCA, fr: frCA } as const;
 
 export function WhenField({ when, onChange }: { when: When; onChange: (when: When) => void }) {
   const { copy } = useCopy();
@@ -33,25 +37,50 @@ export function WhenField({ when, onChange }: { when: When; onChange: (when: Whe
           </label>
         ))}
       </div>
-      {when.kind !== 'now' && <TimeInput key={when.kind} label={copy.dateAndTime} value={when.at} onCommit={(at) => onChange({ kind: when.kind, at })} />}
+      {when.kind !== 'now' && <DateTimePicker key={when.kind} value={when.at} onCommit={(at) => onChange({ kind: when.kind, at })} />}
     </fieldset>
   );
 }
 
 /** Commits a little after the last change, because the browser reports each typed digit. */
-function TimeInput({ label, value, onCommit }: { label: string; value: string; onCommit: (value: string) => void }) {
+function DateTimePicker({ value, onCommit }: { value: string; onCommit: (value: string) => void }) {
+  const { language, copy } = useCopy();
   const id = useId();
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   useEffect(() => {
-    if (draft === value || draft === '') return;
+    if (draft === value) return;
     const timer = setTimeout(() => onCommit(draft), COMMIT_MS);
     return () => clearTimeout(timer);
   });
+  const [year, month, day] = draft.slice(0, 10).split('-').map(Number);
+  const selected = new TZDate(year!, month! - 1, day!, OTTAWA);
+  const date = draft.slice(0, 10);
+  const time = draft.slice(11, 16);
+
   return (
     <div className="time-input">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} type="datetime-local" value={draft} onChange={(event) => setDraft(event.target.value)} />
+      <span id={`${id}-label`} className="time-input-label">
+        {copy.dateAndTime}
+      </span>
+      <button id={`${id}-button`} type="button" className="date-time-button" popoverTarget={`${id}-popover`} aria-labelledby={`${id}-label ${id}-button`}>
+        {dateAndClock(draft, language)}
+      </button>
+      <div id={`${id}-popover`} popover="auto" role="dialog" aria-labelledby={`${id}-label`} className="date-time-popover">
+        <DayPicker
+          mode="single"
+          required
+          timeZone={OTTAWA}
+          locale={CALENDAR_LOCALE[language]}
+          selected={selected}
+          defaultMonth={selected}
+          onSelect={(picked) => setDraft(`${ottawaNow(picked.getTime()).slice(0, 10)}T${time}`)}
+        />
+        <label className="time-field">
+          {copy.time}
+          <input type="time" value={time} onChange={(event) => event.target.value && setDraft(`${date}T${event.target.value}`)} />
+        </label>
+      </div>
     </div>
   );
 }

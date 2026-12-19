@@ -220,6 +220,19 @@ async function waitForWebReady(url, webProc) {
   throw new Error(`Web app at ${url} did not become ready within 20s (${lastError}).`);
 }
 
+function appPage(list) {
+  const pages = list.filter((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+  return pages.find((t) => /^https?:/.test(t.url ?? '')) ?? pages[0];
+}
+
+async function closeChromePages(cdpPort, list) {
+  for (const target of list) {
+    if (target.type === 'page' && String(target.url ?? '').startsWith('chrome://') && target.id) {
+      await fetch(`http://127.0.0.1:${cdpPort}/json/close/${target.id}`).catch(() => {});
+    }
+  }
+}
+
 async function waitForCdpTarget(cdpPort, chromeProc) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
@@ -230,7 +243,8 @@ async function waitForCdpTarget(cdpPort, chromeProc) {
       const res = await fetch(`http://127.0.0.1:${cdpPort}/json/list`, { signal: AbortSignal.timeout(1500) });
       if (res.ok) {
         const list = await res.json();
-        const page = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+        await closeChromePages(cdpPort, list);
+        const page = appPage(list);
         if (page) return page;
       }
     } catch {}
@@ -497,8 +511,10 @@ async function holdViewport(runId) {
 }
 
 async function connectCdp(state) {
+  const listed = await (await fetch(`http://127.0.0.1:${state.cdpPort}/json/list`)).json();
+  await closeChromePages(state.cdpPort, listed);
   const list = await (await fetch(`http://127.0.0.1:${state.cdpPort}/json/list`)).json();
-  const target = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+  const target = appPage(list);
   if (!target) throw new Error('No open browser page target found.');
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
@@ -792,12 +808,12 @@ async function cmdBrowser(argv) {
           `function(nextVal) {
             this.scrollIntoView({ block: 'center', inline: 'center' });
             this.focus();
-            if (this instanceof HTMLInputElement && this.type === 'datetime-local') {
+            if (this instanceof HTMLInputElement && ['datetime-local', 'date', 'time'].includes(this.type)) {
               const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
               setter?.call(this, nextVal);
               this.dispatchEvent(new Event('input', { bubbles: true }));
               this.dispatchEvent(new Event('change', { bubbles: true }));
-              return { kind: 'datetime-local', hadValue: true };
+              return { kind: this.type, hadValue: true };
             }
             const len = typeof this.value === 'string' ? this.value.length : 0;
             if (typeof this.select === 'function') this.select();

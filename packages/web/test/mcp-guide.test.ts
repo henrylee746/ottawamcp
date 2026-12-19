@@ -127,9 +127,9 @@ describe('buildMcpGuide', () => {
     'road_events',
     'park_and_ride',
   ];
-  const EXPECTED_CLIENTS = ['claude', 'claude-code', 'other-http', 'local-stdio'];
+  const EXPECTED_CLIENTS = ['claude', 'chatgpt', 'gemini', 'claude-code', 'other-http'];
 
-  test('returns complete bilingual guide with all 4 clients, 4 prompts, and 10 tools', () => {
+  test('returns complete bilingual guide with all 5 clients, 4 prompts, and 10 tools', () => {
     const hosted = { url: 'https://ottawa.example.com/mcp', isLocalhost: false };
     const en = buildMcpGuide('en', hosted);
     const fr = buildMcpGuide('fr', hosted);
@@ -154,17 +154,16 @@ describe('buildMcpGuide', () => {
         assert.ok(client.label.length > 0);
         assert.ok(client.summary.length > 0);
         assert.ok(client.steps.length >= 2);
-        assert.ok(client.snippet && client.snippet.code.length > 0);
-        if (client.transport === 'http') {
-          assert.ok(client.snippet.code.includes(hosted.url), `${client.id} snippet should include endpoint URL`);
-        } else {
-          assert.ok(client.snippet.code.includes('@ottawamcp/server'));
-          assert.ok(client.secondarySnippet?.code.includes('npx -y @ottawamcp/server'));
-        }
+        assert.ok(client.connectPrompt.label.length > 0);
+        assert.ok(client.connectPrompt.code.includes(hosted.url), `${client.id} connect prompt should include endpoint URL`);
       }
 
       const claudeSteps = guide.clients.find((c) => c.id === 'claude')?.steps.join(' ') ?? '';
       assert.ok(claudeSteps.includes(hosted.url));
+
+      const otherSnippets = guide.clients.find((c) => c.id === 'other-http')?.snippets.map((snippet) => snippet.code) ?? [];
+      assert.ok(otherSnippets.some((code) => code.includes('"args": ["-y", "@ottawamcp/server"]')));
+      assert.ok(otherSnippets.includes('claude mcp add ottawa -- npx -y @ottawamcp/server'));
 
       for (const prompt of guide.prompts) {
         assert.ok(prompt.title.length > 0);
@@ -192,6 +191,9 @@ describe('buildMcpGuide', () => {
     assert.ok(enLocal.endpointLocalNote?.includes(local.url));
     assert.ok(frLocal.endpointLocalNote?.includes('claude.ai'));
     assert.ok(frLocal.endpointLocalNote?.includes(local.url));
+    for (const client of [...enLocal.clients, ...frLocal.clients]) {
+      assert.ok(client.connectPrompt.code.includes(local.url), `${client.id} connect prompt should use the local endpoint`);
+    }
   });
 
   test('guide and docs/tools.md document the exact same tool names as ToolRequest', () => {

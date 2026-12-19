@@ -316,12 +316,13 @@ header {
 }
 
 .field-head label,
-.time-input label {
+.time-input-label {
   font-weight: 600;
 }
 
 input[type='text'],
-input[type='datetime-local'] {
+input[type='time'],
+.date-time-button {
   inline-size: 100%;
   min-block-size: 48px;
   padding: 8px 12px;
@@ -453,6 +454,99 @@ input::placeholder {
   display: grid;
   gap: 4px;
   margin-block-start: 12px;
+}
+
+.date-time-button {
+  anchor-name: --date-time;
+  font-weight: 400;
+  text-align: start;
+}
+
+.date-time-popover {
+  display: none;
+  max-inline-size: calc(100vw - 16px);
+  padding: 12px;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.date-time-popover:popover-open {
+  display: grid;
+  gap: 12px;
+}
+
+@supports (position-area: block-end) {
+  .date-time-popover {
+    position-anchor: --date-time;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline;
+    inset: auto;
+    margin: 4px 0;
+  }
+}
+
+.date-time-popover .rdp-root {
+  --rdp-accent-color: var(--ink);
+  --rdp-accent-background-color: var(--ground);
+  --rdp-today-color: var(--blue);
+  --rdp-day_button-border-radius: 4px;
+  --rdp-day_button-height: 44px;
+  --rdp-day_button-width: 44px;
+  --rdp-day-height: 44px;
+  --rdp-nav_button-height: 44px;
+  --rdp-nav_button-width: 44px;
+  --rdp-nav-height: 44px;
+}
+
+.date-time-popover .rdp-month_grid {
+  font-size: 1rem;
+}
+
+.date-time-popover :is(.rdp-weekday, .rdp-day) {
+  padding: 0;
+  border: 0;
+}
+
+.date-time-popover .rdp-weekday {
+  padding-block: 6px;
+  color: var(--quiet);
+  opacity: 1;
+}
+
+.date-time-popover .rdp-day_button {
+  min-block-size: 0;
+  font-weight: 400;
+}
+
+.date-time-popover .rdp-day_button:hover {
+  background: var(--ground);
+}
+
+.date-time-popover .rdp-selected {
+  font-size: inherit;
+}
+
+.date-time-popover .rdp-selected .rdp-day_button {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.date-time-popover .rdp-month_caption {
+  font-size: 1rem;
+}
+
+.time-field {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.time-field input {
+  font-weight: 400;
 }
 
 .walk-limit {
