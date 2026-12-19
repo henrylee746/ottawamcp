@@ -6,6 +6,7 @@ import {
   liveBusesInput,
   nextDeparturesInput,
   parkAndRideInput,
+  reliabilityInput,
   roadEventsInput,
   serviceStatusInput,
 } from '@ottawamcp/server';
@@ -22,6 +23,7 @@ const PLAYGROUND: Readonly<Record<ToolName, { readonly input: z.ZodType; readonl
   commute_advice: { input: commuteAdviceInput, example: { from: { stop_code: '3011' }, to: { stop_code: '3009' } } },
   live_buses: { input: liveBusesInput, example: { route: '95' } },
   service_status: { input: serviceStatusInput, example: { route: '1' } },
+  reliability: { input: reliabilityInput, example: { route: '7', stop_code: '3009', hour: 8, day_type: 'weekday' } },
   road_events: { input: roadEventsInput, example: { stop_code: '3011' } },
   park_and_ride: { input: parkAndRideInput, example: { stop_code: '3011' } },
 };

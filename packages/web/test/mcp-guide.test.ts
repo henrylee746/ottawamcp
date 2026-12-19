@@ -120,12 +120,13 @@ describe('buildMcpGuide', () => {
     'commute_advice',
     'live_buses',
     'service_status',
+    'reliability',
     'road_events',
     'park_and_ride',
   ];
   const EXPECTED_CLIENTS = ['claude', 'claude-code', 'other-http', 'local-stdio'];
 
-  test('returns complete bilingual guide with all 4 clients, 4 prompts, and 9 tools', () => {
+  test('returns complete bilingual guide with all 4 clients, 4 prompts, and 10 tools', () => {
     const hosted = { url: 'https://ottawa.example.com/mcp', isLocalhost: false };
     const en = buildMcpGuide('en', hosted);
     const fr = buildMcpGuide('fr', hosted);

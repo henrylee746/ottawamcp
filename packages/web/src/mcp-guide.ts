@@ -332,6 +332,10 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
       summary: 'Active OC Transpo alerts (detours, closures, O-Train disruptions) grouped by route, or for one route such as "1", in English or French.',
     },
     {
+      name: 'reliability',
+      summary: 'How often a bus route has run late, from delays this server recorded: share on time, share over 5 minutes late, median and 90th percentile, by stop, hour and day type.',
+    },
+    {
       name: 'road_events',
       summary: 'Active construction, special events, and incidents nearest a stop or point, or city-wide by priority, in English or French.',
     },
@@ -371,6 +375,10 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
     {
       name: 'service_status',
       summary: 'Avis d’OC Transpo en vigueur (détours, fermetures, perturbations de l’O-Train), regroupés par circuit ou pour un seul circuit comme « 1 », en français ou en anglais.',
+    },
+    {
+      name: 'reliability',
+      summary: 'Fréquence des retards d’un circuit d’autobus, d’après les retards enregistrés par ce serveur : part à l’heure, part de plus de 5 minutes de retard, médiane et 90e centile, par arrêt, heure et type de jour.',
     },
     {
       name: 'road_events',

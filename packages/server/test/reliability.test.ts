@@ -1,0 +1,399 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { before, describe, test } from 'node:test';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { readTripUpdates } from '../src/live/trip-updates.ts';
+import {
+  createReliabilityHistory,
+  dayTypeOf,
+  type Observation,
+  packObservations,
+  type ReliabilityHistory,
+  unpackObservations,
+} from '../src/reliability/history.ts';
+import { createRecorder, createReliabilityRecorder, reliabilityConfig, startReliability } from '../src/reliability/recorder.ts';
+import { MIN_OBSERVATIONS, summariseDelays } from '../src/reliability/stats.ts';
+import type { Schedule, TripTimes } from '../src/schedule/schedule.ts';
+import { createServerFactory } from '../src/server.ts';
+import { reliability, reliabilityInput, reliabilityOutput, reliabilityText } from '../src/tools/reliability.ts';
+import { createTrafficFeeds } from '../src/traffic/feeds.ts';
+import { buildFixtureDb, fixtureSchedule } from './helpers.ts';
+import { liveFeedBytes, type Update } from './live-feed-bytes.ts';
+
+const tempFile = (name = 'reliability.sqlite') => join(mkdtempSync(join(tmpdir(), 'ottawamcp-reliability-')), name);
+const historyAt = (path: string) => createReliabilityHistory(path, { write: true });
+const NOW = Temporal.Instant.from('2027-03-09T13:00:00Z');
+
+let schedule: Schedule;
+before(async () => {
+  schedule = await fixtureSchedule();
+});
+
+/** The live feed as it stood at `madeAt` on 2027-03-09. Route 95's trip wk-0800 is at stop 3009 (sequence 1) at 08:00 and stop 1234 (sequence 2) at 08:10. */
+const feedAt = (madeAt: string, updates: readonly Update[]) => readTripUpdates(liveFeedBytes(madeAt, updates));
+const bus = (calls: NonNullable<Update['calls']>, trip = 'wk-0800'): Update => ({ trip, calls });
+
+function recordedDelays(history: ReliabilityHistory, stop: string | null = null) {
+  return history.delays({ route: '95', stop, dayType: null, hour: null }).sort((a, b) => a - b);
+}
+
+describe('recording', () => {
+  test('a trip and stop is recorded once, from the last prediction before the bus passed', () => {
+    const history = historyAt(tempFile());
+    const recorder = createRecorder({ history });
+    const observe = (madeAt: string, calls: NonNullable<Update['calls']>) => recorder.observe(feedAt(madeAt, [bus(calls)]), schedule, NOW);
+
+    // Five, four and three minutes before stop 3009's 08:00 time, the feed moves the prediction from 2 to 4 minutes late.
+    observe('07:57', [{ sequence: 1, depart: '08:02' }, { sequence: 2, arrive: '08:12' }]);
+    observe('08:00', [{ sequence: 1, depart: '08:03' }, { sequence: 2, arrive: '08:13' }]);
+    observe('08:01:30', [{ sequence: 1, depart: '08:04' }, { sequence: 2, arrive: '08:14' }]);
+    assert.deepEqual(recordedDelays(history), [], 'nothing is recorded while the bus is still ahead');
+    // The bus has passed stop 3009, which the feed no longer lists.
+    observe('08:05', [{ sequence: 2, arrive: '08:14' }]);
+    assert.deepEqual(recordedDelays(history), [240]);
+    // More checks, and a recorder started later that sees the stop listed again, add nothing.
+    observe('08:05:30', [{ sequence: 2, arrive: '08:14' }]);
+    const restarted = createRecorder({ history });
+    restarted.observe(feedAt('08:02', [bus([{ sequence: 1, depart: '08:04' }, { sequence: 2, arrive: '08:14' }])]), schedule, NOW);
+    restarted.observe(feedAt('08:05', [bus([{ sequence: 2, arrive: '08:14' }])]), schedule, NOW);
+    assert.deepEqual(recordedDelays(history, '3009'), [240]);
+    // The bus is last seen 90 seconds before stop 1234 and leaves the feed with its trip: that is the last prediction, 4 minutes late.
+    observe('08:12:30', [{ sequence: 2, arrive: '08:14' }]);
+    recorder.observe(feedAt('08:20', []), schedule, NOW);
+    assert.deepEqual(recordedDelays(history, '1234'), [240]);
+    assert.deepEqual(recordedDelays(history), [240, 240]);
+  });
+
+  test('a stop that leaves the feed while the bus was still far away is not a passage', () => {
+    const history = historyAt(tempFile());
+    const recorder = createRecorder({ history });
+    recorder.observe(feedAt('07:55', [bus([{ sequence: 1, depart: '08:02' }])]), schedule, NOW);
+    // Gone from the feed 7 minutes before it was due: the trip was dropped, not driven.
+    recorder.observe(feedAt('07:56', []), schedule, NOW);
+    recorder.observe(feedAt('07:57', [bus([{ sequence: 1, depart: '08:03' }])]), schedule, NOW);
+    recorder.observe(feedAt('07:58', [{ trip: 'wk-0800', cancelled: true }]), schedule, NOW);
+    assert.deepEqual(recordedDelays(history), []);
+  });
+
+  test('a bus that has not started is never early, and a delay beyond 3 hours is a feed fault', () => {
+    const history = historyAt(tempFile());
+    const recorder = createRecorder({ history });
+    // The feed counts a bus waiting at its first stop as leaving 5 minutes early. It has not left, so it is on time.
+    recorder.observe(feedAt('07:56', [bus([{ sequence: 1, depart: '07:55' }])]), schedule, NOW);
+    recorder.observe(feedAt('07:57', []), schedule, NOW);
+    // Due at 11:35 for a 08:10 stop is 3 hours 25 minutes late, which no bus is.
+    recorder.observe(feedAt('11:30', [bus([{ sequence: 2, arrive: '11:35' }])]), schedule, NOW);
+    recorder.observe(feedAt('11:40', []), schedule, NOW);
+    assert.deepEqual(recordedDelays(history), [0]);
+  });
+
+  test('only trips of OC Transpo buses with a stop code are recorded, and the timetable is asked only about trips with a stop due soon', () => {
+    const history = historyAt(tempFile());
+    const asked: string[] = [];
+    const call = (stop: string | null) => ({ stop, arrive: 28_800, depart: 28_800 });
+    const source = {
+      timezone: 'America/Toronto',
+      tripTimes: (id: string) => {
+        asked.push(id);
+        const sto = id === 'sto:1';
+        return { route: sto ? '20' : '95', agency: sto ? 'sto' : 'oc-transpo', start: 28_800, calls: new Map([[1, call(sto ? '1111' : null)]]) } as TripTimes;
+      },
+    };
+    const recorder = createRecorder({ history });
+    const calls = [{ sequence: 1, depart: '08:01' }];
+    for (const madeAt of ['07:58', '07:59']) recorder.observe(feedAt(madeAt, [bus(calls, 'sto:1'), bus(calls, 'no-code'), bus([{ sequence: 1, depart: '09:30' }], 'far')]), source, NOW);
+    recorder.observe(feedAt('08:03', []), source, NOW);
+    assert.deepEqual(asked.sort(), ['no-code', 'sto:1']);
+    assert.deepEqual(recordedDelays(history), []);
+  });
+
+  test('every kind of failure in a check is logged once and never thrown', async () => {
+    const messages: string[] = [];
+    const log = (message: string) => messages.push(message);
+    const history = historyAt(tempFile());
+    const live = { status: 'checked', feed: feedAt('07:59', [bus([{ sequence: 1, depart: '08:01' }])]) } as const;
+    const passed = { status: 'checked', feed: feedAt('08:05', [bus([{ sequence: 2, arrive: '08:14' }])]) } as const;
+    let reading: () => Promise<typeof live | { status: 'unavailable'; reason: string }> = async () => live;
+    const withSchedule = async <T>(use: (schedule: Schedule | null) => T | Promise<T>) => use(schedule);
+    const check = createReliabilityRecorder({
+      trips: () => reading(),
+      withSchedule,
+      history: { ...history, record: () => assert.fail('the file is read-only') },
+      retentionDays: 90,
+      log,
+    });
+    await check.check();
+    reading = async () => passed;
+    await check.check();
+    await check.check();
+    reading = async () => Promise.reject(new Error('feed fell over'));
+    await check.check();
+    reading = async () => ({ status: 'unavailable', reason: 'no key' });
+    await check.check();
+    assert.equal(messages.length, 2, 'the failing write is logged once, then the feed failure');
+  });
+
+  test('history older than the retention is deleted', async () => {
+    const history = historyAt(tempFile());
+    const seed = (date: number, trip: string) => ({ route: '95', date, trip, observations: [{ sequence: 1, stop: '3009', scheduled: 28_800, delay: 60 }] });
+    history.record([seed(20270101, 'a'), seed(20270206, 'b'), seed(20270207, 'c'), seed(20270308, 'd')], NOW);
+    assert.equal(recordedDelays(history).length, 4);
+    let clock = Date.parse('2027-03-09T13:00:00Z');
+    const check = createReliabilityRecorder({
+      trips: async () => ({ status: 'checked', feed: feedAt('08:00', []) }),
+      withSchedule: async (use) => use(schedule),
+      history,
+      retentionDays: 30,
+      clock: () => clock,
+    });
+    await check.check();
+    // 30 days before 2027-03-09 is 2027-02-07: that day stays, the days before it go.
+    assert.equal(recordedDelays(history).length, 2);
+    history.record([seed(20270105, 'e')], NOW);
+    clock += 3600_000;
+    await check.check();
+    assert.equal(recordedDelays(history).length, 3, 'pruning runs every few hours, not on every check');
+    clock += 6 * 3600_000;
+    await check.check();
+    assert.equal(recordedDelays(history).length, 2);
+  });
+});
+
+describe('the timetable', () => {
+  test('gives a trip’s stops by sequence, with the stop code and times after the start of the service day', () => {
+    const trip = schedule.tripTimes('wk-0800')!;
+    assert.deepEqual([trip.route, trip.agency, trip.start], ['95', 'oc-transpo', 28_800]);
+    assert.deepEqual([...trip.calls], [
+      [1, { stop: '3009', arrive: 28_800, depart: 28_800 }],
+      [2, { stop: '1234', arrive: 29_400, depart: 29_400 }],
+    ]);
+    assert.equal(schedule.tripTimes('no-such-trip'), null);
+  });
+});
+
+describe('the history file', () => {
+  test('packs a trip into records of 10 bytes that read back, and tells day types apart', () => {
+    const observations: Observation[] = [
+      { sequence: 1, stop: '0042', scheduled: 28_800, delay: -90 },
+      { sequence: 300, stop: '9999', scheduled: 90_300, delay: 10_800 },
+    ];
+    const bytes = packObservations(observations);
+    assert.equal(bytes.byteLength, 20);
+    assert.deepEqual([...unpackObservations(bytes)], observations);
+    assert.deepEqual([20270305, 20270306, 20270307].map(dayTypeOf), ['weekday', 'saturday', 'sunday']);
+  });
+
+  test('adds to a trip over time, skips stops it has, and keeps no other trip’s records', () => {
+    const history = historyAt(tempFile());
+    const trip = (...sequences: number[]) => ({ route: '95', date: 20270309, trip: 'wk-0800', observations: sequences.map((sequence) => ({ sequence, stop: '3009', scheduled: 28_800 + sequence, delay: sequence })) });
+    history.record([trip(1, 2)], NOW);
+    history.record([trip(2, 3), { ...trip(1), trip: 'other' }], NOW);
+    assert.deepEqual(recordedDelays(history), [1, 1, 2, 3]);
+    assert.equal(history.recordingSince(), NOW.toString());
+    history.record([trip(4)], NOW.add({ hours: 5 }));
+    assert.equal(history.recordingSince(), NOW.toString(), 'the first recording time stays');
+  });
+
+  test('is a file of its own that is only read when recording is off, and refuses a file of another version', () => {
+    const path = tempFile();
+    const reader = createReliabilityHistory(path, { write: false });
+    assert.deepEqual(reader.delays({ route: '95', stop: null, dayType: null, hour: null }), []);
+    assert.equal(reader.recordingSince(), null);
+    assert.equal(existsSync(path), false, 'reading does not create it');
+    historyAt(path).record([{ route: '95', date: 20270309, trip: 'a', observations: [{ sequence: 1, stop: '3009', scheduled: 1, delay: 5 }] }], NOW);
+    assert.deepEqual(reader.delays({ route: '95', stop: null, dayType: null, hour: null }), [5]);
+    const other = tempFile();
+    writeFileSync(other, 'not a database');
+    assert.throws(() => createReliabilityHistory(other, { write: false }).delays({ route: '95', stop: null, dayType: null, hour: null }));
+  });
+});
+
+describe('summariseDelays', () => {
+  test('counts on time as 1 minute early to 5 minutes late, both included, and picks percentiles that were observed', () => {
+    const delays = [-61, -60, -1, 0, 299, 300, 301, 600, 900, 1_800];
+    assert.deepEqual(summariseDelays(delays), { n: 10, onTime: 0.5, early: 0.1, late: 0.4, median: 299, p90: 900 });
+    assert.equal(summariseDelays([]), null);
+    assert.deepEqual(summariseDelays([42]), { n: 1, onTime: 1, early: 0, late: 0, median: 42, p90: 42 });
+  });
+});
+
+/** 25 weekday observations of route 95 at stop 3009 at 8 o'clock, plus others the filters must leave out. */
+function seededHistory() {
+  const history = historyAt(tempFile());
+  const delays = [-120, -120, -60, -60, -60, 0, 0, 0, 0, 0, 120, 120, 120, 120, 120, 300, 300, 300, 301, 301, 600, 600, 600, 900, 900];
+  const at = (hour: number, minute = 0) => hour * 3600 + minute * 60;
+  const trip = (date: number, id: string, observations: Observation[]) => ({ route: '95', date, trip: id, observations });
+  history.record(
+    [
+      ...delays.map((delay, i) => trip(20270309 + (i % 4), `t${i}`, [{ sequence: 1, stop: '3009', scheduled: at(8, 15), delay }])),
+      trip(20270313, 'saturday', [{ sequence: 1, stop: '3009', scheduled: at(8), delay: 3_000 }]),
+      trip(20270309, 'nine', [{ sequence: 1, stop: '3009', scheduled: at(9), delay: 3_000 }, { sequence: 2, stop: '1234', scheduled: at(8), delay: 3_000 }]),
+      { route: '7', date: 20270309, trip: 'other-route', observations: [{ sequence: 1, stop: '3009', scheduled: at(8), delay: 3_000 }] },
+    ],
+    NOW.subtract({ hours: 36 }),
+  );
+  return history;
+}
+
+describe('the reliability tool', () => {
+  const ask = (history: ReliabilityHistory | undefined, input: Record<string, unknown>) =>
+    reliabilityOutput.parse(reliability({ schedule, history, now: NOW }, reliabilityInput.parse(input)));
+
+  test('reports the shares and percentiles of what matches, and says how long it has recorded', () => {
+    const result = ask(seededHistory(), { route: 'Route 95', stop_code: '3009', hour: 8, day_type: 'weekday' });
+    assert.deepEqual(result, {
+      status: 'ok',
+      route: '95',
+      stop_code: '3009',
+      stop_name: 'RIDEAU',
+      day_type: 'weekday',
+      hour: 8,
+      n: 25,
+      min_observations: MIN_OBSERVATIONS,
+      recording: { since: '2027-03-08T01:00:00Z', days: 1.5 },
+      reason: null,
+      on_time_share: 0.64,
+      early_share: 0.08,
+      late_share: 0.28,
+      median_delay_seconds: 120,
+      p90_delay_seconds: 600,
+    });
+    assert.equal(
+      reliabilityText(result),
+      [
+        'Route 95 at stop 3009 RIDEAU, weekdays, 08:00-08:59: 25 observations.',
+        'On time 64% (1 min early to 5 min late), more than 5 min late 28%, more than 1 min early 8%.',
+        'Median 2 min late, 90th percentile 10 min late.',
+        'Recording has run for 1.5 days, since 2027-03-08. Delays are the feed\'s last prediction before each bus passed.',
+      ].join('\n'),
+    );
+  });
+
+  test('time names the hour, and a date-time names the day type too', () => {
+    const base = { route: '95', stop_code: '3009' };
+    assert.equal(ask(seededHistory(), { ...base, time: '08:40', day_type: 'weekday' }).n, 25);
+    // 2027-03-13 is a Saturday.
+    const saturday = ask(seededHistory(), { ...base, time: '2027-03-13T08:10' });
+    assert.deepEqual([saturday.day_type, saturday.hour, saturday.n], ['saturday', 8, 1]);
+    assert.equal(ask(seededHistory(), { ...base, time: '2027-03-13T08:10', day_type: 'weekday' }).day_type, 'weekday');
+    assert.throws(() => ask(seededHistory(), { ...base, time: '08:10', hour: 8 }), /not both/);
+    assert.throws(() => ask(seededHistory(), { ...base, time: '25:10' }), /not a time of day/);
+  });
+
+  test('without a stop, hour or day type it covers the whole route', () => {
+    const result = ask(seededHistory(), { route: '95' });
+    assert.deepEqual([result.status, result.n, result.stop_code, result.day_type, result.hour], ['ok', 28, null, null, null]);
+  });
+
+  test('below the threshold it says so with the count and gives no figure', () => {
+    const result = ask(seededHistory(), { route: '95', stop_code: '3009', hour: 8, day_type: 'saturday' });
+    assert.equal(result.status, 'insufficient_data');
+    assert.equal(result.n, 1);
+    assert.deepEqual([result.on_time_share, result.late_share, result.median_delay_seconds, result.p90_delay_seconds], [null, null, null, null]);
+    assert.equal(
+      reliabilityText(result),
+      'Route 95 at stop 3009 RIDEAU, saturdays, 08:00-08:59: not enough data to say (1 of 20 observations needed). Only 1 observation matches, and 20 are needed before a share or percentile means anything. Recording has run for 1.5 days, since 2027-03-08. No estimate is given.',
+    );
+  });
+
+  test('with nothing recorded, or no history at all, it says that and not a guess', () => {
+    for (const history of [undefined, createReliabilityHistory(tempFile(), { write: false }), historyAt(tempFile())]) {
+      const result = ask(history, { route: '95' });
+      assert.deepEqual([result.status, result.n, result.recording], ['insufficient_data', 0, { since: null, days: 0 }]);
+      assert.match(reliabilityText(result), /recording is off or has only just started\. No estimate is given\.$/);
+    }
+  });
+
+  test('says for a short recording that it began less than a day ago', () => {
+    const history = historyAt(tempFile());
+    history.record([{ route: '95', date: 20270309, trip: 'a', observations: [{ sequence: 1, stop: '3009', scheduled: 28_800, delay: 0 }] }], NOW.subtract({ hours: 3 }));
+    assert.match(reliabilityText(ask(history, { route: '95' })), /Recording began 2027-03-09, less than a day ago\./);
+  });
+
+  test('rejects what it has no history for: an unknown route or stop, an STO or O-Train route, a stop the route does not serve', () => {
+    for (const [input, message] of [
+      [{ route: '999' }, /No route 999/],
+      [{ route: '95', stop_code: '9999' }, /No OC Transpo stop has code 9999/],
+      [{ route: 'Line 1' }, /O-Train/],
+    ] as const) {
+      assert.throws(() => ask(seededHistory(), input), message);
+    }
+  });
+
+  test('answers from its own file even when the history cannot be read', (t) => {
+    t.mock.method(console, 'error', () => undefined);
+    const unreadable: ReliabilityHistory = {
+      ...historyAt(tempFile()),
+      delays: () => assert.fail('database disk image is malformed'),
+    };
+    const result = ask(unreadable, { route: '95' });
+    assert.deepEqual([result.status, result.n, result.reason], ['insufficient_data', 0, 'The recorded history could not be read.']);
+  });
+
+  test('is registered as read-only and local, and a recorder that fails does not change its answer', async () => {
+    const failing: ReliabilityHistory = { ...seededHistory(), record: () => assert.fail('disk full') };
+    const messages: string[] = [];
+    const check = createReliabilityRecorder({
+      trips: async () => Promise.reject(new Error('feed fell over')),
+      withSchedule: async (use) => use(schedule),
+      history: failing,
+      retentionDays: 90,
+      log: (message) => messages.push(message),
+    });
+    await check.check();
+    assert.equal(messages.length, 1);
+
+    const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'test', version: '0' });
+    await createServerFactory({ dbPath: await buildFixtureDb(), traffic: createTrafficFeeds(async () => ({})), reliability: failing })().connect(serverEnd);
+    await client.connect(clientEnd);
+    const { tools } = await client.listTools();
+    assert.deepEqual(tools.find((tool) => tool.name === 'reliability')?.annotations, { readOnlyHint: true, openWorldHint: false });
+    const reply = await client.callTool({ name: 'reliability', arguments: { route: '95', stop_code: '3009', hour: 8, day_type: 'weekday' } });
+    assert.notEqual(reply.isError, true);
+    assert.equal(reliabilityOutput.parse(reply.structuredContent).n, 25);
+    assert.match(String((reply.content as { text: string }[])[0]?.text), /^Route 95 at stop 3009 RIDEAU, weekdays/);
+    await client.close();
+  });
+});
+
+describe('starting the recorder', () => {
+  const quiet = { trips: async () => ({ status: 'unavailable', reason: 'no key' }) as const, log: () => undefined };
+
+  test('reads its settings from the environment, and the hosted server records unless told not to', () => {
+    assert.deepEqual(reliabilityConfig('/data/gtfs.sqlite', true, {}), { path: join('/data', 'reliability.sqlite'), retentionDays: 90, enabled: true });
+    assert.equal(reliabilityConfig('/data/gtfs.sqlite', false, {}).enabled, false);
+    assert.equal(reliabilityConfig('/data/gtfs.sqlite', true, { OTTAWA_RELIABILITY: '0' }).enabled, false);
+    assert.equal(reliabilityConfig('/data/gtfs.sqlite', false, { OTTAWA_RELIABILITY: '1' }).enabled, true);
+    assert.deepEqual(reliabilityConfig('/data/gtfs.sqlite', true, { OTTAWA_RELIABILITY_DB: '/x/h.sqlite', OTTAWA_RELIABILITY_DAYS: '14' }), { path: '/x/h.sqlite', retentionDays: 14, enabled: true });
+    assert.equal(reliabilityConfig('/data/gtfs.sqlite', true, { OTTAWA_RELIABILITY_DAYS: 'soon' }).retentionDays, 90);
+    assert.equal(reliabilityConfig('/data/gtfs.sqlite', true, { OTTAWA_RELIABILITY_DAYS: '0' }).retentionDays, 90);
+  });
+
+  test('creates nothing and starts no timer when it is off', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-off-'));
+    const started = startReliability({ ...quiet, dbPath: join(dir, 'gtfs.sqlite'), enabledByDefault: true }, { OTTAWA_RELIABILITY: '0' });
+    assert.equal(existsSync(join(dir, 'reliability.sqlite')), false);
+    started.stop();
+  });
+
+  test('is off, and says so, when the data folder cannot be written', () => {
+    const blocker = tempFile('a-file');
+    writeFileSync(blocker, '');
+    const messages: string[] = [];
+    const started = startReliability({ ...quiet, log: (message) => messages.push(message), dbPath: join(blocker, 'gtfs.sqlite'), enabledByDefault: true }, {});
+    assert.equal(messages.length, 1);
+    assert.match(messages[0]!, /recording is off/);
+    started.stop();
+  });
+
+  test('is on in a folder it can write, writes nothing until a bus has passed, and stops its timer when stopped', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-on-'));
+    const started = startReliability({ ...quiet, dbPath: join(dir, 'gtfs.sqlite'), enabledByDefault: true }, {});
+    assert.deepEqual(started.history.delays({ route: '95', stop: null, dayType: null, hour: null }), []);
+    assert.equal(existsSync(join(dir, 'reliability.sqlite')), false);
+    started.stop();
+  });
+});

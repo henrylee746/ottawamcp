@@ -1,0 +1,59 @@
+# How late buses run
+
+Back to the [README](../README.md).
+
+`commute_advice` and `next_departures` do not estimate delays: they show the timetable, or OC Transpo's live prediction for a bus that is already running. The `reliability` tool answers a different question, about the past: "how often is route 7 late at stop 3009 around 8 am on weekdays?" It does so from delays this server recorded itself, so it knows nothing until it has been recording for a while, and it says that plainly instead of guessing.
+
+## What is recorded
+
+One observation is a service date, a route, a trip id, a stop code, the scheduled time and the delay in seconds, early being negative. Only public timetable and live-feed data: nothing about riders, devices or who asked.
+
+- The server checks OC Transpo's trip-update feed every 30 seconds. It reads the same cached copy the tools use, so it fetches nothing a visitor's request would not. A server nobody visits now fetches that feed twice a minute, which is within the four requests a minute [hosting](hosting.md) already counts on.
+- A stop enters the pending list when its bus is predicted there within 10 minutes. Each check replaces that stop's prediction with the newest one.
+- When a stop leaves the feed, the bus has passed it. Its last prediction, the nearest to the real passage, becomes the observation, written once. This is a deliberate choice over "the last prediction before the scheduled time", which would record a bus that is 8 minutes late as however late it was 8 minutes earlier.
+- A stop that vanishes while its bus was still more than 3 minutes away is dropped: the trip was cancelled or the feed lost it, which says nothing about lateness. So is a prediction that puts a bus more than 3 hours from its schedule, or one in the past by more than 15 minutes.
+- Before its first departure a bus counts as no earlier than on time, as in `next_departures`, because the feed counts a waiting bus as leaving at once.
+- The delay is the departure prediction minus the scheduled departure, or arrival against arrival when the feed gives only that.
+
+Left out: STO (its feed is separate and its stops have no rider codes), the O-Train (no live predictions), trips the timetable does not have, and the last stops of a trip where the feed gives no prediction.
+
+## Where it lives
+
+`reliability.sqlite` in the same folder as the timetable (`/data` on Fly.io), never inside `gtfs.sqlite`, whose file the daily timetable refresh swaps. The journal is SQLite's default rollback journal, not WAL: one process commits about once every 30 seconds, so WAL would speed up nothing and would leave two more files on the volume.
+
+A trip is one row, and its observations are packed into it as 10-byte records (stop, sequence, scheduled time, delay). One row per observation would be about ten times the size. Data older than the retention is deleted every six hours.
+
+| Variable | Meaning |
+|---|---|
+| `OTTAWA_RELIABILITY` | `0` turns recording off, `1` on. Unset: on for the hosted server (`bun run start`), off for the stdio server, which lives only while a client is open. |
+| `OTTAWA_RELIABILITY_DAYS` | Days of history kept. Default 90. |
+| `OTTAWA_RELIABILITY_DB` | The file, if not beside the timetable. |
+
+Recording is off, and says so in the log, when the folder cannot be written. A failure while recording is logged once and never reaches a tool answer. The tool still reads a history file that is there when recording is off.
+
+### Size
+
+No OC Transpo key was available when this was written, so these numbers are a simulation on the real timetable (Monday 2026-12-21), with every bus tracked and the feed leaving out each trip's last two stops. The feed's real coverage will be lower.
+
+| Day | Observations | Rows (trips) | File |
+|---|---|---|---|
+| Weekday | 278,000 | 7,100 | 4.1 MB |
+| Saturday | about 190,000 | 4,700 | about 2.8 MB |
+| Sunday | about 160,000 | 4,000 | about 2.4 MB |
+
+At 90 days that is about 22 million observations in 570,000 rows and 330 MB. Check the volume has room: it also holds `gtfs.sqlite` (40 MB, twice while it is refreshed). A tick of the recorder took 9 ms on average, 20 ms at the 99th percentile, with an occasional 400 ms commit.
+
+## The answer
+
+`reliability` takes a `route`, and optionally `stop_code`, `hour` (or `time`, "08:15" or an ISO date-time) and `day_type`. What is left out means all of it. It returns, for the observations that match:
+
+- `n`, the number of observations.
+- On time: from 1 minute early to 5 minutes late, both included. Also the share more than 1 minute early and the share more than 5 minutes late. The three add up to 1.
+- The median and 90th percentile delay, by nearest rank, so each is a delay that was observed.
+- How long recording has run.
+
+With fewer than 20 observations it answers `insufficient_data` with the count, the reason and how long recording has run, and no figure.
+
+Hours and day types follow the timetable's service day: a trip scheduled at 25:10 is in hour 1 of the service day it belongs to. Holidays that run a Sunday timetable are counted as the weekday they fall on. The figures come from the feed's predictions, which are good but not measured arrivals, and only buses the feed tracks are in them, so a route whose buses are often untracked is under-sampled.
+
+Not done here: showing a lateness risk for each option `commute_advice` gives.
