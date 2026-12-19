@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#152': {
+    en: 'STO live bus positions and predictions now work even when STO leaves out the start date or stop sequence, and the data status bar shows OC Transpo and STO separately so a missing key or outage is not hidden.',
+    fr: 'Les positions et prévisions en direct de la STO fonctionnent maintenant même quand la STO omet la date de début ou la séquence d’arrêt, et la barre d’état des données affiche OC Transpo et la STO séparément pour qu’une clé manquante ou une panne ne passe pas inaperçue.',
+  },
   '#151': {
     en: 'The verification guide now documents the --no-browser launch option.',
     fr: 'Le guide de vérification documente maintenant l’option de lancement --no-browser.',
