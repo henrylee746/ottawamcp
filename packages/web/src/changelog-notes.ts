@@ -8,6 +8,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'The MCP Registry listing now has an icon, so directories like mcptry can show it.',
     fr: 'La fiche du registre MCP a maintenant une icône, donc les annuaires comme mcptry peuvent l’afficher.',
   },
+  '#95': {
+    en: 'When asked for French, next_departures now writes its reply text in French too, not only the board and the note.',
+    fr: 'Quand on demande le français, next_departures écrit maintenant aussi le texte de sa réponse en français, et pas seulement le tableau et la note.',
+  },
   '#96': {
     en: 'The changelog now leads with a plain sentence, and still shows the commit message for developers.',
     fr: 'Le journal des modifications commence maintenant par une phrase simple, et montre encore le message de commit pour les développeurs.',
