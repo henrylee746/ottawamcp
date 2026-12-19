@@ -150,6 +150,7 @@
   background: var(--paper);
   color: var(--ink);
   font-weight: 600;
+  line-height: 1;
   text-align: center;
 }
 
@@ -182,6 +183,7 @@
 }
 
 .client-icon {
+  display: block;
   flex: none;
   inline-size: 1.15em;
   block-size: 1.15em;
