@@ -124,27 +124,34 @@ export function nextDepartures(
   const lastDay = Temporal.PlainDate.compare(horizon, feedEnd) < 0 ? horizon : feedEnd;
   for (let date = today.subtract({ days: 1 }); Temporal.PlainDate.compare(date, lastDay) <= 0; date = date.add({ days: 1 })) {
     const origin = serviceDayOrigin(date, timezone);
-    const next = running(found)[input.limit];
-    if (next && Temporal.Instant.compare(next.at, origin) <= 0) break;
+    const boundary = nextBoundary(found, input.limit);
+    if (boundary && Temporal.Instant.compare(boundary, origin) <= 0) break;
     const fromSecs = Math.max(0, Math.ceil(reference.since(origin).total('seconds')));
     const query = { code: stop.code, serviceDate: date, route };
     const updates = trips?.byDate.get(toGtfsDate(date));
+    const upcomingLimit = updates ? input.limit + 1 + SPARE : input.limit + 1;
+    let upcoming = schedule.departures({ ...query, fromSecs, limit: upcomingLimit });
+    if (upcoming.length === upcomingLimit && upcoming[0]!.secs === upcoming.at(-1)!.secs) {
+      const tieSecs = upcoming[0]!.secs;
+      upcoming = [
+        ...schedule.departures({ ...query, fromSecs: tieSecs, toSecs: tieSecs + 1, limit: NO_LIMIT }),
+        ...schedule.departures({ ...query, fromSecs: tieSecs + 1, limit: updates ? 1 + SPARE : 1 }),
+      ];
+    }
     const rows = updates
       ? [
           // Departures due earlier that are late enough to still be coming.
           ...schedule.departures({ ...query, fromSecs: fromSecs - MAX_LATE_SECONDS, toSecs: fromSecs, limit: NO_LIMIT }),
-          ...schedule.departures({ ...query, fromSecs, limit: input.limit + 1 + SPARE }),
+          ...upcoming,
         ]
-      : schedule.departures({ ...query, fromSecs, limit: input.limit + 1 });
+      : upcoming;
     const day = rows
       .map((departure) => withLive(schedule, departure, origin, date, trips))
       .filter(({ at }) => Temporal.Instant.compare(at, reference) >= 0);
     found = [...found, ...day].sort((a, b) => Temporal.Instant.compare(a.at, b.at));
   }
-  const last = running(found)[input.limit - 1];
-  const cut = last ? found.indexOf(last) + 1 : found.length;
-  const nextAt = running(found)[input.limit] ? (found[cut]?.at ?? null) : null;
-  found = found.slice(0, cut);
+  const nextAt = nextBoundary(found, input.limit);
+  if (nextAt) found = found.filter(({ at }) => Temporal.Instant.compare(at, nextAt) < 0);
 
   const routes = route === null ? found.map((departure) => departure.route) : [route];
   const alerts = deps.alerts.status === 'checked' ? alertsFor(deps.alerts.feed.alerts, routes, [stop.code]) : [];
@@ -172,6 +179,20 @@ export function nextDepartures(
 }
 
 const running = (found: readonly Found[]) => found.filter(({ status }) => status !== 'cancelled');
+
+/**
+ * Timestamp where the next page starts, keeping tied departure times together on one page so `at: next_at`
+ * never repeats a departure or stalls when more than `limit` departures share the same second.
+ */
+function nextBoundary(found: readonly Found[], limit: number): Temporal.Instant | null {
+  const run = running(found);
+  const next = run[limit];
+  if (!next) return null;
+  const last = run[limit - 1]!;
+  if (Temporal.Instant.compare(last.at, next.at) < 0) return next.at;
+  if (Temporal.Instant.compare(run[0]!.at, last.at) < 0) return last.at;
+  return run.find((departure) => Temporal.Instant.compare(departure.at, last.at) > 0)?.at ?? null;
+}
 
 /**
  * Calls at this stop, still to come, of trips OC Transpo added. Only those with a bus reporting its position count: the feed

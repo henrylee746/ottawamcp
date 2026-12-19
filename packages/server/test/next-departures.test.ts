@@ -4,6 +4,7 @@ import { ToolError, toolErrorText } from '../src/errors.ts';
 import type { Schedule } from '../src/schedule/schedule.ts';
 import { nextDepartures, nextDeparturesInput } from '../src/tools/next-departures.ts';
 import { fixtureSchedule } from './helpers.ts';
+import { tinyCity } from './tiny-city.ts';
 
 let schedule: Schedule;
 before(async () => {
@@ -150,6 +151,75 @@ describe('next_departures', () => {
     const [first, second] = departures({ stop_code: '3009', at: '2027-03-09T07:55', limit: 2 }).departures;
     assert.equal(departures({ stop_code: '3009', at: '2027-03-09T07:55', limit: 1 }).next_at, second!.departure_time);
     assert.notEqual(first!.departure_time, second!.departure_time);
+  });
+
+  test('next_at never repeats or stalls when departures share the exact same second', async () => {
+    const city = await tinyCity({
+      stops: { A: [0, 0], B: [1000, 0] },
+      trips: [
+        { route: '1', service: 'tuesday', calls: ['A 07:55', 'B 08:05'] },
+        { route: '7', service: 'tuesday', calls: ['A 08:00', 'B 08:10'] },
+        { route: '11', service: 'tuesday', calls: ['A 08:00', 'B 08:10'] },
+        { route: '14', service: 'tuesday', calls: ['A 08:00', 'B 08:10'] },
+        { route: '95', service: 'tuesday', calls: ['A 08:05', 'B 08:15'] },
+      ],
+    });
+    const page = (at: string, limit: number) =>
+      nextDepartures(
+        { schedule: city.schedule, live: NO_LIVE, buses: NO_LIVE, alerts: NO_LIVE, now: NOW },
+        nextDeparturesInput.parse({ ...city.stop('A'), at, limit }),
+      );
+
+    // Cut before the 08:00 tie group when earlier departures exist on the page.
+    const first = page('2027-03-30T07:50', 2);
+    assert.deepEqual(first.departures.map((d) => d.route), ['1']);
+    assert.equal(first.next_at, '2027-03-30T08:00:00-04:00');
+
+    // When more than `limit` departures share the first timestamp, keep the full tie group and advance past it.
+    for (const limit of [1, 2]) {
+      const seen: string[] = [];
+      let at: string | null = '2027-03-30T08:00:00-04:00';
+      let pages = 0;
+      while (at !== null) {
+        pages += 1;
+        assert.ok(pages <= 5, `pagination stalled at ${at} for limit ${limit}`);
+        const res = page(at, limit);
+        const ids = res.departures.map((d) => `${d.route}@${d.departure_time}`);
+        for (const id of ids) assert.equal(seen.includes(id), false, `duplicate ${id} for limit ${limit}`);
+        seen.push(...ids);
+        if (res.next_at !== null) {
+          assert.ok(
+            Temporal.Instant.compare(Temporal.Instant.from(res.next_at), Temporal.Instant.from(at)) > 0,
+            `next_at ${res.next_at} did not advance past ${at}`,
+          );
+        }
+        at = res.next_at;
+      }
+      assert.deepEqual(
+        seen.sort(),
+        [
+          '11@2027-03-30T08:00:00-04:00',
+          '14@2027-03-30T08:00:00-04:00',
+          '7@2027-03-30T08:00:00-04:00',
+          '95@2027-03-30T08:05:00-04:00',
+        ],
+      );
+    }
+
+    // Tied departures at the end of the search window return next_at: null.
+    const endOnly = await tinyCity({
+      stops: { A: [0, 0], B: [1000, 0] },
+      trips: [
+        { route: '7', service: 'tuesday', calls: ['A 08:00', 'B 08:10'] },
+        { route: '11', service: 'tuesday', calls: ['A 08:00', 'B 08:10'] },
+      ],
+    });
+    const endPage = nextDepartures(
+      { schedule: endOnly.schedule, live: NO_LIVE, buses: NO_LIVE, alerts: NO_LIVE, now: NOW },
+      nextDeparturesInput.parse({ ...endOnly.stop('A'), at: '2027-03-30T07:55', limit: 1 }),
+    );
+    assert.deepEqual(endPage.departures.map((d) => d.route).sort(), ['11', '7']);
+    assert.equal(endPage.next_at, null);
   });
 
   test('a time outside the feed date range is an explicit error, not an empty list', () => {
