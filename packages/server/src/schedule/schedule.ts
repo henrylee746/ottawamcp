@@ -86,6 +86,8 @@ export type Schedule = {
     serviceDate: Temporal.PlainDate;
     hour: number | null;
   }): number;
+  /** What `scheduledTrips` gives for each hour of `serviceDate`, by hour. An hour with no trip is absent. */
+  scheduledTripsByHour(query: { route: string; stop: StopCode | null; serviceDate: Temporal.PlainDate }): ReadonlyMap<number, number>;
   /** The platform of each stop with `code`, by its stop id in live data. */
   platforms(code: StopCode): ReadonlyMap<string, string | null>;
   /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
@@ -126,6 +128,7 @@ const PlatformRow = z.object({ gtfs_id: z.string(), platform: z.string().nullabl
 const CallRow = z.object({ sequence: z.number().int(), arrive: z.number().int(), depart: z.number().int() });
 const TripCallRow = CallRow.extend({ route: z.string(), agency: AgencySchema, mode: ModeSchema, code: z.string().nullable() });
 const CountRow = z.object({ n: z.number().int() });
+const HourCountRow = CountRow.extend({ hour: z.number().int() });
 
 const DEPARTURES_SQL = `
 WITH ${ACTIVE_SERVICES}
@@ -221,9 +224,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     JOIN stops s ON s.id = ps.stop
     WHERE t.gtfs_id = ? ORDER BY ts.seq
   `);
-  const scheduledTripsQuery = db.prepare(`
-    WITH ${ACTIVE_SERVICES}
-    SELECT count(DISTINCT t.id) AS n
+  const scheduledCalls = `
     FROM trips t
     JOIN routes r ON r.id = t.route
     JOIN timings tm ON tm.id = t.timing
@@ -233,7 +234,18 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     WHERE r.short_name = :route AND r.agency = 'oc-transpo'
       AND t.service IN (SELECT service FROM active)
       AND (:code IS NULL OR s.code = :code)
+  `;
+  const scheduledTripsQuery = db.prepare(`
+    WITH ${ACTIVE_SERVICES}
+    SELECT count(DISTINCT t.id) AS n
+    ${scheduledCalls}
       AND (:hour IS NULL OR ((t.start + ts.depart) / 3600) % 24 = :hour)
+  `);
+  const scheduledTripsByHourQuery = db.prepare(`
+    WITH ${ACTIVE_SERVICES}
+    SELECT ((t.start + ts.depart) / 3600) % 24 AS hour, count(DISTINCT t.id) AS n
+    ${scheduledCalls}
+    GROUP BY ((t.start + ts.depart) / 3600) % 24
   `);
   const platformsQuery = db.prepare('SELECT gtfs_id, platform FROM stops WHERE code = ?');
   const headsignQuery = db.prepare('SELECT headsign FROM trips WHERE gtfs_id = ?');
@@ -280,6 +292,13 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     scheduledTrips({ route, stop, serviceDate, hour }) {
       const row = scheduledTripsQuery.get({ ...serviceDateParams(serviceDate), route, code: stop, hour });
       return CountRow.parse(row).n;
+    },
+    scheduledTripsByHour({ route, stop, serviceDate }) {
+      const rows = scheduledTripsByHourQuery.all({ ...serviceDateParams(serviceDate), route, code: stop });
+      return new Map(rows.map((row) => {
+        const { hour, n } = HourCountRow.parse(row);
+        return [hour, n] as const;
+      }));
     },
     platforms(code) {
       return new Map(platformsQuery.all(code).map((row) => {

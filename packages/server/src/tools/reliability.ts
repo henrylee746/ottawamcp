@@ -1,6 +1,16 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
-import { DAY_TYPES, hourOf, type CancelledTrip, type DayType, type ReliabilityHistory } from '../reliability/history.ts';
+import {
+  DAY_TYPES,
+  dayTypeOf,
+  hourOf,
+  type CancelledTrip,
+  type DayType,
+  type DelaySample,
+  type HourCell,
+  type HourlySamples,
+  type ReliabilityHistory,
+} from '../reliability/history.ts';
 import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../reliability/stats.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
@@ -73,11 +83,10 @@ function readTime(time: string, timezone: string): { hour: number; dayType: DayT
   return { hour: local.hour, dayType: local.dayOfWeek === 6 ? 'saturday' : local.dayOfWeek === 7 ? 'sunday' : 'weekday' };
 }
 
-export function reliability(
-  deps: { schedule: Schedule | null; history: ReliabilityHistory | undefined; now: Temporal.Instant },
-  input: z.output<typeof reliabilityInput>,
-): ReliabilityResult {
-  const schedule = requireSchedule(deps.schedule);
+type Deps = { schedule: Schedule | null; history: ReliabilityHistory | undefined; now: Temporal.Instant };
+
+/** The OC Transpo bus route and stop asked about. Throws for what has no history: an unknown route or stop, an STO or O-Train route, a stop the route does not serve. */
+function selectRoute(schedule: Schedule, input: { route: string; stop_code?: StopCode | undefined }) {
   const route = input.route.replace(NUMBER_PREFIX, '');
   const known = schedule.routes.filter((candidate) => candidate.route.toLowerCase() === route.toLowerCase());
   if (known.length === 0) throw new ToolError('UNKNOWN_ROUTE', `No route ${route} in the timetable. Use find_route to look one up.`);
@@ -91,6 +100,55 @@ export function reliability(
       throw new ToolError('UNKNOWN_ROUTE', `Route ${served.route} is not scheduled at stop ${stop.code}. Routes there: ${stop.routes.map((ref) => ref.route).join(', ') || 'none'}.`);
     }
   }
+  return { served, stop };
+}
+
+function recordingOf(since: string | null, now: Temporal.Instant): z.output<typeof recordingOutput> {
+  const days = since === null ? 0 : Math.round((now.epochMilliseconds - Temporal.Instant.from(since).epochMilliseconds) / 8_640_000) / 10;
+  return { since, days: Math.max(0, days) };
+}
+
+const sampleCounts = {
+  n: z.number().int().describe('Observations that match: one per trip and stop.'),
+  trips: z.number().int().describe('Distinct trips that match. The same trip id on two service dates counts as two.'),
+  days_covered: z.number().int().describe('Distinct service dates that match.'),
+  cancelled_share: z.number().nullable().describe('Cancelled trips divided by scheduled trips that match. Null when the timetable count is 0 or no day has been recorded.'),
+};
+const figures = {
+  on_time_share: z.number().describe('Share of n from 1 minute early to 5 minutes late, 0 to 1.'),
+  early_share: z.number().describe('Share of n more than 1 minute early.'),
+  late_share: z.number().describe('Share of n more than 5 minutes late.'),
+  median_delay_seconds: z.number().describe('Negative is early.'),
+  p90_delay_seconds: z.number().describe('9 in 10 observations were no later than this.'),
+};
+const okSummary = z.object({ status: z.literal('ok'), ...sampleCounts, ...figures });
+const insufficientSummary = z.object({ status: z.literal('insufficient_data'), ...sampleCounts });
+export const reliabilitySummaryOutput = z.discriminatedUnion('status', [okSummary, insufficientSummary]);
+type ReliabilitySummary = z.output<typeof reliabilitySummaryOutput>;
+
+const cellOf = { day_type: z.enum(DAY_TYPES), hour: z.number().int().min(0).max(23) };
+export const reliabilityCellOutput = z.discriminatedUnion('status', [okSummary.extend(cellOf), insufficientSummary.extend(cellOf)]);
+export type ReliabilityCellResult = z.output<typeof reliabilityCellOutput>;
+
+/** Figures only when every threshold is met. */
+function summaryOf(sample: DelaySample, cancelledShare: number | null): ReliabilitySummary {
+  const counts = { n: sample.delays.length, trips: sample.trips, days_covered: sample.days, cancelled_share: cancelledShare };
+  const summary = summariseDelays(sample.delays);
+  if (!summary || summary.n < MIN_OBSERVATIONS || sample.trips < MIN_TRIPS || sample.days < MIN_DAYS) return { status: 'insufficient_data', ...counts };
+  return {
+    status: 'ok',
+    ...counts,
+    on_time_share: round(summary.onTime),
+    early_share: round(summary.early),
+    late_share: round(summary.late),
+    median_delay_seconds: summary.median,
+    p90_delay_seconds: summary.p90,
+  };
+}
+
+export function reliability(deps: Deps, input: z.output<typeof reliabilityInput>): ReliabilityResult {
+  const schedule = requireSchedule(deps.schedule);
+  const { served, stop } = selectRoute(schedule, input);
   if (input.hour !== undefined && input.time !== undefined) throw new ToolError('INVALID_INPUT', 'Give hour or time, not both.');
   const named = input.time === undefined ? null : readTime(input.time, schedule.timezone);
   const hour = input.hour ?? named?.hour ?? null;
@@ -123,33 +181,13 @@ export function reliability(
     console.error('ottawamcp reliability history could not be read:', error);
     problem = 'The recorded history could not be read.';
   }
-  const days = since === null ? 0 : Math.round((deps.now.epochMilliseconds - Temporal.Instant.from(since).epochMilliseconds) / 8_640_000) / 10;
-  const recording = { since, days: Math.max(0, days) };
-  const summary = summariseDelays(delays);
-  if (summary && summary.n >= MIN_OBSERVATIONS && trips >= MIN_TRIPS && daysCovered >= MIN_DAYS) {
-    return {
-      status: 'ok',
-      ...selection,
-      n: summary.n,
-      trips,
-      days_covered: daysCovered,
-      recording,
-      reason: null,
-      on_time_share: round(summary.onTime),
-      early_share: round(summary.early),
-      late_share: round(summary.late),
-      median_delay_seconds: summary.median,
-      p90_delay_seconds: summary.p90,
-      cancelled_share: cancelledShare,
-    };
-  }
+  const recording = recordingOf(since, deps.now);
+  const summary = summaryOf({ delays, trips, days: daysCovered }, cancelledShare);
+  if (summary.status === 'ok') return { ...selection, ...summary, recording, reason: null };
   const reason = problem ?? (since === null ? 'No delays have been recorded on this server yet: recording is off or has only just started.' : missedThresholds(delays.length, trips, daysCovered));
   return {
-    status: 'insufficient_data',
     ...selection,
-    n: delays.length,
-    trips,
-    days_covered: daysCovered,
+    ...summary,
     recording,
     reason,
     on_time_share: null,
@@ -157,7 +195,108 @@ export function reliability(
     late_share: null,
     median_delay_seconds: null,
     p90_delay_seconds: null,
-    cancelled_share: cancelledShare,
+  };
+}
+
+export const reliabilityRouteSchema = z.object({ route: z.string(), name: z.string() });
+export type ReliabilityRoute = z.infer<typeof reliabilityRouteSchema>;
+
+export const reliabilityRoutesOutput = z.object({
+  recording: recordingOutput,
+  problem: z.string().nullable().describe('Why the recorded history could not be read. Null when it could.'),
+  routes: z.array(reliabilityRouteSchema).describe('OC Transpo bus routes, in route number order.'),
+});
+
+/** One entry per OC Transpo bus route number, its names joined when the timetable gives it several. */
+function busRoutes(schedule: Schedule): ReliabilityRoute[] {
+  const names = new Map<string, Set<string>>();
+  for (const { route, agency, mode, name } of schedule.routes) {
+    if (agency !== 'oc-transpo' || mode !== 'bus') continue;
+    const known = names.get(route) ?? new Set<string>();
+    names.set(route, known);
+    if (name !== '') known.add(name);
+  }
+  return [...names].map(([route, known]) => ({ route, name: [...known].join(' / ') }));
+}
+
+export function reliabilityRoutes(deps: Deps): z.output<typeof reliabilityRoutesOutput> {
+  const schedule = requireSchedule(deps.schedule);
+  let since: string | null = null;
+  let problem: string | null = null;
+  try {
+    since = deps.history?.recordingSince() ?? null;
+  } catch (error) {
+    console.error('ottawamcp reliability history could not be read:', error);
+    problem = 'The recorded history could not be read.';
+  }
+  return { recording: recordingOf(since, deps.now), problem, routes: busRoutes(schedule) };
+}
+
+export const reliabilityGridInput = z.object({
+  route: z.string().trim().min(1).describe('The OC Transpo route, e.g. "7" or "Route 7".'),
+  stop_code: StopCodeSchema.optional().describe('4-digit stop code. Leave out for the whole route.'),
+});
+
+export const reliabilityGridOutput = z.object({
+  route: z.string(),
+  route_name: z.string(),
+  stop_code: z.string().nullable(),
+  stop_name: z.string().nullable(),
+  recording: recordingOutput,
+  min_observations: z.number().int(),
+  min_trips: z.number().int(),
+  min_days: z.number().int(),
+  problem: z.string().nullable().describe('Why the recorded history could not be read. Null when it could.'),
+  overall: reliabilitySummaryOutput.describe('All days and hours.'),
+  cells: z.array(reliabilityCellOutput).describe('Every day type and hour, weekday 0 to 23, then saturday, then sunday.'),
+});
+
+export type ReliabilityGridResult = z.output<typeof reliabilityGridOutput>;
+
+const NO_SAMPLE: DelaySample = { delays: [], trips: 0, days: 0 };
+
+/** `reliability` for the route, or one stop of it, at every day type and hour, and at all of them, from one read of the history. */
+export function reliabilityGrid(deps: Deps, input: z.output<typeof reliabilityGridInput>): ReliabilityGridResult {
+  const schedule = requireSchedule(deps.schedule);
+  const { served, stop } = selectRoute(schedule, input);
+  const stopCode = stop?.code ?? null;
+  let read: { samples: HourlySamples; shares: CancelledShares; since: string | null } = {
+    samples: { overall: NO_SAMPLE, cells: new Map() },
+    shares: { overall: null, cells: new Map() },
+    since: null,
+  };
+  let problem: string | null = null;
+  try {
+    if (deps.history) {
+      read = {
+        samples: deps.history.sampleByHour(served.route, stopCode),
+        shares: cancelledSharesByHour(schedule, deps.history, served.route, stopCode),
+        since: deps.history.recordingSince(),
+      };
+    }
+  } catch (error) {
+    console.error('ottawamcp reliability history could not be read:', error);
+    problem = 'The recorded history could not be read.';
+  }
+  const { samples, shares, since } = read;
+  const cells = DAY_TYPES.flatMap((day_type) =>
+    Array.from({ length: 24 }, (_, hour): ReliabilityCellResult => {
+      const key: HourCell = `${day_type}:${hour}`;
+      return { day_type, hour, ...summaryOf(samples.cells.get(key) ?? NO_SAMPLE, shares.cells.get(key) ?? null) };
+    }),
+  );
+  return {
+    route: served.route,
+    route_name: busRoutes(schedule).find(({ route }) => route === served.route)?.name ?? served.name,
+    stop_code: stopCode,
+    stop_name: stop?.name ?? null,
+    recording: recordingOf(since, deps.now),
+    min_observations: MIN_OBSERVATIONS,
+    min_trips: MIN_TRIPS,
+    min_days: MIN_DAYS,
+    problem,
+    overall: summaryOf(samples.overall, shares.overall),
+    cells,
   };
 }
 
@@ -199,13 +338,47 @@ function fromGtfsDate(date: number): Temporal.PlainDate {
   return Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
 }
 
-function cancellationMatches(schedule: Schedule, trip: CancelledTrip, stop: string | null, hour: number | null): boolean {
+/** The hours a cancelled trip was due at `stop`, or at any stop when it is null. A trip the timetable no longer has counts at its start, for the whole route only. */
+function cancelledHours(schedule: Schedule, trip: CancelledTrip, stop: string | null): Set<number> {
   const times = schedule.tripTimes(trip.trip);
-  if (!times) return stop === null && (hour === null || hourOf(trip.start) === hour);
-  for (const call of times.calls.values()) {
-    if ((stop === null || call.stop === stop) && (hour === null || hourOf(call.depart) === hour)) return true;
+  if (!times) return new Set(stop === null ? [hourOf(trip.start)] : []);
+  return new Set([...times.calls.values()].filter((call) => stop === null || call.stop === stop).map((call) => hourOf(call.depart)));
+}
+
+function cancellationMatches(schedule: Schedule, trip: CancelledTrip, stop: string | null, hour: number | null): boolean {
+  const hours = cancelledHours(schedule, trip, stop);
+  return hour === null ? hours.size > 0 : hours.has(hour);
+}
+
+type CancelledShares = { readonly overall: number | null; readonly cells: ReadonlyMap<HourCell, number | null> };
+
+/** `cancelledShareOf` for every day type and hour, and for all of them, asking the timetable about each covered date and cancelled trip once. */
+function cancelledSharesByHour(schedule: Schedule, history: ReliabilityHistory, route: string, stop: StopCode | null): CancelledShares {
+  const scheduled = new Map<HourCell, number>();
+  let scheduledOverall = 0;
+  for (const date of history.coveredDates(route, null)) {
+    const serviceDate = fromGtfsDate(date);
+    scheduledOverall += schedule.scheduledTrips({ route, stop, serviceDate, hour: null });
+    for (const [hour, n] of schedule.scheduledTripsByHour({ route, stop, serviceDate })) {
+      const key: HourCell = `${dayTypeOf(date)}:${hour}`;
+      scheduled.set(key, (scheduled.get(key) ?? 0) + n);
+    }
   }
-  return false;
+  const cancelled = new Map<HourCell, number>();
+  let cancelledOverall = 0;
+  for (const trip of history.cancellations({ route, dayType: null })) {
+    const hours = cancelledHours(schedule, trip, stop);
+    if (hours.size > 0) cancelledOverall += 1;
+    for (const hour of hours) {
+      const key: HourCell = `${dayTypeOf(trip.date)}:${hour}`;
+      cancelled.set(key, (cancelled.get(key) ?? 0) + 1);
+    }
+  }
+  const share = (count: number, of: number) => (of === 0 ? null : round(count / of));
+  return {
+    overall: share(cancelledOverall, scheduledOverall),
+    cells: new Map([...scheduled].map(([key, n]) => [key, share(cancelled.get(key) ?? 0, n)])),
+  };
 }
 
 function cancelledShareOf(

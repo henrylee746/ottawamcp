@@ -8,6 +8,8 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { readTripUpdates } from '../src/live/trip-updates.ts';
 import {
   createReliabilityHistory,
+  DAY_TYPES,
+  type DayType,
   dayTypeOf,
   type Observation,
   packObservations,
@@ -19,7 +21,18 @@ import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../src/r
 import type { Schedule, TripTimes } from '../src/schedule/schedule.ts';
 import { StopCodeSchema } from '../src/schedule/stop-code.ts';
 import { createServerFactory } from '../src/server.ts';
-import { reliability, reliabilityAnswer, reliabilityInput, reliabilityOutput, reliabilityText } from '../src/tools/reliability.ts';
+import {
+  reliability,
+  reliabilityAnswer,
+  reliabilityGrid,
+  reliabilityGridInput,
+  reliabilityGridOutput,
+  reliabilityInput,
+  reliabilityOutput,
+  reliabilityRoutes,
+  reliabilityRoutesOutput,
+  reliabilityText,
+} from '../src/tools/reliability.ts';
 import { reliabilityRemoteUrl } from '../src/reliability/remote.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { buildFixtureDb, fixtureSchedule } from './helpers.ts';
@@ -188,6 +201,22 @@ describe('the timetable', () => {
     assert.equal(schedule.tripTimes('no-such-trip'), null);
     assert.equal(schedule.scheduledTrips({ route: '95', stop: null, serviceDate: Temporal.PlainDate.from('2027-03-09'), hour: null }), 4);
     assert.equal(schedule.scheduledTrips({ route: '95', stop: StopCodeSchema.parse('3009'), serviceDate: Temporal.PlainDate.from('2027-03-09'), hour: 8 }), 1);
+  });
+
+  test('counts scheduled trips by hour as scheduledTrips does for each hour', () => {
+    for (const day of ['2027-03-09', '2027-03-13', '2027-03-14']) {
+      for (const stop of [null, StopCodeSchema.parse('3009'), StopCodeSchema.parse('1234')]) {
+        const query = { route: '95', stop, serviceDate: Temporal.PlainDate.from(day) };
+        const byHour = schedule.scheduledTripsByHour(query);
+        for (let hour = 0; hour < 24; hour++) assert.equal(byHour.get(hour) ?? 0, schedule.scheduledTrips({ ...query, hour }), `${day} ${stop} ${hour}`);
+      }
+    }
+    assert.deepEqual([...schedule.scheduledTripsByHour({ route: '95', stop: null, serviceDate: Temporal.PlainDate.from('2027-03-09') })].sort(([a], [b]) => a - b), [
+      [1, 1],
+      [8, 1],
+      [9, 1],
+      [23, 1],
+    ]);
   });
 });
 
@@ -516,6 +545,143 @@ describe('the reliability tool', () => {
     assert.equal(reliabilityOutput.parse(reply.structuredContent).n, 25);
     assert.match(String((reply.content as { text: string }[])[0]?.text), /^Route 95 at stop 3009 RIDEAU, weekdays/);
     await client.close();
+  });
+});
+
+describe('the reliability routes list', () => {
+  test('lists each OC Transpo bus route once, joining its names, and leaves out STO and the O-Train', () => {
+    const withMore: Schedule = {
+      ...schedule,
+      routes: [
+        ...schedule.routes,
+        { route: '95', agency: 'oc-transpo', mode: 'bus', name: 'Express', headsigns: [] },
+        { route: '95', agency: 'oc-transpo', mode: 'bus', name: '', headsigns: [] },
+        { route: '20', agency: 'sto', mode: 'bus', name: 'Gatineau', headsigns: [] },
+      ],
+    };
+    const result = reliabilityRoutesOutput.parse(reliabilityRoutes({ schedule: withMore, history: seededHistory(), now: NOW }));
+    assert.deepEqual(result, {
+      recording: { since: '2027-03-08T01:00:00Z', days: 1.5 },
+      problem: null,
+      routes: [{ route: '95', name: 'Barrhaven Centre <> Trim / Express' }],
+    });
+  });
+
+  test('needs the timetable, and says so when the history cannot be read', (t) => {
+    assert.throws(() => reliabilityRoutes({ schedule: null, history: seededHistory(), now: NOW }), { code: 'NO_DATABASE' });
+    t.mock.method(console, 'error', () => undefined);
+    const unreadable: ReliabilityHistory = { ...seededHistory(), recordingSince: () => assert.fail('database disk image is malformed') };
+    const result = reliabilityRoutes({ schedule, history: unreadable, now: NOW });
+    assert.deepEqual(result, {
+      recording: { since: null, days: 0 },
+      problem: 'The recorded history could not be read.',
+      routes: [{ route: '95', name: 'Barrhaven Centre <> Trim' }],
+    });
+  });
+});
+
+describe('the reliability grid', () => {
+  const FIGURES = ['status', 'n', 'trips', 'days_covered', 'cancelled_share', 'on_time_share', 'early_share', 'late_share', 'median_delay_seconds', 'p90_delay_seconds'] as const;
+  const figuresOf = (result: object) => Object.fromEntries(FIGURES.map((key) => [key, (result as Record<string, unknown>)[key] ?? null]));
+  const grid = (history: ReliabilityHistory | undefined, input: Record<string, unknown>) =>
+    reliabilityGridOutput.parse(reliabilityGrid({ schedule, history, now: NOW }, reliabilityGridInput.parse(input)));
+
+  /** seededHistory, plus cancelled trips at 08:00 and 08:10, 23:50, 25:10, and one the timetable no longer has, on several day types. */
+  function historyWithCancellations() {
+    const history = seededHistory();
+    history.recordCancellations(
+      [
+        { route: '95', date: 20270309, trip: 'wk-0800', start: 28_800 },
+        { route: '95', date: 20270310, trip: 'wk-0800', start: 28_800 },
+        { route: '95', date: 20270310, trip: 'wk-2350', start: 23 * 3600 + 50 * 60 },
+        { route: '95', date: 20270311, trip: 'wk-2510', start: 25 * 3600 + 10 * 60 },
+        { route: '95', date: 20270313, trip: 'gone', start: 9 * 3600 },
+      ],
+      NOW,
+    );
+    return history;
+  }
+
+  test('every day type and hour, and all of them, give what the reliability tool gives for that question', () => {
+    for (const stop_code of [undefined, '3009']) {
+      const history = historyWithCancellations();
+      const result = grid(history, { route: 'Route 95', stop_code });
+      assert.deepEqual(
+        result.cells.map(({ day_type, hour }) => `${day_type}:${hour}`),
+        DAY_TYPES.flatMap((day) => Array.from({ length: 24 }, (_, hour) => `${day}:${hour}`)),
+      );
+      const ask = (day_type?: DayType, hour?: number) =>
+        figuresOf(reliability({ schedule, history, now: NOW }, reliabilityInput.parse({ route: '95', stop_code, day_type, hour })));
+      assert.deepEqual(figuresOf(result.overall), ask(), `overall at ${stop_code}`);
+      for (const cell of result.cells) assert.deepEqual(figuresOf(cell), ask(cell.day_type, cell.hour), `${cell.day_type} ${cell.hour} at ${stop_code}`);
+      assert.equal(result.problem, null);
+      assert.deepEqual(result.recording, { since: '2027-03-08T01:00:00Z', days: 1.5 });
+    }
+    const whole = grid(historyWithCancellations(), { route: '95' });
+    const cell = (day: DayType, hour: number) => whole.cells.find((c) => c.day_type === day && c.hour === hour)!;
+    assert.deepEqual([whole.route, whole.route_name, whole.stop_code, whole.stop_name], ['95', 'Barrhaven Centre <> Trim', null, null]);
+    assert.equal(whole.overall.status, 'ok');
+    assert.equal(cell('weekday', 8).status, 'ok');
+    assert.equal(cell('weekday', 8).n, 26);
+    // wk-0800 runs on 3 of the 4 weekdays: 2027-03-10 is a holiday.
+    assert.equal(cell('weekday', 8).cancelled_share, 0.667);
+    assert.equal(cell('saturday', 9).cancelled_share, null, 'no 9 o’clock trip is scheduled on Saturdays');
+  });
+
+  test('drills down to one stop', () => {
+    const result = grid(seededHistory(), { route: '95', stop_code: '3009' });
+    assert.deepEqual([result.stop_code, result.stop_name], ['3009', 'RIDEAU']);
+    const weekday8 = result.cells.find((c) => c.day_type === 'weekday' && c.hour === 8)!;
+    assert.deepEqual(figuresOf(weekday8), {
+      status: 'ok',
+      n: 25,
+      trips: 25,
+      days_covered: 4,
+      cancelled_share: 0,
+      on_time_share: 0.64,
+      early_share: 0.08,
+      late_share: 0.28,
+      median_delay_seconds: 120,
+      p90_delay_seconds: 600,
+    });
+    assert.equal(result.overall.n, 27, 'the 25 at 8, the Saturday one and the 9 o’clock one, not the stop 1234 one');
+  });
+
+  test('rejects an unknown route or stop, an STO or O-Train route and a stop the route does not serve, as the reliability tool does', () => {
+    const withSto: Schedule = { ...schedule, routes: [...schedule.routes, { route: '20', agency: 'sto', mode: 'bus', name: 'Gatineau', headsigns: [] }] };
+    for (const [input, message] of [
+      [{ route: '999' }, /No route 999/],
+      [{ route: '95', stop_code: '9999' }, /No OC Transpo stop has code 9999/],
+      [{ route: 'Line 1' }, /O-Train/],
+      [{ route: '20' }, /STO route/],
+    ] as const) {
+      assert.throws(() => reliabilityGrid({ schedule: withSto, history: seededHistory(), now: NOW }, reliabilityGridInput.parse(input)), message);
+    }
+    assert.throws(() => reliabilityGrid({ schedule: null, history: seededHistory(), now: NOW }, reliabilityGridInput.parse({ route: '95' })), { code: 'NO_DATABASE' });
+  });
+
+  test('with nothing recorded, or no history at all, every cell has insufficient data', () => {
+    for (const history of [undefined, createReliabilityHistory(tempFile(), { write: false }), historyAt(tempFile())]) {
+      const result = grid(history, { route: '95' });
+      assert.equal(result.problem, null);
+      assert.deepEqual(result.recording, { since: null, days: 0 });
+      assert.deepEqual(result.overall, { status: 'insufficient_data', n: 0, trips: 0, days_covered: 0, cancelled_share: null });
+      assert.equal(result.cells.length, 72);
+      assert.ok(result.cells.every((cell) => cell.status === 'insufficient_data' && cell.n === 0 && cell.cancelled_share === null));
+    }
+  });
+
+  test('says so when the history cannot be read, and gives no figure', (t) => {
+    t.mock.method(console, 'error', () => undefined);
+    for (const broken of ['sampleByHour', 'cancellations', 'recordingSince'] as const) {
+      const unreadable: ReliabilityHistory = { ...historyWithCancellations(), [broken]: () => assert.fail('database disk image is malformed') };
+      const result = grid(unreadable, { route: '95' });
+      assert.equal(result.problem, 'The recorded history could not be read.', broken);
+      assert.deepEqual(result.recording, { since: null, days: 0 });
+      assert.deepEqual(result.overall, { status: 'insufficient_data', n: 0, trips: 0, days_covered: 0, cancelled_share: null });
+      assert.equal(result.cells.length, 72);
+      assert.ok(result.cells.every((cell) => cell.status === 'insufficient_data' && cell.n === 0));
+    }
   });
 });
 
