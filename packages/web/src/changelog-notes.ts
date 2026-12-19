@@ -8,6 +8,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'The repository now tells GitHub Copilot what to look at when it reviews a pull request, such as changes to the deploy and release workflows.',
     fr: 'Le dépôt indique maintenant à GitHub Copilot quoi examiner lors de la revue d’une demande de tirage, comme les changements aux flux de déploiement et de publication.',
   },
+  '#114': {
+    en: 'Trip options can now show how often the bus on each ride has been more than 5 minutes late, when enough history has been recorded.',
+    fr: 'Les options de trajet peuvent maintenant indiquer à quelle fréquence l’autobus de chaque trajet a eu plus de 5 minutes de retard, lorsque assez d’historique a été enregistré.',
+  },
   '#112': {
     en: 'A local install of the server can now read reliability figures from the hosted history, instead of always saying there is not enough data.',
     fr: 'Une installation locale du serveur peut maintenant lire les chiffres de fiabilité de l’historique hébergé, au lieu de toujours dire qu’il n’y a pas assez de données.',
