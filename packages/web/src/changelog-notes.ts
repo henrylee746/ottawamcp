@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#128': {
+    en: 'Daily route-by-hour reliability summaries are now exported as CSV files and copied nightly to a GitHub release off the Fly volume.',
+    fr: 'Les résumés quotidiens de fiabilité par circuit et par heure sont maintenant exportés en CSV et copiés chaque nuit dans une publication GitHub hors du volume Fly.',
+  },
   '#126': {
     en: 'Every page now says that the site is unofficial and not affiliated with OC Transpo or the City of Ottawa, and the README lists the data credits.',
     fr: 'Chaque page indique maintenant que le site est non officiel et pas affilié à OC Transpo ni à la Ville d’Ottawa, et le README liste les sources des données.',
