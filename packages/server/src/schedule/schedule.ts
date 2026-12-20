@@ -158,7 +158,8 @@ function fromGtfsDate(value: string): Temporal.PlainDate {
   return Temporal.PlainDate.from({ year: Math.floor(n / 10_000), month: Math.floor(n / 100) % 100, day: n % 100 });
 }
 
-const numberOrder = new Intl.Collator('en', { numeric: true });
+/** Orders route numbers as riders count them, so 7 comes before 61. */
+export const numberOrder = new Intl.Collator('en', { numeric: true });
 
 /**
  * The timetable lists a route once for each of its route ids, often with the same name. They are one route to a rider,

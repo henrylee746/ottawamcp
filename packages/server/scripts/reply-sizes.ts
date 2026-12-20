@@ -119,6 +119,7 @@ const to = { stop_code: city.stop('Blair').stop_code };
 const CALLS: Call[] = [
   { tool: 'commute_advice', args: { from, to, depart_at: '2027-03-09T07:30', park_and_ride: true } },
   { tool: 'next_departures', args: { stop_code: city.stop('Bank / Rideau').stop_code, at: '2027-03-09T07:30', limit: 10 } },
+  { tool: 'stop_schedule', args: { stop_code: city.stop('Bank / Rideau').stop_code, date: '2027-03-09' } },
   { tool: 'live_buses', args: { route: '7' } },
   { tool: 'road_events', args: { ...place([4500, 0]), radius_m: 20000 } },
   { tool: 'park_and_ride', args: { ...place([3000, 0]) } },

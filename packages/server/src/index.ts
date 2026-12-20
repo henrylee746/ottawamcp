@@ -61,4 +61,5 @@ export {
 } from './tools/reliability.ts';
 export { roadEventsInput, roadEventsOutput } from './tools/road-events.ts';
 export { serviceStatusInput, serviceStatusOutput } from './tools/service-status.ts';
+export { stopScheduleInput, stopScheduleOutput } from './tools/stop-schedule.ts';
 export { createTrafficFeeds, fetchJson } from './traffic/feeds.ts';

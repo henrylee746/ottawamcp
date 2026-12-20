@@ -8,7 +8,7 @@ import { predict } from '../live/predict.ts';
 import type { LiveTrips } from '../live/trip-updates.ts';
 import type { LiveBuses } from '../live/vehicles.ts';
 import { type Mode, ModeSchema } from '../schedule/mode.ts';
-import type { Schedule, ScheduledDeparture } from '../schedule/schedule.ts';
+import type { Schedule, ScheduledDeparture, StopSummary } from '../schedule/schedule.ts';
 import { serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
 import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
 import { alertCheckOutput, liveCheck, liveCheckOutput, minutesLate, serviceAlertOutput, serviceAlertResult } from './live-check.ts';
@@ -101,17 +101,8 @@ export function nextDepartures(
 ): NextDeparturesResult {
   const schedule = requireSchedule(deps.schedule);
   const { timezone } = schedule;
-  const stop = schedule.stop(input.stop_code);
-  if (!stop) throw new ToolError('UNKNOWN_STOP', `No OC Transpo stop has code ${input.stop_code}. Use find_stop to look it up.`, `Aucun arrêt d’OC Transpo n’a le code ${input.stop_code}. Utilisez find_stop pour le trouver.`);
   const route = input.route ?? null;
-  if (route !== null && !stop.routes.some((ref) => ref.route === route)) {
-    const names = stop.routes.map((ref) => ref.route).join(', ');
-    throw new ToolError(
-      'UNKNOWN_ROUTE',
-      `Route ${route} is not scheduled at stop ${stop.code}. Routes there: ${names || 'none'}.`,
-      `La ligne ${route} n’est pas à l’horaire à l’arrêt ${stop.code}. Lignes à cet arrêt : ${names || 'aucune'}.`,
-    );
-  }
+  const stop = stopServing(schedule, input.stop_code, route);
 
   const reference = input.at === undefined ? deps.now : parseTime(input.at, timezone);
   const today = requireFeedDate(schedule, reference);
@@ -176,6 +167,21 @@ export function nextDepartures(
     })),
     next_at: nextAt && isoTime(nextAt, timezone),
   };
+}
+
+/** The stop with `code`, or an error when there is none or `route` is not scheduled there. */
+export function stopServing(schedule: Schedule, code: StopCode, route: string | null): StopSummary {
+  const stop = schedule.stop(code);
+  if (!stop) throw new ToolError('UNKNOWN_STOP', `No OC Transpo stop has code ${code}. Use find_stop to look it up.`, `Aucun arrêt d’OC Transpo n’a le code ${code}. Utilisez find_stop pour le trouver.`);
+  if (route !== null && !stop.routes.some((ref) => ref.route === route)) {
+    const names = stop.routes.map((ref) => ref.route).join(', ');
+    throw new ToolError(
+      'UNKNOWN_ROUTE',
+      `Route ${route} is not scheduled at stop ${stop.code}. Routes there: ${names || 'none'}.`,
+      `La ligne ${route} n’est pas à l’horaire à l’arrêt ${stop.code}. Lignes à cet arrêt : ${names || 'aucune'}.`,
+    );
+  }
+  return stop;
 }
 
 const running = (found: readonly Found[]) => found.filter(({ status }) => status !== 'cancelled');

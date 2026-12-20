@@ -23,6 +23,7 @@ import { parkAndRide, parkAndRideDescription, parkAndRideInput, parkAndRideOutpu
 import { reliabilityAnswer, reliabilityDescription, reliabilityInput, reliabilityOutput, reliabilityText } from './tools/reliability.ts';
 import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, roadEventsText } from './tools/road-events.ts';
 import { serviceStatus, serviceStatusDescription, serviceStatusInput, serviceStatusOutput, serviceStatusText } from './tools/service-status.ts';
+import { stopSchedule, stopScheduleDescription, stopScheduleInput, stopScheduleOutput, stopScheduleText } from './tools/stop-schedule.ts';
 
 export type ServerOptions = {
   readonly dbPath: string;
@@ -57,6 +58,11 @@ async function answer<T>(run: () => T | Promise<T>, language: 'en' | 'fr' = 'en'
   }
 }
 
+/** The `language` a tool's input asks for, for tools that take one. */
+function languageOf(input: unknown): 'en' | 'fr' {
+  return typeof input === 'object' && input !== null && 'language' in input && input.language === 'fr' ? 'fr' : 'en';
+}
+
 /** Makes a fresh MCP server on each call. */
 export type ServerFactory = () => McpServer;
 
@@ -87,7 +93,7 @@ export function createServerFactory({
       name: string,
       config: { title: string; description: string; inputSchema: I; outputSchema: O; openWorldHint: boolean },
       run: (input: z.output<I>) => R | Promise<R>,
-      text: (result: R) => string,
+      text: (result: R, input: z.output<I>) => string,
     ) => {
       (server.registerTool as (name: string, cfg: Record<string, unknown>, cb: (input: z.output<I>) => unknown) => void)(
         name,
@@ -98,7 +104,7 @@ export function createServerFactory({
           outputSchema: config.outputSchema,
           annotations: { readOnlyHint: true, openWorldHint: config.openWorldHint },
         },
-        (input) => answer(async () => reply(await run(input), text)),
+        (input) => answer(async () => reply(await run(input), (result) => text(result, input)), languageOf(input)),
       );
     };
 
@@ -154,6 +160,12 @@ export function createServerFactory({
           { uri: NEXT_DEPARTURES_APP_URI, mimeType: RESOURCE_MIME_TYPE, text: nextDeparturesAppHtml, _meta: { ui: { prefersBorder: true } } },
         ],
       }),
+    );
+    register(
+      'stop_schedule',
+      { title: 'Day timetable at a stop', description: stopScheduleDescription, inputSchema: stopScheduleInput, outputSchema: stopScheduleOutput, openWorldHint: false },
+      (input) => store.withSchedule((schedule) => stopSchedule({ schedule, now: Temporal.Now.instant() }, input)),
+      (result, input) => stopScheduleText(result, input.language),
     );
     register(
       'live_buses',
