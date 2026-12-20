@@ -4,7 +4,7 @@ import type { LiveReading } from '../live/live-feed.ts';
 import { alertsFor, type ServiceAlerts } from '../live/service-alerts.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 import { NUMBER_PREFIX } from './find-route.ts';
-import { alertCheckOutput, liveCheck } from './live-check.ts';
+import { alertCheckOutput, AlertKindSchema, liveCheck } from './live-check.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime } from './time.ts';
 
@@ -24,6 +24,7 @@ export const serviceStatusOutput = z.object({
   alerts: z.array(
     z.object({
       id: z.string(),
+      kind: AlertKindSchema,
       header: z.string(),
       summary: z.string().describe('The first sentence of OC Transpo’s notice. The full notice is at url.'),
       routes: z.array(z.string()),
@@ -83,6 +84,7 @@ export function serviceStatus(
     route,
     alerts: active.map((alert) => ({
       id: alert.id,
+      kind: alert.kind,
       header: alert.header,
       summary: firstSentence(alert.description),
       routes: [...alert.routes],

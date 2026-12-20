@@ -2,6 +2,8 @@ import { cached } from '../cached.ts';
 import type { Language } from '../traffic/feeds.ts';
 import type { LiveReading } from './live-feed.ts';
 
+export type AlertKind = 'elevator' | 'service';
+
 /**
  * A notice OC Transpo staff post about a detour, a stop closure, a replacement bus or an O-Train disruption. OC Transpo
  * publishes these only as RSS: its GTFS-realtime API has no alerts feed.
@@ -9,6 +11,8 @@ import type { LiveReading } from './live-feed.ts';
 export type ServiceAlert = {
   /** The same number in both languages. */
   readonly id: string;
+  /** 'elevator' for elevator or escalator notices, 'service' for all other notices. */
+  readonly kind: AlertKind;
   readonly header: string;
   /** The opening paragraphs, which say what changes and when, as plain text. */
   readonly description: string;
@@ -16,6 +20,8 @@ export type ServiceAlert = {
   readonly routes: readonly string[];
   /** 4-digit stop codes. */
   readonly stops: readonly string[];
+  /** Normalized station names extracted from the notice header (e.g. ["blair"], ["tunneys pasture"]). */
+  readonly stations: readonly string[];
   /** When OC Transpo posted it, in Unix seconds. The feed has no end time: a notice stays listed while it applies. */
   readonly published: number;
   readonly url: string;
@@ -77,11 +83,84 @@ export function createServiceAlertFeed(fetchFeed: FetchText = fetchText, clock: 
   };
 }
 
-/** Alerts that name one of `routes` or one of `stops`. */
-export function alertsFor(alerts: readonly ServiceAlert[], routes: Iterable<string>, stops: Iterable<string>): ServiceAlert[] {
+/**
+ * Alerts that name one of `routes` or `stops`, or that name one of `stations` when the notice is an
+ * elevator/escalator outage or names no routes or stops.
+ */
+export function alertsFor(
+  alerts: readonly ServiceAlert[],
+  routes: Iterable<string>,
+  stops: Iterable<string>,
+  stations: Iterable<string> = [],
+): ServiceAlert[] {
   const routeSet = new Set(routes);
   const stopSet = new Set(stops);
-  return alerts.filter((alert) => alert.routes.some((route) => routeSet.has(route)) || alert.stops.some((stop) => stopSet.has(stop)));
+  const stationSet = new Set<string>();
+  for (const station of stations) {
+    for (const name of normalizeStationName(station)) stationSet.add(name);
+  }
+  return alerts.filter(
+    (alert) =>
+      alert.routes.some((route) => routeSet.has(route)) ||
+      alert.stops.some((stop) => stopSet.has(stop)) ||
+      ((alert.kind === 'elevator' || (alert.routes.length === 0 && alert.stops.length === 0)) &&
+        alert.stations.some((station) => stationSet.has(station))),
+  );
+}
+
+const ELEVATOR_PATTERN = /\b(?:elevators?|escalators?|ascenseurs?|escaliers?\s+m[eé]caniques?)\b/i;
+const CLAUSE_SPLIT = /[:;,()–—]|--|\&|\b(?:and|et|between|entre|to|from|at|on|for|during|of|with|near|in|entering|exiting)\b/i;
+const LEADING_FILLER =
+  /^(?:(?:the|all|a|an|la|le|les|du|des|de|routes?|service|impact|impacts|stop|stops|relocation|notice|detour|elevator|elevators|escalator|escalators|public|washrooms?|outage|out|maintenance|replacement|access|closed|closure|temporary|permanent|updated?|ascenseurs?|escaliers?\s+mecaniques?|toilettes?|publiques?|avis|deplacement|fermeture|repercussions?)\s+)+/i;
+
+/** 'elevator' when the notice header mentions an elevator or escalator, 'service' otherwise. */
+export function alertKind(header: string): AlertKind {
+  return ELEVATOR_PATTERN.test(header) ? 'elevator' : 'service';
+}
+
+/** Normalizes a station or stop name (splitting bilingual `A / B` names) for alert matching. */
+export function normalizeStationName(name: string): string[] {
+  return unique(
+    name
+      .split('/')
+      .map((part) =>
+        part
+          .toLowerCase()
+          .replace(/['’‘]/g, '')
+          .normalize('NFD')
+          .replace(/\p{Diacritic}/gu, '')
+          .replace(/[-–—]/g, ' ')
+          .replace(/\bstations?\b/g, ' ')
+          .replace(/[^a-z0-9\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      )
+      .filter((part) => part.length >= 3),
+  );
+}
+
+/** Extracts normalized station names from a notice header (English `<Name> Station` and French `Station <Name>`). */
+export function stationsInHeader(header: string): string[] {
+  const found: string[] = [];
+  for (const rawClause of header.split(CLAUSE_SPLIT)) {
+    const clause = rawClause.trim();
+    if (!clause) continue;
+    const enMatch = /^(.+?)\s+stations?\b/i.exec(clause);
+    if (enMatch) {
+      const cleaned = enMatch[1]!
+        .normalize('NFD')
+        .replace(/\p{Diacritic}/gu, '')
+        .replace(LEADING_FILLER, '')
+        .trim();
+      found.push(...normalizeStationName(cleaned));
+      continue;
+    }
+    const frMatch = /(?:^|\s)stations?\s+(?!(?:road|rd|ave|avenue|st|street|blvd|dr|drive)\b)(.+)$/i.exec(clause);
+    if (frMatch) {
+      found.push(...normalizeStationName(frMatch[1]!));
+    }
+  }
+  return unique(found);
 }
 
 /** Reads OC Transpo's "Live Updates" RSS feed. Throws when it is not that feed. */
@@ -110,6 +189,7 @@ function readItem(item: string): ServiceAlert {
   const named = field('category').flatMap((category) => /^affectedRoutes-(.*)$/.exec(category.trim())?.[1]?.split(',') ?? []);
   return {
     id,
+    kind: alertKind(header),
     header,
     description: summary(html, header),
     routes: unique([
@@ -118,6 +198,7 @@ function readItem(item: string): ServiceAlert {
       ...listedRoutes(text(`${header} ${html}`)),
     ]),
     stops: unique([...`${header} ${text(html)}`.matchAll(/(?:#|n°|\bno)\s?(\d{4})(?!\d)/g)].map(([, code]) => code!)),
+    stations: stationsInHeader(header),
     published: published / 1000,
     url,
   };
