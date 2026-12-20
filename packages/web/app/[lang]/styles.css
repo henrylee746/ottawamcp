@@ -1268,3 +1268,55 @@ td + td code {
   gap: 2px 6px;
   color: var(--ink);
 }
+
+/* Print: the planned trip on paper, without the map, the form or the page chrome. */
+
+.print-summary {
+  display: none;
+}
+
+@media print {
+  :root {
+    --ground: #fff;
+    print-color-adjust: exact;
+  }
+
+  .app {
+    display: block;
+    block-size: auto;
+  }
+
+  .panel {
+    padding: 0;
+    overflow: visible;
+    border: 0;
+  }
+
+  .map-area,
+  .panel-resize,
+  .filters-toggle,
+  .trip-form,
+  .header-links,
+  .planner-title-row .language,
+  .credits .language,
+  .feed-status,
+  .invitation,
+  .print-trip,
+  .back,
+  .footer,
+  .ai-footer,
+  .more-quiet {
+    display: none !important;
+  }
+
+  .print-summary {
+    display: block;
+    margin-block: 4px 12px;
+    font-weight: 600;
+  }
+
+  .option,
+  .leg {
+    break-inside: avoid;
+  }
+}

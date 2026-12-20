@@ -59,6 +59,14 @@ function SwapIcon() {
   );
 }
 
+function PrintIcon() {
+  return (
+    <svg className="text-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 9V3.5h10V9M7 17.5H4.5v-8h15v8H17M7 14h10v6.5H7z" />
+    </svg>
+  );
+}
+
 export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | null }) {
   const { language, copy } = useCopy();
   const pathname = usePathname();
@@ -432,6 +440,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
     return (
       <>
         <h2>{kind === 'depart_at' ? copy.tripsLeaving(at) : copy.tripsArriving(at)}</h2>
+        <p className="print-summary">{copy.printSummary(textOf('from'), textOf('to'))}</p>
         {outsideArea && (
           <p className="note" role="status">
             {copy.outsideServiceArea}
@@ -446,6 +455,10 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
               {commute.live_check.status === 'checked' ? copy.live(clock(commute.live_check.as_of, language)) : copy.scheduled}
               {plan.status === 'ready' && plan.stale && ` ${copy.notRefreshed}`}
             </p>
+            <button type="button" className="text-button print-trip" onClick={() => window.print()}>
+              <PrintIcon />
+              {copy.printTrip}
+            </button>
           </>
         )}
         {option && (
