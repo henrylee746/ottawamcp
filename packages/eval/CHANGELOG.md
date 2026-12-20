@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/henrylee746/ottawamcp/compare/eval-v0.3.0...eval-v0.3.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **eval:** turn off Claude in Chrome for claude -p runs ([#167](https://github.com/henrylee746/ottawamcp/issues/167)) ([098d037](https://github.com/henrylee746/ottawamcp/commit/098d037db327b541646a548c219accad9ce6fff2))
+
 ## [0.3.0](https://github.com/henrylee746/ottawamcp/compare/eval-v0.2.0...eval-v0.3.0) (2026-12-19)
 
 
