@@ -89,6 +89,30 @@ describe('readFeedStatus', () => {
     assert.deepEqual(status.liveAgencies?.sto.buses, { status: 'down', reason: 'No STO API key is set up on this server.' });
   });
 
+  test('shows the HTTP code of a live feed that refuses, next to one that answers', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const ocTranspo = createLiveFeed(
+      'key',
+      async (kind) => {
+        if (kind === 'trips') throw new Error('HTTP 400');
+        return vehicleFeedBytes('07:54', []);
+      },
+      clock,
+    );
+    const sto = createStoLiveFeed(undefined);
+    const status = await readFeedStatus({
+      dbPath: await buildFixtureDb(),
+      live: mergeLiveFeeds([ocTranspo, sto]),
+      liveAgencies: { ocTranspo, sto },
+      alerts: NO_SERVICE_ALERTS,
+      traffic: fixtureTraffic().traffic,
+      now: Temporal.Instant.fromEpochMilliseconds(clock()),
+      usage,
+    });
+    assert.deepEqual(status.liveAgencies?.ocTranspo.trips, { status: 'down', reason: 'OC Transpo’s live feed did not answer: HTTP 400.' });
+    assert.equal(status.liveAgencies?.ocTranspo.buses.status, 'ok');
+  });
+
   test('the timetable is current, ends soon, ended or not started by the day', async () => {
     const dbPath = await buildFixtureDb();
     const timetable = async (now: string) =>

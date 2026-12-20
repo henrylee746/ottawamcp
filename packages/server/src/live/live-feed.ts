@@ -54,9 +54,20 @@ export function cachedLiveReading<T extends { readonly at: number }>(
       return { status: 'checked', feed };
     } catch (error) {
       console.error(`ottawamcp live ${label} feed failed:`, error);
-      return { status: 'unavailable', reason: `${label}’s live feed did not answer.` };
+      const detail = publicDetail(error);
+      const reason = detail ? `${label}’s live feed did not answer: ${detail}.` : `${label}’s live feed did not answer.`;
+      return { status: 'unavailable', reason };
     }
   });
+}
+
+/** Only messages this server writes itself, as others can hold a request URL with its key. */
+const SAFE_MESSAGE = /^(HTTP \d{3}|the live feed has no timestamp|Protobuf data ends in the middle of a (number|field)|Unknown protobuf wire type \d+)$/;
+
+function publicDetail(error: unknown): string | null {
+  if (!(error instanceof Error)) return null;
+  if (error.name === 'TimeoutError' || error.name === 'AbortError') return 'timed out';
+  return SAFE_MESSAGE.test(error.message) ? error.message : null;
 }
 
 /** One copy of each OC Transpo feed, shared by every request and fetched at most twice a minute. */
