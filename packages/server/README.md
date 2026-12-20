@@ -35,7 +35,7 @@ It needs Node 24 or newer. On its first run it downloads the OC Transpo and STO 
 
 When no local delay history has been recorded, `reliability` sends its query (`route`, and optional `stop_code`, `hour`, `time` and `day_type`) to `https://ottawa-trip-planner.fly.dev`; `OTTAWA_RELIABILITY_URL=off` turns that off, and the hosted server counts only calls and errors per tool name, not what was asked or who made them.
 
-Address search and street-level walking need a street file that takes about 1.3 GB of memory to build, so the npx install skips them. Walks are estimated and `find_place` says it needs the street file. The repository has `bun run build:streets` for it.
+Address search and street-level walking or biking need a street file that takes about 1.3 GB of memory to build, so the npx install skips them. Walks and bike legs are estimated and `find_place` says it needs the street file. The repository has `bun run build:streets` for it.
 
 The tools, a hosted copy and the source are at https://github.com/henrylee746/ottawamcp.
 
