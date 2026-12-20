@@ -256,14 +256,47 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
                 <ClientIcon id={client.id} />
                 {client.label}
               </h3>
-              {renderSnippet(`client-${client.id}-prompt`, client.connectPrompt)}
               <p className="quiet">{client.summary}</p>
-              <ol className="step-list">
-                {client.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              {client.snippets.map((snippet, index) => renderSnippet(`client-${client.id}-${index}`, snippet))}
+              {client.installAction && (
+                <div className="install-row">
+                  <span className="code-label">{guide.oneClickNote}</span>
+                  <a
+                    className="install-button"
+                    href={client.installAction.href}
+                    {...(client.installAction.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                  >
+                    <ClientIcon id={client.installAction.client} />
+                    <span>{client.installAction.label}</span>
+                  </a>
+                </div>
+              )}
+              {!client.collapseDetails ? (
+                <>
+                  {renderSnippet(`client-${client.id}-prompt`, client.connectPrompt)}
+                  <ol className="step-list">
+                    {client.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                  {client.snippets.map((snippet, index) => renderSnippet(`client-${client.id}-${index}`, snippet))}
+                </>
+              ) : (
+                <>
+                  {client.id !== 'claude' && renderSnippet(`client-${client.id}-prompt`, client.connectPrompt)}
+                  <details className="client-details">
+                    <summary>{client.stepsHeading}</summary>
+                    <div className="client-details-body">
+                      {client.id === 'claude' && renderSnippet(`client-${client.id}-prompt`, client.connectPrompt)}
+                      <ol className="step-list">
+                        {client.steps.map((step) => (
+                          <li key={step}>{step}</li>
+                        ))}
+                      </ol>
+                      {client.snippets.map((snippet, index) => renderSnippet(`client-${client.id}-${index}`, snippet))}
+                    </div>
+                  </details>
+                </>
+              )}
             </div>
           );
         })}
@@ -302,37 +335,31 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
         </div>
       </section>
 
-      <section className="guide-section" aria-labelledby={`${baseId}-tools`}>
-        <h2 id={`${baseId}-tools`}>{guide.toolsHeading}</h2>
-        <div className="guide-card table-wrap">
-          <table className="tool-list">
-            <thead>
-              <tr>
-                <th scope="col">{guide.toolColumn}</th>
-                <th scope="col">{guide.toolSummaryColumn}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {guide.tools.map((tool) => (
-                <tr key={tool.name}>
-                  <td>
-                    <code>{tool.name}</code>
-                  </td>
-                  <td>{tool.summary}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <section className="guide-section guide-drawers" aria-label={`${guide.toolsHeading} / ${guide.limitsHeading}`}>
+        <details className="guide-drawer">
+          <summary id={`${baseId}-tools`}>
+            {guide.toolsHeading} ({guide.tools.length})
+          </summary>
+          <dl className="tool-dl">
+            {guide.tools.map((tool) => (
+              <div key={tool.name} className="tool-dl-row">
+                <dt>
+                  <code>{tool.name}</code>
+                </dt>
+                <dd>{tool.summary}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
 
-      <section className="guide-section" aria-labelledby={`${baseId}-limits`}>
-        <h2 id={`${baseId}-limits`}>{guide.limitsHeading}</h2>
-        <ul className="limits-list">
-          {guide.limits.map((limit) => (
-            <li key={limit}>{limit}</li>
-          ))}
-        </ul>
+        <details className="guide-drawer">
+          <summary id={`${baseId}-limits`}>{guide.limitsHeading}</summary>
+          <ul className="limits-list">
+            {guide.limits.map((limit) => (
+              <li key={limit}>{limit}</li>
+            ))}
+          </ul>
+        </details>
       </section>
 
       <SiteNote />

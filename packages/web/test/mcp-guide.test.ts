@@ -165,10 +165,21 @@ describe('buildMcpGuide', () => {
         assert.ok(client.connectPrompt.code.includes(hosted.url), `${client.id} connect prompt should include endpoint URL`);
       }
 
-      const claudeSteps = guide.clients.find((c) => c.id === 'claude')?.steps.join(' ') ?? '';
+      const claude = guide.clients.find((c) => c.id === 'claude');
+      assert.ok(claude?.installAction?.href.startsWith('https://claude.ai/customize/connectors?modal=add-custom-connector'));
+      assert.ok(claude?.installAction?.href.includes(encodeURIComponent(hosted.url)));
+      assert.equal(claude?.collapseDetails, true);
+      const claudeSteps = claude?.steps.join(' ') ?? '';
       assert.ok(claudeSteps.includes(hosted.url));
 
-      const otherSnippets = guide.clients.find((c) => c.id === 'other-http')?.snippets.map((snippet) => snippet.code) ?? [];
+      const claudeCode = guide.clients.find((c) => c.id === 'claude-code');
+      assert.ok(claudeCode?.snippets.some((snippet) => snippet.code === `claude mcp add --transport http ottawa ${hosted.url}`));
+
+      const other = guide.clients.find((c) => c.id === 'other-http');
+      assert.ok(other?.installAction?.href.startsWith('cursor://anysphere.cursor-deeplink/mcp/install?name=ottawa&config='));
+      assert.equal(other?.collapseDetails, true);
+      const otherSnippets = other?.snippets.map((snippet) => snippet.code) ?? [];
+      assert.ok(otherSnippets.some((code) => code.includes(`"url": ${JSON.stringify(hosted.url)}`)));
       assert.ok(otherSnippets.some((code) => code.includes('"args": ["-y", "@ottawamcp/server"]')));
       assert.ok(otherSnippets.includes('claude mcp add ottawa -- npx -y @ottawamcp/server'));
 
@@ -200,6 +211,7 @@ describe('buildMcpGuide', () => {
     assert.ok(frLocal.endpointLocalNote?.includes(local.url));
     for (const client of [...enLocal.clients, ...frLocal.clients]) {
       assert.ok(client.connectPrompt.code.includes(local.url), `${client.id} connect prompt should use the local endpoint`);
+      if (client.id === 'claude') assert.equal(client.installAction, undefined, 'localhost must not offer remote Claude.ai install button');
     }
   });
 

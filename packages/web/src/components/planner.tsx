@@ -257,7 +257,6 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
         <div className="answer">{answer()}</div>
         <div className="footer">
           <CityLists events={events} lots={lots} onInspect={setInspected} />
-          <ToolLog />
         </div>
         <aside className="ai-footer" aria-label={copy.useWithAi}>
           <Link className="language" href={`/${language}/mcp`}>
@@ -269,6 +268,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. {copy.credits.disclaimer}
         </p>
         <StoCredit />
+        <ToolLog />
       </main>
       <button type="button" className="panel-resize" aria-label={copy.panelWidth} {...panel.sliderProps} />
       <section className="map-area" aria-label={copy.map}>

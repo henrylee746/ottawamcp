@@ -12,13 +12,23 @@ export type CodeSnippet = {
   readonly code: string;
 };
 
+export type InstallAction = {
+  readonly label: string;
+  readonly href: string;
+  readonly client: ClientId;
+  readonly external: boolean;
+};
+
 export type ClientSetup = {
   readonly id: ClientId;
   readonly label: string;
   readonly summary: string;
+  readonly installAction?: InstallAction;
   readonly connectPrompt: CodeSnippet;
+  readonly stepsHeading: string;
   readonly steps: readonly string[];
   readonly snippets: readonly CodeSnippet[];
+  readonly collapseDetails: boolean;
 };
 
 export type ExamplePrompt = {
@@ -54,13 +64,12 @@ export type McpGuideContent = {
   readonly clientsHeading: string;
   readonly clientsTablistLabel: string;
   readonly clients: readonly ClientSetup[];
+  readonly oneClickNote: string;
   readonly promptsHeading: string;
   readonly promptsIntro: string;
   readonly promptToolsLabel: string;
   readonly prompts: readonly ExamplePrompt[];
   readonly toolsHeading: string;
-  readonly toolColumn: string;
-  readonly toolSummaryColumn: string;
   readonly tools: readonly ToolDoc[];
   readonly limitsHeading: string;
   readonly limits: readonly string[];
@@ -123,85 +132,134 @@ function httpConfig(url: string): string {
   return `{\n  "mcpServers": {\n    "ottawa": {\n      "url": ${JSON.stringify(url)}\n    }\n  }\n}`;
 }
 
-function buildClients(language: Language, url: string): readonly ClientSetup[] {
+function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function claudeInstallUrl(url: string): string {
+  return `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=ottawa&connectorUrl=${encodeURIComponent(url)}`;
+}
+
+function cursorInstallUrl(url: string): string {
+  const config = toBase64(JSON.stringify({ url }));
+  return `cursor://anysphere.cursor-deeplink/mcp/install?name=ottawa&config=${encodeURIComponent(config)}`;
+}
+
+function buildClients(language: Language, endpoint: McpEndpoint): readonly ClientSetup[] {
+  const { url, isLocalhost } = endpoint;
   if (language === 'fr') {
     return [
       {
         id: 'claude',
         label: 'Claude',
         summary: 'Connectez Claude sur le Web, sur ordinateur ou sur mobile avec un connecteur personnalisé.',
+        ...(!isLocalhost
+          ? {
+              installAction: {
+                label: 'Ajouter à Claude.ai',
+                href: claudeInstallUrl(url),
+                client: 'claude' as const,
+                external: true,
+              },
+            }
+          : {}),
         connectPrompt: {
-          label: 'Connecteur personnalisé',
-          code: `Claude : Paramètres -> Connecteurs -> Ajouter un connecteur personnalisé\nNom : ottawa\nAdresse du serveur MCP distant : ${url}\nTransport : HTTP Streamable\nAuthentification : aucune`,
+          label: 'Adresse du serveur',
+          code: url,
         },
+        stepsHeading: 'Besoin d’aide ? Étapes manuelles',
         steps: [
           'Ouvrez Claude et allez dans Paramètres -> Connecteurs.',
           'Choisissez Ajouter un connecteur personnalisé et nommez-le ottawa.',
           `Collez ${url} comme adresse du serveur MCP distant, sans authentification, et enregistrez.`,
         ],
-        snippets: [{ label: 'Adresse du serveur', code: url }],
+        snippets: [],
+        collapseDetails: !isLocalhost,
       },
       {
         id: 'chatgpt',
         label: 'ChatGPT',
         summary:
-          'Ajoutez ottawa comme plugin MCP personnalisé dans ChatGPT sur le Web, avec un espace Business, Enterprise ou Edu. Les forfaits ChatGPT personnels ne peuvent pas ajouter de serveur MCP personnalisé.',
+          'OpenAI ne propose pas encore de lien d’installation en un clic. Ajoutez ottawa dans ChatGPT sur le Web avec un espace Business, Enterprise ou Edu (non offert sur les forfaits personnels).',
         connectPrompt: {
-          label: 'Serveur MCP personnalisé',
-          code: `ChatGPT sur le Web : Plugins -> + -> Ajouter un serveur MCP personnalisé\nNom : ottawa\nAdresse du serveur MCP : ${url}\nAuthentification : aucune\nCréez-le comme plugin, puis installez-le.`,
+          label: 'Adresse du serveur',
+          code: url,
         },
+        stepsHeading: 'Étapes de configuration',
         steps: [
           'Ouvrez ChatGPT sur le Web dans votre espace Business, Enterprise ou Edu, puis Plugins.',
-          `Cliquez sur +, choisissez d’ajouter un serveur MCP personnalisé, nommez-le ottawa, collez ${url} et choisissez aucune authentification.`,
+          `Cliquez sur +, choisissez Ajouter un serveur MCP personnalisé, nommez-le ottawa, collez ${url} et choisissez aucune authentification.`,
           'Créez-le comme plugin et installez-le.',
           'Dans une nouvelle conversation, tapez @ et choisissez le plugin ottawa avant de poser votre question.',
         ],
-        snippets: [{ label: 'Adresse du serveur', code: url }],
+        snippets: [],
+        collapseDetails: false,
       },
       {
         id: 'gemini',
         label: 'Gemini',
         summary:
-          'Ajoutez ottawa comme application personnalisée dans Gemini sur le Web. Google la réserve pour l’instant aux personnes de 18 ans ou plus aux États-Unis, avec un compte Google personnel, l’historique activé et Gemini en anglais. Les menus sont donc en anglais.',
+          'Google ne propose pas encore de lien d’installation en un clic. Ajoutez ottawa dans Gemini sur le Web (réservé pour l’instant aux 18 ans et plus aux États-Unis, compte Google personnel, historique activé et Gemini en anglais).',
         connectPrompt: {
-          label: 'Application personnalisée',
-          code: `gemini.google.com : Settings -> Connected Apps -> Add a custom app\nAdresse du serveur MCP : ${url}\nAuthentification : aucune`,
+          label: 'Adresse du serveur',
+          code: url,
         },
+        stepsHeading: 'Étapes de configuration',
         steps: [
           'Ouvrez gemini.google.com dans un navigateur et allez dans Settings -> Connected Apps.',
           `Choisissez Add a custom app, collez ${url} et choisissez aucune authentification : ce serveur n’en demande pas.`,
           'L’application se connecte seulement sur le Web, pas dans l’application mobile.',
         ],
-        snippets: [{ label: 'Adresse du serveur', code: url }],
+        snippets: [],
+        collapseDetails: false,
       },
       {
         id: 'claude-code',
         label: 'Claude Code',
-        summary: 'Enregistrez le serveur HTTP depuis votre terminal en une seule commande.',
-        connectPrompt: { label: 'Terminal', code: `claude mcp add --transport http ottawa ${url}` },
+        summary: 'Collez cette invite dans Claude Code pour qu’il configure le serveur tout seul, ou lancez directement la commande dans votre terminal.',
+        connectPrompt: {
+          label: 'Invite à coller dans Claude Code',
+          code: `Ajoute le serveur MCP distant ottawa à l’adresse ${url} (HTTP Streamable, sans authentification) en exécutant :\nclaude mcp add --transport http ottawa ${url}\nPuis exécute claude mcp list pour vérifier qu’il est connecté.`,
+        },
+        stepsHeading: 'Détails',
         steps: [
-          'Collez cette commande dans votre terminal et exécutez-la.',
-          'Exécutez claude mcp list dans Claude Code pour vérifier que ottawa est connecté.',
+          'Collez la commande ci-dessous dans votre terminal si vous préférez configurer manuellement.',
+          'Exécutez claude mcp list pour confirmer que ottawa est connecté.',
         ],
-        snippets: [],
+        snippets: [{ label: 'Terminal', code: `claude mcp add --transport http ottawa ${url}` }],
+        collapseDetails: false,
       },
       {
         id: 'other-http',
         label: 'Autres applis',
         summary:
-          'Ajoutez un serveur HTTP Streamable dans Cursor ou tout client MCP qui prend en charge les adresses distantes, ou exécutez le serveur publié en local avec npx.',
-        connectPrompt: { label: 'Configuration MCP (JSON)', code: httpConfig(url) },
+          'Installez en un clic dans Cursor, collez l’invite ci-dessous dans votre agent de code, ou ajoutez la configuration JSON ou stdio manuellement.',
+        installAction: {
+          label: 'Ajouter à Cursor',
+          href: cursorInstallUrl(url),
+          client: 'other-http',
+          external: false,
+        },
+        connectPrompt: {
+          label: 'Invite pour votre agent de code',
+          code: `Configure le serveur MCP ottawa dans ce client. Il utilise HTTP Streamable à l’adresse ${url} sans authentification (entrée JSON sous mcpServers.ottawa : { "url": "${url}" }). Recharge les serveurs MCP si nécessaire et vérifie que les outils de transport d’Ottawa sont disponibles.`,
+        },
+        stepsHeading: 'Configuration JSON manuelle et mode local (stdio)',
         steps: [
           'Ouvrez la configuration MCP de votre client (pour Cursor, ~/.cursor/mcp.json ou .cursor/mcp.json dans votre projet).',
           'Ajoutez l’entrée ottawa sous mcpServers et enregistrez.',
-          'Rechargez ou reconnectez les serveurs MCP dans votre client si les outils n’apparaissent pas tout de suite.',
           'Pour l’exécuter en local (stdio), il faut Node 24 ou plus récent, sans clone. Ajoutez l’entrée ci-dessous dans Claude Desktop (claude_desktop_config.json) ou enregistrez-la dans Claude Code.',
           'Le premier lancement local télécharge les horaires d’OC Transpo et de la STO et prend environ une minute. La recherche d’adresse reste inactive.',
         ],
         snippets: [
+          { label: 'Configuration HTTP (JSON)', code: httpConfig(url) },
           { label: 'claude_desktop_config.json (stdio)', code: STDIO_CONFIG },
           { label: 'Claude Code (stdio)', code: STDIO_CLAUDE_CODE },
         ],
+        collapseDetails: true,
       },
     ];
   }
@@ -211,78 +269,110 @@ function buildClients(language: Language, url: string): readonly ClientSetup[] {
       id: 'claude',
       label: 'Claude',
       summary: 'Connect from Claude on the web, desktop, or mobile using a custom connector.',
+      ...(!isLocalhost
+        ? {
+            installAction: {
+              label: 'Add to Claude.ai',
+              href: claudeInstallUrl(url),
+              client: 'claude' as const,
+              external: true,
+            },
+          }
+        : {}),
       connectPrompt: {
-        label: 'Custom connector',
-        code: `Claude: Settings -> Connectors -> Add custom connector\nName: ottawa\nRemote MCP server URL: ${url}\nTransport: Streamable HTTP\nAuthentication: none`,
+        label: 'Server URL',
+        code: url,
       },
+      stepsHeading: 'Need help? Manual steps',
       steps: [
         'Open Claude and go to Settings -> Connectors.',
         'Choose Add custom connector and name it ottawa.',
         `Paste ${url} as the remote MCP server URL, with no authentication, and save.`,
       ],
-      snippets: [{ label: 'Server URL', code: url }],
+      snippets: [],
+      collapseDetails: !isLocalhost,
     },
     {
       id: 'chatgpt',
       label: 'ChatGPT',
       summary:
-        'Add ottawa as a custom MCP plugin in ChatGPT on the web, in a Business, Enterprise or Edu workspace. Personal ChatGPT plans cannot add a custom MCP server.',
+        'OpenAI does not offer a one-click install link yet. Add ottawa in ChatGPT on the web inside a Business, Enterprise, or Edu workspace (personal plans cannot add custom MCP servers).',
       connectPrompt: {
-        label: 'Custom MCP server',
-        code: `ChatGPT on the web: Plugins -> + -> Add custom MCP server\nName: ottawa\nMCP server URL: ${url}\nAuthentication: none\nCreate it as a plugin, then install it.`,
+        label: 'Server URL',
+        code: url,
       },
+      stepsHeading: 'Setup steps',
       steps: [
-        'Open ChatGPT on the web in your Business, Enterprise or Edu workspace and go to Plugins.',
-        `Click +, choose Add custom MCP server, name it ottawa, paste ${url} and set authentication to none.`,
+        'Open ChatGPT on the web in your Business, Enterprise, or Edu workspace and go to Plugins.',
+        `Click +, choose Add custom MCP server, name it ottawa, paste ${url}, and set authentication to none.`,
         'Create it as a plugin and install it.',
         'In a new chat, type @ and pick the ottawa plugin before you ask your question.',
       ],
-      snippets: [{ label: 'Server URL', code: url }],
+      snippets: [],
+      collapseDetails: false,
     },
     {
       id: 'gemini',
       label: 'Gemini',
       summary:
-        'Add ottawa as a custom app in Gemini on the web. For now Google allows this only for people 18 or older in the US, with a personal Google account, History turned on, and Gemini set to English.',
+        'Google does not offer a one-click install link yet. Add ottawa in Gemini on the web (currently limited to 18+ in the US, personal Google account, History turned on, and Gemini set to English).',
       connectPrompt: {
-        label: 'Custom app',
-        code: `gemini.google.com: Settings -> Connected Apps -> Add a custom app\nMCP server URL: ${url}\nAuthentication: none`,
+        label: 'Server URL',
+        code: url,
       },
+      stepsHeading: 'Setup steps',
       steps: [
         'Open gemini.google.com in a browser and go to Settings -> Connected Apps.',
         `Choose Add a custom app, paste ${url}, and choose no authentication. This server needs none.`,
         'Connect it on the web. The mobile app cannot add a custom app.',
       ],
-      snippets: [{ label: 'Server URL', code: url }],
+      snippets: [],
+      collapseDetails: false,
     },
     {
       id: 'claude-code',
       label: 'Claude Code',
-      summary: 'Register the HTTP server from your terminal with one command.',
-      connectPrompt: { label: 'Terminal', code: `claude mcp add --transport http ottawa ${url}` },
+      summary: 'Paste this prompt into Claude Code so it configures the server for you, or run the command directly in your terminal.',
+      connectPrompt: {
+        label: 'Prompt to paste into Claude Code',
+        code: `Add the ottawa remote MCP server at ${url} (Streamable HTTP, no authentication) by running:\nclaude mcp add --transport http ottawa ${url}\nThen run claude mcp list to confirm it is connected.`,
+      },
+      stepsHeading: 'Details',
       steps: [
-        'Paste this command into your terminal and run it.',
-        'Run claude mcp list in Claude Code to confirm ottawa is connected.',
+        'Run the command below in your terminal if you prefer to set it up manually.',
+        'Run claude mcp list to confirm ottawa is connected.',
       ],
-      snippets: [],
+      snippets: [{ label: 'Terminal', code: `claude mcp add --transport http ottawa ${url}` }],
+      collapseDetails: false,
     },
     {
       id: 'other-http',
       label: 'Other apps',
       summary:
-        'Add a Streamable HTTP server entry in Cursor or any MCP client that supports remote URLs, or run the published server locally with npx.',
-      connectPrompt: { label: 'MCP configuration (JSON)', code: httpConfig(url) },
+        'Install in one click in Cursor, paste the prompt below into your coding agent, or add the JSON or local stdio config manually.',
+      installAction: {
+        label: 'Add to Cursor',
+        href: cursorInstallUrl(url),
+        client: 'other-http',
+        external: false,
+      },
+      connectPrompt: {
+        label: 'Prompt for your coding agent',
+        code: `Configure the ottawa MCP server in this client. It uses Streamable HTTP at ${url} with no authentication (JSON entry under mcpServers.ottawa: { "url": "${url}" }). Reload MCP servers if needed and confirm the Ottawa transit tools are available.`,
+      },
+      stepsHeading: 'Manual JSON & local stdio',
       steps: [
         'Open your client MCP config (for Cursor, ~/.cursor/mcp.json or .cursor/mcp.json in your project).',
         'Add the ottawa server entry under mcpServers and save.',
-        'Reload or reconnect MCP servers in your client if tools do not appear right away.',
         'To run it locally over stdio, you need Node 24 or newer. No clone. Add the entry below to Claude Desktop (claude_desktop_config.json), or register it in Claude Code.',
         'The first local run downloads the OC Transpo and STO timetables and takes about a minute. Address search stays off.',
       ],
       snippets: [
+        { label: 'HTTP configuration (JSON)', code: httpConfig(url) },
         { label: 'claude_desktop_config.json (stdio)', code: STDIO_CONFIG },
         { label: 'Claude Code (stdio)', code: STDIO_CLAUDE_CODE },
       ],
+      collapseDetails: true,
     },
   ];
 }
@@ -483,14 +573,13 @@ export function buildMcpGuide(language: Language, endpoint: McpEndpoint): McpGui
         : {}),
       clientsHeading: 'Connecter votre outil d’IA',
       clientsTablistLabel: 'Clients d’IA',
-      clients: buildClients('fr', endpoint.url),
+      clients: buildClients('fr', endpoint),
+      oneClickNote: 'Installation en un clic :',
       promptsHeading: 'Exemples de questions',
       promptsIntro: 'Essayez de poser des questions comme celles-ci à votre assistant :',
       promptToolsLabel: 'Outils utilisés',
       prompts: PROMPTS.fr,
       toolsHeading: 'Outils disponibles',
-      toolColumn: 'Outil',
-      toolSummaryColumn: 'Ce qu’il fournit',
       tools: TOOLS.fr,
       limitsHeading: 'Bon à savoir',
       limits: LIMITS.fr,
@@ -524,14 +613,13 @@ export function buildMcpGuide(language: Language, endpoint: McpEndpoint): McpGui
       : {}),
     clientsHeading: 'Connect your AI tool',
     clientsTablistLabel: 'AI clients',
-    clients: buildClients('en', endpoint.url),
+    clients: buildClients('en', endpoint),
+    oneClickNote: 'Install in one click:',
     promptsHeading: 'What to ask',
     promptsIntro: 'Try asking your AI assistant questions like these:',
     promptToolsLabel: 'Tools used',
     prompts: PROMPTS.en,
     toolsHeading: 'Available tools',
-    toolColumn: 'Tool',
-    toolSummaryColumn: 'What it answers',
     tools: TOOLS.en,
     limitsHeading: 'Good to know',
     limits: LIMITS.en,
