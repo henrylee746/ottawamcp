@@ -3,6 +3,7 @@ import 'temporal-polyfill/global';
 // Serves the tools over HTTP. Re-exported so the web app uses this package's copy of the SDK.
 export { createMcpHandler } from '@modelcontextprotocol/server';
 export { parseToolErrorText, type ToolErrorCode } from './errors.ts';
+export { estimateFare, type FareEstimate, FareEstimateSchema, type FareRide } from './fares.ts';
 export { ocTranspoApiKey, stoApiKeys } from './live/api-key.ts';
 export { createLiveFeed, mergeLiveFeeds } from './live/live-feed.ts';
 export { ottawaLiveFeed, ottawaLiveFeeds } from './live/sources.ts';

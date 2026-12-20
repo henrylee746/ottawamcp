@@ -76,6 +76,14 @@ describe('commute_advice trips', () => {
     assert.deepEqual(result.options, [
       {
         park_and_ride: null,
+        fare: {
+          currency: 'CAD',
+          amount: 4.1,
+          cash_amount: 4.15,
+          agency: 'oc-transpo',
+          transfers_included: true,
+          note: '2026 adult single-ride estimate (PRESTO/O-Payment or STO Multi e-wallet). Youth, senior, low-income discounts, and passes are not applied.',
+        },
         leave_at: '2027-03-09T08:00:00-05:00',
         arrive_at: '2027-03-09T08:10:00-05:00',
         duration_minutes: 10,
