@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#162': {
+    en: 'The footer now says the site is not affiliated with OC Transpo, the City of Ottawa, or the STO.',
+    fr: 'Le pied de page indique maintenant que le site n’est pas affilié à OC Transpo, à la Ville d’Ottawa ni à la STO.',
+  },
   '#160': {
     en: 'Reliability read errors are no longer cached while valid answers stay cached for 5 minutes, API rate limiting and MCP host validation are tighter, and trip planner, departures board, playground, map, and time-field edge cases are fixed.',
     fr: 'Les erreurs de lecture de la fiabilité ne sont plus mises en cache alors que les réponses valides restent en cache 5 minutes, la limite de requêtes API et la validation de l’hôte MCP sont resserrées, et plusieurs cas limites du planificateur, du tableau des départs, de l’atelier, de la carte et des champs d’heure sont corrigés.',
