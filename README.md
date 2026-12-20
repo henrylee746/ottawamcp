@@ -37,6 +37,7 @@ For Claude Desktop, a local clone, live bus times and street-accurate walks, see
 | `find_stop` | Stops by 4-digit code or name |
 | `find_route` | Routes by number or name |
 | `next_departures` | Live and scheduled departures at a stop |
+| `stop_schedule` | A stop's whole timetable for one day, by route and destination |
 | `commute_advice` | Trips between two places, with transfers, walks, accessibility, road events and alerts |
 | `live_buses` | Where buses are right now |
 | `road_events` | Construction, events and incidents near a point |

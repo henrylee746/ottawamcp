@@ -1,3 +1,4 @@
+import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 
@@ -16,8 +17,31 @@ export function parseTime(text: string, timeZone: string): Temporal.Instant {
 
 /** The local date of `time`, or an error when the loaded timetable does not cover it. */
 export function requireFeedDate(schedule: Schedule, time: Temporal.Instant): Temporal.PlainDate {
-  const { feedStart, feedEnd, timezone } = schedule;
-  const date = time.toZonedDateTimeISO(timezone).toPlainDate();
+  return inFeed(schedule, time.toZonedDateTimeISO(schedule.timezone).toPlainDate());
+}
+
+export const serviceDateInput = z
+  .string()
+  .optional()
+  .describe('Service day as YYYY-MM-DD, e.g. "2026-12-19". Defaults to today in Ottawa. Trips of a service day can run past midnight.');
+
+/** The service day `text` names, or today in Ottawa without it. An error when it is not YYYY-MM-DD or the loaded timetable does not cover it. */
+export function requireServiceDate(schedule: Schedule, text: string | undefined, now: Temporal.Instant): Temporal.PlainDate {
+  return text === undefined ? requireFeedDate(schedule, now) : inFeed(schedule, parseDate(text));
+}
+
+function parseDate(text: string): Temporal.PlainDate {
+  const invalid = () => new ToolError('INVALID_INPUT', `"${text}" is not a date as YYYY-MM-DD, e.g. 2026-12-19.`, `« ${text} » n’est pas une date AAAA-MM-JJ, p. ex. 2026-12-19.`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw invalid();
+  try {
+    return Temporal.PlainDate.from(text);
+  } catch {
+    throw invalid();
+  }
+}
+
+function inFeed(schedule: Schedule, date: Temporal.PlainDate): Temporal.PlainDate {
+  const { feedStart, feedEnd } = schedule;
   if (Temporal.PlainDate.compare(date, feedStart) < 0 || Temporal.PlainDate.compare(date, feedEnd) > 0) {
     throw new ToolError(
       'OUT_OF_FEED_RANGE',
@@ -32,4 +56,9 @@ export function requireFeedDate(schedule: Schedule, time: Temporal.Instant): Tem
 
 export function isoTime(instant: Temporal.Instant, timeZone: string): string {
   return instant.toZonedDateTimeISO(timeZone).toString({ timeZoneName: 'never', smallestUnit: 'second' });
+}
+
+/** `secs` after the service-day `origin` as HH:MM on a clock in `timeZone`. */
+export function clockTime(origin: Temporal.Instant, secs: number, timeZone: string): string {
+  return origin.add({ seconds: secs }).toZonedDateTimeISO(timeZone).toPlainTime().toString({ smallestUnit: 'minute' });
 }
