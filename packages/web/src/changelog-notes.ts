@@ -8,6 +8,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'The trip planner and commute_advice now let you bike to and from stops (within 3 km, adding 60 s to lock or unlock) or bike the whole trip (up to 8 km), while keeping transfers on foot. Bike legs draw as dashed teal lines on the map, time ruler, and itinerary.',
     fr: 'Le planificateur et commute_advice permettent maintenant d’aller aux arrêts à vélo (jusqu’à 3 km, avec 60 s pour verrouiller ou déverrouiller) ou de faire tout le trajet à vélo (jusqu’à 8 km), tout en gardant les correspondances à pied. Les trajets à vélo s’affichent en pointillés turquoise sur la carte, la frise et l’itinéraire.',
   },
+  '#190': {
+    en: 'Refreshed the /en/mcp and /fr/mcp guide (expanding example prompts from 4 to 9 and updating tool summaries and limits), docs, and README screenshots to match recent features including fares, elevator alerts, whole-day timetables, route maps, and bike-to-transit.',
+    fr: 'Mise à jour du guide /en/mcp et /fr/mcp (9 exemples de questions au lieu de 4, résumés d’outils et limites à jour), de la documentation et des captures d’écran du README pour refléter les tarifs, les avis d’ascenseur, les horaires complets, les cartes de ligne et le vélo vers le transport en commun.',
+  },
   '#189': {
     en: 'The street map builder now includes a separate bike-friendly street and path graph alongside the walking graph, while keeping existing street files readable.',
     fr: 'Le générateur de carte des rues inclut maintenant un réseau de rues et pistes cyclables distinct en plus du réseau piétonnier, tout en restant compatible avec les fichiers existants.',
