@@ -141,7 +141,9 @@ const en = {
   alertCaveat: 'OC Transpo posted these notices about this route or stop. Trip times do not account for them.',
   alertsUnchecked: 'OC Transpo’s notices could not be checked.',
   serviceAlerts: 'OC Transpo notices',
+  elevatorAlertBadge: 'Elevator',
   fullNotice: 'Full notice on octranspo.com',
+  fareSummary: (card: string, cash: string) => `Estimated adult fare: ${card} (cash ${cash}).`,
   eventsPublishedNow: 'This trip is more than a day away. Only events the City has published so far are checked.',
   timingOfRide: {
     in_effect: 'Scheduled during this ride',
@@ -423,7 +425,9 @@ const fr: Copy = {
   alertCaveat: 'OC Transpo a publié ces avis sur ce circuit ou cet arrêt. Les heures du trajet n’en tiennent pas compte.',
   alertsUnchecked: 'Les avis d’OC Transpo n’ont pas pu être vérifiés.',
   serviceAlerts: 'Avis d’OC Transpo',
+  elevatorAlertBadge: 'Ascenseur',
   fullNotice: 'Avis complet sur octranspo.com',
+  fareSummary: (card, cash) => `Tarif adulte estimé : ${card} (comptant ${cash}).`,
   eventsPublishedNow: 'Ce trajet a lieu dans plus d’une journée. Seules les perturbations déjà publiées par la Ville sont vérifiées.',
   timingOfRide: {
     in_effect: 'Prévue pendant ce parcours',

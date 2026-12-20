@@ -5,6 +5,13 @@ import { useCopy } from './locale.tsx';
 
 type ServiceAlert = ToolAnswer<'next_departures'>['service_alerts'][number];
 
+const REDUNDANT_ELEVATOR_PREFIX = /^(?:elevators?|ascenseurs?)\s*:\s*/i;
+
+function alertTitle(alert: ServiceAlert): string {
+  if (alert.kind !== 'elevator') return alert.header;
+  return alert.header.replace(REDUNDANT_ELEVATOR_PREFIX, '').trim() || alert.header;
+}
+
 /** OC Transpo's own notices, in the words the tools return them. */
 export function ServiceAlerts({ alerts }: { alerts: readonly ServiceAlert[] }) {
   const { copy } = useCopy();
@@ -18,7 +25,8 @@ export function ServiceAlerts({ alerts }: { alerts: readonly ServiceAlert[] }) {
               <span className="alert-mark" aria-hidden="true">
                 !
               </span>{' '}
-              {alert.header}
+              {alert.kind === 'elevator' && <span className="alert-kind-badge">{copy.elevatorAlertBadge}</span>}
+              {alertTitle(alert)}
             </summary>
             <p>{alert.description}</p>
             {/^https?:\/\//i.test(alert.url) && (
