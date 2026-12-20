@@ -182,12 +182,17 @@ CREATE TABLE IF NOT EXISTS cancelled_trips (
   PRIMARY KEY (route, date, trip)
 ) WITHOUT ROWID;
 `;
+const INDEXES = `
+CREATE INDEX IF NOT EXISTS trip_observations_by_date ON trip_observations (date);
+CREATE INDEX IF NOT EXISTS cancelled_trips_by_date ON cancelled_trips (date);
+`;
 const SCHEMA = `
 CREATE TABLE trip_observations (
   route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, day_type TEXT NOT NULL, data BLOB NOT NULL,
   PRIMARY KEY (route, date, trip)
 ) WITHOUT ROWID;
 ${CANCELLED_TRIPS}
+${INDEXES}
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
@@ -254,6 +259,10 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       hasCancellations = tableExists(opened, 'cancelled_trips');
       hasDayType = columnExists(opened, 'trip_observations', 'day_type');
       hasCancellationDayType = hasCancellations && columnExists(opened, 'cancelled_trips', 'day_type');
+      if (write) {
+        opened.exec('CREATE INDEX IF NOT EXISTS trip_observations_by_date ON trip_observations (date);');
+        if (hasCancellations) opened.exec('CREATE INDEX IF NOT EXISTS cancelled_trips_by_date ON cancelled_trips (date);');
+      }
     } catch (error) {
       opened.close();
       throw error;
@@ -310,17 +319,20 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const delays: number[] = [];
       let trips = 0;
       const days = new Set<number>();
+      const stopCode = stop === null ? -1 : Number(stop);
       const sql = hasDayType ? 'SELECT date, day_type, data FROM trip_observations WHERE route = ?' : 'SELECT date, data FROM trip_observations WHERE route = ?';
       for (const row of history.prepare(sql).iterate(route)) {
         const date = Number(row['date']);
         const rowDayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
         if (dayType !== null && rowDayType !== dayType) continue;
+        const bytes = row['data'] as Uint8Array;
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         let matched = false;
-        for (const observation of unpackObservations(row['data'] as Uint8Array)) {
-          if ((stop === null || observation.stop === stop) && (hour === null || hourOf(observation.scheduled) === hour)) {
-            delays.push(observation.delay);
-            matched = true;
-          }
+        for (let at = 0; at + RECORD_BYTES <= bytes.byteLength; at += RECORD_BYTES) {
+          if (stopCode !== -1 && view.getUint16(at) !== stopCode) continue;
+          if (hour !== null && hourOf(view.getUint32(at + 4)) !== hour) continue;
+          delays.push(view.getInt16(at + 8));
+          matched = true;
         }
         if (!matched) continue;
         trips += 1;
@@ -332,30 +344,50 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       type Tally = { delays: number[]; trips: number; days: Set<number> };
       const tally = (): Tally => ({ delays: [], trips: 0, days: new Set() });
       const overall = tally();
-      const cells = new Map<HourCell, Tally>();
+      const cells = Array.from({ length: 72 }, () => null as Tally | null);
+      const stopCode = stop === null ? -1 : Number(stop);
       const history = open();
       const sql = hasDayType ? 'SELECT date, day_type, data FROM trip_observations WHERE route = ?' : 'SELECT date, data FROM trip_observations WHERE route = ?';
       for (const row of history?.prepare(sql).iterate(route) ?? []) {
         const date = Number(row['date']);
         const dayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
-        const matched = new Set<Tally>();
-        for (const observation of unpackObservations(row['data'] as Uint8Array)) {
-          if (stop !== null && observation.stop !== stop) continue;
-          const key: HourCell = `${dayType}:${hourOf(observation.scheduled)}`;
-          let cell = cells.get(key);
-          if (!cell) cells.set(key, (cell = tally()));
-          for (const sample of [overall, cell]) {
-            sample.delays.push(observation.delay);
-            matched.add(sample);
-          }
+        const dayIdx = dayType === 'weekday' ? 0 : dayType === 'saturday' ? 1 : 2;
+        const dayBase = dayIdx * 24;
+        const bytes = row['data'] as Uint8Array;
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        let hoursMask = 0;
+        for (let at = 0; at + RECORD_BYTES <= bytes.byteLength; at += RECORD_BYTES) {
+          if (stopCode !== -1 && view.getUint16(at) !== stopCode) continue;
+          const h = hourOf(view.getUint32(at + 4));
+          const delay = view.getInt16(at + 8);
+          overall.delays.push(delay);
+          const idx = dayBase + h;
+          let cell = cells[idx];
+          if (!cell) cells[idx] = cell = tally();
+          cell.delays.push(delay);
+          hoursMask |= 1 << h;
         }
-        for (const sample of matched) {
-          sample.trips += 1;
-          sample.days.add(date);
+        if (hoursMask !== 0) {
+          overall.trips += 1;
+          overall.days.add(date);
+          for (let m = hoursMask; m !== 0; m &= m - 1) {
+            const h = 31 - Math.clz32(m & -m);
+            const cell = cells[dayBase + h]!;
+            cell.trips += 1;
+            cell.days.add(date);
+          }
         }
       }
       const sampleOf = ({ delays, trips, days }: Tally): DelaySample => ({ delays, trips, days: days.size });
-      return { overall: sampleOf(overall), cells: new Map([...cells].map(([key, cell]) => [key, sampleOf(cell)])) };
+      const outCells = new Map<HourCell, DelaySample>();
+      for (let d = 0; d < 3; d++) {
+        const dayType = DAY_TYPES[d]!;
+        for (let h = 0; h < 24; h++) {
+          const cell = cells[d * 24 + h];
+          if (cell) outCells.set(`${dayType}:${h}`, sampleOf(cell));
+        }
+      }
+      return { overall: sampleOf(overall), cells: outCells };
     },
     dailyBuckets(date) {
       type Tally = { route: string; hour: number; dayType: DayType; delays: number[]; trips: number };
@@ -365,16 +397,25 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       for (const row of history?.prepare(sql).iterate(date) ?? []) {
         const route = String(row['route']);
         const dayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
-        const touched = new Set<Tally>();
-        for (const observation of unpackObservations(row['data'] as Uint8Array)) {
-          const hour = hourOf(observation.scheduled);
-          const key = `${route}:${hour}`;
-          let bucket = buckets.get(key);
-          if (!bucket) buckets.set(key, (bucket = { route, hour, dayType, delays: [], trips: 0 }));
-          bucket.delays.push(observation.delay);
-          touched.add(bucket);
+        const byHour: (Tally | null)[] = new Array(24).fill(null);
+        let hoursMask = 0;
+        const bytes = row['data'] as Uint8Array;
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        for (let at = 0; at + RECORD_BYTES <= bytes.byteLength; at += RECORD_BYTES) {
+          const hour = hourOf(view.getUint32(at + 4));
+          let bucket = byHour[hour];
+          if (!bucket) {
+            const key = `${route}:${hour}`;
+            bucket = buckets.get(key) ?? null;
+            if (!bucket) buckets.set(key, (bucket = { route, hour, dayType, delays: [], trips: 0 }));
+            byHour[hour] = bucket;
+          }
+          bucket.delays.push(view.getInt16(at + 8));
+          hoursMask |= 1 << hour;
         }
-        for (const bucket of touched) bucket.trips += 1;
+        for (let m = hoursMask; m !== 0; m &= m - 1) {
+          byHour[31 - Math.clz32(m & -m)]!.trips += 1;
+        }
       }
       return [...buckets.values()].sort((a, b) => routeOrder.compare(a.route, b.route) || a.hour - b.hour);
     },
@@ -417,7 +458,7 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const history = open();
       if (!history) return [];
       const dates = new Set<number>();
-      const obsSql = hasDayType ? 'SELECT date, day_type FROM trip_observations WHERE route = ?' : 'SELECT date FROM trip_observations WHERE route = ?';
+      const obsSql = hasDayType ? 'SELECT DISTINCT date, day_type FROM trip_observations WHERE route = ?' : 'SELECT DISTINCT date FROM trip_observations WHERE route = ?';
       for (const row of history.prepare(obsSql).iterate(route)) {
         const date = Number(row['date']);
         const rowDayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
@@ -425,7 +466,7 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
         dates.add(date);
       }
       if (hasCancellations) {
-        const cancelSql = hasCancellationDayType ? 'SELECT date, day_type FROM cancelled_trips WHERE route = ?' : 'SELECT date FROM cancelled_trips WHERE route = ?';
+        const cancelSql = hasCancellationDayType ? 'SELECT DISTINCT date, day_type FROM cancelled_trips WHERE route = ?' : 'SELECT DISTINCT date FROM cancelled_trips WHERE route = ?';
         for (const row of history.prepare(cancelSql).iterate(route)) {
           const date = Number(row['date']);
           const rowDayType = hasCancellationDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
@@ -440,8 +481,11 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       if (!history) return null;
       const row = history.prepare('SELECT data FROM trip_observations WHERE route = ? AND date = ? AND trip = ?').get(route, date, trip);
       if (!row) return null;
-      for (const observation of unpackObservations(row['data'] as Uint8Array)) {
-        if (observation.stop === stop) return observation.delay;
+      const stopCode = Number(stop);
+      const bytes = row['data'] as Uint8Array;
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      for (let at = 0; at + RECORD_BYTES <= bytes.byteLength; at += RECORD_BYTES) {
+        if (view.getUint16(at) === stopCode) return view.getInt16(at + 8);
       }
       return null;
     },

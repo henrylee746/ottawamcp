@@ -22,8 +22,8 @@ import {
   streetsDbPath,
 } from '@ottawamcp/server';
 import type * as z from 'zod/v4';
-import { connectTools, type ToolCaller } from './caller.ts';
-import { gridCacheKey } from './reliability-grid.ts';
+import { connectTools, type ToolCaller, type ToolFailure } from './caller.ts';
+import { gridCacheKey, toolFailure } from './reliability-grid.ts';
 import { createTtlCache, type TtlCache } from './ttl-cache.ts';
 
 type McpHandler = ReturnType<typeof createMcpHandler>;
@@ -33,9 +33,11 @@ type SharedServer = {
   readonly tools: Promise<ToolCaller>;
   readonly mcp: McpHandler;
   readonly gridCache: TtlCache<ReliabilityGridResult>;
+  databaseProblem(): Promise<ToolFailure | null>;
   status(): Promise<FeedStatus>;
   reliabilityRoutes(): Promise<ReliabilityRoutes>;
   reliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
+  uncachedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
   dailyReliabilityCsv(date: number): string | null;
   stop(): void;
 };
@@ -69,6 +71,10 @@ export function sharedMcp(): McpHandler {
   return (globalThis.ottawaServer ??= startServer()).mcp;
 }
 
+export function sharedDatabaseProblem(): Promise<ToolFailure | null> {
+  return (globalThis.ottawaServer ??= startServer()).databaseProblem();
+}
+
 /** How fresh the data behind the tools is. It reads the same cached feeds the tools do. */
 export function sharedStatus(): Promise<FeedStatus> {
   return (globalThis.ottawaServer ??= startServer()).status();
@@ -82,6 +88,10 @@ export function sharedReliabilityRoutes(): Promise<ReliabilityRoutes> {
 /** Every day type and hour of a route, or one stop of it. Throws a ToolError for a route or stop with no history. */
 export function sharedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult> {
   return (globalThis.ottawaServer ??= startServer()).reliabilityGrid(input);
+}
+
+export function uncachedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult> {
+  return (globalThis.ottawaServer ??= startServer()).uncachedReliabilityGrid(input);
 }
 
 /** Shared in-memory cache for `/api/reliability/grid` and SSR reliability pages. */
@@ -105,19 +115,33 @@ function startServer(): SharedServer {
   const store = createScheduleStore(dbPath);
   const history = reliability.history;
   const createServer = createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts, usage, reliability: history });
+  const tools = connectTools(createServer);
   const gridCache = createTtlCache<ReliabilityGridResult>();
+  const uncachedReliabilityGrid = (input: GridInput) =>
+    store.withSchedule((schedule) => reliabilityGrid({ schedule, history, now: Temporal.Now.instant() }, input));
   return {
-    tools: connectTools(createServer),
+    tools,
     mcp: createMcpHandler(createServer),
     gridCache,
+    async databaseProblem() {
+      try {
+        const present = await store.withSchedule((schedule) => schedule !== null);
+        if (present) return null;
+      } catch (error) {
+        return toolFailure(error);
+      }
+      const probe = await (await tools)({ tool: 'find_stop', arguments: { query: '3000', limit: 1 } });
+      return probe.ok ? null : probe.error;
+    },
     status: () => readFeedStatus({ dbPath, live, liveAgencies: { ocTranspo, sto }, alerts, traffic, now: Temporal.Now.instant(), usage, reliability: reliability.health() }),
     reliabilityRoutes: () => store.withSchedule((schedule) => reliabilityRoutes({ schedule, history, now: Temporal.Now.instant() })),
+    uncachedReliabilityGrid,
     reliabilityGrid: async (input) => {
       const key = gridCacheKey(input);
       const now = Date.now();
       const cached = gridCache.get(key, now);
       if (cached !== undefined) return cached;
-      const result = await store.withSchedule((schedule) => reliabilityGrid({ schedule, history, now: Temporal.Now.instant() }, input));
+      const result = await uncachedReliabilityGrid(input);
       gridCache.set(key, result, now);
       return result;
     },

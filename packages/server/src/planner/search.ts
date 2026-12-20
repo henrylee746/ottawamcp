@@ -140,6 +140,11 @@ export function createSearch({ network, days, access, egress }: Trip, deadline =
       }
       return found;
     },
+    reset(): void {
+      for (const row of arrived) row.fill(Number.POSITIVE_INFINITY);
+      for (const row of ready) row.fill(Number.POSITIVE_INFINITY);
+      atTarget.fill(deadline + 1);
+    },
   };
 }
 

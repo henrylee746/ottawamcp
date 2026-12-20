@@ -1,8 +1,7 @@
-import Link from 'next/link';
 import { CATEGORIES, type Arm, type EvalReport } from '../eval-report.ts';
 import { EVAL_COPY, type EvalCopy } from '../eval-copy.ts';
 import type { Language } from '../language.ts';
-import { SiteNote } from './site-note.tsx';
+import { GuidePage, LanguageLink } from './guide-page.tsx';
 
 /** `claude-sonnet-5-5` reads as Claude Sonnet 5.5. Any other name is shown as it is. */
 function modelName(model: string): string {
@@ -16,7 +15,6 @@ type Format = { percent: (share: number) => string; number: (value: number, digi
 
 export function EvalDashboard({ reports, language }: { reports: EvalReport[]; language: Language }) {
   const copy = EVAL_COPY[language];
-  const other = language === 'en' ? 'fr' : 'en';
   const locale = `${language}-CA`;
   const format: Format = {
     percent: (share) => share.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 0 }),
@@ -24,22 +22,15 @@ export function EvalDashboard({ reports, language }: { reports: EvalReport[]; la
   };
 
   return (
-    <main className="guide eval">
-      <header className="guide-head">
-        <nav className="guide-nav" aria-label={copy.navLabel}>
-          <Link className="language guide-back" href={`/${language}/mcp`}>
-            <span aria-hidden="true">←</span>
-            <span>{copy.backToGuide}</span>
-          </Link>
-          <Link className="language" href={`/${other}/eval`} lang={other} replace prefetch={false}>
-            {copy.otherLanguage}
-          </Link>
-        </nav>
-      </header>
-      <div className="guide-hero">
-        <h1>{copy.title}</h1>
-        <p className="guide-intro">{reports.length > 0 ? copy.overview(reports[0]!.rows.length, reports.length) : copy.noResults}</p>
-      </div>
+    <GuidePage
+      className="eval"
+      navLabel={copy.navLabel}
+      backHref={`/${language}/mcp`}
+      backLabel={copy.backToGuide}
+      languageSwitch={<LanguageLink language={language} path="/eval" label={copy.otherLanguage} />}
+      title={copy.title}
+      intro={reports.length > 0 ? copy.overview(reports[0]!.rows.length, reports.length) : copy.noResults}
+    >
       {reports.length > 1 && <Comparison reports={reports} copy={copy} format={format} />}
       {reports.map((report) => {
         const slug = modelSlug(report.model);
@@ -53,8 +44,7 @@ export function EvalDashboard({ reports, language }: { reports: EvalReport[]; la
           </section>
         );
       })}
-      <SiteNote />
-    </main>
+    </GuidePage>
   );
 }
 

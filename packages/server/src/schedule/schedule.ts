@@ -4,13 +4,13 @@ import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import type { LatLon } from '../geo.ts';
 import type { Calls } from '../live/predict.ts';
-import { type Agency, AgencySchema } from './agency.ts';
+import type { Agency } from './agency.ts';
 import { type Mode, ModeSchema } from './mode.ts';
 import { SCHEMA_VERSION } from './schema.ts';
-import { ACTIVE_SERVICES, serviceDateParams } from './service-day.ts';
+import { ACTIVE_SERVICES, serviceDateParams, toGtfsDate } from './service-day.ts';
 import type { DayType } from '../reliability/history.ts';
 import { decodeShape } from './shape.ts';
-import { type StopCode, StopCodeSchema } from './stop-code.ts';
+import type { StopCode } from './stop-code.ts';
 import type { Streets } from '../streets/streets.ts';
 import { readTimetable, type Timetable } from './timetable.ts';
 import { type Wheelchair, wheelchairOf } from './wheelchair.ts';
@@ -113,36 +113,27 @@ export type Schedule = {
   close(): void;
 };
 
-const MetaRow = z.object({ key: z.string(), value: z.string() });
-const StopCodeRow = z.object({
-  code: StopCodeSchema,
-  name: z.string(),
-  lat: z.number(),
-  lon: z.number(),
-  routes: z.string().transform((json) => z.array(RouteRefSchema).parse(JSON.parse(json))),
-  wheelchair: z.number().int().transform(wheelchairOf),
-});
-const DepartureRow = z.object({
-  secs: z.number().int(),
-  route: z.string(),
-  mode: ModeSchema,
-  headsign: z.string(),
-  platform: z.string().nullable(),
-  gtfs_id: z.string(),
-  timing: z.number().int(),
-  start: z.number().int(),
-  position: z.number().int(),
-});
-const RouteRow = z.object({ id: z.number().int(), agency: AgencySchema, route: z.string(), mode: ModeSchema, name: z.string() });
-const RouteHeadsignRow = z.object({ route: z.number().int(), headsign: z.string() });
-const HeadsignRow = z.object({ headsign: z.string() });
-const PlatformRow = z.object({ gtfs_id: z.string(), platform: z.string().nullable() });
-const CallRow = z.object({ sequence: z.number().int(), arrive: z.number().int(), depart: z.number().int() });
-const TripCallRow = CallRow.extend({ route: z.string(), agency: AgencySchema, mode: ModeSchema, code: z.string().nullable() });
-const TripShapeRow = z.object({ points: z.instanceof(Uint8Array), sequence: z.number().int(), shape_metres: z.number() });
-const CountRow = z.object({ n: z.number().int() });
-const HourCountRow = CountRow.extend({ hour: z.number().int() });
-const DayTypeRow = z.object({ days: z.number().int().nullable(), trips: z.number().int() });
+type MetaRow = { key: string; value: string };
+type StopCodeRow = { code: StopCode; name: string; lat: number; lon: number; routes: string; wheelchair: number };
+type DepartureRow = {
+  secs: number;
+  route: string;
+  mode: Mode;
+  headsign: string;
+  platform: string | null;
+  gtfs_id: string;
+  timing: number;
+  start: number;
+  position: number;
+};
+type RouteRow = { id: number; agency: Agency; route: string; mode: Mode; name: string };
+type RouteHeadsignRow = { route: number; headsign: string };
+type PlatformRow = { gtfs_id: string; platform: string | null };
+type CallRow = { sequence: number; arrive: number; depart: number };
+type TripCallRow = CallRow & { route: string; agency: Agency; mode: Mode; code: StopCode | null };
+type TripShapeRow = { points: Uint8Array; sequence: number; shape_metres: number };
+type HourCountRow = { hour: number; n: number };
+type DayTypeRow = { days: number | null; trips: number };
 
 const DEPARTURES_SQL = `
 WITH ${ACTIVE_SERVICES}
@@ -175,14 +166,13 @@ const numberOrder = new Intl.Collator('en', { numeric: true });
 function readRoutes(db: DatabaseSync): RouteSummary[] {
   const merged = new Map<string, { summary: Omit<RouteSummary, 'headsigns'>; headsigns: Set<string> }>();
   const keyOfId = new Map<number, string>();
-  for (const row of db.prepare('SELECT id, agency, short_name AS route, mode, long_name AS name FROM routes').all()) {
-    const { id, ...summary } = RouteRow.parse(row);
+  for (const row of db.prepare('SELECT id, agency, short_name AS route, mode, long_name AS name FROM routes').all() as RouteRow[]) {
+    const { id, ...summary } = row;
     const key = `${summary.agency}\0${summary.route}\0${summary.name}`;
     keyOfId.set(id, key);
     if (!merged.has(key)) merged.set(key, { summary, headsigns: new Set() });
   }
-  for (const row of db.prepare('SELECT DISTINCT route, headsign FROM trips').all()) {
-    const { route, headsign } = RouteHeadsignRow.parse(row);
+  for (const { route, headsign } of db.prepare('SELECT DISTINCT route, headsign FROM trips').all() as RouteHeadsignRow[]) {
     const key = keyOfId.get(route);
     if (key !== undefined && headsign !== '') merged.get(key)?.headsigns.add(headsign);
   }
@@ -206,23 +196,24 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       `La base de données de l’horaire à ${path} a été créée par une autre version d’ottawamcp. Reconstruisez-la avec \`bun run build:gtfs\`, puis réessayez.`,
     );
   }
-  const meta = new Map(db.prepare('SELECT key, value FROM meta').all().map((row) => {
-    const { key, value } = MetaRow.parse(row);
-    return [key, value] as const;
-  }));
+  const meta = new Map(
+    (db.prepare('SELECT key, value FROM meta').all() as MetaRow[]).map(({ key, value }) => [key, value] as const),
+  );
   const metaValue = (key: string): string => {
     const value = meta.get(key);
     if (value === undefined) throw new Error(`Schedule database ${path} has no ${key}; rebuild it with bun run build:gtfs`);
     return value;
   };
 
-  const stops: StopSummary[] = db
-    .prepare('SELECT code, name, lat, lon, routes, wheelchair FROM stop_codes ORDER BY code')
-    .all()
-    .map((row) => {
-      const { lat, lon, ...stop } = StopCodeRow.parse(row);
-      return { ...stop, location: { lat, lon } };
-    });
+  const stops: StopSummary[] = (
+    db.prepare('SELECT code, name, lat, lon, routes, wheelchair FROM stop_codes ORDER BY code').all() as StopCodeRow[]
+  ).map(({ code, name, lat, lon, routes, wheelchair }) => ({
+    code,
+    name,
+    location: { lat, lon },
+    routes: JSON.parse(routes) as RouteRef[],
+    wheelchair: wheelchairOf(wheelchair),
+  }));
   const byCode = new Map(stops.map((stop) => [stop.code, stop]));
   const routes = readRoutes(db);
   const departuresQuery = db.prepare(DEPARTURES_SQL);
@@ -292,8 +283,24 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   const platformsQuery = db.prepare('SELECT gtfs_id, platform FROM stops WHERE code = ?');
   const headsignQuery = db.prepare('SELECT headsign FROM trips WHERE gtfs_id = ?');
   const stopNameQuery = db.prepare('SELECT name FROM stops WHERE gtfs_id = ?');
+  const activeServicesQuery = db.prepare(`WITH ${ACTIVE_SERVICES} SELECT service FROM active ORDER BY service`);
   const timezone = metaValue('timezone');
   let timetable: Timetable | null = null;
+  const dayTypeCache = new Map<number, DayType | null>();
+  const stopNameCache = new Map<string, string | null>();
+  const activeKeyCache = new Map<number, string>();
+  const scheduledCountCache = new Map<string, number>();
+  const scheduledByHourCache = new Map<string, ReadonlyMap<number, number>>();
+  const activeKeyFor = (serviceDate: Temporal.PlainDate): string => {
+    const key = toGtfsDate(serviceDate);
+    let activeKey = activeKeyCache.get(key);
+    if (activeKey === undefined) {
+      const rows = activeServicesQuery.all(serviceDateParams(serviceDate)) as { service: string }[];
+      activeKey = rows.map((row) => row.service).join('\0');
+      activeKeyCache.set(key, activeKey);
+    }
+    return activeKey;
+  };
 
   return {
     timezone,
@@ -310,14 +317,14 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
         code,
         route,
         limit,
-      });
-      return rows.map((row) => {
-        const { gtfs_id: gtfsId, timing, start, ...departure } = DepartureRow.parse(row);
-        return { ...departure, trip: { gtfsId, timing, start } };
-      });
+      }) as DepartureRow[];
+      return rows.map(({ gtfs_id: gtfsId, timing, start, ...departure }) => ({
+        ...departure,
+        trip: { gtfsId, timing, start },
+      }));
     },
     calls({ timing, start }) {
-      const rows = callsQuery.all(timing).map((row) => CallRow.parse(row));
+      const rows = callsQuery.all(timing) as CallRow[];
       return {
         sequence: rows.map((row) => row.sequence),
         arrive: rows.map((row) => start + row.arrive),
@@ -325,73 +332,87 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       };
     },
     tripTimes(gtfsId) {
-      const rows = tripTimesQuery.all(gtfsId).map((row) => TripCallRow.parse(row));
+      const rows = tripTimesQuery.all(gtfsId) as TripCallRow[];
       const first = rows[0];
       if (!first) return null;
-      const calls = rows.map(({ sequence, code, arrive, depart }) => [sequence, { stop: code === null ? null : StopCodeSchema.parse(code), arrive, depart }] as const);
-      return { route: first.route, agency: first.agency, mode: first.mode, calls: new Map(calls), start: first.depart };
+      const calls = new Map<number, { readonly stop: StopCode | null; readonly arrive: number; readonly depart: number }>();
+      for (const row of rows) calls.set(row.sequence, { stop: row.code, arrive: row.arrive, depart: row.depart });
+      return { route: first.route, agency: first.agency, mode: first.mode, calls, start: first.depart };
     },
     tripShape(gtfsId) {
-      const rows = tripShapeQuery.all(gtfsId).map((row) => TripShapeRow.parse(row));
+      const rows = tripShapeQuery.all(gtfsId) as TripShapeRow[];
       const first = rows[0];
       if (!first) return null;
-      return {
-        points: decodeShape(first.points),
-        stopMetres: new Map(rows.map((row) => [row.sequence, row.shape_metres] as const)),
-      };
+      const stopMetres = new Map<number, number>();
+      for (const row of rows) stopMetres.set(row.sequence, row.shape_metres);
+      return { points: decodeShape(first.points), stopMetres };
     },
     scheduledTrips({ route, stop, serviceDate, hour }) {
-      const row = scheduledTripsQuery.get({ ...serviceDateParams(serviceDate), route, code: stop, hour });
-      return CountRow.parse(row).n;
+      const key = `${activeKeyFor(serviceDate)}\0${route}\0${stop ?? ''}\0${hour ?? ''}`;
+      let count = scheduledCountCache.get(key);
+      if (count === undefined) {
+        const row = scheduledTripsQuery.get({ ...serviceDateParams(serviceDate), route, code: stop, hour }) as { n: number };
+        count = row.n;
+        scheduledCountCache.set(key, count);
+      }
+      return count;
     },
     scheduledTripsByHour({ route, stop, serviceDate }) {
-      const rows = scheduledTripsByHourQuery.all({ ...serviceDateParams(serviceDate), route, code: stop });
-      return new Map(rows.map((row) => {
-        const { hour, n } = HourCountRow.parse(row);
-        return [hour, n] as const;
-      }));
+      const key = `${activeKeyFor(serviceDate)}\0${route}\0${stop ?? ''}`;
+      let byHour = scheduledByHourCache.get(key);
+      if (byHour === undefined) {
+        const rows = scheduledTripsByHourQuery.all({ ...serviceDateParams(serviceDate), route, code: stop }) as HourCountRow[];
+        byHour = new Map(rows.map(({ hour, n }) => [hour, n] as const));
+        scheduledByHourCache.set(key, byHour);
+      }
+      return byHour;
     },
     dayType(serviceDate) {
+      const key = toGtfsDate(serviceDate);
+      if (dayTypeCache.has(key)) return dayTypeCache.get(key)!;
       const params = serviceDateParams(serviceDate);
-      const rows = dayTypeTripsQuery.all(params).map((row) => DayTypeRow.parse(row));
-      if (rows.length === 0) return null;
-      let weekday = 0;
-      let saturday = 0;
-      let sunday = 0;
-      let exceptionOnly = 0;
-      for (const { days, trips } of rows) {
-        if (days === null || days === 0) {
-          exceptionOnly += trips;
-          continue;
+      const rows = dayTypeTripsQuery.all(params) as DayTypeRow[];
+      let result: DayType | null = null;
+      if (rows.length > 0) {
+        let weekday = 0;
+        let saturday = 0;
+        let sunday = 0;
+        let exceptionOnly = 0;
+        for (const { days, trips } of rows) {
+          if (days === null || days === 0) {
+            exceptionOnly += trips;
+            continue;
+          }
+          if ((days & 0b0011111) !== 0) weekday += trips;
+          if ((days & 0b0100000) !== 0) saturday += trips;
+          if ((days & 0b1000000) !== 0) sunday += trips;
         }
-        if ((days & 0b0011111) !== 0) weekday += trips;
-        if ((days & 0b0100000) !== 0) saturday += trips;
-        if ((days & 0b1000000) !== 0) sunday += trips;
+        if (weekday + saturday + sunday > 0) {
+          if (sunday > saturday && sunday > weekday) result = 'sunday';
+          else if (saturday > weekday && saturday > sunday) result = 'saturday';
+          else if (weekday > saturday && weekday > sunday) result = 'weekday';
+        } else if (exceptionOnly > 0 && serviceDate.dayOfWeek <= 5 && cancelledRegularDayQuery.get(params) !== undefined) {
+          result = 'sunday';
+        }
       }
-      if (weekday + saturday + sunday > 0) {
-        if (sunday > saturday && sunday > weekday) return 'sunday';
-        if (saturday > weekday && saturday > sunday) return 'saturday';
-        if (weekday > saturday && weekday > sunday) return 'weekday';
-        return null;
-      }
-      if (exceptionOnly > 0 && serviceDate.dayOfWeek <= 5 && cancelledRegularDayQuery.get(params) !== undefined) {
-        return 'sunday';
-      }
-      return null;
+      dayTypeCache.set(key, result);
+      return result;
     },
     platforms(code) {
-      return new Map(platformsQuery.all(code).map((row) => {
-        const { gtfs_id: gtfsId, platform } = PlatformRow.parse(row);
-        return [gtfsId, platform] as const;
-      }));
+      return new Map((platformsQuery.all(code) as PlatformRow[]).map(({ gtfs_id: gtfsId, platform }) => [gtfsId, platform] as const));
     },
     headsign(gtfsId) {
-      const row = headsignQuery.get(gtfsId);
-      return row ? HeadsignRow.parse(row).headsign : null;
+      const row = headsignQuery.get(gtfsId) as { headsign: string } | undefined;
+      return row ? row.headsign : null;
     },
     stopName(gtfsId) {
-      const row = stopNameQuery.get(gtfsId);
-      return row ? z.object({ name: z.string() }).parse(row).name : null;
+      let name = stopNameCache.get(gtfsId);
+      if (name === undefined) {
+        const row = stopNameQuery.get(gtfsId) as { name: string } | undefined;
+        name = row ? row.name : null;
+        stopNameCache.set(gtfsId, name);
+      }
+      return name;
     },
     importedOn() {
       const value = meta.get('imported_at');

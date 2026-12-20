@@ -8,5 +8,5 @@ export const StopCodeSchema = z
 export type StopCode = z.infer<typeof StopCodeSchema>;
 
 export function isStopCode(value: string): value is StopCode {
-  return StopCodeSchema.safeParse(value).success;
+  return /^\d{4}$/.test(value);
 }

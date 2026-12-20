@@ -1,10 +1,9 @@
 import { type ReliabilityGridResult, reliabilityGridInput } from '@ottawamcp/server';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { GuidePage } from '../../../src/components/guide-page.tsx';
 import { Problem } from '../../../src/components/problem.tsx';
-import { SiteNote } from '../../../src/components/site-note.tsx';
 import { ReliabilityExplorer, ReliabilityLanguageLink, type StopFailure } from '../../../src/components/reliability-explorer.tsx';
 import { COPY } from '../../../src/copy.ts';
 import { isLanguage, type Language } from '../../../src/language.ts';
@@ -72,23 +71,17 @@ export default async function Page({ params, searchParams }: Props) {
   const query = await searchParams;
 
   const frame = (content: ReactNode) => (
-    <main className="guide reliability">
-      <header className="guide-head">
-        <nav className="guide-nav" aria-label={copy.navLabel}>
-          <Link className="language guide-back" href={`/${language}`}>
-            <span aria-hidden="true">←</span>
-            <span>{COPY[language].backToPlanner}</span>
-          </Link>
-          <ReliabilityLanguageLink language={language} />
-        </nav>
-      </header>
-      <div className="guide-hero">
-        <h1>{copy.title}</h1>
-        <p className="guide-intro">{copy.intro}</p>
-      </div>
+    <GuidePage
+      className="reliability"
+      navLabel={copy.navLabel}
+      backHref={`/${language}`}
+      backLabel={COPY[language].backToPlanner}
+      languageSwitch={<ReliabilityLanguageLink language={language} />}
+      title={copy.title}
+      intro={copy.intro}
+    >
       {content}
-      <SiteNote />
-    </main>
+    </GuidePage>
   );
 
   let routes;

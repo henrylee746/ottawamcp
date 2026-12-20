@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#157': {
+    en: 'Reliability grid and stop-search queries are much faster, and the web planner and guide pages share panel-resize and layout code.',
+    fr: 'Les requêtes de grille de fiabilité et de recherche d’arrêts sont beaucoup plus rapides, et le planificateur web ainsi que les pages de guide partagent le code de redimensionnement et de mise en page.',
+  },
   '#155': {
     en: 'Fly volume snapshot retention for /data was tuned to 7 days, keeping a full week of raw snapshots within the free snapshot tier.',
     fr: 'La rétention des instantanés du volume Fly pour /data a été réglée à 7 jours, gardant une semaine complète d’instantanés bruts dans la tranche gratuite.',
