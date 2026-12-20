@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#202': {
+    en: 'The trip planner now remembers resolved stop names when you swap endpoints or switch between English and French, so the fields no longer flash Stop #### while results reload.',
+    fr: 'Le planificateur mémorise maintenant le nom des arrêts résolus lorsque vous inversez les points ou changez de langue, évitant l’affichage temporaire de Arrêt #### pendant le rechargement.',
+  },
   '#200': {
     en: 'Switched the hosted site and MCP endpoint URL from ottawa-trip-planner.fly.dev to ottawatransportmcp.xyz (including the default remote reliability URL, MCP Registry listing, docs, and CI checks).',
     fr: 'Remplacement de l’adresse du site hébergé et du point d’accès MCP de ottawa-trip-planner.fly.dev vers ottawatransportmcp.xyz (y compris l’URL distante par défaut de fiabilité, la fiche du registre MCP, la documentation et les vérifications CI).',

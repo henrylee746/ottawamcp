@@ -39,6 +39,9 @@ const PANEL_WIDTH_KEY = 'ottawamcp-panel-width';
 type KnownStop = { readonly name: string; readonly latitude: number; readonly longitude: number };
 type End = 'from' | 'to';
 
+// Persists resolved stop names across client-side language switches (/en <-> /fr) and swaps.
+const rememberedStops = new Map<string, KnownStop>();
+
 const toolPlace = (place: Place) => (place.kind === 'stop' ? { stop_code: place.code } : { latitude: place.latitude, longitude: place.longitude });
 
 function LocationIcon() {
@@ -74,7 +77,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const trip = useMemo(() => readTrip(params), [params]);
   const { from, to, when } = trip;
 
-  const [known, setKnown] = useState<Readonly<Record<string, KnownStop>>>({});
+  const [known, setKnown] = useState<Readonly<Record<string, KnownStop>>>(() => Object.fromEntries(rememberedStops));
   const [inspected, setInspected] = useState<Inspected | null>(null);
   const [layers, setLayers] = useState({ events: true, lots: false, ocBuses: false, stoBuses: false });
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
@@ -120,6 +123,41 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const commute = plan.status === 'ready' ? plan.answer : null;
   const events = useTool('road_events', { language, limit: 200 });
   const lots = useTool('park_and_ride', { language, limit: 25 });
+
+  function rememberStops(entries: readonly (readonly [string, KnownStop])[]) {
+    let changed = false;
+    for (const [code, stop] of entries) {
+      const existing = rememberedStops.get(code);
+      if (!existing || existing.name !== stop.name || existing.latitude !== stop.latitude || existing.longitude !== stop.longitude) {
+        rememberedStops.set(code, stop);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    setKnown((last) => {
+      let next: Record<string, KnownStop> | null = null;
+      for (const [code, stop] of entries) {
+        const existing = last[code];
+        if (!existing || existing.name !== stop.name || existing.latitude !== stop.latitude || existing.longitude !== stop.longitude) {
+          next ??= { ...last };
+          next[code] = stop;
+        }
+      }
+      return next ?? last;
+    });
+  }
+
+  useEffect(() => {
+    if (!commute) return;
+    const entries: [string, KnownStop][] = [];
+    for (const end of ['from', 'to'] as const) {
+      const planned = commute[end];
+      if (planned?.stop_code && planned.stop_name) {
+        entries.push([planned.stop_code, { name: planned.stop_name, latitude: planned.latitude, longitude: planned.longitude }]);
+      }
+    }
+    if (entries.length > 0) rememberStops(entries);
+  }, [commute]);
 
   // A shared link names stops by number only. Planning the trip returns their names, so a lookup is needed for one stop alone.
   const alone = request ? null : (from ?? to);
@@ -203,7 +241,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
       action={action}
       onPick={(picked) => {
         if (picked.kind === 'stop') {
-          setKnown((last) => ({ ...last, [picked.stop.stop_code]: picked.stop }));
+          rememberStops([[picked.stop.stop_code, picked.stop]]);
           setTrip({ [end]: { kind: 'stop', code: picked.stop.stop_code } });
         } else {
           const { place } = picked;
