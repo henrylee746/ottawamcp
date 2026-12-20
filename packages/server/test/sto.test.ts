@@ -99,7 +99,7 @@ test('leaving out STO leaves out the STO ride', async () => {
 test('route_schedule answers for an STO route only when asked for agency sto, with STO stops and credit', async () => {
   const schedule = await scheduleOf([OC, STO]);
   const now = Temporal.Instant.from('2027-03-09T07:30-05:00');
-  const day = (input: Record<string, unknown>) => routeSchedule({ schedule, now }, routeScheduleInput.parse(input));
+  const day = (input: Record<string, unknown>) => routeSchedule({ schedule, now }, routeScheduleInput.parse(input)).result;
   const result = day({ route: '15', agency: 'sto' });
   assert.deepEqual(result.directions, [
     { headsign: 'Gatineau', from: { name: 'BANK/SOMERSET', stop_code: null }, to: { name: 'PORTAGE/LAURIER', stop_code: null }, times: ['08:20'] },

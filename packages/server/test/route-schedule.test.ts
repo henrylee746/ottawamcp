@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 import { ToolError } from '../src/errors.ts';
+import { decodePolyline } from '../src/polyline.ts';
 import type { Schedule } from '../src/schedule/schedule.ts';
-import { routeSchedule, routeScheduleInput, routeScheduleOutput, routeScheduleText } from '../src/tools/route-schedule.ts';
+import { routeSchedule, routeScheduleInput, routeScheduleMeta, routeScheduleOutput, routeScheduleText } from '../src/tools/route-schedule.ts';
 import { fixtureSchedule } from './helpers.ts';
 import { tinyCity } from './tiny-city.ts';
 
@@ -17,7 +18,7 @@ const RIDEAU = { name: 'RIDEAU', stop_code: '3009' };
 const BANK = { name: 'BANK / RIDEAU', stop_code: '1234' };
 
 function day(input: Record<string, unknown>, on: Schedule = schedule) {
-  return routeScheduleOutput.parse(routeSchedule({ schedule: on, now: NOW }, routeScheduleInput.parse(input)));
+  return routeScheduleOutput.parse(routeSchedule({ schedule: on, now: NOW }, routeScheduleInput.parse(input)).result);
 }
 
 function errorCode(run: () => unknown): string {
@@ -117,6 +118,31 @@ describe('route_schedule', () => {
         'Vers Blair, de RIDEAU (3009) à BANK / RIDEAU (1234) : 08:05',
         'Heures de l’horaire, et non prévisions en direct. Chaque heure est le départ d’un voyage à son premier arrêt. Les départs après minuit font partie de cette journée de service et viennent en dernier.',
       ].join('\n'),
+    );
+  });
+
+  test('returns ordered stops and an encoded polyline for each direction in _meta', async () => {
+    const city = await tinyCity({
+      stops: { A: [0, 0], B: [1000, 0], C: [2000, 0] },
+      trips: [
+        { route: '7', calls: ['A 08:00', 'B 08:05', 'C 08:10'], along: [[0, 0], [500, 200], [1000, 0], [2000, 0]] },
+        { route: '7', calls: ['A 09:00', 'B 09:05', 'C 09:10'] },
+        { route: '7', calls: ['C 08:30', 'B 08:35', 'A 08:40'] },
+      ],
+    });
+    const { result, meta } = routeSchedule({ schedule: city.schedule, now: NOW }, routeScheduleInput.parse({ route: '7', date: '2027-03-09' }));
+    const parsedMeta = routeScheduleMeta.parse(meta);
+    assert.equal(parsedMeta['ottawamcp/directions'].length, result.directions.length);
+    const first = parsedMeta['ottawamcp/directions'][0]!;
+    assert.deepEqual(
+      first.stops.map((stop) => stop.name),
+      ['A', 'B', 'C'],
+    );
+    assert.ok(decodePolyline(first.path).length >= 3);
+    const reverse = parsedMeta['ottawamcp/directions'][1]!;
+    assert.deepEqual(
+      reverse.stops.map((stop) => stop.name),
+      ['C', 'B', 'A'],
     );
   });
 });

@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#184': {
+    en: 'route_schedule now includes each direction’s map line and ordered stops in metadata, ready for route maps without adding coordinates to assistant text.',
+    fr: 'route_schedule inclut maintenant le tracé et les arrêts ordonnés de chaque direction dans ses métadonnées, afin d’afficher des cartes de ligne sans alourdir les réponses des assistants.',
+  },
   '#183': {
     en: 'The trip planner now remembers up to 6 recent stops and addresses in your browser (no cookies), shown under Recent when you focus either field, with a button to clear them.',
     fr: 'Le planificateur garde maintenant jusqu’à 6 arrêts et adresses récents dans votre navigateur (sans témoins), affichés sous Récents lorsque vous sélectionnez un champ, avec un bouton pour les effacer.',

@@ -1,6 +1,7 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import { AgencySchema } from '../schedule/agency.ts';
+import { encodePolyline } from '../polyline.ts';
 import { ModeSchema } from '../schedule/mode.ts';
 import { numberOrder, type Schedule, type TripEnd } from '../schedule/schedule.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
@@ -43,6 +44,28 @@ export const routeScheduleOutput = z.object({
 
 export type RouteScheduleResult = z.infer<typeof routeScheduleOutput>;
 
+/**
+ * Sent as the tool result's `_meta` so map views can draw each direction without bloating LLM context.
+ * `directions[i]` matches `result.directions[i]`.
+ */
+export const routeScheduleMeta = z.object({
+  'ottawamcp/directions': z.array(
+    z.object({
+      path: z.string().describe('Encoded polyline for one representative trip of this direction.'),
+      stops: z.array(
+        z.object({
+          name: z.string(),
+          stop_code: z.string().nullable(),
+          latitude: z.number(),
+          longitude: z.number(),
+        }),
+      ),
+    }),
+  ),
+});
+
+export type RouteScheduleMeta = z.infer<typeof routeScheduleMeta>;
+
 export const routeScheduleDescription =
   'Every trip of one OC Transpo or STO route on one service day, grouped by direction: the destination shown, where the trips start and end, ' +
   'and when each leaves its first stop. Use it for "when does the 7 run on Sunday" or "when is the last 61". ' +
@@ -81,7 +104,10 @@ const fr: typeof en = {
 
 const COPY: Record<DeparturesLanguage, typeof en> = { en, fr };
 
-export function routeSchedule(deps: { schedule: Schedule | null; now: Temporal.Instant }, input: z.output<typeof routeScheduleInput>): RouteScheduleResult {
+export function routeSchedule(
+  deps: { schedule: Schedule | null; now: Temporal.Instant },
+  input: z.output<typeof routeScheduleInput>,
+): { result: RouteScheduleResult; meta: RouteScheduleMeta } {
   const schedule = requireSchedule(deps.schedule);
   const { route, agency } = input;
   const named = schedule.routes.filter((summary) => summary.agency === agency && summary.route === route);
@@ -90,25 +116,45 @@ export function routeSchedule(deps: { schedule: Schedule | null; now: Temporal.I
   const date = requireServiceDate(schedule, input.date, deps.now);
   const origin = serviceDayOrigin(date, schedule.timezone);
   const end = ({ name, code }: TripEnd) => ({ name, stop_code: code });
-  const directions = new Map<string, Direction>();
+  const directions = new Map<string, { direction: Direction; patterns: Map<number, number> }>();
   const trips = schedule.routeTrips({ route, agency, serviceDate: date });
   for (const trip of trips) {
     const key = [trip.headsign, trip.from.name, trip.from.code, trip.to.name, trip.to.code].join('\0');
-    let direction = directions.get(key);
-    if (!direction) directions.set(key, (direction = { headsign: trip.headsign, from: end(trip.from), to: end(trip.to), times: [] }));
-    direction.times.push(clockTime(origin, trip.secs, schedule.timezone));
+    let entry = directions.get(key);
+    if (!entry) directions.set(key, (entry = { direction: { headsign: trip.headsign, from: end(trip.from), to: end(trip.to), times: [] }, patterns: new Map() }));
+    entry.direction.times.push(clockTime(origin, trip.secs, schedule.timezone));
+    entry.patterns.set(trip.pattern, (entry.patterns.get(trip.pattern) ?? 0) + 1);
   }
+  const ordered = [...directions.values()].sort(
+    (a, b) => numberOrder.compare(a.direction.headsign, b.direction.headsign) || b.direction.times.length - a.direction.times.length,
+  );
   const copy = COPY[input.language];
   const credit = agency === 'sto' ? [stoCredit(input.language, stoUpdated(null, schedule.importedOn(), schedule.feedEnd.toString()))] : [];
+  const directionMaps = ordered.map(({ patterns }) => {
+    const [topPattern] = [...patterns.entries()].sort((a, b) => b[1] - a[1])[0]!;
+    const mapped = schedule.patternMap(topPattern);
+    return {
+      path: encodePolyline(mapped.path),
+      stops: mapped.stops.map((stop) => ({
+        name: stop.name,
+        stop_code: stop.code,
+        latitude: stop.location.lat,
+        longitude: stop.location.lon,
+      })),
+    };
+  });
   return {
-    route,
-    agency,
-    mode: first.mode,
-    name: named.map((summary) => summary.name).join(' / '),
-    date: date.toString(),
-    note: [trips.length > 0 ? copy.note : fill(copy.none, { route, date: date.toString() }), ...credit].join(' '),
-    directions: [...directions.values()].sort((a, b) => numberOrder.compare(a.headsign, b.headsign) || b.times.length - a.times.length),
-    trips: trips.length,
+    result: {
+      route,
+      agency,
+      mode: first.mode,
+      name: named.map((summary) => summary.name).join(' / '),
+      date: date.toString(),
+      note: [trips.length > 0 ? copy.note : fill(copy.none, { route, date: date.toString() }), ...credit].join(' '),
+      directions: ordered.map(({ direction }) => direction),
+      trips: trips.length,
+    },
+    meta: { 'ottawamcp/directions': directionMaps },
   };
 }
 
