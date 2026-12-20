@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { readPlaces } from '../places/place-index.ts';
-import { readStreetGraph } from './street-graph.ts';
+import { readBikeGraph, readStreetGraph } from './street-graph.ts';
 import { streetsDbPath, writeStreetGraph } from './streets-file.ts';
 
 /** OpenStreetMap for Ottawa and Gatineau, rebuilt weekly by BBBike. */
@@ -19,7 +19,11 @@ const { values } = parseArgs({ args: rawArgs[0] === '--' ? rawArgs.slice(1) : ra
 const file = values.pbf ? readFileSync(values.pbf) : await download(OSM_URL);
 const graph = readStreetGraph(file);
 if (graph.lat.length === 0) throw new Error('The OpenStreetMap file has no walkable streets.');
+const bikeGraph = readBikeGraph(file);
 const places = readPlaces(file);
 const path = streetsDbPath();
-writeStreetGraph(path, graph, places);
-console.error(`Built ${path}: ${graph.lat.length} points, ${graph.target.length / 2} street segments, ${places.length} places.`);
+writeStreetGraph(path, graph, places, bikeGraph);
+console.error(
+  `Built ${path}: ${graph.lat.length} walk points (${graph.target.length / 2} segments), ` +
+    `${bikeGraph.lat.length} bike points (${bikeGraph.target.length / 2} segments), ${places.length} places.`,
+);
