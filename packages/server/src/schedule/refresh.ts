@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   closeSync,
   createWriteStream,
@@ -63,7 +64,7 @@ export type RefreshHandle = {
 };
 
 /** What a conditional request for one feed sends. */
-type Validators = { readonly etag: string | null; readonly lastModified: string | null };
+type Validators = { readonly url: string | null; readonly etag: string | null; readonly lastModified: string | null };
 
 type FeedMeta = {
   readonly validators: ReadonlyMap<Agency, Validators>;
@@ -91,7 +92,11 @@ export function readFeedMeta(dbPath: string): FeedMeta {
     const validators = new Map(
       AgencySchema.options.map((agency) => [
         agency,
-        { etag: values.get(`source_etag:${agency}`) ?? null, lastModified: values.get(`source_last_modified:${agency}`) ?? null },
+        {
+          url: values.get(`source_url:${agency}`) ?? null,
+          etag: values.get(`source_etag:${agency}`) ?? null,
+          lastModified: values.get(`source_last_modified:${agency}`) ?? null,
+        },
       ]),
     );
     return {
@@ -143,7 +148,8 @@ async function runRefresh(options: RefreshOptions): Promise<RefreshResult> {
   } = options;
   mkdirSync(dirname(dbPath), { recursive: true });
   const lockPath = `${dbPath}.lock`;
-  if (!acquireLock(lockPath, now, lockStaleMs)) return { status: 'locked' };
+  const lockToken = acquireLock(lockPath, now, lockStaleMs);
+  if (lockToken === null) return { status: 'locked' };
 
   const meta = readFeedMeta(dbPath);
   const downloads = new Map<Agency, string>();
@@ -152,8 +158,8 @@ async function runRefresh(options: RefreshOptions): Promise<RefreshResult> {
   async function download({ agency, url }: FeedUrl, conditional: boolean): Promise<boolean> {
     const headers = new Headers();
     const stored = meta.validators.get(agency);
-    if (conditional && stored?.etag) headers.set('if-none-match', stored.etag);
-    if (conditional && stored?.lastModified) headers.set('if-modified-since', stored.lastModified);
+    if (conditional && stored?.url === url && stored.etag) headers.set('if-none-match', stored.etag);
+    if (conditional && stored?.url === url && stored.lastModified) headers.set('if-modified-since', stored.lastModified);
     const response = await fetchFn(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
     if (response.status === 304) {
       await response.body?.cancel();
@@ -189,9 +195,21 @@ async function runRefresh(options: RefreshOptions): Promise<RefreshResult> {
     writeCheckedAt(dbPath, now());
     return { status: 'updated', summary };
   } finally {
-    for (const { source } of sources) source.close();
-    for (const path of downloads.values()) rmSync(path, { force: true });
-    rmSync(lockPath, { force: true });
+    for (const { source } of sources) {
+      try {
+        source.close();
+      } catch {
+        // Continue releasing downloads and the lock even if closing one zip fails.
+      }
+    }
+    for (const path of downloads.values()) {
+      try {
+        rmSync(path, { force: true });
+      } catch {
+        // Continue releasing the lock even if a download cannot be removed yet.
+      }
+    }
+    releaseLock(lockPath, lockToken);
   }
 }
 
@@ -199,11 +217,22 @@ function writeCheckedAt(dbPath: string, epochMs: number): void {
   writeFileSync(`${dbPath}.checked`, `${new Date(epochMs).toISOString()}\n`, 'utf8');
 }
 
-function acquireLock(lockPath: string, now: () => number, lockStaleMs: number): boolean {
+function releaseLock(lockPath: string, token: string): void {
+  try {
+    const parsed = JSON.parse(readFileSync(lockPath, 'utf8')) as { token?: unknown };
+    if (parsed.token !== token) return;
+    rmSync(lockPath, { force: true });
+  } catch {
+    // Missing or unreadable lock means we no longer own it.
+  }
+}
+
+function acquireLock(lockPath: string, now: () => number, lockStaleMs: number): string | null {
+  const token = randomUUID();
   const create = (): void => {
     const fd = openSync(lockPath, 'wx');
     try {
-      writeFileSync(fd, JSON.stringify({ pid: process.pid, at: now() }));
+      writeFileSync(fd, JSON.stringify({ pid: process.pid, at: now(), token }));
     } catch (error) {
       closeSync(fd);
       rmSync(lockPath, { force: true });
@@ -214,16 +243,16 @@ function acquireLock(lockPath: string, now: () => number, lockStaleMs: number): 
 
   try {
     create();
-    return true;
+    return token;
   } catch (error) {
     if (!isErrorCode(error, 'EEXIST')) throw error;
-    if (!isLockStale(lockPath, now(), lockStaleMs)) return false;
+    if (!isLockStale(lockPath, now(), lockStaleMs)) return null;
     rmSync(lockPath, { force: true });
     try {
       create();
-      return true;
+      return token;
     } catch (retryError) {
-      if (isErrorCode(retryError, 'EEXIST')) return false;
+      if (isErrorCode(retryError, 'EEXIST')) return null;
       throw retryError;
     }
   }

@@ -33,6 +33,7 @@ export function toolErrorText(error: ToolError, language: 'en' | 'fr' = 'en'): s
 /** Reads `toolErrorText` back, or returns null when the text is some other error. */
 export function parseToolErrorText(text: string): { code: ToolErrorCode; message: string } | null {
   const separator = text.indexOf(': ');
+  if (separator === -1) return null;
   const code = ToolErrorCodeSchema.safeParse(text.slice(0, separator));
   return code.success ? { code: code.data, message: text.slice(separator + 2) } : null;
 }

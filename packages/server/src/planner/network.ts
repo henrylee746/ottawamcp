@@ -88,7 +88,9 @@ export function buildNetwork(stops: ReadonlyMap<number, StopPlace>, patterns: Re
 
   const pointsOf = (end: WalkEnd): readonly LatLon[] => (typeof end === 'number' ? [placeOf(end).location] : end);
 
-  const stopIdLimit = Math.max(0, ...stops.keys()) + 1;
+  let maxStopId = 0;
+  for (const id of stops.keys()) if (id > maxStopId) maxStopId = id;
+  const stopIdLimit = maxStopId + 1;
   // Only the default is kept: riders' own limits are too varied to be worth caching.
   const standard = walkingUpTo(DEFAULT_WALK_LIMITS);
   return standard;

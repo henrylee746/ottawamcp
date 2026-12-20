@@ -284,7 +284,11 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
           const row = find.get(route, date, trip);
           const stored = row ? (row['data'] as Uint8Array) : new Uint8Array(0);
           const known = new Set([...unpackObservations(stored)].map(({ sequence }) => sequence));
-          const fresh = observations.filter(({ sequence }) => !known.has(sequence));
+          const fresh = observations.filter(({ sequence }) => {
+            if (known.has(sequence)) return false;
+            known.add(sequence);
+            return true;
+          });
           if (fresh.length === 0) continue;
           const added = packObservations(fresh);
           const data = new Uint8Array(stored.byteLength + added.byteLength);

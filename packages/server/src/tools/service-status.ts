@@ -51,7 +51,8 @@ function firstSentence(text: string): string {
   const end = /[.!?](?:\s|$)/.exec(text);
   const sentence = end ? text.slice(0, end.index + 1) : text;
   if (sentence.length <= SUMMARY_CHARS) return sentence;
-  return `${sentence.slice(0, sentence.lastIndexOf(' ', SUMMARY_CHARS))}…`;
+  const cut = sentence.lastIndexOf(' ', SUMMARY_CHARS);
+  return `${sentence.slice(0, cut > 0 ? cut : SUMMARY_CHARS)}…`;
 }
 
 const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
@@ -61,10 +62,12 @@ export function serviceStatus(
   input: z.output<typeof serviceStatusInput>,
 ): ServiceStatusResult {
   const schedule = requireSchedule(deps.schedule);
-  const route = input.route === undefined ? null : input.route.replace(NUMBER_PREFIX, '');
-  if (route !== null && !schedule.routes.some((known) => known.route.toLowerCase() === route.toLowerCase())) {
-    throw new ToolError('UNKNOWN_ROUTE', `No route ${route} in the timetable. Use find_route to look one up.`);
+  const requested = input.route === undefined ? null : input.route.replace(NUMBER_PREFIX, '');
+  const matched = requested === null ? null : schedule.routes.find((known) => known.route.toLowerCase() === requested.toLowerCase());
+  if (requested !== null && !matched) {
+    throw new ToolError('UNKNOWN_ROUTE', `No route ${requested} in the timetable. Use find_route to look one up.`);
   }
+  const route = matched?.route ?? null;
   const check = liveCheck(deps.alerts, schedule.timezone);
   if (deps.alerts.status === 'unavailable') return { alert_check: check, route, alerts: [], by_route: [] };
   const active = route === null ? deps.alerts.feed.alerts : alertsFor(deps.alerts.feed.alerts, [route], []);

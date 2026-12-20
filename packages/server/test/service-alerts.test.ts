@@ -131,6 +131,21 @@ describe('OC Transpo alerts feed', () => {
     await down.alerts('en');
     assert.equal(calls, 2);
   });
+
+  test('skips a malformed item, guards invalid numeric entities, truncates spaceless text, and strips non-http links', () => {
+    const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>Live</title>
+      <item><title></title><link>bad</link><pubDate>nope</pubDate></item>
+      <item><title><![CDATA[Bad entity &#99999999; &#x110000;]]></title><pubDate>Mon, 08 Mar 2027 06:15:00 EST</pubDate>
+        <link>javascript:alert(1)//900099</link><description><![CDATA[${'a'.repeat(500)}]]></description></item>
+      <item><title><![CDATA[Valid notice]]></title><pubDate>Mon, 08 Mar 2027 06:15:00 EST</pubDate>
+        <link>https://www.octranspo.com/e/900100</link><description><![CDATA[Normal text.]]></description></item>
+    </channel></rss>`;
+    const alerts = readServiceAlerts(xml);
+    assert.equal(alerts.length, 2);
+    assert.equal(alerts[0]!.url, '');
+    assert.ok(alerts[0]!.description.length <= 401);
+    assert.equal(alerts[1]!.id, '900100');
+  });
 });
 
 describe('alerts in answers', () => {

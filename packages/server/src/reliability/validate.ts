@@ -148,6 +148,17 @@ export function createValidationTracker(schedule: ValidationSchedule): Validatio
     return found;
   };
 
+  const originCache = new Map<number, number>();
+  const getOrigin = (date: number) => {
+    let origin = originCache.get(date);
+    if (origin === undefined) {
+      const plainDate = Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
+      origin = serviceDayOrigin(plainDate, schedule.timezone).epochMilliseconds / 1000;
+      originCache.set(date, origin);
+    }
+    return origin;
+  };
+
   return {
     observe(buses) {
       for (const bus of buses) {
@@ -156,24 +167,38 @@ export function createValidationTracker(schedule: ValidationSchedule): Validatio
         seenDates.add(bus.trip.date);
         const tripKey = `${bus.trip.date}:${bus.trip.id}`;
 
+        const origin = getOrigin(bus.trip.date);
+        const nearby: { sequence: number; stop: string; diff: number }[] = [];
         for (const [sequence, call] of times.calls) {
           if (!call.stop) continue;
           const stop = schedule.stop(call.stop);
           if (!stop) continue;
           if (distanceMeters(bus.location, stop.location) > NEAR_METRES) continue;
-          const key = `${tripKey}:${sequence}`;
-          const prev = near50mArrivals.get(key);
-          if (prev === undefined || bus.seenAt < prev) near50mArrivals.set(key, bus.seenAt);
+          const diff = Math.abs(bus.seenAt - (origin + call.arrive));
+          if (diff <= 30 * 60) nearby.push({ sequence, stop: call.stop, diff });
+        }
+        if (nearby.length > 0) {
+          nearby.sort((a, b) => a.diff - b.diff);
+          const matchedStops = new Set<string>();
+          for (const { sequence, stop } of nearby) {
+            if (matchedStops.has(stop)) continue;
+            matchedStops.add(stop);
+            const key = `${tripKey}:${sequence}`;
+            const prev = near50mArrivals.get(key);
+            if (prev === undefined || bus.seenAt < prev) near50mArrivals.set(key, bus.seenAt);
+          }
         }
 
         const cachedShape = getShape(bus.trip.id);
         if (cachedShape) {
           const samples = shapeSamples.get(tripKey) ?? [];
-          const lastMetres = samples.at(-1)?.metres;
-          const projected = projectOntoShape(bus.location, cachedShape.shape.points, cachedShape.segmentStarts, lastMetres);
-          if (projected && projected.distance <= MAX_OFF_SHAPE_METRES) {
-            if (!samples.some((sample) => sample.seenAt === bus.seenAt)) {
-              samples.push({ seenAt: bus.seenAt, metres: projected.metres });
+          if (!samples.some((sample) => sample.seenAt === bus.seenAt)) {
+            let insertAt = samples.length;
+            while (insertAt > 0 && samples[insertAt - 1]!.seenAt > bus.seenAt) insertAt -= 1;
+            const prevMetres = insertAt > 0 ? samples[insertAt - 1]!.metres : undefined;
+            const projected = projectOntoShape(bus.location, cachedShape.shape.points, cachedShape.segmentStarts, prevMetres);
+            if (projected && projected.distance <= MAX_OFF_SHAPE_METRES) {
+              samples.splice(insertAt, 0, { seenAt: bus.seenAt, metres: projected.metres });
               shapeSamples.set(tripKey, samples);
             }
           }

@@ -5,6 +5,7 @@ import type { Schedule } from '../src/schedule/schedule.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { parkAndRide, parkAndRideInput } from '../src/tools/park-and-ride.ts';
 import { roadEvents, roadEventsInput } from '../src/tools/road-events.ts';
+import { eventsAlongPath } from '../src/traffic/along-path.ts';
 import { parseRoadEvents } from '../src/traffic/events.ts';
 import { fixtureSchedule, fixtureTraffic, readFixture } from './helpers.ts';
 
@@ -116,6 +117,89 @@ describe('road_events', () => {
         [4, 'east', { start: 8 * 60, end: 17 * 60 }],
       ],
     );
+  });
+
+  test('treats multi-direction prose and both-ways direction fields as null, keeps explicit daily clocks over nightly, and does not bridge MultiLineString parts', async () => {
+    const parsed = parseRoadEvents({
+      events: [
+        {
+          id: 10,
+          eventType: 'CONSTRUCTION',
+          status: 'ACTIVE',
+          headline: 'Highway 417',
+          message: 'Highway 417 eastbound and westbound lane reductions.',
+          geodata: { type: 'POINT', coordinates: '[-75.7, 45.4]' },
+          updated: '2026-12-10 12:00:00',
+        },
+        {
+          id: 11,
+          eventType: 'CONSTRUCTION',
+          status: 'ACTIVE',
+          headline: 'Off-ramp from westbound 417',
+          message: 'Lane closures.',
+          direction: 'Both directions',
+          geodata: { type: 'POINT', coordinates: '[-75.7, 45.4]' },
+          updated: '2026-12-10 12:00:00',
+        },
+        {
+          id: 12,
+          eventType: 'CONSTRUCTION',
+          status: 'ACTIVE',
+          headline: 'Nightly lane reductions',
+          message: 'Nightly lane reductions between 9:00pm and 6:00am.',
+          schedule: [{ startDateTime: '2026-12-10T21:00', endDateTime: '2026-12-18T06:00' }],
+          geodata: { type: 'POINT', coordinates: '[-75.7, 45.4]' },
+          updated: '2026-12-10 12:00:00',
+        },
+        {
+          id: 13,
+          eventType: 'CONSTRUCTION',
+          status: 'ACTIVE',
+          headline: 'Two disconnected segments',
+          message: 'Closed.',
+          geodata: {
+            type: 'MULTILINESTRING',
+            coordinates: JSON.stringify([
+              [[-75.72, 45.42], [-75.71, 45.42]],
+              [[-75.69, 45.42], [-75.68, 45.42]],
+            ]),
+          },
+          updated: '2026-12-10 12:00:00',
+        },
+      ],
+    });
+    assert.equal(parsed.events[0]!.direction, null);
+    assert.equal(parsed.events[1]!.direction, null);
+
+    const { traffic } = fixtureTraffic({ 'events-en': { events: [{ id: 12, eventType: 'CONSTRUCTION', status: 'ACTIVE', headline: 'Nightly lane reductions', message: 'Nightly lane reductions between 9:00pm and 6:00am.', schedule: [{ startDateTime: '2026-12-10T21:00', endDateTime: '2026-12-18T06:00' }], geodata: { type: 'POINT', coordinates: '[-75.7, 45.4]' }, updated: '2026-12-10 12:00:00' }] } });
+    const atNight = await roadEvents({ schedule: null, traffic, now: Temporal.Instant.from('2026-12-17T22:00-05:00') }, roadEventsInput.parse({ limit: 10 }));
+    assert.equal(atNight.events[0]!.timing, 'in_effect');
+
+    const gap = { lat: 45.42, lon: -75.7 };
+    const multiTraffic = fixtureTraffic({
+      'events-en': {
+        events: [
+          {
+            id: 13,
+            eventType: 'CONSTRUCTION',
+            status: 'ACTIVE',
+            headline: 'Two disconnected segments',
+            message: 'Closed.',
+            geodata: {
+              type: 'MULTILINESTRING',
+              coordinates: JSON.stringify([
+                [[-75.72, 45.42], [-75.71, 45.42]],
+                [[-75.69, 45.42], [-75.68, 45.42]],
+              ]),
+            },
+            updated: '2026-12-10 12:00:00',
+          },
+        ],
+      },
+    }).traffic;
+    const nearGap = await roadEvents({ schedule: null, traffic: multiTraffic, now: NOW }, roadEventsInput.parse({ latitude: gap.lat, longitude: gap.lon, radius_m: 200 }));
+    assert.equal(nearGap.events.length, 0);
+    assert.equal(eventsAlongPath([parsed.events[3]!], [{ lat: 45.41, lon: -75.7 }, { lat: 45.43, lon: -75.7 }], NOW, NOW).length, 0);
   });
 
   test('says whether an event is within its scheduled window, since the City marks future events active', async () => {

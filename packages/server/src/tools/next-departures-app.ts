@@ -555,7 +555,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     state.view = patchBoard({ refreshing: true, refreshError: null });
     render();
     var args = state.input;
-    if (!args) args = { stop_code: board.stop_code, limit: Math.max(board.departures.length, 5) };
+    if (!args) args = { stop_code: board.stop_code, limit: Math.min(50, Math.max(board.departures.length, 5)) };
     if (!args.language && language() === 'fr') args = Object.assign({}, args, { language: 'fr' });
     sendCall('next_departures', args);
   }

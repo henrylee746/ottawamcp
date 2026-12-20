@@ -31,7 +31,10 @@ export function readTripDescriptor(message: Uint8Array): TripDescriptor {
   let relationship = 0;
   readFields(message, (field, value, text) => {
     if (field === 1 && text) id = readText(text);
-    if (field === 3 && text) date = Number(readText(text));
+    if (field === 3 && text) {
+      const raw = readText(text);
+      if (/^\d{8}$/.test(raw)) date = Number(raw);
+    }
     if (field === 4) relationship = value;
     if (field === 5 && text) route = readText(text);
   });

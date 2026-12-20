@@ -87,14 +87,23 @@ export function alertsFor(alerts: readonly ServiceAlert[], routes: Iterable<stri
 /** Reads OC Transpo's "Live Updates" RSS feed. Throws when it is not that feed. */
 export function readServiceAlerts(xml: string): ServiceAlert[] {
   if (!/<rss[\s>]/.test(xml) || !xml.includes('<channel>')) throw new Error('not an RSS feed');
-  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, item]) => readItem(item!));
+  const alerts: ServiceAlert[] = [];
+  for (const [, item] of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    try {
+      alerts.push(readItem(item!));
+    } catch {
+      // Skip an individual malformed item rather than dropping the entire feed.
+    }
+  }
+  return alerts;
 }
 
 function readItem(item: string): ServiceAlert {
   const field = (name: string) => [...item.matchAll(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, 'g'))].map(([, value]) => cdata(value!));
   const header = text(field('title')[0] ?? '');
-  const url = field('link')[0]?.trim() || field('guid')[0]?.trim() || '';
-  const id = /(\d+)\/?$/.exec(url)?.[1];
+  const rawUrl = field('link')[0]?.trim() || field('guid')[0]?.trim() || '';
+  const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+  const id = /(\d+)\/?$/.exec(rawUrl)?.[1];
   const published = Date.parse(field('pubDate')[0] ?? '');
   if (!header || !id || Number.isNaN(published)) throw new Error(`an alert has no title, id or date: ${item.slice(0, 200)}`);
   const html = field('description')[0] ?? '';
@@ -145,7 +154,8 @@ function summary(html: string, header: string): string {
   const undated = html.replace(/^\s*(?:\p{L}+ \d{1,2}|\d{1,2} \p{L}+),? \d{4} -/u, '');
   const intro = text(undated.split(/<h\d/)[0]!) || text(undated).replace(header, '').trim();
   if (intro.length <= DESCRIPTION_CHARS) return intro;
-  return `${intro.slice(0, intro.lastIndexOf(' ', DESCRIPTION_CHARS))}…`;
+  const cut = intro.lastIndexOf(' ', DESCRIPTION_CHARS);
+  return `${intro.slice(0, cut > 0 ? cut : DESCRIPTION_CHARS)}…`;
 }
 
 const cdata = (value: string) => value.replace(/^\s*<!\[CDATA\[([\s\S]*)\]\]>\s*$/, '$1');
@@ -165,8 +175,14 @@ const ENTITIES: Record<string, string> = {
 
 function decodeEntities(value: string): string {
   return value.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
-    if (name.startsWith('#x') || name.startsWith('#X')) return String.fromCodePoint(Number.parseInt(name.slice(2), 16));
-    if (name.startsWith('#')) return String.fromCodePoint(Number(name.slice(1)));
+    if (name.startsWith('#x') || name.startsWith('#X')) {
+      const codePoint = Number.parseInt(name.slice(2), 16);
+      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : whole;
+    }
+    if (name.startsWith('#')) {
+      const codePoint = Number(name.slice(1));
+      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : whole;
+    }
     return ENTITIES[name] ?? whole;
   });
 }

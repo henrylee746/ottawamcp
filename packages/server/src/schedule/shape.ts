@@ -44,7 +44,8 @@ export function stopsAlongShape(shape: readonly LatLon[], stops: readonly LatLon
   }
 
   const result: number[] = [];
-  let segment = cost.indexOf(Math.min(...cost));
+  let segment = 0;
+  for (let j = 1; j < cost.length; j++) if (cost[j]! < cost[segment]!) segment = j;
   for (let s = stops.length - 1; s >= 0; s--) {
     result.push(along[s]![segment]!);
     segment = cameFrom[s]![segment]!;

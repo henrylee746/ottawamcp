@@ -5,8 +5,13 @@ import { readFeed, readText, readTripDescriptor, type TripDescriptor } from './f
 export type LiveCall = { readonly arrive: number | null; readonly depart: number | null; readonly skipped: boolean };
 export type LiveTrip =
   | { readonly kind: 'cancelled' }
-  /** `calls` is keyed by the timetable's stop sequence; `byStop` holds calls keyed by stop id when the feed omits stop_sequence. */
-  | { readonly kind: 'running'; readonly calls: ReadonlyMap<number, LiveCall>; readonly byStop?: ReadonlyMap<string, LiveCall> };
+  /** `calls` is keyed by the timetable's stop sequence; `byStop` holds calls in feed order keyed by stop id when the feed omits stop_sequence. */
+  | {
+      readonly kind: 'running';
+      readonly calls: ReadonlyMap<number, LiveCall>;
+      readonly byStop?: ReadonlyMap<string, readonly LiveCall[]>;
+      readonly feedAt?: number;
+    };
 
 /** A trip that is not in the timetable, so its stops are named by their stop id in live data, with predicted times in Unix seconds. */
 export type ExtraTrip = { readonly trip: TripDescriptor; readonly calls: readonly { readonly stop: string; readonly at: number }[] };
@@ -22,6 +27,8 @@ export type LiveTrips = {
 export type ReadTripUpdatesOptions = {
   /** Service date (YYYYMMDD) to use when a TripDescriptor omits start_date (as STO's feed does). */
   readonly defaultDate?: (feedMadeAt: number) => number;
+  /** Store scheduled trips that omit start_date under date 0 so the timetable matches them to the active service day. */
+  readonly allowUndated?: boolean;
 };
 
 const TRIP_UPDATE = 3;
@@ -48,13 +55,18 @@ export function readTripUpdates(feed: Uint8Array, options?: ReadTripUpdatesOptio
     if (trip) entries.push({ trip, calls });
   });
   const fallbackDate = options?.defaultDate?.(at) ?? 0;
-  for (const { trip, calls } of entries) add(trip.date === 0 ? { ...trip, date: fallbackDate } : trip, calls);
+  for (const { trip, calls } of entries) {
+    const isExtra = trip.relationship === TRIP_ADDED || trip.relationship === TRIP_NEW;
+    const dated = trip.date === 0 && (isExtra || !options?.allowUndated) ? { ...trip, date: fallbackDate } : trip;
+    add(dated, calls);
+  }
   return { at, byDate, extras };
 
   function add(trip: TripDescriptor, calls: readonly Call[]) {
     const { id, date, relationship } = trip;
-    if (id === '' || date === 0) return;
+    if (id === '') return;
     if (relationship === TRIP_ADDED || relationship === TRIP_NEW) {
+      if (date === 0) return;
       const stops = calls.flatMap(({ stop, depart, arrive, skipped }) => {
         const at = depart ?? arrive;
         return stop !== null && at !== null && !skipped ? [{ stop, at }] : [];
@@ -62,9 +74,16 @@ export function readTripUpdates(feed: Uint8Array, options?: ReadTripUpdatesOptio
       extras.push({ trip, calls: stops });
       return;
     }
+    if (date === 0 && !options?.allowUndated) return;
     const cancelled = relationship === TRIP_CANCELED || relationship === TRIP_DELETED;
     const bySequence = new Map(calls.flatMap(({ sequence, ...call }) => (sequence === null ? [] : [[sequence, call] as const])));
-    const byStop = new Map(calls.flatMap(({ sequence, stop, ...call }) => (sequence === null && stop !== null ? [[stop, call] as const] : [])));
+    const byStop = new Map<string, LiveCall[]>();
+    for (const { sequence, stop, ...call } of calls) {
+      if (sequence !== null || stop === null) continue;
+      let list = byStop.get(stop);
+      if (!list) byStop.set(stop, (list = []));
+      list.push(call);
+    }
     const trips = byDate.get(date) ?? new Map<string, LiveTrip>();
     const liveTrip: LiveTrip = cancelled
       ? { kind: 'cancelled' }

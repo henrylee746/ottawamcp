@@ -104,8 +104,8 @@ export type Schedule = {
   platforms(code: StopCode): ReadonlyMap<string, string | null>;
   /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
   headsign(gtfsId: string): string | null;
-  /** The name of a stop by its id in live data, or null when the timetable does not have it. */
-  stopName(gtfsId: string): string | null;
+  /** The name of a stop by its id in live data, scoped by agency when given, or null when the timetable does not have it. */
+  stopName(gtfsId: string, agency?: Agency): string | null;
   /** The day the timetable was imported, as YYYY-MM-DD, or null when that was not recorded. */
   importedOn(): string | null;
   /** The timetable for trip planning. Read from the database on first use, which takes a moment. */
@@ -188,14 +188,14 @@ function readRoutes(db: DatabaseSync): RouteSummary[] {
 export function openSchedule(path: string, streets: () => Streets | null = () => null): Schedule | null {
   if (!existsSync(path)) return null;
   const db = new DatabaseSync(path, { readOnly: true });
-  if (db.prepare('PRAGMA user_version').get()?.['user_version'] !== SCHEMA_VERSION) {
-    db.close();
-    throw new ToolError(
-      'OUTDATED_DATABASE',
-      `The schedule database at ${path} was built by another version of ottawamcp. Rebuild with \`bun run build:gtfs\`, then retry.`,
-      `La base de données de l’horaire à ${path} a été créée par une autre version d’ottawamcp. Reconstruisez-la avec \`bun run build:gtfs\`, puis réessayez.`,
-    );
-  }
+  try {
+    if (db.prepare('PRAGMA user_version').get()?.['user_version'] !== SCHEMA_VERSION) {
+      throw new ToolError(
+        'OUTDATED_DATABASE',
+        `The schedule database at ${path} was built by another version of ottawamcp. Rebuild with \`bun run build:gtfs\`, then retry.`,
+        `La base de données de l’horaire à ${path} a été créée par une autre version d’ottawamcp. Reconstruisez-la avec \`bun run build:gtfs\`, puis réessayez.`,
+      );
+    }
   const meta = new Map(
     (db.prepare('SELECT key, value FROM meta').all() as MetaRow[]).map(({ key, value }) => [key, value] as const),
   );
@@ -267,7 +267,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     SELECT c.days, count(*) AS trips
     FROM trips t
     JOIN routes r ON r.id = t.route
-    LEFT JOIN calendar c ON c.service = t.service
+    LEFT JOIN calendar c ON c.service = t.service AND c.start_date <= :date AND c.end_date >= :date
     WHERE r.agency = 'oc-transpo' AND r.mode = 'bus'
       AND t.service IN (SELECT service FROM active)
     GROUP BY c.days
@@ -282,7 +282,22 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   `);
   const platformsQuery = db.prepare('SELECT gtfs_id, platform FROM stops WHERE code = ?');
   const headsignQuery = db.prepare('SELECT headsign FROM trips WHERE gtfs_id = ?');
-  const stopNameQuery = db.prepare('SELECT name FROM stops WHERE gtfs_id = ?');
+  const stopNameQuery = db.prepare('SELECT name FROM stops WHERE gtfs_id = ? LIMIT 1');
+  const stopNameByAgencyQuery = db.prepare(`
+    SELECT s.name FROM stops s
+    WHERE s.gtfs_id = ? AND EXISTS (
+      SELECT 1 FROM pattern_stops ps
+      JOIN timings tm ON tm.pattern = ps.pattern
+      JOIN trips t ON t.timing = tm.id
+      JOIN routes r ON r.id = t.route
+      WHERE ps.stop = s.id AND r.agency = ?
+    )
+    LIMIT 1
+  `);
+  const stopNameByCodePresence = {
+    'oc-transpo': db.prepare('SELECT name FROM stops WHERE gtfs_id = ? AND code IS NOT NULL LIMIT 1'),
+    sto: db.prepare('SELECT name FROM stops WHERE gtfs_id = ? AND code IS NULL LIMIT 1'),
+  } as const;
   const activeServicesQuery = db.prepare(`WITH ${ACTIVE_SERVICES} SELECT service FROM active ORDER BY service`);
   const timezone = metaValue('timezone');
   let timetable: Timetable | null = null;
@@ -405,12 +420,17 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       const row = headsignQuery.get(gtfsId) as { headsign: string } | undefined;
       return row ? row.headsign : null;
     },
-    stopName(gtfsId) {
-      let name = stopNameCache.get(gtfsId);
+    stopName(gtfsId, agency) {
+      const cacheKey = `${agency ?? ''}\0${gtfsId}`;
+      let name = stopNameCache.get(cacheKey);
       if (name === undefined) {
-        const row = stopNameQuery.get(gtfsId) as { name: string } | undefined;
+        const row = (
+          agency
+            ? (stopNameByAgencyQuery.get(gtfsId, agency) ?? stopNameByCodePresence[agency].get(gtfsId) ?? stopNameQuery.get(gtfsId))
+            : stopNameQuery.get(gtfsId)
+        ) as { name: string } | undefined;
         name = row ? row.name : null;
-        stopNameCache.set(gtfsId, name);
+        stopNameCache.set(cacheKey, name);
       }
       return name;
     },
@@ -421,4 +441,8 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     timetable: () => (timetable ??= readTimetable(db, timezone, streets())),
     close: () => db.close(),
   };
+  } catch (error) {
+    if (db.isOpen) db.close();
+    throw error;
+  }
 }

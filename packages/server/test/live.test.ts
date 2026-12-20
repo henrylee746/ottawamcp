@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { createLiveFeed } from '../src/live/live-feed.ts';
+import { createLiveFeed, mergeLiveFeeds } from '../src/live/live-feed.ts';
+import { predict } from '../src/live/predict.ts';
+import { readTripDescriptor } from '../src/live/feed-message.ts';
+import { readTripUpdates } from '../src/live/trip-updates.ts';
 import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
 import { commuteAdvice, commuteAdviceInput, commuteAdviceOutput, commuteAdviceText } from '../src/tools/commute-advice.ts';
 import { liveBuses, liveBusesInput, liveBusesOutput, liveBusesText } from '../src/tools/live-buses.ts';
@@ -295,5 +298,78 @@ describe('the live feed', () => {
     now += 30_000;
     await live.trips();
     assert.equal(fetches, 2);
+  });
+
+  test('matches return visit on loop routes without overwriting earlier stop when stop_sequence is omitted', () => {
+    const bytes = liveFeedBytes('08:15', [{ trip: 'loop1', calls: [{ stop: 'A', arrive: '08:42' }] }]);
+    const parsed = readTripUpdates(bytes);
+    const update = parsed.byDate.get(20270309)?.get('loop1');
+    assert.ok(update?.kind === 'running');
+    const predicted = predict(
+      {
+        sequence: [0, 1, 2],
+        stopId: ['A', 'B', 'A'],
+        arrive: [unix('08:00'), unix('08:20'), unix('08:40')],
+        depart: [unix('08:00'), unix('08:20'), unix('08:40')],
+      },
+      update,
+      unix('08:15'),
+    );
+    assert.ok(predicted);
+    assert.equal(predicted.arrive[0], unix('08:00'));
+    assert.equal(predicted.arrive[1], unix('08:15'));
+    assert.equal(predicted.arrive[2], unix('08:42'));
+  });
+
+  test('skipped stop carrying a timestamp does not anchor predictions', () => {
+    const predicted = predict(
+      {
+        sequence: [0, 1, 2],
+        arrive: [unix('08:00'), unix('08:10'), unix('08:20')],
+        depart: [unix('08:00'), unix('08:10'), unix('08:20')],
+      },
+      {
+        kind: 'running',
+        calls: new Map([
+          [0, { arrive: unix('08:30'), depart: unix('08:30'), skipped: true }],
+          [2, { arrive: unix('08:22'), depart: unix('08:22'), skipped: false }],
+        ]),
+      },
+      unix('08:05'),
+    );
+    assert.ok(predicted);
+    assert.deepEqual(predicted.skipped, [0]);
+    assert.equal(predicted.arrive[1], unix('08:05'));
+    assert.equal(predicted.arrive[2], unix('08:22'));
+  });
+
+  test('malformed non-numeric start_date leaves date as 0 instead of NaN', () => {
+    const text = Buffer.from('2027-03-09');
+    const descriptor = Uint8Array.from([(1 << 3) | 2, 1, 65, (3 << 3) | 2, text.length, ...text]);
+    assert.equal(readTripDescriptor(descriptor).date, 0);
+  });
+
+  test('mergeLiveFeeds preserves per-agency timestamps so an older feed does not extend another agency freshness window', async () => {
+    const city = await line();
+    const freshAt = unix('08:00');
+    const staleFeedAt = unix('07:56');
+    const busSeenAt = unix('07:53'); // 7 min older than freshAt (> 5 min), 3 min older than staleFeedAt.
+    const fresh = {
+      trips: async () => ({ status: 'checked' as const, feed: { at: freshAt, byDate: new Map(), extras: [] } }),
+      buses: async () => ({
+        status: 'checked' as const,
+        feed: {
+          at: freshAt,
+          buses: [{ trip: { id: 'trip0', date: 20270309, route: '7', relationship: 0 }, number: '100', location: { lat: 45.4, lon: -75.7 }, bearing: 0, seenAt: busSeenAt }],
+        },
+      }),
+    };
+    const stale = {
+      trips: async () => ({ status: 'checked' as const, feed: { at: staleFeedAt, byDate: new Map(), extras: [] } }),
+      buses: async () => ({ status: 'checked' as const, feed: { at: staleFeedAt, buses: [] } }),
+    };
+    const merged = await mergeLiveFeeds([fresh, stale]).buses();
+    const result = liveBuses({ schedule: city.schedule, live: merged }, liveBusesInput.parse({}));
+    assert.equal(result.total, 0);
   });
 });

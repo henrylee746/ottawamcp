@@ -30,7 +30,10 @@ export async function zipSource(zipPath: string): Promise<GtfsSource> {
       zip.readEntry();
     });
     zip.on('end', () => resolve(found));
-    zip.on('error', reject);
+    zip.on('error', (err) => {
+      zip.close();
+      reject(err);
+    });
     zip.readEntry();
   });
   return {
