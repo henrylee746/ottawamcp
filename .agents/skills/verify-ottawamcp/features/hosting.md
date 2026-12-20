@@ -4,7 +4,7 @@ When one server runs the site for everyone, MCP clients such as Claude connect t
 
 ## Sub-features
 
-- `hosting-mcp-http` lists all ten tools and answers `find_stop` and `commute_advice` over Streamable HTTP at `/mcp`.
+- `hosting-mcp-http` lists all eleven tools and answers `find_stop` and `commute_advice` over Streamable HTTP at `/mcp`.
 - `hosting-health` answers `GET /api/health` with `200` `{"ok":true}` without rate limiting.
 - `hosting-limit` answers request 121 within a minute from one visitor with `429` and `Retry-After` across `/api/tools`, `/mcp`, `GET /api/status`, `GET /api/reliability`, `/api/reliability/grid`, and `/api/reliability/daily`, while another visitor still gets `200`.
 - `hosting-errors` shows visitor wording without the `bun run build:gtfs` command when the site was built with `OTTAWA_HOSTED=1`.
