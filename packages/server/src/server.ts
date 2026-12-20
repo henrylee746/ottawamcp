@@ -127,11 +127,24 @@ export function createServerFactory({
       (input) => store.withSchedule((schedule) => findRoute({ schedule }, input)),
       findRouteText,
     );
-    register(
+    server.registerTool(
       'route_schedule',
-      { title: 'Day timetable of a route', description: routeScheduleDescription, inputSchema: routeScheduleInput, outputSchema: routeScheduleOutput, openWorldHint: false },
-      (input) => store.withSchedule((schedule) => routeSchedule({ schedule, now: Temporal.Now.instant() }, input)),
-      (result, input) => routeScheduleText(result, input.language),
+      {
+        title: 'Day timetable of a route',
+        description: routeScheduleDescription,
+        inputSchema: routeScheduleInput,
+        outputSchema: routeScheduleOutput,
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      (input) =>
+        answer(
+          () =>
+            store.withSchedule((schedule) => {
+              const { result, meta } = routeSchedule({ schedule, now: Temporal.Now.instant() }, input);
+              return { ...reply(result, (res) => routeScheduleText(res, input.language)), _meta: meta };
+            }),
+          input.language,
+        ),
     );
     registerAppTool(
       server,

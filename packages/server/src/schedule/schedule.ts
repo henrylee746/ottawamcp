@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
-import type { LatLon } from '../geo.ts';
+import { type LatLon, slicePath } from '../geo.ts';
 import type { Calls } from '../live/predict.ts';
 import type { Agency } from './agency.ts';
 import { type Mode, ModeSchema } from './mode.ts';
@@ -51,7 +51,13 @@ export type ScheduledDeparture = {
 export type TripEnd = { readonly name: string; readonly code: StopCode | null };
 
 /** A trip of one service day. It leaves `from` `secs` after the start of the service day and ends at `to`. */
-export type RouteTrip = { readonly secs: number; readonly headsign: string; readonly from: TripEnd; readonly to: TripEnd };
+export type RouteTrip = { readonly secs: number; readonly pattern: number; readonly headsign: string; readonly from: TripEnd; readonly to: TripEnd };
+
+/** Ordered stops and polyline path of one timetable pattern. */
+export type PatternMap = {
+  readonly path: readonly LatLon[];
+  readonly stops: readonly { readonly name: string; readonly code: StopCode | null; readonly location: LatLon }[];
+};
 
 /** `gtfsId` is the trip's id in live data. `timing` and `start` identify its times in this database. */
 export type ScheduledTrip = { readonly gtfsId: string; readonly timing: number; readonly start: number };
@@ -97,6 +103,8 @@ export type Schedule = {
   tripTimes(gtfsId: string): TripTimes | null;
   /** The trip's shape and stop distances along it, or null when the timetable has no shape for it. */
   tripShape(gtfsId: string): TripShape | null;
+  /** The ordered stops and path (from shape when present, else stop-to-stop) of a timetable pattern. */
+  patternMap(pattern: number): PatternMap;
   /** How many trips of `route` run on `serviceDate` for `agency` (default OC Transpo), optionally at one stop and hour. */
   scheduledTrips(query: {
     route: string;
@@ -135,7 +143,8 @@ type DepartureRow = {
   start: number;
   position: number;
 };
-type RouteTripRow = { secs: number; headsign: string; from_name: string; from_code: StopCode | null; to_name: string; to_code: StopCode | null };
+type RouteTripRow = { secs: number; pattern: number; headsign: string; from_name: string; from_code: StopCode | null; to_name: string; to_code: StopCode | null };
+type PatternStopMapRow = { name: string; code: StopCode | null; lat: number; lon: number; shape_metres: number | null };
 type RouteRow = { id: number; agency: Agency; route: string; mode: Mode; name: string };
 type RouteHeadsignRow = { route: number; headsign: string };
 type PlatformRow = { gtfs_id: string; platform: string | null };
@@ -184,7 +193,7 @@ ends AS MATERIALIZED (
   JOIN stops sl ON sl.id = pl.stop
   LEFT JOIN stop_codes cl ON cl.code = sl.code
 )
-SELECT day.secs, coalesce(ends.headsign, day.headsign) AS headsign, ends.from_name, ends.from_code, ends.to_name, ends.to_code
+SELECT day.secs, day.pattern, coalesce(ends.headsign, day.headsign) AS headsign, ends.from_name, ends.from_code, ends.to_name, ends.to_code
 FROM day JOIN ends ON ends.pattern = day.pattern
 ORDER BY day.secs
 `;
@@ -268,6 +277,15 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     JOIN stops s ON s.id = ps.stop
     WHERE t.gtfs_id = ? ORDER BY ts.seq
   `);
+  const patternStopsQuery = db.prepare(`
+    SELECT coalesce(c.name, s.name) AS name, s.code, s.lat, s.lon, ps.shape_metres
+    FROM pattern_stops ps
+    JOIN stops s ON s.id = ps.stop
+    LEFT JOIN stop_codes c ON c.code = s.code
+    WHERE ps.pattern = ?
+    ORDER BY ps.seq
+  `);
+  const patternShapeQuery = db.prepare('SELECT sh.points FROM patterns p JOIN shapes sh ON sh.id = p.shape WHERE p.id = ?');
   const tripShapeQuery = db.prepare(`
     SELECT sh.points, ps.sequence, ps.shape_metres
     FROM trips t
@@ -386,6 +404,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       const rows = routeTripsQuery.all({ ...serviceDateParams(serviceDate), route, agency }) as RouteTripRow[];
       return rows.map((row) => ({
         secs: row.secs,
+        pattern: row.pattern,
         headsign: row.headsign,
         from: { name: row.from_name, code: row.from_code },
         to: { name: row.to_name, code: row.to_code },
@@ -414,6 +433,15 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       const stopMetres = new Map<number, number>();
       for (const row of rows) stopMetres.set(row.sequence, row.shape_metres);
       return { points: decodeShape(first.points), stopMetres };
+    },
+    patternMap(pattern) {
+      const rows = patternStopsQuery.all(pattern) as PatternStopMapRow[];
+      const stops = rows.map((row) => ({ name: row.name, code: row.code, location: { lat: row.lat, lon: row.lon } }));
+      const shape = patternShapeQuery.get(pattern) as { points: Uint8Array } | undefined;
+      const start = rows[0]?.shape_metres ?? null;
+      const end = rows.at(-1)?.shape_metres ?? null;
+      const path = shape && start !== null && end !== null ? slicePath(decodeShape(shape.points), start, end) : stops.map((stop) => stop.location);
+      return { path, stops };
     },
     scheduledTrips({ route, agency = 'oc-transpo', stop, serviceDate, hour }) {
       const key = `${activeKeyFor(serviceDate)}\0${agency}\0${route}\0${stop ?? ''}\0${hour ?? ''}`;
