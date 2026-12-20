@@ -364,21 +364,26 @@ describe('startGtfsRefresh', () => {
     assert.equal(fetches, 0);
   });
 
-  test('runs immediately when stale, backs off to retryMs on errors, and stops cleanly', async () => {
+  test('runs immediately when stale and backs off to retryMs after an error', { timeout: 10_000 }, async () => {
     const { dbPath } = makeTempDbPath();
     const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
     await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], dbPath, {
-      imported_at: new Date(t0 - 10_000).toISOString(),
+      imported_at: new Date(t0 - 120_000).toISOString(),
       source_kind: 'url',
     });
 
     const events: string[] = [];
     const attemptTimes: number[] = [];
     let attempt = 0;
+    let twoEvents!: () => void;
+    const done = new Promise<void>((resolve) => {
+      twoEvents = resolve;
+    });
+    // The timetable is older than the interval, so the first check is due now. The interval is far longer than the test may run, so a retry that waited for it would hit the timeout.
     const handle = startGtfsRefresh({
       dbPath,
       feeds: [FEEDS[0]],
-      intervalMs: 500,
+      intervalMs: 60_000,
       retryMs: 40,
       now: () => t0,
       fetchFn: async () => {
@@ -387,18 +392,54 @@ describe('startGtfsRefresh', () => {
         if (attempt === 1) throw new Error('offline');
         return new Response(null, { status: 304 });
       },
-      onEvent: (event) => events.push(event.kind),
+      onEvent: (event) => {
+        events.push(event.kind);
+        if (events.length === 2) twoEvents();
+      },
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 90));
+    await done;
     handle.stop();
-    const countAfterStop = attempt;
-    await new Promise((resolve) => setTimeout(resolve, 60));
 
-    assert.equal(attempt, countAfterStop);
     assert.deepEqual(events, ['error', 'not_modified']);
     assert.equal(attemptTimes.length, 2);
     assert.ok(attemptTimes[1]! - attemptTimes[0]! >= 30, 'expected retryMs backoff before retry');
+  });
+
+  test('stop cancels the check that is already scheduled', async () => {
+    const { dbPath } = makeTempDbPath();
+    const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
+    await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], dbPath, {
+      imported_at: new Date(t0 - 10_000).toISOString(),
+      source_kind: 'url',
+    });
+
+    let fetches = 0;
+    let firstEvent!: () => void;
+    const first = new Promise<void>((resolve) => {
+      firstEvent = resolve;
+    });
+    const intervalMs = 50;
+    const handle = startGtfsRefresh({
+      dbPath,
+      feeds: [FEEDS[0]],
+      intervalMs,
+      now: () => t0,
+      fetchFn: async () => {
+        fetches++;
+        return new Response(null, { status: 304 });
+      },
+      onEvent: () => firstEvent(),
+    });
+
+    // The next check is scheduled before onEvent returns, so stopping here cancels a real timer.
+    await first;
+    handle.stop();
+    const fetchesAtStop = fetches;
+    // Waiting out several intervals is the behavior under test: a timer that survived stop() would fire in them.
+    await new Promise((resolve) => setTimeout(resolve, intervalMs * 4));
+
+    assert.equal(fetches, fetchesAtStop);
   });
 
   test('does not send stored validators when a feed source_url changes', async () => {
