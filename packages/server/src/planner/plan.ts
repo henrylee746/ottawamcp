@@ -54,8 +54,9 @@ function leavingAfter(trip: Trip, time: number, keep: Keep, firstWindowOnly: boo
   const last = firstWindowOnly ? RULES.windowSeconds : RULES.maxSearchSeconds;
   let start = time;
   let journeys: Journey[] = [];
+  const search = createSearch(trip);
   for (let end = time + RULES.windowSeconds; end <= time + last; end += RULES.windowSeconds) {
-    const search = createSearch(trip);
+    if (end > time + RULES.windowSeconds) search.reset();
     // Journeys leaving after the window come first so that they rule out worse ones inside it.
     const laterArrival = search.leavingFrom(end + 1);
     journeys = search.leavingBetween(start, end).filter(keep);
@@ -70,9 +71,11 @@ function leavingAfter(trip: Trip, time: number, keep: Keep, firstWindowOnly: boo
 
 function arrivingBefore(trip: Trip, time: number, keep: Keep, firstWindowOnly: boolean): Found {
   const last = firstWindowOnly ? RULES.windowSeconds : RULES.maxSearchSeconds;
+  const search = createSearch(trip, time);
   for (let offset = RULES.windowSeconds; offset <= last; offset += RULES.windowSeconds) {
-    if (createSearch(trip, time).leavingFrom(time - offset) === null) continue;
-    const search = createSearch(trip, time);
+    if (offset > RULES.windowSeconds) search.reset();
+    if (search.leavingFrom(time - offset) === null) continue;
+    search.reset();
     const journeys = search.leavingBetween(time - offset, time).filter(keep);
     const latest = journeys[0];
     if (!latest) continue;

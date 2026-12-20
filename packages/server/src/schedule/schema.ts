@@ -49,10 +49,12 @@ CREATE TABLE trips (
 
 export const INDEXES = `
 CREATE INDEX stops_by_code ON stops (code);
+CREATE INDEX stops_by_gtfs_id ON stops (gtfs_id);
 CREATE INDEX calendar_dates_by_date ON calendar_dates (date);
 CREATE INDEX pattern_stops_by_stop ON pattern_stops (stop, can_board);
 CREATE INDEX timings_by_pattern ON timings (pattern);
 CREATE INDEX trips_by_timing ON trips (timing, service, start);
 CREATE INDEX trips_by_gtfs_id ON trips (gtfs_id);
 CREATE INDEX trips_by_service ON trips (service);
+CREATE INDEX trips_by_route ON trips (route, service);
 `;

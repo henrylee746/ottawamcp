@@ -62,10 +62,20 @@ export function words(text: string): string[] {
     .filter((word) => word.length > 0);
 }
 
+const stopWordsCache = new WeakMap<readonly StopSummary[], readonly string[][]>();
+
+function wordsByStop(stops: readonly StopSummary[]): readonly string[][] {
+  let cached = stopWordsCache.get(stops);
+  if (!cached) {
+    cached = stops.map((stop) => words(stop.name));
+    stopWordsCache.set(stops, cached);
+  }
+  return cached;
+}
+
 type Match = { stop: StopSummary; exactWords: number };
 
-function matchName(stop: StopSummary, queryWords: readonly string[]): Match | null {
-  const nameWords = words(stop.name);
+function matchName(stop: StopSummary, nameWords: readonly string[], queryWords: readonly string[]): Match | null {
   let exactWords = 0;
   let matched = 0;
   for (const queryWord of queryWords) {
@@ -112,11 +122,16 @@ export function findStop(deps: { schedule: Schedule | null }, input: z.output<ty
   if (/^\d{1,3}$/.test(query)) return { stops: codesStarting(schedule, query).slice(0, input.limit).map(present) };
   const byCode = isStopCode(query) ? schedule.stop(query) : undefined;
   const queryWords = words(query);
-  const byName = schedule.stops
-    .flatMap((stop) => matchName(stop, queryWords) ?? [])
-    .sort((a, b) => b.exactWords - a.exactWords || a.stop.name.length - b.stop.name.length || a.stop.code.localeCompare(b.stop.code))
-    .map((match) => match.stop);
-  const stops = [...(byCode ? [byCode] : []), ...byName.filter((stop) => stop !== byCode)].slice(0, input.limit);
+  const tokenized = wordsByStop(schedule.stops);
+  const matches: Match[] = [];
+  for (let i = 0; i < schedule.stops.length; i++) {
+    const stop = schedule.stops[i]!;
+    if (stop === byCode) continue;
+    const match = matchName(stop, tokenized[i]!, queryWords);
+    if (match) matches.push(match);
+  }
+  matches.sort((a, b) => b.exactWords - a.exactWords || a.stop.name.length - b.stop.name.length || a.stop.code.localeCompare(b.stop.code));
+  const stops = [...(byCode ? [byCode] : []), ...matches.slice(0, input.limit).map((m) => m.stop)].slice(0, input.limit);
   return { stops: stops.map(present) };
 }
 

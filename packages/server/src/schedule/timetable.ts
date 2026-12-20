@@ -1,5 +1,4 @@
 import type { DatabaseSync } from 'node:sqlite';
-import * as z from 'zod/v4';
 import { type LatLon, slicePath } from '../geo.ts';
 import { predict } from '../live/predict.ts';
 import type { LiveTrip, LiveTrips } from '../live/trip-updates.ts';
@@ -7,11 +6,11 @@ import { buildNetwork, type Network, type Pattern } from '../planner/network.ts'
 import { createWalking } from '../planner/walking.ts';
 import type { Streets } from '../streets/streets.ts';
 import { buildServiceDay, type DayTrip, type ServiceDay, type Timing } from '../planner/service-day.ts';
-import { AgencySchema } from './agency.ts';
-import { ModeSchema } from './mode.ts';
+import type { Agency } from './agency.ts';
+import type { Mode } from './mode.ts';
 import { ACTIVE_SERVICES, serviceDateParams, serviceDayOrigin, toGtfsDate } from './service-day.ts';
 import { decodeShape } from './shape.ts';
-import { type StopCode, StopCodeSchema } from './stop-code.ts';
+import type { StopCode } from './stop-code.ts';
 import { type Wheelchair, wheelchairOf } from './wheelchair.ts';
 
 /** A place a vehicle stops at. `name` is the rider-facing one shared by every platform of `code`. */
@@ -38,29 +37,27 @@ export type Timetable = {
   path(pattern: number, from: number, to: number): LatLon[];
 };
 
-const TripRow = z.object({
-  gtfs_id: z.string(),
-  agency: AgencySchema,
-  route: z.string(),
-  mode: ModeSchema,
-  headsign: z.string(),
-  wheelchair: z.number().int().transform(wheelchairOf),
-});
-export type TripInfo = z.infer<typeof TripRow>;
+export type TripInfo = {
+  readonly gtfs_id: string;
+  readonly agency: Agency;
+  readonly route: string;
+  readonly mode: Mode;
+  readonly headsign: string;
+  readonly wheelchair: Wheelchair;
+};
 
-const PlatformRow = z.object({
-  id: z.number().int(),
-  gtfs_id: z.string(),
-  code: StopCodeSchema.nullable(),
-  name: z.string(),
-  platform: z.string().nullable(),
-  lat: z.number(),
-  lon: z.number(),
-  wheelchair: z.number().int().transform(wheelchairOf),
-});
-const PathStopRow = z.object({ stop: z.number().int(), shape_metres: z.number().nullable() });
-const HeadsignRow = z.object({ headsign: z.string().nullable() });
-const ShapeRow = z.object({ points: z.instanceof(Uint8Array) });
+type TripRow = Omit<TripInfo, 'wheelchair'> & { wheelchair: number };
+type PlatformRow = {
+  id: number;
+  gtfs_id: string;
+  code: StopCode | null;
+  name: string;
+  platform: string | null;
+  lat: number;
+  lon: number;
+  wheelchair: number;
+};
+type PathStopRow = { stop: number; shape_metres: number | null };
 
 type ScheduledDay = { readonly trips: readonly DayTrip[]; readonly day: ServiceDay };
 
@@ -69,13 +66,26 @@ const CACHED_DAYS = 5;
 
 export function readTimetable(db: DatabaseSync, timeZone: string, streets: Streets | null): Timetable {
   const platforms = new Map<number, Platform>();
+  const platformsByCode = new Map<StopCode, LatLon[]>();
   const platformRows = db.prepare(`
     SELECT s.id, s.gtfs_id, s.code, coalesce(c.name, s.name) AS name, s.platform, s.lat, s.lon, s.wheelchair
     FROM stops s LEFT JOIN stop_codes c ON c.code = s.code
   `);
-  for (const row of platformRows.all()) {
-    const { id, gtfs_id: gtfsId, lat, lon, ...rest } = PlatformRow.parse(row);
-    platforms.set(id, { gtfsId, ...rest, location: { lat, lon } });
+  for (const row of platformRows.iterate() as IterableIterator<PlatformRow>) {
+    const location = { lat: row.lat, lon: row.lon };
+    platforms.set(row.id, {
+      gtfsId: row.gtfs_id,
+      code: row.code,
+      name: row.name,
+      platform: row.platform,
+      location,
+      wheelchair: wheelchairOf(row.wheelchair),
+    });
+    if (row.code !== null) {
+      let list = platformsByCode.get(row.code);
+      if (!list) platformsByCode.set(row.code, (list = []));
+      list.push(location);
+    }
   }
   const platform = (stop: number): Platform => {
     const found = platforms.get(stop);
@@ -94,7 +104,7 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
   function readServiceDay(date: Temporal.PlainDate): ScheduledDay {
     const origin = serviceDayOrigin(date, timeZone).epochMilliseconds / 1000;
     const trips: DayTrip[] = [];
-    for (const [id, timingId, start] of integerRows(tripsOn.all(serviceDateParams(date)))) {
+    for (const [id, timingId, start] of tripsOn.iterate(serviceDateParams(date)) as IterableIterator<number[]>) {
       const timing = timings.get(timingId!);
       if (!timing) throw new Error(`schedule database has no timing ${timingId}`);
       trips.push({ id: id!, date: toGtfsDate(date), start: origin + start!, timing, live: null });
@@ -155,26 +165,28 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
       return day;
     },
     platform,
-    platformsOf: (code) => [...platforms.values()].filter((stop) => stop.code === code).map((stop) => stop.location),
-    trip: (id) => TripRow.parse(tripQuery.get(id)),
-    headsignAt: (pattern, position) => HeadsignRow.parse(headsignQuery.get(pattern, position)).headsign,
+    platformsOf: (code) => [...(platformsByCode.get(code) ?? [])],
+    trip(id) {
+      const row = tripQuery.get(id) as TripRow | undefined;
+      if (!row) throw new Error(`schedule database has no trip ${id}`);
+      return { ...row, wheelchair: wheelchairOf(row.wheelchair) };
+    },
+    headsignAt: (pattern, position) => (headsignQuery.get(pattern, position) as { headsign: string | null }).headsign,
     path(pattern, from, to) {
-      const stops = pathStopsQuery.all(pattern).map((row) => PathStopRow.parse(row));
-      const shape = shapeQuery.get(pattern);
+      const stops = pathStopsQuery.all(pattern) as PathStopRow[];
+      const shape = shapeQuery.get(pattern) as { points: Uint8Array } | undefined;
       const start = stops[from]?.shape_metres ?? null;
       const end = stops[to]?.shape_metres ?? null;
       // Shapes are optional in GTFS. Without one, the stops themselves are the best known path.
       if (!shape || start === null || end === null) return stops.slice(from, to + 1).map(({ stop }) => platform(stop).location);
-      return slicePath(decodeShape(ShapeRow.parse(shape).points), start, end);
+      return slicePath(decodeShape(shape.points), start, end);
     },
   };
 }
 
 function* integerRows(rows: Iterable<unknown>): Generator<number[]> {
   for (const row of rows) {
-    if (!Array.isArray(row) || !row.every((cell) => typeof cell === 'number')) {
-      throw new Error('schedule database row is not all numbers');
-    }
+    if (!Array.isArray(row) || !row.every((cell) => typeof cell === 'number')) throw new Error('schedule database row is not all numbers');
     yield row;
   }
 }
@@ -203,11 +215,7 @@ function readTimings(db: DatabaseSync): Map<number, Timing> {
   query.setReturnArrays(true);
   const timings = new Map<number, Timing>();
   for (const [id, rows] of grouped(integerRows(query.all()))) {
-    timings.set(id, {
-      pattern: rows[0]![1]!,
-      arrive: Int32Array.from(rows, (row) => row[2]!),
-      depart: Int32Array.from(rows, (row) => row[3]!),
-    });
+    timings.set(id, { pattern: rows[0]![1]!, arrive: Int32Array.from(rows, (row) => row[2]!), depart: Int32Array.from(rows, (row) => row[3]!) });
   }
   return timings;
 }

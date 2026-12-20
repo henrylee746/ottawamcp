@@ -1,5 +1,6 @@
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { McpServer } from '@modelcontextprotocol/server';
+import type * as z from 'zod/v4';
 import { ToolError, toolErrorText } from './errors.ts';
 import { createLocalPlaceSearch, type PlaceSearch } from './places/place-index.ts';
 import { createLiveFeed, type LiveFeed } from './live/live-feed.ts';
@@ -11,35 +12,17 @@ import type { Streets } from './streets/streets.ts';
 import type { TrafficFeeds } from './traffic/feeds.ts';
 import type { ReliabilityHistory } from './reliability/history.ts';
 import { meterTools, type UsageMeter } from './usage.ts';
-import {
-  commuteAdvice,
-  commuteAdviceDescription,
-  commuteAdviceInput,
-  commuteAdviceReply,
-  commuteAdviceText,
-} from './tools/commute-advice.ts';
+import { commuteAdvice, commuteAdviceDescription, commuteAdviceInput, commuteAdviceReply, commuteAdviceText } from './tools/commute-advice.ts';
 import { findPlace, findPlaceDescription, findPlaceInput, findPlaceOutput, findPlaceText } from './tools/find-place.ts';
 import { findRoute, findRouteDescription, findRouteInput, findRouteOutput, findRouteText } from './tools/find-route.ts';
 import { findStop, findStopDescription, findStopInput, findStopOutput, findStopText } from './tools/find-stop.ts';
 import { liveBuses, liveBusesDescription, liveBusesInput, liveBusesOutput, liveBusesText } from './tools/live-buses.ts';
-import {
-  nextDepartures,
-  nextDeparturesDescription,
-  nextDeparturesInput,
-  nextDeparturesOutput,
-  nextDeparturesText,
-} from './tools/next-departures.ts';
+import { nextDepartures, nextDeparturesDescription, nextDeparturesInput, nextDeparturesOutput, nextDeparturesText } from './tools/next-departures.ts';
 import { NEXT_DEPARTURES_APP_URI, nextDeparturesAppHtml } from './tools/next-departures-app.ts';
 import { parkAndRide, parkAndRideDescription, parkAndRideInput, parkAndRideOutput, parkAndRideText } from './tools/park-and-ride.ts';
 import { reliabilityAnswer, reliabilityDescription, reliabilityInput, reliabilityOutput, reliabilityText } from './tools/reliability.ts';
 import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, roadEventsText } from './tools/road-events.ts';
-import {
-  serviceStatus,
-  serviceStatusDescription,
-  serviceStatusInput,
-  serviceStatusOutput,
-  serviceStatusText,
-} from './tools/service-status.ts';
+import { serviceStatus, serviceStatusDescription, serviceStatusInput, serviceStatusOutput, serviceStatusText } from './tools/service-status.ts';
 
 export type ServerOptions = {
   readonly dbPath: string;
@@ -99,38 +82,43 @@ export function createServerFactory({
   return () => {
     const server = new McpServer({ name: 'ottawamcp', version: '0.6.1' }); // x-release-please-version
     if (usage) meterTools(server, usage);
-    server.registerTool(
+
+    const register = <I extends z.ZodType, O extends z.ZodType, R extends Record<string, unknown>>(
+      name: string,
+      config: { title: string; description: string; inputSchema: I; outputSchema: O; openWorldHint: boolean },
+      run: (input: z.output<I>) => R | Promise<R>,
+      text: (result: R) => string,
+    ) => {
+      (server.registerTool as (name: string, cfg: Record<string, unknown>, cb: (input: z.output<I>) => unknown) => void)(
+        name,
+        {
+          title: config.title,
+          description: config.description,
+          inputSchema: config.inputSchema,
+          outputSchema: config.outputSchema,
+          annotations: { readOnlyHint: true, openWorldHint: config.openWorldHint },
+        },
+        (input) => answer(async () => reply(await run(input), text)),
+      );
+    };
+
+    register(
       'find_place',
-      {
-        title: 'Find Ottawa address or place',
-        description: findPlaceDescription,
-        inputSchema: findPlaceInput,
-        outputSchema: findPlaceOutput,
-        annotations: { readOnlyHint: true, openWorldHint: false },
-      },
-      (input) => answer(async () => reply(await findPlace({ places }, input), findPlaceText)),
+      { title: 'Find Ottawa address or place', description: findPlaceDescription, inputSchema: findPlaceInput, outputSchema: findPlaceOutput, openWorldHint: false },
+      (input) => findPlace({ places }, input),
+      findPlaceText,
     );
-    server.registerTool(
+    register(
       'find_stop',
-      {
-        title: 'Find OC Transpo stop',
-        description: findStopDescription,
-        inputSchema: findStopInput,
-        outputSchema: findStopOutput,
-        annotations: { readOnlyHint: true, openWorldHint: false },
-      },
-      (input) => answer(() => store.withSchedule((schedule) => reply(findStop({ schedule }, input), findStopText))),
+      { title: 'Find OC Transpo stop', description: findStopDescription, inputSchema: findStopInput, outputSchema: findStopOutput, openWorldHint: false },
+      (input) => store.withSchedule((schedule) => findStop({ schedule }, input)),
+      findStopText,
     );
-    server.registerTool(
+    register(
       'find_route',
-      {
-        title: 'Find OC Transpo or STO route',
-        description: findRouteDescription,
-        inputSchema: findRouteInput,
-        outputSchema: findRouteOutput,
-        annotations: { readOnlyHint: true, openWorldHint: false },
-      },
-      (input) => answer(() => store.withSchedule((schedule) => reply(findRoute({ schedule }, input), findRouteText))),
+      { title: 'Find OC Transpo or STO route', description: findRouteDescription, inputSchema: findRouteInput, outputSchema: findRouteOutput, openWorldHint: false },
+      (input) => store.withSchedule((schedule) => findRoute({ schedule }, input)),
+      findRouteText,
     );
     registerAppTool(
       server,
@@ -167,51 +155,28 @@ export function createServerFactory({
         ],
       }),
     );
-    server.registerTool(
+    register(
       'live_buses',
-      {
-        title: 'Live bus positions',
-        description: liveBusesDescription,
-        inputSchema: liveBusesInput,
-        outputSchema: liveBusesOutput,
-        annotations: { readOnlyHint: true, openWorldHint: true },
-      },
+      { title: 'Live bus positions', description: liveBusesDescription, inputSchema: liveBusesInput, outputSchema: liveBusesOutput, openWorldHint: true },
       (input) =>
-        answer(() =>
-          store.withSchedule(async (schedule) => {
-            const [buses, trips] = await Promise.all([live.buses(), live.trips()]);
-            const extras = trips.status === 'checked' ? trips.feed.extras : [];
-            return reply(liveBuses({ schedule, live: buses, extras }, input), liveBusesText);
-          }),
-        ),
+        store.withSchedule(async (schedule) => {
+          const [buses, trips] = await Promise.all([live.buses(), live.trips()]);
+          const extras = trips.status === 'checked' ? trips.feed.extras : [];
+          return liveBuses({ schedule, live: buses, extras }, input);
+        }),
+      liveBusesText,
     );
-    server.registerTool(
+    register(
       'road_events',
-      {
-        title: 'Ottawa road events',
-        description: roadEventsDescription,
-        inputSchema: roadEventsInput,
-        outputSchema: roadEventsOutput,
-        annotations: { readOnlyHint: true, openWorldHint: true },
-      },
-      (input) =>
-        answer(() =>
-          withScheduleFor(input, async (schedule) =>
-            reply(await roadEvents({ schedule, traffic, now: Temporal.Now.instant() }, input), roadEventsText),
-          ),
-        ),
+      { title: 'Ottawa road events', description: roadEventsDescription, inputSchema: roadEventsInput, outputSchema: roadEventsOutput, openWorldHint: true },
+      (input) => withScheduleFor(input, (schedule) => roadEvents({ schedule, traffic, now: Temporal.Now.instant() }, input)),
+      roadEventsText,
     );
-    server.registerTool(
+    register(
       'park_and_ride',
-      {
-        title: 'Park & Ride lots',
-        description: parkAndRideDescription,
-        inputSchema: parkAndRideInput,
-        outputSchema: parkAndRideOutput,
-        annotations: { readOnlyHint: true, openWorldHint: true },
-      },
-      (input) =>
-        answer(() => withScheduleFor(input, async (schedule) => reply(await parkAndRide({ schedule, traffic }, input), parkAndRideText))),
+      { title: 'Park & Ride lots', description: parkAndRideDescription, inputSchema: parkAndRideInput, outputSchema: parkAndRideOutput, openWorldHint: true },
+      (input) => withScheduleFor(input, (schedule) => parkAndRide({ schedule, traffic }, input)),
+      parkAndRideText,
     );
     server.registerTool(
       'commute_advice',
@@ -230,35 +195,23 @@ export function createServerFactory({
           }),
         ),
     );
-    server.registerTool(
+    register(
       'service_status',
-      {
-        title: 'OC Transpo service alerts',
-        description: serviceStatusDescription,
-        inputSchema: serviceStatusInput,
-        outputSchema: serviceStatusOutput,
-        annotations: { readOnlyHint: true, openWorldHint: true },
-      },
-      (input) =>
-        answer(() =>
-          store.withSchedule(async (schedule) => reply(serviceStatus({ schedule, alerts: await alerts.alerts(input.language) }, input), serviceStatusText)),
-        ),
+      { title: 'OC Transpo service alerts', description: serviceStatusDescription, inputSchema: serviceStatusInput, outputSchema: serviceStatusOutput, openWorldHint: true },
+      (input) => store.withSchedule(async (schedule) => serviceStatus({ schedule, alerts: await alerts.alerts(input.language) }, input)),
+      serviceStatusText,
     );
-    server.registerTool(
+    register(
       'reliability',
       {
         title: 'How often a bus route runs late',
         description: reliabilityDescription,
         inputSchema: reliabilityInput,
         outputSchema: reliabilityOutput,
-        annotations: { readOnlyHint: true, openWorldHint: Boolean(reliabilityRemote) },
+        openWorldHint: Boolean(reliabilityRemote),
       },
-      (input) =>
-        answer(() =>
-          store.withSchedule(async (schedule) =>
-            reply(await reliabilityAnswer({ schedule, history, now: Temporal.Now.instant(), remote: reliabilityRemote }, input), reliabilityText),
-          ),
-        ),
+      (input) => store.withSchedule((schedule) => reliabilityAnswer({ schedule, history, now: Temporal.Now.instant(), remote: reliabilityRemote }, input)),
+      reliabilityText,
     );
     return server;
   };
