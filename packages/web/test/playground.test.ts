@@ -44,6 +44,12 @@ describe('buildArguments', () => {
       ok: false,
       errors: { stop_code: 'required', limit: 'number', from: 'json' },
     });
+    for (const nonFinite of ['Infinity', '-Infinity']) {
+      assert.deepEqual(buildArguments(fields, { stop_code: '3011', limit: nonFinite }, MESSAGES), {
+        ok: false,
+        errors: { limit: 'number' },
+      });
+    }
   });
 });
 

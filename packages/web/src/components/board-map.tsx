@@ -1,7 +1,7 @@
 'use client';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { LngLatBounds, Map as MapLibre, NavigationControl, setWorkerUrl } from 'maplibre-gl';
+import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationControl, setWorkerUrl } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { addOverlay, busBody, busImage, point, setFeatures } from './map-overlay.ts';
 
@@ -19,14 +19,34 @@ export type BoardBus = {
 };
 
 /** Street map of one stop and the buses from the departures board. */
-export function BoardMap({ place, buses, label, controls }: { place: BoardPlace | null; buses: readonly BoardBus[]; label: string; controls: Record<string, string> }) {
+export function BoardMap({
+  place,
+  buses,
+  label,
+  controls,
+  unsupportedLabel,
+}: {
+  place: BoardPlace | null;
+  buses: readonly BoardBus[];
+  label: string;
+  controls: Record<string, string>;
+  unsupportedLabel: string;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
+  const [unsupported, setUnsupported] = useState(false);
 
   useEffect(() => {
     const node = container.current;
     if (!node) return;
-    const created = new MapLibre({ container: node, style: STYLE, center: [-75.697, 45.421], zoom: 13, locale: controls, dragRotate: false, pitchWithRotate: false });
+    let created: MapLibre;
+    try {
+      created = new MapLibre({ container: node, style: STYLE, center: [-75.697, 45.421], zoom: 13, locale: controls, dragRotate: false, pitchWithRotate: false });
+    } catch (error) {
+      if (!(error instanceof GPUInitializationError)) throw error;
+      setUnsupported(true);
+      return;
+    }
     created.touchZoomRotate.disableRotation();
     created.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     created.on('style.load', () => {
@@ -40,7 +60,12 @@ export function BoardMap({ place, buses, label, controls }: { place: BoardPlace 
   }, []);
 
   useEffect(() => {
-    if (!map || !place) return;
+    if (!map) return;
+    if (!place) {
+      setFeatures(map, 'ends', []);
+      setFeatures(map, 'own-buses', []);
+      return;
+    }
     setFeatures(map, 'ends', [point([place.longitude, place.latitude], { icon: 'start' })]);
     const fontFamily = getComputedStyle(map.getContainer()).fontFamily;
     setFeatures(
@@ -65,6 +90,11 @@ export function BoardMap({ place, buses, label, controls }: { place: BoardPlace 
     <section className="board-map" aria-label={label}>
       <h2>{label}</h2>
       <div ref={container} />
+      {unsupported && (
+        <p className="map-trouble" data-trouble="unsupported">
+          {unsupportedLabel}
+        </p>
+      )}
     </section>
   );
 }

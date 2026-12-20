@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#160': {
+    en: 'Reliability read errors are no longer cached while valid answers stay cached for 5 minutes, API rate limiting and MCP host validation are tighter, and trip planner, departures board, playground, map, and time-field edge cases are fixed.',
+    fr: 'Les erreurs de lecture de la fiabilité ne sont plus mises en cache alors que les réponses valides restent en cache 5 minutes, la limite de requêtes API et la validation de l’hôte MCP sont resserrées, et plusieurs cas limites du planificateur, du tableau des départs, de l’atelier, de la carte et des champs d’heure sont corrigés.',
+  },
   '#159': {
     en: 'Fixed STO live trips after midnight, stopped OC Transpo alerts and extras from attaching to STO routes, excluded unscheduled dates from cancellation rates, skipped cancelled stops from delay recording, and hardened traffic, alerts, and timetable refresh handling.',
     fr: 'Correction des trajets en direct de la STO après minuit, arrêt des alertes et trajets supplémentaires d’OC Transpo sur les circuits STO, exclusion des dates sans service des taux d’annulation, retrait des arrêts annulés de l’enregistrement des retards et renforcement du traitement du trafic, des alertes et des mises à jour d’horaire.',

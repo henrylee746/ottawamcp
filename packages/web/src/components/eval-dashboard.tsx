@@ -122,7 +122,7 @@ function Report({ report, slug, copy, format }: { report: EvalReport; slug: stri
               </span>
               {(['without', 'with'] as const).map((arm) => {
                 const cell = report[arm].byCategory[category];
-                const share = cell.correct / cell.total;
+                const share = cell.total === 0 ? 0 : cell.correct / cell.total;
                 return (
                   <span key={arm} className="eval-bar" data-arm={arm} role="img" aria-label={copy.barLabel(armName(arm), copy.category[category], percent(share))}>
                     <span className="eval-bar-fill" style={{ inlineSize: `${share * 100}%` }} />

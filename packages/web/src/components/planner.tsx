@@ -4,7 +4,7 @@ import { decodePolyline } from '@ottawamcp/server/polyline';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { filterOtherBuses } from '../bus-layers.ts';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
 import { formatPlaceLabel } from '../place-search.ts';
@@ -53,10 +53,19 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [filtersHidden, setFiltersHidden] = useState(false);
   const appRef = useRef<HTMLDivElement>(null);
+  const tripRef = useRef(trip);
+  tripRef.current = trip;
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const panel = useResizablePanel(appRef, PANEL_WIDTH_KEY, '.panel');
 
   function go(change: Partial<Trip>, how: 'pushState' | 'replaceState' = 'pushState') {
-    window.history[how](null, '', `${pathname}${writeTrip({ ...trip, ...change })}`);
+    window.history[how](null, '', `${pathname}${writeTrip({ ...tripRef.current, ...change })}`);
   }
   function setTrip(change: Partial<Trip>) {
     setInspected(null);
@@ -139,13 +148,20 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const otherBuses = useMemo(() => filterOtherBuses(allBuses, ownBuses, layers), [allBuses, ownBuses, layers]);
 
   function locate() {
+    if (!navigator.geolocation) {
+      setLocating('refused');
+      return;
+    }
     setLocating('locating');
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
+        if (!mountedRef.current) return;
         setLocating('idle');
         setTrip({ from: devicePoint(coords.latitude, coords.longitude) });
       },
-      () => setLocating('refused'),
+      () => {
+        if (mountedRef.current) setLocating('refused');
+      },
       { timeout: 10_000, maximumAge: 60_000 },
     );
   }
@@ -318,7 +334,15 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
       }
       case 'event': {
         const event = allEvents.find(({ id }) => id === thing.id);
-        return event && <EventDetails event={event} {...shared} />;
+        return event ? (
+          <EventDetails event={event} {...shared} />
+        ) : (
+          onClose && (
+            <button type="button" className="back" onClick={onClose}>
+              {shared.backLabel}
+            </button>
+          )
+        );
       }
       case 'bus': {
         // Only a live answer without the bus means it is gone. Until then its last position still holds.
@@ -327,7 +351,15 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
       }
       case 'lot': {
         const lot = allLots.find(({ id }) => id === thing.id);
-        return lot && <LotDetails lot={lot} onStart={startAt} onEnd={endAt} {...shared} />;
+        return lot ? (
+          <LotDetails lot={lot} onStart={startAt} onEnd={endAt} {...shared} />
+        ) : (
+          onClose && (
+            <button type="button" className="back" onClick={onClose}>
+              {shared.backLabel}
+            </button>
+          )
+        );
       }
     }
   }

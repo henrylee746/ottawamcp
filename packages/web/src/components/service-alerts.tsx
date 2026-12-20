@@ -21,11 +21,13 @@ export function ServiceAlerts({ alerts }: { alerts: readonly ServiceAlert[] }) {
               {alert.header}
             </summary>
             <p>{alert.description}</p>
-            <p>
-              <a href={alert.url} target="_blank" rel="noreferrer">
-                {copy.fullNotice}
-              </a>
-            </p>
+            {/^https?:\/\//i.test(alert.url) && (
+              <p>
+                <a href={alert.url} target="_blank" rel="noreferrer">
+                  {copy.fullNotice}
+                </a>
+              </p>
+            )}
           </details>
         </li>
       ))}

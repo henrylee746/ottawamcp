@@ -57,6 +57,9 @@ export async function handleReliabilityGrid(
     const result = await grid(parsed.data);
     const ms = Math.round(performance.now() - started);
     if (ms >= slowMs) log(`ottawamcp reliability/grid ${key} took ${ms} ms`);
+    if (result.problem) {
+      return Response.json(result, { headers: { 'cache-control': 'no-store' } });
+    }
     cache.set(key, result, ts);
     return Response.json(result, { headers: { 'cache-control': RELIABILITY_CACHE_CONTROL } });
   } catch (error) {

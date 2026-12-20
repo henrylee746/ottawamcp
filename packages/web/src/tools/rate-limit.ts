@@ -1,6 +1,7 @@
 /** Requests a visitor may make in a burst, which then come back at this many per minute. */
 export const REQUESTS_PER_MINUTE = 120;
 const MAX_VISITORS = 10_000;
+const MAX_KEY_LENGTH = 128;
 
 export type Bucket = { readonly tokens: number; readonly at: number };
 
@@ -19,12 +20,20 @@ const buckets = new Map<string, Bucket>();
  */
 export function waitSeconds(request: Request, now = Date.now()): number {
   const header = process.env['OTTAWA_CLIENT_IP_HEADER'];
-  const visitor = header ? request.headers.get(header) : null;
+  const raw = header ? request.headers.get(header) : null;
+  const visitor = raw ? raw.trim().slice(0, MAX_KEY_LENGTH) : '';
   if (!visitor) return 0;
-  if (buckets.size >= MAX_VISITORS) {
+  const existing = buckets.get(visitor);
+  if (existing === undefined && buckets.size >= MAX_VISITORS) {
     for (const [key, bucket] of buckets) if (take(bucket, now).bucket.tokens >= REQUESTS_PER_MINUTE - 1) buckets.delete(key);
+    while (buckets.size >= MAX_VISITORS) {
+      const oldest = buckets.keys().next().value;
+      if (oldest === undefined) break;
+      buckets.delete(oldest);
+    }
   }
-  const { bucket, waitSeconds } = take(buckets.get(visitor), now);
+  const { bucket, waitSeconds } = take(existing, now);
+  if (existing !== undefined) buckets.delete(visitor);
   buckets.set(visitor, bucket);
   return waitSeconds;
 }

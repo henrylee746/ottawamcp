@@ -78,10 +78,13 @@ function parseProtocol(raw: string): 'http' | 'https' {
   return lower === 'https' || lower === 'http' ? lower : 'http';
 }
 
+const HOSTNAME_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*(?::\d{1,5})?$/;
+const IPV6_HOST_PATTERN = /^\[[0-9A-Fa-f:]+\](?::\d{1,5})?$/;
+
 function parseHost(raw: string, proto: 'http' | 'https'): { host: string; hostname: string } | null {
   if (!raw) return null;
   const candidate = raw === '::1' ? '[::1]' : raw;
-  if (/[\s/?#@]/.test(candidate) || /:\s*$/.test(candidate)) return null;
+  if (!HOSTNAME_PATTERN.test(candidate) && !IPV6_HOST_PATTERN.test(candidate)) return null;
   try {
     const parsed = new URL(`${proto}://${candidate}`);
     if (
@@ -117,7 +120,7 @@ const STDIO_CONFIG = '{\n  "mcpServers": {\n    "ottawa": {\n      "command": "n
 const STDIO_CLAUDE_CODE = 'claude mcp add ottawa -- npx -y @ottawamcp/server';
 
 function httpConfig(url: string): string {
-  return `{\n  "mcpServers": {\n    "ottawa": {\n      "url": "${url}"\n    }\n  }\n}`;
+  return `{\n  "mcpServers": {\n    "ottawa": {\n      "url": ${JSON.stringify(url)}\n    }\n  }\n}`;
 }
 
 function buildClients(language: Language, url: string): readonly ClientSetup[] {

@@ -5,6 +5,22 @@ import { clampPanelWidth, maxPanelWidth, PANEL_MIN } from '../panel-width.ts';
 
 const WIDE_SCREEN = '(min-width: 900px)';
 
+function readStoredWidth(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredWidth(key: string, width: number): void {
+  try {
+    localStorage.setItem(key, String(width));
+  } catch {
+    // Storage may be unavailable in restricted browsing contexts.
+  }
+}
+
 export function useResizablePanel(containerRef: RefObject<HTMLDivElement | null>, storageKey: string, panelSelector: string) {
   const [panelWidth, setPanelWidth] = useState<number | null>(null);
   const [panelBounds, setPanelBounds] = useState<{ max: number; value: number } | null>(null);
@@ -12,7 +28,7 @@ export function useResizablePanel(containerRef: RefObject<HTMLDivElement | null>
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const raw = localStorage.getItem(storageKey);
+    const raw = readStoredWidth(storageKey);
     if (raw !== null) {
       const stored = Number(raw);
       if (Number.isFinite(stored)) setPanelWidth(clampPanelWidth(stored, container.clientWidth));
@@ -35,7 +51,7 @@ export function useResizablePanel(containerRef: RefObject<HTMLDivElement | null>
     if (!container) return;
     const width = clampPanelWidth(next, container.clientWidth);
     setPanelWidth(width);
-    localStorage.setItem(storageKey, String(width));
+    writeStoredWidth(storageKey, width);
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLButtonElement>) {

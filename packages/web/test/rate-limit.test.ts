@@ -24,3 +24,18 @@ test('visitors are limited separately, and only when the header is configured', 
   assert.equal(ask('b'), 0);
   delete process.env['OTTAWA_CLIENT_IP_HEADER'];
 });
+
+test('evicts oldest visitors when over the cap within one minute so buckets stay bounded', () => {
+  process.env['OTTAWA_CLIENT_IP_HEADER'] = 'x-test-ip';
+  try {
+    const req = (id: string) => new Request('http://x/', { headers: { 'x-test-ip': id } });
+    // Exhaust the first visitor's burst so we can verify it gets evicted after 10,000 more distinct visitors arrive.
+    for (let i = 0; i < REQUESTS_PER_MINUTE; i++) assert.equal(waitSeconds(req('first'), 1000), 0);
+    assert.ok(waitSeconds(req('first'), 1000) > 0);
+    for (let i = 0; i < 10_005; i++) assert.equal(waitSeconds(req(`v-${i}`), 1000), 0);
+    // Because 'first' was evicted under pressure, it starts with a fresh burst instead of remaining locked out.
+    assert.equal(waitSeconds(req('first'), 1000), 0);
+  } finally {
+    delete process.env['OTTAWA_CLIENT_IP_HEADER'];
+  }
+});

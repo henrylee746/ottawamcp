@@ -65,7 +65,7 @@ export type EvalReport = {
   rows: QuestionRow[];
 };
 
-const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+const mean = (values: number[]) => (values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length);
 const written = (matcher: z.infer<typeof MatcherSchema>) => (matcher.kind === 'exact' ? matcher.value : matcher.items.join(', '));
 
 type QuestionSet = z.infer<typeof QuestionSetSchema>;

@@ -104,6 +104,9 @@ export default async function Page({ params, searchParams }: Props) {
 
   const stop = first(query.stop);
   const initial = await loadInitialView(route, stop !== undefined && /^\d{4}$/.test(stop) ? stop : null);
+  if (initial.grid?.problem) {
+    return frame(<p className="reliability-banner" role="status">{copy.historyUnreadable}</p>);
+  }
   return frame(
     <>
       <Banner banner={banner} language={language} />
