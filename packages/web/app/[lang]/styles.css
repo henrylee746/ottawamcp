@@ -149,6 +149,16 @@ h2:focus-visible {
   text-underline-offset: 0.2em;
 }
 
+.text-button {
+  gap: 0.35em;
+}
+
+.text-button-icon {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+}
+
 /* Layout: the map above the panel on a phone, beside it on a wide screen. */
 
 .app {
@@ -287,6 +297,26 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.planner-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+}
+
+.planner-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.planner-title-row .language {
+  flex: none;
 }
 
 .header-links {
@@ -1001,6 +1031,18 @@ dd {
 .footer {
   margin-block-start: 32px;
   border-block-end: 1px solid var(--line);
+}
+
+.ai-footer {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding-block: 6px 14px;
+  border-block-end: 1px solid var(--line);
+}
+
+.ai-footer .quiet {
+  font-size: 0.875rem;
 }
 
 .more {

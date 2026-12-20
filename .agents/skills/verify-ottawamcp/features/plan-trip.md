@@ -8,9 +8,10 @@ Plan a transit trip lets a rider pick a start and destination stop or map point,
 - `plan-stops` searches and selects start and destination stops by name or 4-digit code.
 - `plan-time-modes` switches between `Leave now`, `Leave at`, and `Arrive by` in Ottawa local time.
 - `plan-compare-options` switches between returned transit options on the shared time ruler.
-- `plan-swap-and-url` swaps endpoints and preserves the trip across a page reload.
+- `plan-swap-and-url` swaps endpoints (with an inline swap icon on the button) and preserves the trip across a page reload.
 - `plan-map-pick` sets either end by clicking the map.
-- `plan-location` sets the start from the device location.
+- `plan-location` sets the start from the device location (with an inline location icon on the button).
+- `plan-service-area` notes that the planner covers Ottawa and Gatineau only when a coordinate point falls far outside the region.
 - `plan-walk-and-park` sets the walk to a stop, shown as walking time, and asks for a Park & Ride option. The example button keeps both.
 - `plan-panel-width` changes the panel width on a window at least 900px wide. The width stays between 320px and half the window.
 - `plan-more-map` hides the search form on a phone and grows the map from 52dvh to 70dvh.
@@ -21,10 +22,10 @@ Plan a transit trip lets a rider pick a start and destination stop or map point,
 - Click `Show Tunney's Pasture to Rideau` on the empty `/en` home view.
 - Type stop names, 4-digit codes, or a street address in `From (stop or address)` and `To (stop or address)`. Address suggestions are covered in [address-search.md](./address-search.md).
 - Choose `Leave now`, `Leave at`, or `Arrive by`, open `Date and time in Ottawa`, pick a day in the calendar, and type a time in `Time`.
-- Click `Swap` to reverse start and destination.
+- Click `Swap` (up/down icon) to reverse start and destination.
 - Click a transit option row to highlight its legs on the map and show its itinerary.
 - Click the map to set `Leave from here` or `Go here` at a coordinate point.
-- Click `Use my location` above the start field.
+- Click `Use my location` (crosshair icon) above the start field.
 - Under `Walk to a stop`, choose `5 min`, `10 min`, or `15 min` (400 m, 800 m and 1,200 m in the accessible name), and check `Also show Park & Ride: drive to a lot, then take transit`.
 - On a phone, click `More map`. Click `Show search` to bring the form back.
 - On a wide window, focus `Trip panel width` and press Left or Right.
