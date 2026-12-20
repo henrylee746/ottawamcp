@@ -104,6 +104,8 @@ const en = {
   more_walking: 'More walking',
   eventsOnRoute: (count: number) => (count === 1 ? '1 road event on the route' : `${count} road events on the route`),
   nowMark: 'Now',
+  printTrip: 'Print this trip',
+  printSummary: (from: string, to: string) => `From ${from} to ${to}`,
 
   details: 'Trip in detail',
   walkTo: (metres: string, place: string) => `Walk ${metres} to ${place}`,
@@ -372,6 +374,8 @@ const fr: Copy = {
   more_walking: 'Plus de marche',
   eventsOnRoute: (count) => (count === 1 ? '1 perturbation routière sur le parcours' : `${count} perturbations routières sur le parcours`),
   nowMark: 'Maintenant',
+  printTrip: 'Imprimer ce trajet',
+  printSummary: (from, to) => `De ${from} à ${to}`,
 
   details: 'Trajet en détail',
   walkTo: (metres, place) => `Marcher ${metres} jusqu’à ${place}`,
