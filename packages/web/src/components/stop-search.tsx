@@ -22,12 +22,13 @@ type Props = {
   onSelect?: (stopCode: string | null) => void;
   label?: string;
   hint?: string;
+  placeholder?: string;
   /** Shown as a button that calls `onSelect(null)` while a stop is chosen. */
   clearLabel?: string;
   noRouteMatchText?: string;
 };
 
-export function StopSearch({ language, stop, route = null, onSelect, label, hint, clearLabel, noRouteMatchText }: Props) {
+export function StopSearch({ language, stop, route = null, onSelect, label, hint, placeholder, clearLabel, noRouteMatchText }: Props) {
   const copy = COPY[language];
   const router = useRouter();
   const listId = useId();
@@ -121,6 +122,7 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
           aria-describedby={`${listId}-hint`}
           inputMode="text"
           autoComplete="off"
+          placeholder={placeholder}
           value={value}
           onChange={(event) => {
             setValue(event.target.value);

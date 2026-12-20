@@ -5,6 +5,7 @@ import { StopBoard } from '../../../src/components/stop-board.tsx';
 import { SiteNote } from '../../../src/components/site-note.tsx';
 import { StopSearch } from '../../../src/components/stop-search.tsx';
 import { COPY } from '../../../src/copy.ts';
+import { SUGGESTED_STOPS } from '../../../src/departures-board.ts';
 import { isLanguage, type Language } from '../../../src/language.ts';
 import './departures.css';
 
@@ -31,14 +32,42 @@ export default async function Page({ params, searchParams }: Props) {
   const query = stop ? `?stop=${stop}` : '';
   return (
     <div className="board-page">
-      <header className="board-bar">
-        <Link href={`/${language}`}>{copy.backToPlanner}</Link>
-        <StopSearch language={language} stop={stop} />
-        <Link href={`/${other}/departures${query}`} hrefLang={other} lang={other}>
+      <header className={stop ? 'board-bar' : 'board-bar board-bar-empty'}>
+        <Link className="language board-back" href={`/${language}`}>
+          <span aria-hidden="true">←</span>
+          <span>{copy.backToPlanner}</span>
+        </Link>
+        {stop && <StopSearch language={language} stop={stop} />}
+        <Link className="language" href={`/${other}/departures${query}`} hrefLang={other} lang={other}>
           {copy.otherLanguage}
         </Link>
       </header>
-      {stop ? <StopBoard language={language} stop={stop} /> : <p className="board-prompt">{copy.stopCodeHint}</p>}
+      {stop ? (
+        <StopBoard language={language} stop={stop} />
+      ) : (
+        <main className="board-empty">
+          <div className="board-empty-card">
+            <div className="board-empty-head">
+              <h1>{copy.departuresTitle}</h1>
+              <p className="quiet board-empty-lead">{copy.departuresLead}</p>
+            </div>
+            <StopSearch language={language} stop={null} placeholder={copy.stopCodePlaceholder} />
+            <section className="board-suggestions" aria-labelledby="suggested-stops-heading">
+              <h2 id="suggested-stops-heading">{copy.suggestedStopsHeading}</h2>
+              <ul className="stop-chips">
+                {SUGGESTED_STOPS.map((item) => (
+                  <li key={item.code}>
+                    <Link className="stop-chip" href={`/${language}/departures?stop=${item.code}`}>
+                      <span className="stop-chip-code">{item.code}</span>
+                      <span className="stop-chip-name">{item.name[language]}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        </main>
+      )}
       <SiteNote />
     </div>
   );

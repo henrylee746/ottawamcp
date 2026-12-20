@@ -4,7 +4,7 @@ The MCP setup guide at `/en/mcp` and `/fr/mcp` shows riders and developers how t
 
 ## Sub-features
 
-- `mcp-guide-links` reaches `/en/mcp` and `/fr/mcp` from the planner header and the footer tool log, returns to `/en` or `/fr`, and links to `/playground`, `/changelog`, and `/eval`. Those pages link back with `Connect Claude or other AI tools`.
+- `mcp-guide-links` reaches `/en/mcp` and `/fr/mcp` from the planner footer section below `How this was answered` and from inside the tool log, returns to `/en` or `/fr`, and links to `/playground`, `/changelog`, and `/eval`. Those pages link back with `Connect Claude or other AI tools`.
 - `mcp-guide-endpoint` shows the resolved `/mcp` URL for the current host and displays the localhost note when running locally.
 - `mcp-guide-clients` switches between `Claude`, `ChatGPT`, `Gemini`, `Claude Code`, and `Other apps` (`Autres applis` on `/fr`) tabs. Each tab and panel heading has the product icon. Each panel starts with a copyable connect prompt that uses the resolved `/mcp` URL, then steps and extra snippets. `Other apps` holds the Cursor JSON plus the local stdio `npx` snippets. `ChatGPT` says personal plans cannot add a custom MCP server, and `Gemini` lists Google's limits.
 - `mcp-guide-copy` copies the endpoint URL, connect prompts, client snippets, and example prompts without throwing when clipboard permissions vary.
@@ -13,7 +13,7 @@ The MCP setup guide at `/en/mcp` and `/fr/mcp` shows riders and developers how t
 
 ## How to get to it (user POV)
 
-- Click `Use with AI` in the header of `/en` (`Utiliser avec l’IA` on `/fr`).
+- Click `Use with AI` in the footer section below `How this was answered` on `/en` (`Utiliser avec l’IA` on `/fr`).
 - Expand `How this was answered` in the planner footer and click `Connect Claude or other AI tools` (`Connecter Claude ou d’autres outils d’IA` on `/fr`).
 - Visit `/en/mcp` or `/fr/mcp` directly.
 - From the guide, click `Try the tools` (`Essayer les outils`), `Changelog` (`Journal des modifications`), or `How well does it work?` (`Est-ce que ça marche?`). Those pages link back here.
@@ -24,7 +24,7 @@ Preconditions:
 
 - Workspace built (`bun run build`) and run is healthy (`doctor --run <id>` reports `"healthy": true`). Any database mode (`--fixture`, `--no-db`, or default) works.
 
-- **Open guide from planner.** Go to `/en` and follow the header link. Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`, `browser click --role link --name "Use with AI" --run <id>`, and `browser wait --url "/en/mcp" --text "Use ottawamcp with AI tools" --run <id>`. The heading `Use ottawamcp with AI tools` and the default `Claude` tab panel render.
+- **Open guide from planner.** Go to `/en` and follow the footer link. Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`, `browser click --role link --name "Use with AI" --run <id>`, and `browser wait --url "/en/mcp" --text "Use ottawamcp with AI tools" --run <id>`. The heading `Use ottawamcp with AI tools` and the default `Claude` tab panel render.
 - **Open guide from tool log.** Return to `/en` (`browser goto /en --run <id>`), expand `How this was answered` (`browser click --role button --name "How this was answered" --run <id>`), click `Connect Claude or other AI tools` (`browser click --role link --name "Connect Claude or other AI tools" --run <id>`), and `browser wait --url "/en/mcp" --run <id>`.
 - **Switch client tabs.** Select `Claude Code` (`browser click --role tab --name "Claude Code" --run <id>`) and `browser wait --text "claude mcp add --transport http ottawa" --run <id>`. Capture `browser snapshot --aria --path mcp-guide/claude-code.aria.txt --run <id>`. Select `ChatGPT` (`browser click --role tab --name "ChatGPT" --run <id>`) and `browser wait --text "Personal ChatGPT plans cannot add a custom MCP server" --run <id>`. Select `Gemini` (`browser click --role tab --name "Gemini" --run <id>`) and `browser wait --text "Add a custom app" --run <id>`. Then select `Other apps` (`browser click --role tab --name "Other apps" --run <id>`) and `browser wait --text "claude_desktop_config.json (stdio)" --run <id>`. Capture `browser snapshot --aria --path mcp-guide/other-apps.aria.txt --run <id>`.
 - **Open the other pages.** Run `browser click --role link --name "Try the tools" --run <id>`, `browser wait --url "/en/playground" --run <id>`, `browser click --role link --name "Connect Claude or other AI tools" --run <id>`, `browser wait --url "/en/mcp" --run <id>`, `browser click --role link --name "Changelog" --run <id>`, `browser wait --url "/en/changelog" --text "Changelog" --run <id>`, `browser click --role link --name "Connect Claude or other AI tools" --run <id>`, `browser wait --url "/en/mcp" --run <id>`, `browser click --role link --name "How well does it work?" --run <id>`, and `browser wait --url "/en/eval" --run <id>`. The guide also shows `Good to know` (`Bon à savoir` on `/fr`).

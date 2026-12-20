@@ -9,6 +9,7 @@ import { filterOtherBuses } from '../bus-layers.ts';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
 import { formatPlaceLabel } from '../place-search.ts';
 import { routeColour } from '../route-colour.ts';
+import { hasPointOutsideServiceArea } from '../service-area.ts';
 import { stopName } from '../stop-name.ts';
 import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
 import { type ToolState, useTool } from '../tools/client.ts';
@@ -39,6 +40,24 @@ type KnownStop = { readonly name: string; readonly latitude: number; readonly lo
 type End = 'from' | 'to';
 
 const toolPlace = (place: Place) => (place.kind === 'stop' ? { stop_code: place.code } : { latitude: place.latitude, longitude: place.longitude });
+
+function LocationIcon() {
+  return (
+    <svg className="text-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+    </svg>
+  );
+}
+
+function SwapIcon() {
+  return (
+    <svg className="text-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7.5 4.5v15m0 0-3-3m3 3 3-3M16.5 19.5v-15m0 0-3 3m3-3 3 3" />
+    </svg>
+  );
+}
 
 export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | null }) {
   const { language, copy } = useCopy();
@@ -73,6 +92,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   }
 
   const same = samePlace(from, to);
+  const outsideArea = hasPointOutsideServiceArea(from, to);
   const request: ToolArguments<'commute_advice'> | null =
     from && to && !same
       ? {
@@ -190,20 +210,19 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   return (
     <div className="app" ref={appRef} style={panel.style} data-filters={filtersHidden ? 'hidden' : 'shown'}>
       <main className="panel">
-        <header>
-          <h1>{copy.title}</h1>
+        <header className="planner-header">
+          <div className="planner-title-row">
+            <h1>{copy.title}</h1>
+            <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
+              {copy.otherLanguage}
+            </Link>
+          </div>
           <nav className="header-links" aria-label={copy.headerNav}>
             <Link className="language" href={`/${language}/departures`}>
               {copy.departuresLink}
             </Link>
             <Link className="language" href={`/${language}/reliability`}>
               {copy.reliabilityLink}
-            </Link>
-            <Link className="language" href={`/${language}/mcp`}>
-              {copy.useWithAi}
-            </Link>
-            <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
-              {copy.otherLanguage}
             </Link>
           </nav>
         </header>
@@ -216,6 +235,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           {field(
             'from',
             <button type="button" className="text-button" onClick={locate} disabled={locating === 'locating'}>
+              <LocationIcon />
               {locating === 'locating' ? copy.locating : copy.useMyLocation}
             </button>,
           )}
@@ -227,6 +247,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           {field(
             'to',
             <button type="button" className="text-button" onClick={() => setTrip({ from: to, to: from })} disabled={!from && !to}>
+              <SwapIcon />
               {copy.swap}
             </button>,
           )}
@@ -238,6 +259,12 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           <CityLists events={events} lots={lots} onInspect={setInspected} />
           <ToolLog />
         </div>
+        <aside className="ai-footer" aria-label={copy.useWithAi}>
+          <Link className="language" href={`/${language}/mcp`}>
+            {copy.useWithAi}
+          </Link>
+          <p className="quiet">{copy.useWithAiSummary}</p>
+        </aside>
         <p className="credits">
           {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. {copy.credits.disclaimer}
         </p>
@@ -297,10 +324,23 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   function answer() {
     if (inspected) return inspector(inspected, () => setInspected(null));
     if (request) return trips();
-    if (same) return <p className="note">{copy.samePlace}</p>;
+    const notice = !databaseProblem && outsideArea && (
+      <p className="note" role="status">
+        {copy.outsideServiceArea}
+      </p>
+    );
+    if (same) {
+      return (
+        <>
+          {notice}
+          <p className="note">{copy.samePlace}</p>
+        </>
+      );
+    }
     const only = alone?.kind === 'stop' ? { code: alone.code, stop: stops.from ?? stops.to } : null;
     return (
       <>
+        {notice}
         {!databaseProblem && (
           <div className="invitation">
             <p>{from ? copy.chooseEnd : to ? copy.chooseStart : copy.invitation}</p>
@@ -379,6 +419,11 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
     return (
       <>
         <h2>{kind === 'depart_at' ? copy.tripsLeaving(at) : copy.tripsArriving(at)}</h2>
+        {outsideArea && (
+          <p className="note" role="status">
+            {copy.outsideServiceArea}
+          </p>
+        )}
         {explanation && <p className="note">{explanation}</p>}
         {trip.parkAndRide && !commute.options.some((option) => option.park_and_ride) && <p className="note">{copy.noParkAndRide}</p>}
         {commute.options.length > 0 && (
