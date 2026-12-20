@@ -2,8 +2,9 @@ import { distanceMeters } from '../geo.ts';
 import { type OsmWay, readNodes, readWays } from './osm-pbf.ts';
 
 /**
- * Streets and paths a rider can walk. Edges of node `n` are entries
- * `edgesFrom[n]` up to `edgesFrom[n + 1]` of `target` and `metres`, and each edge is there in both directions.
+ * Streets and paths a rider can travel. Edges of node `n` are entries
+ * `edgesFrom[n]` up to `edgesFrom[n + 1]` of `target` and `metres`. Walking graphs include both directions;
+ * bike graphs omit the reverse direction on one-way streets without a contraflow allowance.
  */
 export type StreetGraph = {
   readonly lat: Float64Array;
@@ -48,54 +49,79 @@ export function isCyclable(tags: Tags): boolean {
   return !FORBIDDEN.has(tags.get('access') ?? '') && tags.get('motorroad') !== 'yes';
 }
 
+const CONTRAFLOW = new Set(['opposite', 'opposite_lane', 'opposite_track', 'opposite_share_busway']);
+
+/** Returns 1 for forward-only, -1 for reverse-only, or 0 for two-way cycling. */
+export function bikeOneWay(tags: Tags): -1 | 0 | 1 {
+  const bikeDir = tags.get('oneway:bicycle');
+  if (bikeDir === 'no' || bikeDir === 'false' || bikeDir === '0') return 0;
+  for (const key of ['cycleway', 'cycleway:left', 'cycleway:right', 'cycleway:both']) {
+    if (CONTRAFLOW.has(tags.get(key) ?? '')) return 0;
+  }
+  if (bikeDir === 'yes' || bikeDir === 'true' || bikeDir === '1') return 1;
+  if (bikeDir === '-1' || bikeDir === 'reverse') return -1;
+  const oneway = tags.get('oneway');
+  if (oneway === 'yes' || oneway === 'true' || oneway === '1') return 1;
+  if (oneway === '-1' || oneway === 'reverse') return -1;
+  if (oneway === 'no' || oneway === 'false' || oneway === '0') return 0;
+  const junction = tags.get('junction');
+  if (junction === 'roundabout' || junction === 'circular') return 1;
+  return 0;
+}
+
 export function readStreetGraph(osmFile: Uint8Array): StreetGraph {
-  return readGraph(osmFile, isWalkable);
+  return readGraph(osmFile, isWalkable, () => 0);
 }
 
 export function readBikeGraph(osmFile: Uint8Array): StreetGraph {
-  return readGraph(osmFile, isCyclable);
+  return readGraph(osmFile, isCyclable, bikeOneWay);
 }
 
-function readGraph(osmFile: Uint8Array, keep: (tags: Tags) => boolean): StreetGraph {
+function readGraph(osmFile: Uint8Array, keep: (tags: Tags) => boolean, direction: (tags: Tags) => -1 | 0 | 1): StreetGraph {
   const ways = [...readWays(osmFile, keep)];
   const wanted = new Set(ways.flatMap((way) => way.nodes));
   const places = new Map<number, readonly [lat: number, lon: number]>();
   readNodes(osmFile, (id, lat, lon) => void (wanted.has(id) && places.set(id, [lat, lon])));
-  return buildStreetGraph(ways, places);
+  return buildStreetGraph(ways, places, direction);
 }
 
 export function buildStreetGraph(
-  ways: Iterable<Pick<OsmWay, 'nodes'>>,
+  ways: Iterable<Pick<OsmWay, 'nodes'> & { readonly tags?: Tags }>,
   places: ReadonlyMap<number, readonly [lat: number, lon: number]>,
+  direction: (tags: Tags) => -1 | 0 | 1 = () => 0,
 ): StreetGraph {
   const neighbours = new Map<number, Set<number>>();
-  const neighboursOf = (node: number) => {
-    let known = neighbours.get(node);
-    if (!known) neighbours.set(node, (known = new Set()));
-    return known;
+  const undirected = new Map<number, Set<number>>();
+  const add = (map: Map<number, Set<number>>, from: number, to: number) => {
+    let known = map.get(from);
+    if (!known) map.set(from, (known = new Set()));
+    known.add(to);
   };
-  for (const { nodes } of ways) {
+  for (const { nodes, tags } of ways) {
+    const dir = tags ? direction(tags) : 0;
     for (let i = 1; i < nodes.length; i++) {
       const a = nodes[i - 1]!;
       const b = nodes[i]!;
       // The extract cuts ways at its border, which leaves nodes without a place.
       if (a === b || !places.has(a) || !places.has(b)) continue;
-      neighboursOf(a).add(b);
-      neighboursOf(b).add(a);
+      if (dir >= 0) add(neighbours, a, b);
+      if (dir <= 0) add(neighbours, b, a);
+      add(undirected, a, b);
+      add(undirected, b, a);
     }
   }
 
-  const kept = keptNodes(neighbours, places);
+  const kept = keptNodes(undirected, places);
   const indexOf = new Map(kept.map((node, index) => [node, index]));
   const lat = Float64Array.from(kept, (node) => places.get(node)![0]);
   const lon = Float64Array.from(kept, (node) => places.get(node)![1]);
   const edgesFrom = new Int32Array(kept.length + 1);
-  for (const [i, node] of kept.entries()) edgesFrom[i + 1] = edgesFrom[i]! + neighbours.get(node)!.size;
+  for (const [i, node] of kept.entries()) edgesFrom[i + 1] = edgesFrom[i]! + (neighbours.get(node)?.size ?? 0);
   const target = new Int32Array(edgesFrom[kept.length]!);
   const metres = new Float32Array(target.length);
   let edge = 0;
   for (const [i, node] of kept.entries()) {
-    for (const neighbour of neighbours.get(node)!) {
+    for (const neighbour of neighbours.get(node) ?? []) {
       const j = indexOf.get(neighbour)!;
       target[edge] = j;
       metres[edge++] = distanceMeters({ lat: lat[i]!, lon: lon[i]! }, { lat: lat[j]!, lon: lon[j]! });

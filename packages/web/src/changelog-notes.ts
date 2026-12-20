@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#196': {
+    en: 'Bike routes now obey OpenStreetMap one-way rules, while respecting contraflow bike lanes and two-way bicycle exceptions. Walking routes remain two-way.',
+    fr: 'Les itinéraires à vélo respectent maintenant les sens uniques d’OpenStreetMap, tout en tenant compte des pistes à contresens et des exceptions pour vélos. Les trajets à pied restent à double sens.',
+  },
   '#195': {
     en: 'The trip planner note now mentions walking and/or biking time estimates only when the options include those legs, and notes that they are estimated from average speed.',
     fr: 'La note du planificateur mentionne maintenant les estimations de marche et/ou de vélo seulement lorsque les options comprennent ces trajets, et précise qu’elles sont calculées à vitesse moyenne.',

@@ -25,5 +25,5 @@ const path = streetsDbPath();
 writeStreetGraph(path, graph, places, bikeGraph);
 console.error(
   `Built ${path}: ${graph.lat.length} walk points (${graph.target.length / 2} segments), ` +
-    `${bikeGraph.lat.length} bike points (${bikeGraph.target.length / 2} segments), ${places.length} places.`,
+    `${bikeGraph.lat.length} bike points (${bikeGraph.target.length} directed edges), ${places.length} places.`,
 );

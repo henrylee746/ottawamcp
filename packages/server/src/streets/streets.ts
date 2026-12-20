@@ -7,6 +7,7 @@ export type Joint = {
   readonly b: number;
   readonly toA: number;
   readonly toB: number;
+  readonly twoWay: boolean;
   readonly offset: number;
   readonly place: LatLon;
   readonly point: LatLon;
@@ -45,8 +46,9 @@ export function createStreets(graph: StreetGraph): Streets {
       if (!best) return null;
       const { a, b, edge, share, distance } = best;
       const length = metres[edge]!;
+      const twoWay = hasEdge(graph, b, a);
       const point = { lat: lat[a]! + share * (lat[b]! - lat[a]!), lon: lon[a]! + share * (lon[b]! - lon[a]!) };
-      return { a, b, toA: share * length, toB: (1 - share) * length, offset: distance, place, point };
+      return { a, b, toA: share * length, toB: (1 - share) * length, twoWay, offset: distance, place, point };
     },
 
     walksFrom(from, limitMetres) {
@@ -58,7 +60,7 @@ export function createStreets(graph: StreetGraph): Streets {
         queue.push(distance, node);
       };
       for (const start of from) {
-        offer(start.a, start.offset + start.toA, null, start);
+        if (start.twoWay) offer(start.a, start.offset + start.toA, null, start);
         offer(start.b, start.offset + start.toB, null, start);
       }
       for (let next = queue.pop(); next; next = queue.pop()) {
@@ -72,7 +74,8 @@ export function createStreets(graph: StreetGraph): Streets {
       type End = { readonly metres: number; readonly start: Joint; readonly via: number | null };
       function endAt(to: Joint): End | null {
         const ends: End[] = [];
-        for (const [node, rest] of [[to.a, to.toA], [to.b, to.toB]] as const) {
+        const candidates: readonly (readonly [number, number])[] = to.twoWay ? [[to.a, to.toA], [to.b, to.toB]] : [[to.a, to.toA]];
+        for (const [node, rest] of candidates) {
           const at = reached.get(node);
           if (at) ends.push({ metres: at.metres + rest + to.offset, start: at.start, via: node });
         }
@@ -100,13 +103,24 @@ export function createStreets(graph: StreetGraph): Streets {
 }
 
 function alongSameEdge(from: Joint, to: Joint): number | null {
-  if (from.a === to.a && from.b === to.b) return Math.abs(from.toA - to.toA);
+  if (from.a === to.a && from.b === to.b) {
+    if (to.toA >= from.toA) return to.toA - from.toA;
+    return from.twoWay ? from.toA - to.toA : null;
+  }
   if (from.a === to.b && from.b === to.a) return Math.abs(from.toA - to.toB);
   return null;
 }
 
+function hasEdge({ edgesFrom, target }: StreetGraph, from: number, to: number): boolean {
+  for (let edge = edgesFrom[from]!; edge < edgesFrom[from + 1]!; edge++) {
+    if (target[edge] === to) return true;
+  }
+  return false;
+}
+
 /** Finds the edges near a place without looking at all of them. */
-function indexEdges({ lat, lon, edgesFrom, target }: StreetGraph) {
+function indexEdges(graph: StreetGraph) {
+  const { lat, lon, edgesFrom, target } = graph;
   const cells = new Map<number, number[]>();
   const row = (degrees: number) => Math.floor((degrees + 90) / CELL_DEGREES);
   const column = (degrees: number) => Math.floor((degrees + 180) / CELL_DEGREES);
@@ -114,7 +128,7 @@ function indexEdges({ lat, lon, edgesFrom, target }: StreetGraph) {
   for (let a = 0; a < lat.length; a++) {
     for (let edge = edgesFrom[a]!; edge < edgesFrom[a + 1]!; edge++) {
       const b = target[edge]!;
-      if (b < a) continue;
+      if (b < a && hasEdge(graph, b, a)) continue;
       for (let r = row(Math.min(lat[a]!, lat[b]!)); r <= row(Math.max(lat[a]!, lat[b]!)); r++) {
         for (let c = column(Math.min(lon[a]!, lon[b]!)); c <= column(Math.max(lon[a]!, lon[b]!)); c++) {
           const cell = cells.get(key(r, c));
