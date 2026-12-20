@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2](https://github.com/henrylee746/ottawamcp/compare/server-v0.6.1...server-v0.6.2) (2026-12-20)
+
+
+### Performance Improvements
+
+* cache service-set trip counts and share web UI chrome ([#157](https://github.com/henrylee746/ottawamcp/issues/157)) ([9487d38](https://github.com/henrylee746/ottawamcp/commit/9487d3857644407d43340590bcde7001d0c09e9d))
+
 ## [0.6.1](https://github.com/henrylee746/ottawamcp/compare/server-v0.6.0...server-v0.6.1) (2026-12-19)
 
 
