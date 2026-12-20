@@ -13,9 +13,9 @@ An MCP server that answers Ottawa transit and road questions from public data. A
 
 *The departures board for stop 3011, with live predicted times, the Whole day timetable toggle, and the buses on a street map.*
 
-![Trip planner showing an O-Train Line 1 trip from Tunney's Pasture (3011) to Rideau (3009), with Travel by and Leave out filters, drawn on the map with the road events layer on.](assets/screenshot-trip-planner.webp)
+![Trip planner showing an O-Train Line 1 trip from Tunney's Pasture (3011) to Rideau (3009), with Travel by, Leave out, and Bike to and from stops filters, drawn on the map with the road events layer on.](assets/screenshot-trip-planner.webp)
 
-*The trip planner for stop 3011 to stop 3009: Travel by, Leave out, and Park & Ride controls on the left, the chosen O-Train Line 1 route on the map.*
+*The trip planner for stop 3011 to stop 3009: Travel by, Leave out, Bike to and from stops, and Park & Ride controls on the left, the chosen O-Train Line 1 route on the map.*
 
 ![Route timetable page for Route 7 (Carleton to St-Laurent) showing direction and short-turn toggles, an interactive route map with 65 stop pins, and collapsible timetable drawers.](assets/screenshot-route-map.webp)
 
