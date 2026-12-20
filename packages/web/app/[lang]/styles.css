@@ -831,6 +831,19 @@ progress {
   font-weight: 700;
 }
 
+.alert-kind-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  margin-inline-end: 6px;
+  border-radius: 999px;
+  background: var(--off);
+  color: var(--paper);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  vertical-align: middle;
+}
+
 .bus-mark {
   flex: none;
   inline-size: 0.8em;
@@ -961,6 +974,7 @@ progress {
   padding-block: 10px;
   font-weight: 600;
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 
 .leg-events p {

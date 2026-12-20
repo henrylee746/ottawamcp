@@ -6,7 +6,7 @@ import { stopName, inLanguage } from '../stop-name.ts';
 import type { Bus } from './inspector.tsx';
 import { LiveStatus } from './live-status.tsx';
 import { useCopy } from './locale.tsx';
-import { type Commute, kilometres, metres, type Option } from './options.tsx';
+import { type Commute, currencyCad, kilometres, metres, type Option } from './options.tsx';
 import { RouteBadge } from './route-badge.tsx';
 import { ServiceAlerts } from './service-alerts.tsx';
 
@@ -73,6 +73,11 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
           </li>
         )}
       </ol>
+      {option.fare && (
+        <p className="note fare-note">
+          {copy.fareSummary(currencyCad(option.fare.amount, language), currencyCad(option.fare.cash_amount, language))} {option.fare.note}
+        </p>
+      )}
       {hasEvents && <p className="note">{copy.eventCaveat}</p>}
       {accessUnknown && <p className="note">{copy.stopsAccessUnknown}</p>}
       {hasAlerts && <p className="note">{copy.alertCaveat}</p>}

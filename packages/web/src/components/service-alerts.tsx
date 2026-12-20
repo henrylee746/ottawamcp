@@ -18,6 +18,7 @@ export function ServiceAlerts({ alerts }: { alerts: readonly ServiceAlert[] }) {
               <span className="alert-mark" aria-hidden="true">
                 !
               </span>{' '}
+              {alert.kind === 'elevator' && <span className="alert-kind-badge">{copy.elevatorAlertBadge}</span>}
               {alert.header}
             </summary>
             <p>{alert.description}</p>

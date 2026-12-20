@@ -122,6 +122,7 @@ function OptionFacts({ option, all, copy, language }: { option: Option; all: rea
           option.transfers === 0 ? copy.direct : copy.transfers(option.transfers),
           ...(bikeMetres > 0 ? [copy.biking(formatDist(bikeMetres))] : []),
           ...(option.walk_metres > 0 ? [copy.walking(metres(option.walk_metres))] : []),
+          ...(option.fare ? [currencyCad(option.fare.amount, language)] : []),
         ]),
   ];
   // A label every option has does not help to choose.
@@ -160,6 +161,10 @@ function spokenLegs(option: Option, copy: Copy): string {
               : copy.bus(leg.route),
     )
     .join(', ');
+}
+
+export function currencyCad(amount: number, language: Language): string {
+  return new Intl.NumberFormat(language === 'fr' ? 'fr-CA' : 'en-CA', { style: 'currency', currency: 'CAD' }).format(amount);
 }
 
 export function kilometres(distance: number, language: Language): string {
