@@ -3,7 +3,7 @@ import { sharedMcp } from '../../src/tools/shared.ts';
 
 function serve(request: Request): Response | Promise<Response> {
   const wait = waitSeconds(request);
-  if (wait > 0) return new Response('Too many requests.', { status: 429, headers: { 'retry-after': String(wait) } });
+  if (wait > 0) return new Response('Too many requests.', { status: 429, headers: { 'cache-control': 'no-store', 'retry-after': String(wait) } });
   return sharedMcp().fetch(request);
 }
 

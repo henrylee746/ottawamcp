@@ -1,5 +1,5 @@
 import { exportFileName, formatGtfsDate, parseIsoDate, yesterdayIn } from '@ottawamcp/server';
-import { waitSeconds } from './rate-limit.ts';
+import { waitSecondsForDailyExport } from './rate-limit.ts';
 
 /** The CSV of one service date, as YYYYMMDD, or null when nothing was recorded. */
 export type DailyCsv = (date: number) => string | null;
@@ -13,7 +13,7 @@ const fail = (status: number, error: ExportFailure, headers: Record<string, stri
 
 /** Answers `?date=YYYY-MM-DD`, yesterday in Ottawa when left out, with that day's route-by-hour CSV, or `{ error: { code, message } }`. */
 export function handleDailyReliability(request: Request, csvOf: DailyCsv, now = Temporal.Now.instant()): Response {
-  const wait = waitSeconds(request);
+  const wait = waitSecondsForDailyExport(request);
   if (wait > 0) return fail(429, { code: 'RATE_LIMITED', message: `Retry in ${wait} s.` }, { 'retry-after': String(wait) });
   const asked = new URL(request.url).searchParams.get('date');
   const date = asked === null ? yesterdayIn(now, TIMEZONE) : parseIsoDate(asked);

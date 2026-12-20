@@ -36,6 +36,7 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
   const [matches, setMatches] = useState<readonly Match[]>([]);
   const [tooMany, setTooMany] = useState(false);
   const [noRouteMatch, setNoRouteMatch] = useState(false);
+  const [rateLimited, setRateLimited] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -50,6 +51,7 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
       setMatches([]);
       setTooMany(false);
       setNoRouteMatch(false);
+      setRateLimited(false);
     };
     if (query.length < 2 || (digits && query.length < 2)) {
       reset();
@@ -64,9 +66,20 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
         body: JSON.stringify({ tool: 'find_stop', arguments: { query, limit: route === null ? SHOW_LIMIT + 1 : ROUTE_LIMIT } }),
         signal: controller.signal,
       })
-        .then((response) => response.json())
-        .then((reply: { ok?: boolean; answer?: { stops?: Match[] } }) => {
+        .then(async (response) => ({
+          status: response.status,
+          reply: (await response.json().catch(() => ({}))) as { ok?: boolean; answer?: { stops?: Match[] }; error?: { code?: string } },
+        }))
+        .then(({ status, reply }) => {
           if (!active || controller.signal.aborted) return;
+          if (status === 429 || reply.error?.code === 'RATE_LIMITED') {
+            setMatches([]);
+            setTooMany(false);
+            setNoRouteMatch(false);
+            setRateLimited(true);
+            return;
+          }
+          setRateLimited(false);
           const all = reply.ok ? (reply.answer?.stops ?? []) : [];
           const found = route === null ? all : filterStopsForRoute(all, route);
           const truncated = route !== null && all.length === ROUTE_LIMIT && found.length === 0;
@@ -97,7 +110,13 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
     else router.push(`/${language}/departures?stop=${code}`);
   }
 
-  const hintText = tooMany ? copy.stopKeepTyping : noRouteMatch && noRouteMatchText ? noRouteMatchText : (hint ?? copy.stopCodeHint);
+  const hintText = rateLimited
+    ? copy.errors.RATE_LIMITED
+    : tooMany
+      ? copy.stopKeepTyping
+      : noRouteMatch && noRouteMatchText
+        ? noRouteMatchText
+        : (hint ?? copy.stopCodeHint);
 
   return (
     <div className="stop-search">
@@ -148,7 +167,7 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
           </button>
         )}
       </form>
-      <p id={`${listId}-hint`} className="stop-hint" aria-live={route === null ? undefined : 'polite'}>
+      <p id={`${listId}-hint`} className="stop-hint" aria-live={route !== null || rateLimited ? 'polite' : undefined}>
         {hintText}
       </p>
       {open && matches.length > 0 && (

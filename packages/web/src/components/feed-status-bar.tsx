@@ -14,6 +14,7 @@ export function FeedStatusBar({ open = false }: { open?: boolean }) {
   const { language, copy } = useCopy();
   const [status, setStatus] = useState<FeedStatus | null>(null);
   const [failed, setFailed] = useState(false);
+  const [rateLimited, setRateLimited] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -21,15 +22,26 @@ export function FeedStatusBar({ open = false }: { open?: boolean }) {
     const read = async () => {
       try {
         const response = await fetch('/api/status', { cache: 'no-store' });
+        if (response.status === 429) {
+          if (alive) {
+            setFailed(true);
+            setRateLimited(true);
+          }
+          return;
+        }
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const next = (await response.json()) as FeedStatus;
         if (alive) {
           setStatus(next);
           setFailed(false);
+          setRateLimited(false);
           setNow(Date.now());
         }
       } catch {
-        if (alive) setFailed(true);
+        if (alive) {
+          setFailed(true);
+          setRateLimited(false);
+        }
       }
     };
     void read();
@@ -45,7 +57,7 @@ export function FeedStatusBar({ open = false }: { open?: boolean }) {
   if (status === null) {
     return failed ? (
       <p className="feed-status" data-health="warn">
-        <span aria-hidden="true">{MARK.warn}</span> {copy.statusFailed}
+        <span aria-hidden="true">{MARK.warn}</span> {rateLimited ? copy.errors.RATE_LIMITED : copy.statusFailed}
       </p>
     ) : null;
   }

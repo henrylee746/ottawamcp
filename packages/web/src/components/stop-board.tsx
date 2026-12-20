@@ -34,7 +34,7 @@ async function callBoardTool(
       signal,
     });
     const reply = (await response.json()) as ToolReply;
-    return toBoardResult(reply, language === 'en' ? undefined : COPY[language].errors);
+    return toBoardResult(reply, language === 'en' ? { RATE_LIMITED: COPY.en.errors.RATE_LIMITED } : COPY[language].errors);
   } catch {
     return { isError: true, content: [{ type: 'text', text: COPY[language].boardToolUnavailable }] };
   }
