@@ -232,7 +232,7 @@ function readRoutes(db: DatabaseSync): RouteSummary[] {
  * Opens the database built by `bun run build:gtfs`, or returns null when it does not exist. Throws when its format is old.
  * `streets` is asked for when the first trip is planned. Without streets, walks are estimated.
  */
-export function openSchedule(path: string, streets: () => Streets | null = () => null): Schedule | null {
+export function openSchedule(path: string, streets: () => Streets | null = () => null, bikeStreets: () => Streets | null = () => null): Schedule | null {
   if (!existsSync(path)) return null;
   const db = new DatabaseSync(path, { readOnly: true });
   try {
@@ -519,7 +519,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       const value = meta.get('imported_at');
       return value && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
     },
-    timetable: () => (timetable ??= readTimetable(db, timezone, streets())),
+    timetable: () => (timetable ??= readTimetable(db, timezone, streets(), bikeStreets())),
     close: () => db.close(),
   };
   } catch (error) {

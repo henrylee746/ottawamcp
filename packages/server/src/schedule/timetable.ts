@@ -3,7 +3,7 @@ import { type LatLon, slicePath } from '../geo.ts';
 import { predict } from '../live/predict.ts';
 import type { LiveTrip, LiveTrips } from '../live/trip-updates.ts';
 import { buildNetwork, type Network, type Pattern } from '../planner/network.ts';
-import { createWalking } from '../planner/walking.ts';
+import { createBiking, createWalking } from '../planner/walking.ts';
 import type { Streets } from '../streets/streets.ts';
 import { buildServiceDay, type DayTrip, type ServiceDay, type Timing } from '../planner/service-day.ts';
 import type { Agency } from './agency.ts';
@@ -67,7 +67,7 @@ type ScheduledDay = { readonly trips: readonly DayTrip[]; readonly day: ServiceD
 /** Two requests a day apart need four service days. */
 const CACHED_DAYS = 5;
 
-export function readTimetable(db: DatabaseSync, timeZone: string, streets: Streets | null): Timetable {
+export function readTimetable(db: DatabaseSync, timeZone: string, streets: Streets | null, bikeStreets: Streets | null = null): Timetable {
   const platforms = new Map<number, Platform>();
   const platformsByCode = new Map<StopCode, LatLon[]>();
   const platformRows = db.prepare(`
@@ -96,7 +96,7 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
     return found;
   };
 
-  const network = buildNetwork(platforms, readPatterns(db), createWalking(streets));
+  const network = buildNetwork(platforms, readPatterns(db), createWalking(streets), createBiking(bikeStreets));
   const timings = readTimings(db);
   const routeRows = db.prepare('SELECT id, agency, short_name AS route, mode FROM routes').all() as RouteRow[];
   const routes = new Map(routeRows.map(({ id, ...route }) => [id, route]));

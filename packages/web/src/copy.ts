@@ -50,6 +50,7 @@ const en = {
   leaveOut: 'Leave out',
   leaveOutChoices: { sto: 'STO buses', school: 'School routes', special_event: 'Special event routes' },
   addParkAndRide: 'Also show Park & Ride: drive to a lot, then take transit',
+  bikeAccess: 'Bike to and from stops (transfers stay walking)',
   noTransitAfterExclude: 'No trip was found without the service you left out. Leave out less to see more trips.',
   searching: 'Searching',
   searchingPlaces: 'Searching addresses',
@@ -89,6 +90,8 @@ const en = {
   outsideServiceArea: 'This planner covers Ottawa and Gatineau only (OC Transpo and STO). Pick places in that region to plan a transit trip.',
   noStopNearStart: 'No stop with service is within walking distance of the start. Pick a start closer to a stop.',
   noStopNearEnd: 'No stop with service is within walking distance of the destination. Pick a destination closer to a stop.',
+  noStopNearStartBike: 'No stop with service is within biking distance of the start. Pick a start closer to a stop.',
+  noStopNearEndBike: 'No stop with service is within biking distance of the destination. Pick a destination closer to a stop.',
   noService: 'Nothing is scheduled between these places around that time. Try another time.',
   noServiceForMode: (mode: 'o-train' | 'bus'): string =>
     mode === 'o-train'
@@ -97,9 +100,11 @@ const en = {
   noParkAndRide: 'No Park & Ride option was found: no lot on the way has a transit trip at that time, or the City lot list did not load.',
   until: 'to',
   walkOnly: 'Walk all the way',
+  bikeOnly: 'Bike all the way',
   direct: 'Direct',
   transfers: (count: number) => (count === 1 ? '1 transfer' : `${count} transfers`),
   walking: (distance: string) => `${distance} on foot`,
+  biking: (distance: string) => `${distance} by bike`,
   parkAndRideFrom: (lot: string) => `Park & Ride from ${lot}`,
   labels: { earliest_arrival: 'Arrives first', latest_departure: 'Leaves last', fewest_transfers: 'Fewest transfers' },
   less_walking: 'Less walking',
@@ -111,6 +116,7 @@ const en = {
 
   details: 'Trip in detail',
   walkTo: (metres: string, place: string) => `Walk ${metres} to ${place}`,
+  bikeTo: (distance: string, place: string) => `Bike ${distance} to ${place}`,
   driveTo: (lot: string, distance: string) => `Drive to ${lot} Park & Ride, ${distance} away in a straight line`,
   driveNotTimed: 'Driving time is not included. Leave early enough to be at the lot by then. Free spaces are not published.',
   vehicleAccess: {
@@ -326,6 +332,7 @@ const fr: Copy = {
   leaveOut: 'Exclure',
   leaveOutChoices: { sto: 'Autobus de la STO', school: 'Circuits scolaires', special_event: 'Circuits d’événements spéciaux' },
   addParkAndRide: 'Afficher aussi un Parc-O-Bus : aller en voiture à un stationnement, puis prendre le transport en commun',
+  bikeAccess: 'Aller à vélo aux arrêts (correspondances à pied)',
   noTransitAfterExclude: 'Aucun trajet n’a été trouvé sans le service que vous avez exclu. Excluez-en moins pour voir plus de trajets.',
   searching: 'Recherche en cours',
   searchingPlaces: 'Recherche d’adresses',
@@ -365,6 +372,8 @@ const fr: Copy = {
   outsideServiceArea: 'Ce planificateur couvre uniquement Ottawa et Gatineau (OC Transpo et STO). Choisissez des endroits dans cette région pour planifier un trajet en transport en commun.',
   noStopNearStart: 'Aucun arrêt desservi à distance de marche du départ. Choisissez un départ plus près d’un arrêt.',
   noStopNearEnd: 'Aucun arrêt desservi à distance de marche de l’arrivée. Choisissez une arrivée plus près d’un arrêt.',
+  noStopNearStartBike: 'Aucun arrêt desservi à distance de vélo du départ. Choisissez un départ plus près d’un arrêt.',
+  noStopNearEndBike: 'Aucun arrêt desservi à distance de vélo de l’arrivée. Choisissez une arrivée plus près d’un arrêt.',
   noService: 'Rien n’est prévu entre ces endroits autour de cette heure. Essayez une autre heure.',
   noServiceForMode: (mode) =>
     mode === 'o-train'
@@ -373,9 +382,11 @@ const fr: Copy = {
   noParkAndRide: 'Aucun trajet Parc-O-Bus trouvé : aucun stationnement sur le chemin n’a de trajet à cette heure, ou la liste de la Ville n’a pas chargé.',
   until: 'à',
   walkOnly: 'Tout le trajet à pied',
+  bikeOnly: 'Tout le trajet à vélo',
   direct: 'Direct',
   transfers: (count) => (count === 1 ? '1 correspondance' : `${count} correspondances`),
   walking: (distance) => `${distance} à pied`,
+  biking: (distance) => `${distance} à vélo`,
   parkAndRideFrom: (lot) => `Parc-O-Bus ${lot}`,
   labels: { earliest_arrival: 'Arrive en premier', latest_departure: 'Part en dernier', fewest_transfers: 'Le moins de correspondances' },
   less_walking: 'Moins de marche',
@@ -387,6 +398,7 @@ const fr: Copy = {
 
   details: 'Trajet en détail',
   walkTo: (metres, place) => `Marcher ${metres} jusqu’à ${place}`,
+  bikeTo: (distance, place) => `Vélo ${distance} jusqu’à ${place}`,
   driveTo: (lot, distance) => `Aller en voiture au Parc-O-Bus ${lot}, à ${distance} à vol d’oiseau`,
   driveNotTimed: 'Le temps de route n’est pas compté. Partez assez tôt pour être au stationnement à cette heure. Les places libres ne sont pas publiées.',
   vehicleAccess: {

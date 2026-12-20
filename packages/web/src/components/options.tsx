@@ -71,7 +71,7 @@ export function Options({ commute, isNow, selected, onSelect }: { commute: Commu
           {!sameDay(option.leave_at, commute.request.time) && <span className="option-day">{day(option.leave_at, language)}</span>}
           <Strip option={option} axis={axis} />
           <span className="visually-hidden">{spokenLegs(option, copy)}</span>
-          <OptionFacts option={option} all={commute.options} copy={copy} />
+          <OptionFacts option={option} all={commute.options} copy={copy} language={language} />
         </label>
       ))}
     </div>
@@ -108,14 +108,21 @@ function Strip({ option, axis }: { option: Option; axis: Axis }) {
   );
 }
 
-function OptionFacts({ option, all, copy }: { option: Option; all: readonly Option[]; copy: Copy }) {
+function OptionFacts({ option, all, copy, language }: { option: Option; all: readonly Option[]; copy: Copy; language: Language }) {
   const rides = option.legs.filter((leg) => leg.kind === 'ride');
   const events = new Set(rides.flatMap((ride) => ride.road_events.map((event) => event.id))).size;
+  const bikeOnly = rides.length === 0 && option.legs.some((leg) => leg.kind === 'bike');
+  const bikeMetres = option.bike_metres ?? 0;
+  const formatDist = (distance: number) => (distance >= 1000 ? kilometres(distance, language) : metres(distance));
   const facts = [
     ...(option.park_and_ride ? [copy.parkAndRideFrom(option.park_and_ride.name)] : []),
     ...(rides.length === 0
-      ? [copy.walkOnly]
-      : [option.transfers === 0 ? copy.direct : copy.transfers(option.transfers), ...(option.walk_metres > 0 ? [copy.walking(metres(option.walk_metres))] : [])]),
+      ? [bikeOnly ? copy.bikeOnly : copy.walkOnly]
+      : [
+          option.transfers === 0 ? copy.direct : copy.transfers(option.transfers),
+          ...(bikeMetres > 0 ? [copy.biking(formatDist(bikeMetres))] : []),
+          ...(option.walk_metres > 0 ? [copy.walking(metres(option.walk_metres))] : []),
+        ]),
   ];
   // A label every option has does not help to choose.
   const labels = option.labels
@@ -144,11 +151,13 @@ function spokenLegs(option: Option, copy: Copy): string {
     .map((leg) =>
       leg.kind === 'walk'
         ? copy.walking(duration(minutesBetween(leg.depart, leg.arrive)))
-        : leg.mode === 'o-train'
-          ? copy.train(leg.route)
-          : leg.agency === 'sto'
-            ? copy.stoBus(leg.route)
-            : copy.bus(leg.route),
+        : leg.kind === 'bike'
+          ? copy.biking(duration(minutesBetween(leg.depart, leg.arrive)))
+          : leg.mode === 'o-train'
+            ? copy.train(leg.route)
+            : leg.agency === 'sto'
+              ? copy.stoBus(leg.route)
+              : copy.bus(leg.route),
     )
     .join(', ');
 }

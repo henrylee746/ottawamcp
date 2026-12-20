@@ -6,8 +6,8 @@ const at = (clock: string) => `2026-12-18T${clock}:00-05:00`;
 const option = (...legs: string[]): RulerOption => {
   const parsed = legs.map((leg) => {
     const [what = '', depart = '', arrive = ''] = leg.split(' ');
-    return what === 'walk'
-      ? { kind: 'walk' as const, depart: at(depart), arrive: at(arrive) }
+    return what === 'walk' || what === 'bike'
+      ? { kind: what as 'walk' | 'bike', depart: at(depart), arrive: at(arrive) }
       : { kind: 'ride' as const, route: what, depart: at(depart), arrive: at(arrive) };
   });
   return { leave_at: parsed[0]!.depart, arrive_at: parsed.at(-1)!.arrive, legs: parsed };
@@ -68,6 +68,21 @@ describe('the segments of an option', () => {
       segments.map(({ kind, x, width }) => [kind, Math.round(x), Math.round(width)]),
       [
         ['walk', 0, 60],
+        ['wait', 60, 40],
+        ['ride', 100, 200],
+        ['walk', 300, 40],
+        ['ride', 340, 260],
+      ],
+    );
+  });
+
+  test('keeps bike legs distinct from walks and waits', () => {
+    const trip = option('bike 08:00 08:06', '61 08:10 08:30', 'walk 08:30 08:34', '1 08:34 09:00');
+    const segments = segmentsOf(trip, axisFor([trip], at('08:00'), 600));
+    assert.deepEqual(
+      segments.map(({ kind, x, width }) => [kind, Math.round(x), Math.round(width)]),
+      [
+        ['bike', 0, 60],
         ['wait', 60, 40],
         ['ride', 100, 200],
         ['walk', 300, 40],

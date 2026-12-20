@@ -761,6 +761,11 @@ progress {
   border-block-start: 4px dotted var(--ink);
 }
 
+.bike {
+  inset-block-start: 12px;
+  border-block-start: 4px dashed #0e7c66;
+}
+
 .wait {
   display: none;
 }
@@ -899,6 +904,10 @@ progress {
 
 .leg-walk::before {
   border-inline-start: 6px dotted var(--ink);
+}
+
+.leg-bike::before {
+  border-inline-start: 5px dashed #0e7c66;
 }
 
 .leg-drive::before {

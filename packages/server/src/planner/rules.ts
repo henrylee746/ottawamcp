@@ -14,6 +14,15 @@ export const RULES = {
   maxRides: 4,
   /** Places this close also get a walk-only option. */
   walkOnlyRadius: 1500,
+  /** Where no bike streets are mapped, biking distance is estimated as the straight line times this. */
+  bikeDetourFactor: 1.3,
+  bikeMetresPerSecond: 4.2,
+  /** Between a place and the first or last stop when biking. */
+  bikeAccessRadius: 3000,
+  /** Places this close also get a bike-only option. */
+  bikeOnlyRadius: 8000,
+  /** Extra seconds added when locking or racking a bike at a stop. Not charged on bike-only trips. */
+  bikeLockSeconds: 60,
   windowSeconds: 90 * 60,
   /** How far the window may move away from the asked time when it holds no journey. */
   maxSearchSeconds: 24 * 3600,

@@ -14,9 +14,10 @@ export type Ride = {
   readonly arrive: number;
 };
 
-/** `fromStop` is null when the walk starts at the origin, `toStop` when it ends at the destination. */
+/** `fromStop` is null when the leg starts at the origin, `toStop` when it ends at the destination. */
 export type WalkLeg = Walk & {
   readonly kind: 'walk';
+  readonly mode?: 'walk' | 'bike';
   readonly fromStop: number | null;
   readonly toStop: number | null;
   readonly depart: number;
@@ -103,7 +104,7 @@ export function leastWalkingLegs({ network, days, access, egress }: Trip, { leav
     }
   }
   if (!best) throw new Error('the search reported a journey that cannot be rebuilt');
-  return toLegs(best.reached, best.walk);
+  return toLegs(best.reached, best.walk, network.accessMode);
 }
 
 /** Adds `way` unless another is as early with as little walking. Each list stays sorted by time, with walking falling. */
@@ -122,10 +123,11 @@ function keep(ways: Map<number, Reached[]>, stop: number, way: Reached): void {
   list.splice(at, beaten - at, way);
 }
 
-function toLegs(end: Reached, lastWalk: StopWalk): Leg[] {
+function toLegs(end: Reached, lastWalk: StopWalk, accessMode: 'walk' | 'bike'): Leg[] {
   const legs: Leg[] = [];
   const addWalk = (walk: StopWalk, fromStop: number | null, toStop: number | null, depart: number) => {
-    if (walk.metres > 0) legs.push({ kind: 'walk', fromStop, toStop, depart, metres: walk.metres, seconds: walk.seconds, estimated: walk.estimated });
+    const mode = fromStop === null || toStop === null ? accessMode : 'walk';
+    if (walk.metres > 0) legs.push({ kind: 'walk', mode, fromStop, toStop, depart, metres: walk.metres, seconds: walk.seconds, estimated: walk.estimated });
   };
   addWalk(lastWalk, lastWalk.stop, null, end.time);
   for (let reached: Reached | null = end; reached; ) {

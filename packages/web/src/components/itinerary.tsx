@@ -49,19 +49,22 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
         {option.legs.map((leg, i) => {
           const wait = i === 0 ? 0 : minutesBetween(option.legs[i - 1]!.arrive, leg.depart);
           const minutes = minutesBetween(leg.depart, leg.arrive);
-          return leg.kind === 'walk' ? (
-            <li key={i} className="leg leg-walk">
-              {i === 0 && <time dateTime={leg.depart}>{clock(leg.depart, language)}</time>}
-              <p>
-                {copy.walkTo(metres(leg.metres), leg.to ? placeName(leg.to) : destination)}
-                {minutes > 0 && `, ${duration(minutes)}`}
-              </p>
-            </li>
-          ) : (
-            <RideLeg key={i} ride={leg} wait={wait} bus={buses.find((bus) => bus.trip_id === leg.trip_id)} onOpenStop={onOpenStop} onOpenBus={onOpenBus} />
-          );
+          if (leg.kind === 'walk' || leg.kind === 'bike') {
+            const distance = leg.kind === 'bike' && leg.metres >= 1000 ? kilometres(leg.metres, language) : metres(leg.metres);
+            const text = leg.kind === 'bike' ? copy.bikeTo(distance, leg.to ? placeName(leg.to) : destination) : copy.walkTo(distance, leg.to ? placeName(leg.to) : destination);
+            return (
+              <li key={i} className={leg.kind === 'bike' ? 'leg leg-bike' : 'leg leg-walk'}>
+                {i === 0 && <time dateTime={leg.depart}>{clock(leg.depart, language)}</time>}
+                <p>
+                  {text}
+                  {minutes > 0 && `, ${duration(minutes)}`}
+                </p>
+              </li>
+            );
+          }
+          return <RideLeg key={i} ride={leg} wait={wait} bus={buses.find((bus) => bus.trip_id === leg.trip_id)} onOpenStop={onOpenStop} onOpenBus={onOpenBus} />;
         })}
-        {option.legs.at(-1)?.kind === 'walk' && (
+        {(option.legs.at(-1)?.kind === 'walk' || option.legs.at(-1)?.kind === 'bike') && (
           <li className="leg leg-end">
             <time dateTime={option.arrive_at}>{clock(option.arrive_at, language)}</time>
             <p>
@@ -79,7 +82,7 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
     </section>
   );
 
-  function placeName(stop: NonNullable<Extract<Leg, { kind: 'walk' }>['to']>): string {
+  function placeName(stop: NonNullable<Extract<Leg, { kind: 'walk' | 'bike' }>['to']>): string {
     const name = stopName(stop.name, language);
     return stop.platform ? `${name}, ${copy.platform(stop.platform)}` : name;
   }

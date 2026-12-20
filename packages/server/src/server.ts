@@ -7,7 +7,7 @@ import { createLiveFeed, type LiveFeed } from './live/live-feed.ts';
 import { NO_SERVICE_ALERTS, type ServiceAlertFeed } from './live/service-alerts.ts';
 import { openSchedule, type Schedule } from './schedule/schedule.ts';
 import { createScheduleStore } from './schedule/store.ts';
-import { openStreets } from './streets/streets-file.ts';
+import { openBikeStreets, openStreets } from './streets/streets-file.ts';
 import type { Streets } from './streets/streets.ts';
 import type { TrafficFeeds } from './traffic/feeds.ts';
 import type { ReliabilityHistory } from './reliability/history.ts';
@@ -79,9 +79,11 @@ export function createServerFactory({
   reliabilityRemote,
   usage,
 }: ServerOptions): ServerFactory {
-  let streets: Streets | null = null;
+  let streets: Streets | null | undefined;
+  let bikeStreets: Streets | null | undefined;
   const readStreets = () => (streets ??= streetsPath === undefined ? null : openStreets(streetsPath));
-  const store = createScheduleStore(dbPath, (path) => openSchedule(path, readStreets));
+  const readBikeStreets = () => (bikeStreets ??= streetsPath === undefined ? null : openBikeStreets(streetsPath));
+  const store = createScheduleStore(dbPath, (path) => openSchedule(path, readStreets, readBikeStreets));
   // The City tools need the timetable only to look up a stop code, so a point search survives a missing or old database.
   const withScheduleFor = <T>(input: { stop_code?: string | undefined }, run: (schedule: Schedule | null) => Promise<T>) =>
     input.stop_code === undefined ? run(null) : store.withSchedule(run);

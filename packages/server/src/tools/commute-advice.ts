@@ -72,6 +72,13 @@ export const commuteAdviceInput = z.object({
       'Also return one option that drives to a Park & Ride lot and takes transit from there. The drive is a straight-line ' +
         'distance, not a route, and its time is not counted: that option leaves from the lot.',
     ),
+  bike: z
+    .boolean()
+    .default(false)
+    .describe(
+      `Bike to the first stop and from the last stop (up to ${RULES.bikeAccessRadius} m straight line), with a bike-only option up to ${RULES.bikeOnlyRadius} m. ` +
+        'Changes between vehicles stay walking. Uses bike-friendly streets from OpenStreetMap when built, else straight-line estimates.',
+    ),
   brief: z
     .boolean()
     .default(false)
@@ -94,6 +101,15 @@ const walkLegOutput = z.object({
   kind: z.literal('walk'),
   from: stopOutput.nullable().describe('null when the walk starts at the trip start.'),
   to: stopOutput.nullable().describe('null when the walk ends at the destination.'),
+  depart: z.string(),
+  arrive: z.string(),
+  metres: z.number().int(),
+});
+
+const bikeLegOutput = z.object({
+  kind: z.literal('bike'),
+  from: stopOutput.nullable().describe('null when the bike ride starts at the trip start.'),
+  to: stopOutput.nullable().describe('null when the bike ride ends at the destination.'),
   depart: z.string(),
   arrive: z.string(),
   metres: z.number().int(),
@@ -164,13 +180,14 @@ const optionOutput = z.object({
   duration_minutes: z.number().int(),
   transfers: z.number().int(),
   walk_metres: z.number().int(),
+  bike_metres: z.number().int().optional().describe('Total cycling distance in metres. Left out when 0.'),
   labels: z
     .array(LabelSchema)
     .describe(
       'How this option compares with the others returned, leaving out the Park & Ride one, whose drive is not timed. ' +
         'no_road_events: none were found on its bus legs.',
     ),
-  legs: z.array(z.discriminatedUnion('kind', [walkLegOutput, rideLegOutput])),
+  legs: z.array(z.discriminatedUnion('kind', [walkLegOutput, bikeLegOutput, rideLegOutput])),
 });
 
 export const commuteAdviceOutput = z.object({
@@ -207,10 +224,11 @@ const rideLegReply = rideLegOutput
   })
   .partial({ scheduled_depart: true, scheduled_arrive: true, wheelchair_accessible: true, road_events: true, service_alerts: true, late_share: true, trips: true });
 const walkLegReply = walkLegOutput.extend({ from: stopReply.nullable(), to: stopReply.nullable() });
+const bikeLegReply = bikeLegOutput.extend({ from: stopReply.nullable(), to: stopReply.nullable() });
 export const commuteAdviceReply = commuteAdviceOutput.extend({
   options: z.array(
     optionOutput
-      .extend({ legs: z.array(z.discriminatedUnion('kind', [walkLegReply, rideLegReply])) })
+      .extend({ legs: z.array(z.discriminatedUnion('kind', [walkLegReply, bikeLegReply, rideLegReply])) })
       .partial({ park_and_ride: true, fare: true }),
   ),
 });
@@ -240,7 +258,7 @@ export const commuteAdviceDescription =
   'find_stop first for a stop or station name, or find_place for a street address or landmark. Buses in the next few hours run at ' +
   'OC Transpo and STO live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train and later ' +
   'trips use the timetable. A feed that did not answer leaves that agency on the timetable. Stops and rides say whether they take a wheelchair when the feed publishes it. Set ' +
-  'walk_limit_m for a shorter or longer walk, modes to keep only "o-train" or "bus", exclude to leave out STO, school routes or special event routes, and park_and_ride for one option that drives to a lot first. Each ride lists ' +
+  'walk_limit_m for a shorter or longer walk, modes to keep only "o-train" or "bus", exclude to leave out STO, school routes or special event routes, bike to ride a bike to and from stops, and park_and_ride for one option that drives to a lot first. Each ride lists ' +
   'the OC Transpo alerts that name its route or stops, but trip times do not account for them. A road event on the route does not say whether or how long a bus will be held up.';
 
 type Place = { readonly origin: NonNullable<Origin>; readonly points: readonly LatLon[] };
@@ -275,7 +293,8 @@ export async function commuteAdvice(
   const alerts = alertFeed.status === 'checked' ? alertFeed.feed.alerts : [];
   const trips = live.status === 'checked' ? live.feed : null;
   const timetable = schedule.timetable();
-  const network = timetable.network.walkingUpTo(walkLimits(input.walk_limit_m));
+  const walkNetwork = timetable.network.walkingUpTo(walkLimits(input.walk_limit_m));
+  const network = input.bike ? timetable.network.biking() : walkNetwork;
   // The search reaches a day away from `time`, and the service day before that can still run after midnight.
   const dayOffsets = kind === 'depart_at' ? [-1, 0, 1] : [-2, -1, 0];
   const requestedModes = input.modes ? new Set<Mode>(input.modes) : null;
@@ -290,19 +309,19 @@ export async function commuteAdvice(
 
   const iso = (seconds: number) => isoTime(instantOf(seconds), timezone);
   const context: LegContext = { timetable, events: roads.events, alerts, timezone, language: input.language, iso, reliability: deps.reliability, dayType: (d, agency) => resolveDayType(d, schedule, agency), cache: new Map() };
-  const describe = (option: Option, start: Path, lot: ParkAndRide | null) => {
-    const paths = option.legs.map((leg) => legPath(leg, timetable, network, start, to.points));
+  const describe = (option: Option, start: Path, lot: ParkAndRide | null, net: Network = network) => {
+    const paths = option.legs.map((leg) => legPath(leg, timetable, net, start, to.points));
     return { option: describeOption(option, paths, context, lot && lotOutput(lot, from.origin, input.language)), paths };
   };
   const planned = plan.options.map((option) => describe(option, from.points, null));
-  if (plan.walkOnly) planned.push({ option: describeWalkOnly(plan.walkOnly.walk, when, iso), paths: [plan.walkOnly.path()] });
+  if (plan.walkOnly) planned.push({ option: describeWalkOnly(plan.walkOnly.walk, when, iso, network.accessMode), paths: [plan.walkOnly.path()] });
   planned.sort(({ option: a }, { option: b }) =>
     kind === 'depart_at' ? compareTimes(a.arrive_at, b.arrive_at) : compareTimes(b.leave_at, a.leave_at),
   );
-  const fromLot = (lot: ParkAndRide) => planJourneys({ network, days, from: [lot.location], to: to.points, when, limit: 1 });
+  const fromLot = (lot: ParkAndRide) => planJourneys({ network: walkNetwork, days, from: [lot.location], to: to.points, when, limit: 1 });
   const parked = lots?.status === 'read' ? parkAndRideOption(lots.lots, from.origin, to.origin, fromLot) : null;
   // Last, because its times leave out the drive and so cannot be compared with the others.
-  if (parked) planned.push(describe(parked.option, [parked.lot.location], parked.lot));
+  if (parked) planned.push(describe(parked.option, [parked.lot.location], parked.lot, walkNetwork));
   const options = withLabels(
     planned.map(({ option }) => option),
     roads.check.status === 'checked',
@@ -349,7 +368,7 @@ function briefly(result: CommuteAdviceResult): CommuteAdviceReply {
     ...(wheelchair_boarding === 'unknown' ? {} : { wheelchair_boarding }),
   });
   const leg = (item: LegResult): CommuteAdviceReply['options'][number]['legs'][number] => {
-    if (item.kind === 'walk') return { ...item, from: item.from && stop(item.from), to: item.to && stop(item.to) };
+    if (item.kind === 'walk' || item.kind === 'bike') return { ...item, from: item.from && stop(item.from), to: item.to && stop(item.to) };
     const { scheduled_depart, scheduled_arrive, wheelchair_accessible, road_events, service_alerts, late_share, trips, ...rest } = item;
     return {
       ...rest,
@@ -508,7 +527,8 @@ function describeOption(
   parkAndRide: OptionResult['park_and_ride'],
 ): OptionResult {
   const { iso, timezone, language } = context;
-  const walked = option.legs.reduce((sum, leg) => (leg.kind === 'walk' ? sum + leg.metres : sum), 0);
+  const walked = option.legs.reduce((sum, leg) => (leg.kind === 'walk' && leg.mode !== 'bike' ? sum + leg.metres : sum), 0);
+  const biked = option.legs.reduce((sum, leg) => (leg.kind === 'walk' && leg.mode === 'bike' ? sum + leg.metres : sum), 0);
   const legs = option.legs.map((leg, i) => describeLeg(leg, paths[i]!, context));
   const rides = legs.filter((leg) => leg.kind === 'ride').map((leg) => ({ agency: leg.agency, depart: leg.depart }));
   return {
@@ -519,6 +539,7 @@ function describeOption(
     duration_minutes: Math.round((option.arrive - option.leave) / 60),
     transfers: option.rides - 1,
     walk_metres: Math.round(walked),
+    ...(biked > 0 && { bike_metres: Math.round(biked) }),
     labels: [],
     legs,
   };
@@ -531,7 +552,7 @@ function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone
   };
   if (leg.kind === 'walk') {
     return {
-      kind: 'walk',
+      kind: leg.mode === 'bike' ? 'bike' : 'walk',
       from: leg.fromStop === null ? null : stop(leg.fromStop),
       to: leg.toStop === null ? null : stop(leg.toStop),
       depart: iso(leg.depart),
@@ -622,7 +643,7 @@ function serviceSeconds(date: number, unix: number, timezone: string): number {
   return unix - serviceDayOrigin(day, timezone).epochMilliseconds / 1000;
 }
 
-function describeWalkOnly(walk: Walk, when: When, iso: Iso): OptionResult {
+function describeWalkOnly(walk: Walk, when: When, iso: Iso, mode: 'walk' | 'bike'): OptionResult {
   const leave = when.kind === 'depart_at' ? when.time : when.time - walk.seconds;
   const times = { leave_at: iso(leave), arrive_at: iso(leave + walk.seconds) };
   const metres = Math.round(walk.metres);
@@ -632,9 +653,10 @@ function describeWalkOnly(walk: Walk, when: When, iso: Iso): OptionResult {
     ...times,
     duration_minutes: Math.round(walk.seconds / 60),
     transfers: 0,
-    walk_metres: metres,
+    walk_metres: mode === 'bike' ? 0 : metres,
+    ...(mode === 'bike' && { bike_metres: metres }),
     labels: [],
-    legs: [{ kind: 'walk', from: null, to: null, depart: times.leave_at, arrive: times.arrive_at, metres }],
+    legs: [{ kind: mode, from: null, to: null, depart: times.leave_at, arrive: times.arrive_at, metres }],
   };
 }
 
@@ -672,16 +694,18 @@ function notesFor(
   const notes = [live.status === 'checked' ? `${LIVE_NOTES.checked} Cancelled trips are left out.` : LIVE_NOTES.unavailable];
   const side = when.kind === 'depart_at' ? 'after' : 'before';
   const tripLabel = filterModes?.has('o-train') ? 'O-Train trip' : filterModes?.has('bus') ? 'bus trip' : 'transit trip';
+  const byMode = network.accessMode === 'bike' ? 'by bike' : 'on foot';
+  const fasterThan = network.accessMode === 'bike' ? 'faster than biking ' : 'faster than walking ';
   switch (plan.noTransit) {
     case 'no_stop_near_origin':
-      notes.unshift(`No transit trip: no OC Transpo or STO stop with service within ${network.limits.access} m of the start can be reached on foot.`);
+      notes.unshift(`No transit trip: no OC Transpo or STO stop with service within ${network.limits.access} m of the start can be reached ${byMode}.`);
       break;
     case 'no_stop_near_destination':
-      notes.unshift(`No transit trip: no OC Transpo or STO stop with service within ${network.limits.access} m of the destination can be reached on foot.`);
+      notes.unshift(`No transit trip: no OC Transpo or STO stop with service within ${network.limits.access} m of the destination can be reached ${byMode}.`);
       break;
     case 'no_service':
       notes.unshift(
-        `No ${tripLabel}: nothing ${plan.walkOnly ? 'faster than walking ' : ''}is scheduled in the ` +
+        `No ${tripLabel}: nothing ${plan.walkOnly ? fasterThan : ''}is scheduled in the ` +
           `${plan.widened ? `${SEARCH_HOURS} hours` : `${WINDOW_MINUTES} minutes`} ${side} the requested time, ` +
           `with at most ${RULES.maxRides - 1} transfers. The loaded timetable covers ${schedule.feedStart} to ${schedule.feedEnd}.`,
       );
@@ -702,9 +726,16 @@ function notesFor(
         notes.push('This trip is more than a day ahead. The City feed only shows the events published now.');
       }
   }
-  const walks = [...plan.options.flatMap((option) => option.legs.filter((leg) => leg.kind === 'walk')), ...(plan.walkOnly ? [plan.walkOnly.walk] : [])];
+  const accessLegs = [
+    ...plan.options.flatMap((option) => option.legs.filter((leg) => leg.kind === 'walk')),
+    ...(plan.walkOnly ? [{ ...plan.walkOnly.walk, mode: network.accessMode }] : []),
+  ];
+  const walks = accessLegs.filter((leg) => leg.mode !== 'bike');
+  const bikes = accessLegs.filter((leg) => leg.mode === 'bike');
   if (walks.some((walk) => walk.estimated)) notes.push('Walks inside a station, or where no streets are mapped, are estimated from straight-line distance.');
   if (walks.some((walk) => !walk.estimated)) notes.push('Walks follow streets and paths from OpenStreetMap, at an average walking speed.');
+  if (bikes.some((bike) => bike.estimated)) notes.push('Bike distances where no bike streets are mapped are estimated from straight-line distance.');
+  if (bikes.some((bike) => !bike.estimated)) notes.push('Bike rides follow bike-friendly streets and paths from OpenStreetMap, at an average cycling speed.');
   return notes;
 }
 
@@ -738,14 +769,19 @@ export function commuteAdviceText(result: CommuteAdviceReply): string {
   const lines = [`${placeName(result.from)} to ${placeName(result.to)}, ${asked}:`];
   for (const [i, option] of result.options.entries()) {
     const rides = option.legs.filter((leg) => leg.kind === 'ride').length;
-    const changes = rides === 0 ? 'walk only' : option.transfers === 0 ? 'direct' : `${option.transfers} transfer${option.transfers > 1 ? 's' : ''}`;
+    const onlyKind = option.legs.some((leg) => leg.kind === 'bike') ? 'bike only' : 'walk only';
+    const changes = rides === 0 ? onlyKind : option.transfers === 0 ? 'direct' : `${option.transfers} transfer${option.transfers > 1 ? 's' : ''}`;
     const labels = option.labels.length > 0 ? ` [${option.labels.join(', ').replaceAll('_', ' ')}]` : '';
     const lot = option.park_and_ride;
     const drive = lot ? `Park & Ride: drive ${(lot.straight_line_m / 1000).toFixed(1)} km in a straight line to ${lot.name} (not timed), then ` : '';
     const fare = option.fare ? `, $${option.fare.amount.toFixed(2)} CAD (cash $${option.fare.cash_amount.toFixed(2)})` : '';
+    const move =
+      option.bike_metres && option.bike_metres > 0
+        ? `${option.bike_metres} m biking${option.walk_metres > 0 ? `, ${option.walk_metres} m walking` : ''}`
+        : `${option.walk_metres} m walking`;
     lines.push(
       `${i + 1}. ${drive}${clock(option.leave_at)} to ${clock(option.arrive_at)}, ${option.duration_minutes} min, ${changes}, ` +
-        `${option.walk_metres} m walking${fare}${labels}`,
+        `${move}${fare}${labels}`,
     );
     for (const leg of option.legs) lines.push(...legLines(leg, clock));
   }
@@ -756,8 +792,8 @@ export function commuteAdviceText(result: CommuteAdviceReply): string {
 
 function legLines(leg: CommuteAdviceReply['options'][number]['legs'][number], clock: (time: string) => string): string[] {
   const stopName = (stop: { name: string; platform?: string | null | undefined }) => (stop.platform ? `${stop.name} (platform ${stop.platform})` : stop.name);
-  if (leg.kind === 'walk') {
-    return [`   ${clock(leg.depart)} walk ${leg.metres} m to ${leg.to ? stopName(leg.to) : 'the destination'}`];
+  if (leg.kind === 'walk' || leg.kind === 'bike') {
+    return [`   ${clock(leg.depart)} ${leg.kind} ${leg.metres} m to ${leg.to ? stopName(leg.to) : 'the destination'}`];
   }
   const route = leg.mode === 'o-train' ? `O-Train ${leg.route}` : leg.agency === 'sto' ? `STO Route ${leg.route}` : `Route ${leg.route}`;
   const wheelchair = [

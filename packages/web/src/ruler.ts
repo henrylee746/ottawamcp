@@ -7,7 +7,7 @@ const CHARACTER = 8.5;
 const LABEL_PADDING = 10;
 const LABEL_GAP = 3;
 
-export type RulerLeg = { readonly kind: 'walk' | 'ride'; readonly depart: string; readonly arrive: string; readonly route?: string };
+export type RulerLeg = { readonly kind: 'walk' | 'bike' | 'ride'; readonly depart: string; readonly arrive: string; readonly route?: string };
 export type RulerOption = { readonly leave_at: string; readonly arrive_at: string; readonly legs: readonly RulerLeg[] };
 
 export type Axis = {
@@ -104,7 +104,7 @@ export function axisFor(options: readonly RulerOption[], requested: string, widt
 }
 
 export type Segment =
-  | { readonly kind: 'walk' | 'wait'; readonly x: number; readonly width: number }
+  | { readonly kind: 'walk' | 'bike' | 'wait'; readonly x: number; readonly width: number }
   | {
       readonly kind: 'ride';
       readonly leg: number;
@@ -126,7 +126,7 @@ export function segmentsOf(option: RulerOption, axis: Axis): Segment[] {
       segments.push({ kind: 'wait', x: axis.x(previous), width: x - axis.x(previous) });
     }
     const width = axis.x(leg.arrive) - x;
-    if (leg.kind === 'walk') segments.push({ kind: 'walk', x, width });
+    if (leg.kind === 'walk' || leg.kind === 'bike') segments.push({ kind: leg.kind, x, width });
     else {
       const route = leg.route ?? '';
       segments.push({ kind: 'ride', leg: i, x, width, route, outside: labelWidth(route) <= width ? null : x + width / 2 - labelWidth(route) / 2 });
