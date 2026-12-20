@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#167': {
+    en: 'The eval no longer lets Claude’s browser tools into runs that are meant to have no tools, so the no-tools score cannot come from looking answers up on the web.',
+    fr: 'L’évaluation ne laisse plus les outils de navigation de Claude entrer dans les exécutions censées n’avoir aucun outil, de sorte que le résultat sans outils ne peut pas venir de recherches sur le Web.',
+  },
   '#166': {
     en: 'A timing-sensitive test of the timetable refresh scheduler now waits for the scheduler’s own events, so it no longer fails on a slow build machine.',
     fr: 'Un test sensible au temps du planificateur de mise à jour de l’horaire attend maintenant les événements du planificateur lui-même et n’échoue plus sur une machine de compilation lente.',
