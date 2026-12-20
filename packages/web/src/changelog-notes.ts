@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#191': {
+    en: 'The trip planner and commute_advice now let you bike to and from stops (within 3 km, adding 60 s to lock or unlock) or bike the whole trip (up to 8 km), while keeping transfers on foot. Bike legs draw as dashed teal lines on the map, time ruler, and itinerary.',
+    fr: 'Le planificateur et commute_advice permettent maintenant d’aller aux arrêts à vélo (jusqu’à 3 km, avec 60 s pour verrouiller ou déverrouiller) ou de faire tout le trajet à vélo (jusqu’à 8 km), tout en gardant les correspondances à pied. Les trajets à vélo s’affichent en pointillés turquoise sur la carte, la frise et l’itinéraire.',
+  },
   '#189': {
     en: 'The street map builder now includes a separate bike-friendly street and path graph alongside the walking graph, while keeping existing street files readable.',
     fr: 'Le générateur de carte des rues inclut maintenant un réseau de rues et pistes cyclables distinct en plus du réseau piétonnier, tout en restant compatible avec les fichiers existants.',
