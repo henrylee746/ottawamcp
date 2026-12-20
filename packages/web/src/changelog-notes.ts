@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#194': {
+    en: 'Updated the README trip planner screenshot to show the bike-to-transit toggle added in #191.',
+    fr: 'Mise à jour de la capture d’écran du planificateur dans le README pour afficher l’option vélo vers le transport en commun ajoutée dans #191.',
+  },
   '#192': {
     en: 'The verification script now auto-discovers local timetable and street databases, checks whether the bike graph is present, and warns instead of silently falling back to fixtures or straight-line estimates.',
     fr: 'Le script de vérification détecte maintenant automatiquement les bases locales d’horaires et de rues, vérifie la présence du réseau cyclable et avertit au lieu de se replier silencieusement sur les données de test ou des estimations à vol d’oiseau.',
