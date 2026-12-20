@@ -3,7 +3,7 @@
 import { decodePolyline } from '@ottawamcp/server/polyline';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { ottawaNow } from '../ottawa-time.ts';
@@ -14,8 +14,10 @@ import { RouteBadge } from './route-badge.tsx';
 import type { RouteMapDirection } from './route-map.tsx';
 import { ScheduleDateField } from './schedule-date-field.tsx';
 import { ScheduleDrawer } from './schedule-drawer.tsx';
+import { useResizablePanel } from './use-resizable-panel.ts';
 
 const RouteMap = dynamic(() => import('./route-map.tsx').then((mod) => mod.RouteMap), { ssr: false });
+const PANEL_WIDTH_KEY = 'ottawamcp-route-panel-width';
 
 export function RouteDay({
   language,
@@ -33,6 +35,8 @@ export function RouteDay({
   const day = date ?? ottawaNow().slice(0, 10);
   const schedule = useTool('route_schedule', { route, agency, date: day, language });
   const [selectedDirection, setSelectedDirection] = useState(0);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const panel = useResizablePanel(stageRef, PANEL_WIDTH_KEY, '.route-panel');
 
   useEffect(() => {
     setSelectedDirection(0);
@@ -64,6 +68,51 @@ export function RouteDay({
   const end = (stop: { name: string; stop_code: string | null }) =>
     stop.stop_code ? `${stopName(stop.name, language)} (${stop.stop_code})` : stopName(stop.name, language);
 
+  const hasMap = schedule.status === 'ready' && mapDirections.length > 0;
+
+  if (hasMap) {
+    return (
+      <div className="route-stage" ref={stageRef} style={panel.style}>
+        <main className="route-panel">
+          <div className="schedule-toolbar">
+            <ScheduleDateField value={day} onChange={go} />
+          </div>
+          <h1>
+            <RouteBadge ride={schedule.answer} /> {schedule.answer.name}
+          </h1>
+          <p className="quiet">{copy.timetableNote}</p>
+          {schedule.answer.directions.length === 0 ? (
+            <p className="note">{copy.routeDayEmpty}</p>
+          ) : (
+            <ul className="schedule-groups">
+              {schedule.answer.directions.map((direction) => (
+                <li key={`${direction.headsign}\0${direction.from.name}\0${direction.to.name}\0${direction.from.stop_code}\0${direction.to.stop_code}`}>
+                  <ScheduleDrawer
+                    language={language}
+                    times={direction.times}
+                    heading={<span>{copy.toward(stopName(direction.headsign, language))}</span>}
+                    subheading={<span className="quiet">{copy.leavesFrom(end(direction.from), end(direction.to))}</span>}
+                    countLabel={copy.routeTripCount}
+                    defaultOpen={schedule.answer.directions.length === 1}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </main>
+        <button type="button" className="panel-resize" aria-label={copy.routePanelWidth} {...panel.sliderProps} />
+        <RouteMap
+          language={language}
+          mode={schedule.answer.mode}
+          route={schedule.answer.route}
+          directions={mapDirections}
+          selected={selectedDirection < mapDirections.length ? selectedDirection : 0}
+          onSelect={setSelectedDirection}
+        />
+      </div>
+    );
+  }
+
   return (
     <main className="schedule-page">
       <div className="schedule-toolbar">
@@ -77,16 +126,6 @@ export function RouteDay({
             <RouteBadge ride={schedule.answer} /> {schedule.answer.name}
           </h1>
           <p className="quiet">{copy.timetableNote}</p>
-          {mapDirections.length > 0 && (
-            <RouteMap
-              language={language}
-              mode={schedule.answer.mode}
-              route={schedule.answer.route}
-              directions={mapDirections}
-              selected={selectedDirection < mapDirections.length ? selectedDirection : 0}
-              onSelect={setSelectedDirection}
-            />
-          )}
           {schedule.answer.directions.length === 0 ? (
             <p className="note">{copy.routeDayEmpty}</p>
           ) : (
