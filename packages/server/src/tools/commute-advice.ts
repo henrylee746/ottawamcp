@@ -570,7 +570,7 @@ function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone
     })),
     service_alerts:
       trip.agency === 'oc-transpo'
-        ? alertsFor(alerts, [trip.route], codes).map((alert) => serviceAlertResult(alert, timezone))
+        ? alertsFor(alerts, [trip.route], codes, [from.name, to.name]).map((alert) => serviceAlertResult(alert, timezone))
         : [],
     ...legReliability(
       reliability,

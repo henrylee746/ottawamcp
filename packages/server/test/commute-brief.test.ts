@@ -80,7 +80,7 @@ describe('commute_advice brief', () => {
     assert.equal(bus.status, 'predicted');
     assert.equal(bus.scheduled_depart, '2027-03-09T08:00:00-05:00');
     assert.deepEqual(bus.road_events, [{ id: 1, type: 'CONSTRUCTION', priority: 'HIGH', headline: 'Event 1', distance_m: 20, timing: 'unknown' }]);
-    assert.deepEqual(Object.keys(bus.service_alerts?.[0] ?? {}).sort(), ['header', 'id', 'published', 'routes', 'stops']);
+    assert.deepEqual(Object.keys(bus.service_alerts?.[0] ?? {}).sort(), ['header', 'id', 'kind', 'published', 'routes', 'stations', 'stops']);
     assert.equal(bus.from.wheelchair_boarding, 'yes');
     // The O-Train is on the timetable with nothing known about it.
     assert.deepEqual(Object.keys(train).sort(), ['agency', 'arrive', 'depart', 'from', 'headsign', 'kind', 'mode', 'route', 'status', 'to', 'trip_id']);

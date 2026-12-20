@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#186': {
+    en: 'Elevator outages and station-only OC Transpo notices now match trips and departures by station name, and alerts mark whether they are an elevator notice.',
+    fr: 'Les pannes d’ascenseur et les avis propres à une station d’OC Transpo s’affichent maintenant sur les trajets et les départs selon le nom de la station, et les avis indiquent s’il s’agit d’un ascenseur.',
+  },
   '#185': {
     en: 'The route timetable page now draws an interactive map for each direction, coloured by mode, with stop pins that link to each stop’s departures.',
     fr: 'La page des horaires de ligne affiche maintenant une carte interactive pour chaque direction, aux couleurs du mode, avec des repères d’arrêt menant aux départs de chaque arrêt.',

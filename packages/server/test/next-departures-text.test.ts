@@ -40,10 +40,12 @@ const result = (overrides: Partial<NextDeparturesResult>): NextDeparturesResult 
 
 const ALERT = {
   id: '1',
+  kind: 'service' as const,
   header: 'Ligne 1 : des autobus remplacent les trains.',
   description: 'Jusqu’à 14 h, des autobus R1 remplacent les trains.',
   routes: ['1'],
   stops: [],
+  stations: [],
   stop_codes: [],
   published: '2027-03-08T06:15:00-05:00',
   url: 'https://www.octranspo.com/e/1',

@@ -54,6 +54,7 @@ describe('service_status', () => {
       { route: null, alert_ids: ['900003'] },
     ]);
     assert.equal(result.alerts[0]!.summary, 'Until 2:00 pm, R1 buses replace O-Train Line 1 trains.');
+    assert.equal(result.alerts[0]!.kind, 'service');
     assert.equal(
       serviceStatusText(result),
       [

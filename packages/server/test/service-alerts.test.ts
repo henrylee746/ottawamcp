@@ -59,6 +59,7 @@ describe('OC Transpo alerts feed', () => {
     assert.equal(alerts.length, 19);
     assert.deepEqual(alerts[0], {
       id: '270415',
+      kind: 'service',
       header: 'Detour: Routes 61, 62, 63 during overnight closure of WB 417 off-ramp to Bayshore',
       description:
         'From 11:00 pm on Thursday, December 17 until 3:00 am on Friday, December 18, the westbound Highway 417 off-ramp to Bayshore Drive will be ' +
@@ -66,6 +67,7 @@ describe('OC Transpo alerts feed', () => {
         'Richmond Road (between Pinecrest and Bayshore Stations), before continuing on their regular routes. Please allow extra time…',
       routes: ['61', '62', '63'],
       stops: [],
+      stations: [],
       published: Date.parse('2026-12-15T10:35:00-05:00') / 1000,
       url: 'https://www.octranspo.com/e/270415',
     });
@@ -74,7 +76,24 @@ describe('OC Transpo alerts feed', () => {
     assert.ok(relocation.stops.includes('4927'));
     const washrooms = alerts.find(({ id }) => id === '270167')!;
     assert.equal(washrooms.description, 'The men\'s washrooms are closed at Blair Station. We apologize for the inconvenience caused.');
+    assert.equal(washrooms.kind, 'service');
+    assert.deepEqual(washrooms.stations, ['blair']);
+    const elevator = alerts.find(({ id }) => id === '270097')!;
+    assert.equal(elevator.kind, 'elevator');
+    assert.deepEqual(elevator.stations, ['blair']);
+    const blairStopI = alerts.find(({ id }) => id === '267205')!;
+    assert.equal(blairStopI.kind, 'service');
+    assert.deepEqual(blairStopI.stations, ['blair']);
     assert.equal(alerts.find(({ id }) => id === '270139')!.routes[0], '39', 'N39 is route 39 in the timetable');
+    const byId = new Map(alerts.map((alert) => [alert.id, alert]));
+    assert.deepEqual(byId.get('267793')!.stations, ['limebank']);
+    assert.deepEqual(byId.get('266714')!.stations, ['limebank']);
+    assert.deepEqual(byId.get('264993')!.stations, ['baseline']);
+    assert.deepEqual(byId.get('218097')!.stations, ['trim']);
+    assert.deepEqual(
+      alerts.filter((alert) => alert.stations.length > 0).map(({ id }) => id),
+      ['270167', '270097', '267793', '267205', '266714', '264993', '218097'],
+    );
   });
 
   test('riders of route 99, and of every other route a Limebank opening names, see that notice', () => {
@@ -97,7 +116,7 @@ describe('OC Transpo alerts feed', () => {
     assert.equal(on('7').includes('267205'), false, '24/7');
   });
 
-  test('in French, keeps the routes and stops of the English feed, which lists more stops', async () => {
+  test('in French, keeps the routes, stops, kind and stations of the English feed', async () => {
     const feed = createServiceAlertFeed(fetching(SAVED));
     const reading = await feed.alerts('fr');
     assert.equal(reading.status, 'checked');
@@ -106,6 +125,47 @@ describe('OC Transpo alerts feed', () => {
     assert.match(relocation!.description, /^À partir du mercredi 9 décembre/);
     assert.ok(relocation!.stops.includes('4927'));
     assert.equal(relocation!.url, 'https://www.octranspo.com/f/270360');
+    const elevator = reading.status === 'checked' ? reading.feed.alerts.find(({ id }) => id === '270097')! : null;
+    assert.match(elevator!.header, /^Ascenseur/);
+    assert.equal(elevator!.kind, 'elevator');
+    assert.deepEqual(elevator!.stations, ['blair']);
+  });
+
+  test('matches elevator and station-only notices by station name without leaking route-specific detours', () => {
+    const alerts = readServiceAlerts(SAVED.en);
+    const blairMatches = alertsFor(alerts, ['1'], ['3026'], ['BLAIR']).map(({ id }) => id);
+    assert.ok(blairMatches.includes('270097'), 'elevator notice at Blair');
+    assert.ok(blairMatches.includes('270167'), 'station-only washrooms notice at Blair');
+    assert.ok(!blairMatches.includes('267205'), 'stop I relocation names routes and stop #3027');
+
+    const rideauMatches = alertsFor(alerts, ['1'], ['3009'], ['RIDEAU']).map(({ id }) => id);
+    assert.ok(!rideauMatches.includes('270097'));
+    assert.ok(!rideauMatches.includes('270167'));
+
+    const limebankMatches = alertsFor(alerts, ['2'], ['3060'], ['LIMEBANK']).map(({ id }) => id);
+    assert.ok(!limebankMatches.includes('267793'), 'Limebank detour names bus routes');
+    assert.ok(!limebankMatches.includes('266714'), 'Limebank detour names bus routes');
+
+    const custom = readServiceAlerts(
+      feedOf(
+        { id: 910001, title: 'Elevator out at Parliament Station', html: '<p>Use stairs.</p>' },
+        { id: 910002, title: 'Ascenseur hors service : station Parlement', html: '<p>Utilisez les escaliers.</p>' },
+        { id: 910003, title: 'Escalator: Blair Station (#3027 shuttle)', html: '<p>Shuttle at #3027.</p>' },
+        { id: 910004, title: 'Detour: Route 61 at Blair Station', routes: '61', html: '<p>Route 61 detour.</p>' },
+      ),
+    );
+    assert.deepEqual(
+      alertsFor(custom, [], [], ['PARLIAMENT / PARLEMENT']).map(({ id }) => id),
+      ['910001', '910002'],
+    );
+    assert.deepEqual(
+      alertsFor(custom, [], ['3026'], ['BLAIR']).map(({ id }) => id),
+      ['910003'],
+      'elevator notice still matches by station name even when it names stop #3027; route 61 detour does not leak',
+    );
+    assert.equal(custom[1]!.kind, 'elevator');
+    assert.deepEqual(custom[1]!.stations, ['parlement']);
+    assert.equal(custom[2]!.kind, 'elevator');
   });
 
   test('O-Train and R1 notices name route 1, snow detours name their routes', () => {
@@ -175,10 +235,12 @@ describe('alerts in answers', () => {
     assert.equal(result.alert_check.status, 'checked');
     assert.deepEqual(result.service_alerts[0], {
       id: '900001',
+      kind: 'service',
       header: LINE_1.title,
       description: 'Until 2:00 pm, R1 buses replace O-Train Line 1 trains between Tunney’s Pasture and Blair stations.',
       routes: ['1'],
       stops: [],
+      stations: [],
       published: '2027-03-08T06:15:00-05:00',
       url: 'https://www.octranspo.com/e/900001',
     });
@@ -236,5 +298,46 @@ describe('alerts in answers', () => {
     assert.equal(parsed.alert_check.status, 'checked');
     assert.match(commuteAdviceText(parsed), /Route 7 to .*\n {6}OC Transpo alert: Snow detour: Route 7\. Route 7 is detoured because of snow\./);
     assert.ok(parsed.notes.includes('OC Transpo alerts are shown on the rides they name. Trip times do not account for detours.'));
+  });
+
+  test('commute_advice attaches station elevator alerts to rides boarding or exiting at that station', async () => {
+    const city = await tinyCity({
+      stops: { RIDEAU: [0, 0], BLAIR: [3000, 0], ORLEANS: [6000, 0] },
+      trips: [
+        { route: '1', calls: ['RIDEAU 08:00', 'BLAIR 08:10'] },
+        { route: '39', calls: ['BLAIR 08:15', 'ORLEANS 08:25'] },
+      ],
+    });
+    const alerts = createServiceAlertFeed(fetching(SAVED));
+    const { result } = await commuteAdvice(
+      { schedule: city.schedule, live: createLiveFeed(undefined), alerts, traffic: createTrafficFeeds(async () => ({ events: [] })), now: NOW },
+      commuteAdviceInput.parse({ from: city.stop('RIDEAU'), to: city.stop('ORLEANS') }),
+    );
+    const parsed = commuteAdviceOutput.parse(result);
+    const rides = parsed.options[0]!.legs.filter((leg) => leg.kind === 'ride');
+    assert.ok(rides[0]!.service_alerts.some(({ id, kind }) => id === '270097' && kind === 'elevator'), 'exiting at Blair');
+    assert.ok(rides[1]!.service_alerts.some(({ id, kind }) => id === '270097' && kind === 'elevator'), 'boarding at Blair');
+  });
+
+  test('next_departures attaches station elevator alerts by stop name', async () => {
+    const city = await tinyCity({
+      stops: { BLAIR: [0, 0], RIDEAU: [3000, 0] },
+      trips: [{ route: '1', calls: ['BLAIR 08:05', 'RIDEAU 08:15'] }],
+    });
+    const feed = createServiceAlertFeed(fetching(SAVED));
+    const atBlair = nextDeparturesOutput.parse(
+      nextDepartures(
+        { schedule: city.schedule, live: NO_LIVE, buses: NO_LIVE, alerts: await feed.alerts('en'), now: NOW },
+        nextDeparturesInput.parse({ stop_code: '1001', at: '2027-03-09T07:55' }),
+      ),
+    );
+    assert.ok(atBlair.service_alerts.some(({ id, kind, stations }) => id === '270097' && kind === 'elevator' && stations.includes('blair')));
+    const atRideau = nextDeparturesOutput.parse(
+      nextDepartures(
+        { schedule: city.schedule, live: NO_LIVE, buses: NO_LIVE, alerts: await feed.alerts('en'), now: NOW },
+        nextDeparturesInput.parse({ stop_code: '1002', at: '2027-03-09T07:55' }),
+      ),
+    );
+    assert.ok(!atRideau.service_alerts.some(({ id }) => id === '270097'));
   });
 });

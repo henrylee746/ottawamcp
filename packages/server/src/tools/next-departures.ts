@@ -145,7 +145,7 @@ export function nextDepartures(
   if (nextAt) found = found.filter(({ at }) => Temporal.Instant.compare(at, nextAt) < 0);
 
   const routes = route === null ? found.map((departure) => departure.route) : [route];
-  const alerts = deps.alerts.status === 'checked' ? alertsFor(deps.alerts.feed.alerts, routes, [stop.code]) : [];
+  const alerts = deps.alerts.status === 'checked' ? alertsFor(deps.alerts.feed.alerts, routes, [stop.code], [stop.name]) : [];
   return {
     stop_code: stop.code,
     stop_name: stop.name,
