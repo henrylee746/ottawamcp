@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#185': {
+    en: 'The route timetable page now draws an interactive map for each direction, coloured by mode, with stop pins that link to each stop’s departures.',
+    fr: 'La page des horaires de ligne affiche maintenant une carte interactive pour chaque direction, aux couleurs du mode, avec des repères d’arrêt menant aux départs de chaque arrêt.',
+  },
   '#184': {
     en: 'route_schedule now includes each direction’s map line and ordered stops in metadata, ready for route maps without adding coordinates to assistant text.',
     fr: 'route_schedule inclut maintenant le tracé et les arrêts ordonnés de chaque direction dans ses métadonnées, afin d’afficher des cartes de ligne sans alourdir les réponses des assistants.',

@@ -21,6 +21,7 @@ import {
   roadEventsInput,
   roadEventsOutput,
   routeScheduleInput,
+  routeScheduleMeta,
   routeScheduleOutput,
   serviceStatusInput,
   serviceStatusOutput,
@@ -56,7 +57,10 @@ const readAnswer = {
   find_stop: ({ structuredContent }: CallToolResult) => findStopOutput.parse(structuredContent),
   next_departures: ({ structuredContent }: CallToolResult) => nextDeparturesOutput.parse(structuredContent),
   stop_schedule: ({ structuredContent }: CallToolResult) => stopScheduleOutput.parse(structuredContent),
-  route_schedule: ({ structuredContent }: CallToolResult) => routeScheduleOutput.parse(structuredContent),
+  route_schedule: ({ structuredContent, _meta }: CallToolResult) => {
+    const meta = routeScheduleMeta.parse(_meta);
+    return { ...routeScheduleOutput.parse(structuredContent), mapDirections: meta['ottawamcp/directions'] };
+  },
   live_buses: ({ structuredContent }: CallToolResult) => liveBusesOutput.parse(structuredContent),
   service_status: ({ structuredContent }: CallToolResult) => serviceStatusOutput.parse(structuredContent),
   reliability: ({ structuredContent }: CallToolResult) => reliabilityOutput.parse(structuredContent),
