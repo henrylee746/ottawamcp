@@ -281,6 +281,19 @@ describe('the live feed', () => {
     }
   });
 
+  test('says why the feed did not answer when the cause holds no secret', async (t) => {
+    quiet(t);
+    const reason = async (load: () => Promise<Uint8Array>) => {
+      const live = await createLiveFeed('key', load, () => unix(NOW) * 1000).trips();
+      return live.status === 'unavailable' ? live.reason : live.status;
+    };
+    assert.equal(await reason(() => Promise.reject(new Error('HTTP 400'))), 'OC Transpo’s live feed did not answer: HTTP 400.');
+    const timeout = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    assert.equal(await reason(() => Promise.reject(timeout)), 'OC Transpo’s live feed did not answer: timed out.');
+    assert.equal(await reason(async () => Uint8Array.from([7, 7, 7])), 'OC Transpo’s live feed did not answer: Unknown protobuf wire type 7.');
+    assert.equal(await reason(() => Promise.reject(new Error('HTTP 500 for key secret'))), 'OC Transpo’s live feed did not answer.');
+  });
+
   test('is fetched once for many requests, and again after 30 seconds, also when it fails', async (t) => {
     quiet(t);
     let now = unix(NOW) * 1000;
