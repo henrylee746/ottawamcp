@@ -42,8 +42,8 @@ export default async function Page({ params }: Props) {
   return (
     <GuidePage
       navLabel={copy.navLabel}
-      backHref={`/${lang}/mcp`}
-      backLabel={copy.backToGuide}
+      backHref={`/${lang}`}
+      backLabel={copy.backToPlanner}
       languageSwitch={<LanguageLink language={lang} path="/changelog" label={copy.otherLanguage} />}
       title={copy.title}
       intro={days.length > 0 ? copy.intro : copy.empty}

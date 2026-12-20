@@ -268,6 +268,11 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. {copy.credits.disclaimer}
         </p>
         <StoCredit />
+        <p className="credits">
+          <Link className="language" href={`/${language}/changelog`}>
+            {copy.changelogLink}
+          </Link>
+        </p>
         <ToolLog />
       </main>
       <button type="button" className="panel-resize" aria-label={copy.panelWidth} {...panel.sliderProps} />
