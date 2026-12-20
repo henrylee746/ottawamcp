@@ -6,18 +6,18 @@ const read = (query: string) => readTrip(new URLSearchParams(query));
 
 test('a trip survives the URL', () => {
   const trips: Trip[] = [
-    { from: null, to: null, when: { kind: 'now' }, walk: null, parkAndRide: false, option: null },
-    { from: { kind: 'stop', code: '3011' }, to: { kind: 'stop', code: '0777' }, when: { kind: 'now' }, walk: 400, parkAndRide: true, option: 'park7-95.08:12.3011.0777' },
-    { from: chosenPoint(45.4215296, -75.6971931), to: null, when: { kind: 'depart_at', at: '2026-12-18T08:00' }, walk: 1200, parkAndRide: false, option: null },
+    { from: null, to: null, when: { kind: 'now' }, mode: null, parkAndRide: false, option: null },
+    { from: { kind: 'stop', code: '3011' }, to: { kind: 'stop', code: '0777' }, when: { kind: 'now' }, mode: 'o-train', parkAndRide: true, option: 'park7-95.08:12.3011.0777' },
+    { from: chosenPoint(45.4215296, -75.6971931), to: null, when: { kind: 'depart_at', at: '2026-12-18T08:00' }, mode: 'bus', parkAndRide: false, option: null },
     {
       from: namedPoint(45.4208017, -75.6902694, 'Ottawa City Hall, 110 Laurier Avenue West'),
       to: namedPoint(45.3858581, -75.6950041, 'Carleton University'),
       when: { kind: 'now' },
-      walk: null,
+      mode: null,
       parkAndRide: true,
       option: null,
     },
-    { from: null, to: { kind: 'stop', code: '3009' }, when: { kind: 'arrive_by', at: '2026-12-18T17:30' }, walk: null, parkAndRide: false, option: 'walk' },
+    { from: null, to: { kind: 'stop', code: '3009' }, when: { kind: 'arrive_by', at: '2026-12-18T17:30' }, mode: null, parkAndRide: false, option: 'walk' },
   ];
   for (const trip of trips) assert.deepEqual(read(writeTrip(trip)), trip);
   assert.equal(writeTrip(trips[0]!), '');
@@ -28,7 +28,7 @@ test('named points ignore orphan names, cap labels at 120 chars, and compare coo
     from: { kind: 'stop', code: '3011' },
     to: null,
     when: { kind: 'now' },
-    walk: null,
+    mode: null,
     parkAndRide: false,
     option: null,
   });
@@ -42,7 +42,7 @@ test('named points ignore orphan names, cap labels at 120 chars, and compare coo
 });
 
 test('a place name follows the page language and the trip keeps its coordinates', () => {
-  const at = (from: Trip['from']): Trip => ({ from, to: null, when: { kind: 'now' }, walk: null, parkAndRide: false, option: null });
+  const at = (from: Trip['from']): Trip => ({ from, to: null, when: { kind: 'now' }, mode: null, parkAndRide: false, option: null });
   const both = namedPoint(45.4237, -75.7009, { en: 'Parliament Hill', fr: 'Colline du Parlement' });
   assert.equal(pointLabel(both, 'fr'), 'Colline du Parlement');
   assert.equal(pointLabel(both, 'en'), 'Parliament Hill');
@@ -76,15 +76,15 @@ test('a place name follows the page language and the trip keeps its coordinates'
 });
 
 test("the device's own location is rounded to about 100 m before it can reach the URL", () => {
-  assert.equal(writeTrip({ from: devicePoint(45.4215296, -75.6971931), to: null, when: { kind: 'now' }, walk: null, parkAndRide: false, option: null }), '?from=45.422,-75.697');
+  assert.equal(writeTrip({ from: devicePoint(45.4215296, -75.6971931), to: null, when: { kind: 'now' }, mode: null, parkAndRide: false, option: null }), '?from=45.422,-75.697');
 });
 
 test('unreadable parts are ignored', () => {
-  assert.deepEqual(read('from=rideau&to=95.1,-75.2&depart=2026-13-40T08:00&walk=500&park=yes'), {
+  assert.deepEqual(read('from=rideau&to=95.1,-75.2&depart=2026-13-40T08:00&walk=400&mode=ferry&park=yes'), {
     from: null,
     to: null,
     when: { kind: 'now' },
-    walk: null,
+    mode: null,
     parkAndRide: false,
     option: null,
   });

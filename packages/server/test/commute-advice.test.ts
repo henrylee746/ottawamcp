@@ -755,3 +755,64 @@ describe('commute_advice road events', () => {
     }
   });
 });
+
+describe('commute_advice modes', () => {
+  test('filters trips to O-Train only or bus only, and keeps both when unset or both given', async () => {
+    const city = await tinyCity({
+      stops: { A: far(0), B: far(4) },
+      trips: [
+        { route: 'L1', calls: ['A 08:05', 'B 08:15'] },
+        { route: '7', calls: ['A 08:00', 'B 08:12'] },
+      ],
+    });
+    const routesOf = (result: CommuteAdviceResult) =>
+      result.options.map((option) => option.legs.flatMap((leg) => (leg.kind === 'ride' ? [leg.route] : [])).join('+'));
+
+    assert.deepEqual(routesOf(await advise(city, { from: city.stop('A'), to: city.stop('B') })), ['7', 'L1']);
+    assert.deepEqual(routesOf(await advise(city, { from: city.stop('A'), to: city.stop('B'), modes: ['o-train', 'bus'] })), ['7', 'L1']);
+    assert.deepEqual(routesOf(await advise(city, { from: city.stop('A'), to: city.stop('B'), modes: ['o-train'] })), ['L1']);
+    assert.deepEqual(routesOf(await advise(city, { from: city.stop('A'), to: city.stop('B'), modes: ['bus'] })), ['7']);
+  });
+
+  test('reports no O-Train trip when only buses serve the stops, and does not allow empty modes', async () => {
+    const city = await tinyCity({
+      stops: { A: far(0), B: far(4) },
+      trips: [{ route: '7', calls: ['A 08:00', 'B 08:12'] }],
+    });
+    const result = await advise(city, { from: city.stop('A'), to: city.stop('B'), modes: ['o-train'] });
+    assert.equal(result.options.length, 0);
+    assert.ok(result.notes.some((note) => note.startsWith('No O-Train trip:')));
+    assert.equal(commuteAdviceInput.safeParse({ from: city.stop('A'), to: city.stop('B'), modes: [] }).success, false);
+    assert.equal(commuteAdviceInput.safeParse({ from: city.stop('A'), to: city.stop('B'), modes: ['ferry'] }).success, false);
+  });
+
+  test('park_and_ride respects the selected transit mode', async () => {
+    const city = await tinyCity({
+      stops: { Home: far(0), BusLotStop: far(2), TrainLotStop: far(5), Dest: far(10) },
+      trips: [
+        { route: '7', calls: ['BusLotStop 08:00', 'Dest 08:25'] },
+        { route: 'L1', calls: ['TrainLotStop 08:00', 'Dest 08:15'] },
+      ],
+    });
+    const lot = (id: number, name: string, spot: Spot) => {
+      const { latitude, longitude } = place(spot);
+      return { id, name, latitude, longitude, capacity: 100, status: 'OPEN' };
+    };
+    const traffic = createTrafficFeeds(async (url) =>
+      url.endsWith('/park_and_ride')
+        ? { park_and_rides: [lot(1, 'Bus Lot', far(2)), lot(2, 'Train Lot', far(5))] }
+        : { events: [] },
+    );
+
+    const anyMode = await advise(city, { from: city.stop('Home'), to: city.stop('Dest'), park_and_ride: true }, traffic);
+    assert.equal(anyMode.options.find((option) => option.park_and_ride)?.park_and_ride?.name, 'Bus Lot');
+
+    const trainOnly = await advise(city, { from: city.stop('Home'), to: city.stop('Dest'), modes: ['o-train'], park_and_ride: true }, traffic);
+    const parked = trainOnly.options.find((option) => option.park_and_ride);
+    assert.equal(parked?.park_and_ride?.name, 'Train Lot');
+    assert.deepEqual(
+      parked?.legs.filter((leg) => leg.kind === 'ride').map((leg) => leg.mode),
+      ['o-train'],
+    );
+  });
+});

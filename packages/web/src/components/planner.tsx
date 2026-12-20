@@ -101,7 +101,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           language,
           limit: 4,
           ...(when.kind !== 'now' && { [when.kind]: when.at }),
-          ...(trip.walk !== null && { walk_limit_m: trip.walk }),
+          ...(trip.mode !== null && { modes: [trip.mode] }),
           ...(trip.parkAndRide && { park_and_ride: true }),
         }
       : null;
@@ -252,7 +252,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             </button>,
           )}
           <WhenField when={when} onChange={(next) => setTrip({ when: next })} />
-          <WalkField walk={trip.walk} parkAndRide={trip.parkAndRide} onChange={setTrip} />
+          <WalkField mode={trip.mode} parkAndRide={trip.parkAndRide} onChange={setTrip} />
         </form>
         <div className="answer">{answer()}</div>
         <div className="footer">
@@ -411,7 +411,11 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
     const { time, kind } = commute.request;
     const { no_transit: noTransit, widened } = commute.search;
     const explanation = noTransit
-      ? { no_stop_near_origin: copy.noStopNearStart, no_stop_near_destination: copy.noStopNearEnd, no_service: copy.noService }[noTransit]
+      ? {
+          no_stop_near_origin: copy.noStopNearStart,
+          no_stop_near_destination: copy.noStopNearEnd,
+          no_service: trip.mode ? copy.noServiceForMode(trip.mode) : copy.noService,
+        }[noTransit]
       : widened && (kind === 'depart_at' ? copy.widenedAfter : copy.widenedBefore);
     const today = ottawaNow().slice(0, 10) === time.slice(0, 10);
     const at = today ? clock(time, language) : `${clock(time, language)}, ${day(time, language)}`;

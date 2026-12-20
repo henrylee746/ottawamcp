@@ -8,6 +8,7 @@ import { routeColour } from '../route-colour.ts';
 import { type Axis, axisFor, labelWidth, segmentsOf } from '../ruler.ts';
 import type { ToolAnswer } from '../tools/caller.ts';
 import { optionKey } from '../trip-url.ts';
+import { walkLabelFor } from '../walk-labels.ts';
 import { useCopy } from './locale.tsx';
 
 export type Commute = ToolAnswer<'commute_advice'>;
@@ -121,6 +122,8 @@ function OptionFacts({ option, all, copy }: { option: Option; all: readonly Opti
     .filter((label) => label !== 'no_road_events')
     .filter((label) => !all.every((other) => other.labels.includes(label)))
     .map((label) => copy.labels[label]);
+  const walkLabel = walkLabelFor(option, all);
+  if (walkLabel) labels.push(copy[walkLabel]);
   return (
     <span className="option-facts">
       <span>{facts.join(', ')}</span>

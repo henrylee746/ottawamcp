@@ -1,40 +1,35 @@
 'use client';
 
 import { useId } from 'react';
-import { WALK_CHOICES, type WalkChoice } from '../trip-url.ts';
+import { MODE_CHOICES, type ModeChoice } from '../trip-url.ts';
 import { useCopy } from './locale.tsx';
 
-/** The planner's own limit, which the URL leaves out. */
-const STANDARD_WALK = 800;
-
-const PLANNER_WALK_SPEED_MPS = 1.2;
-const ROUND_TO_MINUTES = 5;
-const walkMinutes = (metres: number) => Math.round(metres / PLANNER_WALK_SPEED_MPS / 60 / ROUND_TO_MINUTES) * ROUND_TO_MINUTES;
-
-/** How far the rider will walk to a stop, and whether to add a Park & Ride option. */
+/** How the rider travels: transit mode and whether to add a Park & Ride option. */
 export function WalkField({
-  walk,
+  mode,
   parkAndRide,
   onChange,
 }: {
-  walk: WalkChoice | null;
+  mode: ModeChoice | null;
   parkAndRide: boolean;
-  onChange: (change: { walk?: WalkChoice | null; parkAndRide?: boolean }) => void;
+  onChange: (change: { mode?: ModeChoice | null; parkAndRide?: boolean }) => void;
 }) {
-  const { language, copy } = useCopy();
-  const id = useId();
-  const choices = [WALK_CHOICES[0], null, WALK_CHOICES[1]] as const;
-  const format = new Intl.NumberFormat(language === 'fr' ? 'fr-CA' : 'en-CA');
+  const { copy } = useCopy();
+  const modeId = useId();
+  const modeChoices = [
+    { value: null, label: copy.travelModes.all },
+    { value: MODE_CHOICES[0], label: copy.travelModes['o-train'] },
+    { value: MODE_CHOICES[1], label: copy.travelModes.bus },
+  ] as const;
   return (
     <>
       <fieldset className="walk-limit">
-        <legend>{copy.walkLimit}</legend>
+        <legend>{copy.travelMode}</legend>
         <div className="modes">
-          {choices.map((choice) => (
-            <label key={choice ?? 'standard'}>
-              <input type="radio" className="visually-hidden" name={id} checked={walk === choice} onChange={() => onChange({ walk: choice })} />
-              {copy.walkMinutes(walkMinutes(choice ?? STANDARD_WALK))}
-              <span className="visually-hidden"> ({format.format(choice ?? STANDARD_WALK)} m)</span>
+          {modeChoices.map((choice) => (
+            <label key={choice.value ?? 'all'}>
+              <input type="radio" className="visually-hidden" name={modeId} checked={mode === choice.value} onChange={() => onChange({ mode: choice.value })} />
+              {choice.label}
             </label>
           ))}
         </div>

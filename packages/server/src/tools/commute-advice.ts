@@ -8,10 +8,11 @@ import type { Leg } from '../planner/itinerary.ts';
 import type { Network } from '../planner/network.ts';
 import { type Option, type Plan, planJourneys, type When } from '../planner/plan.ts';
 import { RULES, walkLimits } from '../planner/rules.ts';
+import { filterServiceDay } from '../planner/service-day.ts';
 import type { Walk } from '../planner/walking.ts';
 import { encodePolyline } from '../polyline.ts';
 import { type Agency, AgencySchema } from '../schedule/agency.ts';
-import { ModeSchema } from '../schedule/mode.ts';
+import { type Mode, ModeSchema } from '../schedule/mode.ts';
 import { hourOf, resolveDayType, type DayType, type ReliabilityHistory } from '../reliability/history.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
 import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../reliability/stats.ts';
@@ -48,6 +49,12 @@ export const commuteAdviceInput = z.object({
       `How far the rider will walk to the first stop and from the last one, in straight-line metres. Default ${RULES.accessRadius}. ` +
         `Walks between vehicles scale with it (${RULES.changeRadius} m at the default). Walking speed does not change.`,
     ),
+  modes: z
+    .array(z.enum(['o-train', 'bus']))
+    .min(1)
+    .max(2)
+    .optional()
+    .describe('Transit modes to use: "o-train" (O-Train rail lines), "bus" (OC Transpo and STO buses). Leave out for all modes.'),
   park_and_ride: z
     .boolean()
     .default(false)
@@ -221,7 +228,7 @@ export const commuteAdviceDescription =
   'find_stop first for a stop or station name, or find_place for a street address or landmark. Buses in the next few hours run at ' +
   'OC Transpo and STO live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train and later ' +
   'trips use the timetable. A feed that did not answer leaves that agency on the timetable. Stops and rides say whether they take a wheelchair when the feed publishes it. Set ' +
-  'walk_limit_m for a shorter or longer walk, and park_and_ride for one option that drives to a lot first. Each ride lists ' +
+  'walk_limit_m for a shorter or longer walk, modes to keep only "o-train" or "bus", and park_and_ride for one option that drives to a lot first. Each ride lists ' +
   'the OC Transpo alerts that name its route or stops, but trip times do not account for them. A road event on the route does not say whether or how long a bus will be held up.';
 
 type Place = { readonly origin: NonNullable<Origin>; readonly points: readonly LatLon[] };
@@ -259,7 +266,12 @@ export async function commuteAdvice(
   const network = timetable.network.walkingUpTo(walkLimits(input.walk_limit_m));
   // The search reaches a day away from `time`, and the service day before that can still run after midnight.
   const dayOffsets = kind === 'depart_at' ? [-1, 0, 1] : [-2, -1, 0];
-  const days = dayOffsets.map((offset) => timetable.serviceDay(date.add({ days: offset }), trips));
+  const requestedModes = input.modes ? new Set<Mode>(input.modes) : null;
+  // Selecting both transit modes keeps all modes (including any future "other" mode).
+  const filterModes = requestedModes && requestedModes.size < 2 ? requestedModes : null;
+  const days = dayOffsets
+    .map((offset) => timetable.serviceDay(date.add({ days: offset }), trips))
+    .map((day) => (filterModes ? filterServiceDay(day, filterModes) : day));
   const when: When = { kind, time: kind === 'depart_at' ? Math.ceil(unixSeconds(time)) : Math.floor(unixSeconds(time)) };
   const plan = planJourneys({ network, days, from: from.points, to: to.points, when, limit: input.limit });
 
@@ -292,8 +304,8 @@ export async function commuteAdvice(
       options,
       road_check: roads.check,
       notes: [
-        ...notesFor(plan, network, when, live, alertFeed.status === 'checked', schedule, deps.now),
-        ...parkAndRideNotes(lots, parked, input.language),
+        ...notesFor(plan, network, when, live, alertFeed.status === 'checked', schedule, deps.now, filterModes),
+        ...parkAndRideNotes(lots, parked, input.language, filterModes),
         ...wheelchairNotes(options),
         ...stoNotes(options, input.language, schedule, live),
       ],
@@ -409,11 +421,12 @@ function lotOutput(lot: ParkAndRide, from: Place['origin'], language: Language):
   };
 }
 
-function parkAndRideNotes(lots: Lots | null, parked: Parked | null, language: Language): string[] {
+function parkAndRideNotes(lots: Lots | null, parked: Parked | null, language: Language, filterModes: ReadonlySet<Mode> | null): string[] {
   if (lots === null) return [];
   if (lots.status === 'unavailable') return [`Park & Ride lots could not be read: ${lots.reason}`];
   if (parked === null) {
-    return [`No Park & Ride option: none of the ${PARK_AND_RIDE_TRIES} lots nearest the start, on the way to the destination, has a transit trip then.`];
+    const trip = filterModes?.has('o-train') ? 'an O-Train trip' : filterModes?.has('bus') ? 'a bus trip' : 'a transit trip';
+    return [`No Park & Ride option: none of the ${PARK_AND_RIDE_TRIES} lots nearest the start, on the way to the destination, has ${trip} then.`];
   }
   const published = lotNote(parked.lot, language);
   return [
@@ -628,9 +641,11 @@ function notesFor(
   alertsChecked: boolean,
   schedule: Schedule,
   now: Temporal.Instant,
+  filterModes: ReadonlySet<Mode> | null,
 ): string[] {
   const notes = [live.status === 'checked' ? `${LIVE_NOTES.checked} Cancelled trips are left out.` : LIVE_NOTES.unavailable];
   const side = when.kind === 'depart_at' ? 'after' : 'before';
+  const tripLabel = filterModes?.has('o-train') ? 'O-Train trip' : filterModes?.has('bus') ? 'bus trip' : 'transit trip';
   switch (plan.noTransit) {
     case 'no_stop_near_origin':
       notes.unshift(`No transit trip: no OC Transpo or STO stop with service within ${network.limits.access} m of the start can be reached on foot.`);
@@ -640,7 +655,7 @@ function notesFor(
       break;
     case 'no_service':
       notes.unshift(
-        `No transit trip: nothing ${plan.walkOnly ? 'faster than walking ' : ''}is scheduled in the ` +
+        `No ${tripLabel}: nothing ${plan.walkOnly ? 'faster than walking ' : ''}is scheduled in the ` +
           `${plan.widened ? `${SEARCH_HOURS} hours` : `${WINDOW_MINUTES} minutes`} ${side} the requested time, ` +
           `with at most ${RULES.maxRides - 1} transfers. The loaded timetable covers ${schedule.feedStart} to ${schedule.feedEnd}.`,
       );
