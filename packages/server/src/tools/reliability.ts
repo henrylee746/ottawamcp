@@ -126,9 +126,9 @@ function selectRoute(schedule: Schedule, input: { agency?: Agency | undefined; r
   return { served, stop };
 }
 
-function stoCreditFor(schedule: Schedule, agency: Agency, since: string | null): string | null {
+function stoCreditFor(schedule: Schedule, agency: Agency): string | null {
   if (agency !== 'sto') return null;
-  return stoCredit('en', stoUpdated(since, schedule.importedOn(), schedule.feedEnd.toString()));
+  return stoCredit('en', stoUpdated(null, schedule.importedOn(), schedule.feedEnd.toString()));
 }
 
 function recordingOf(since: string | null, now: Temporal.Instant): z.output<typeof recordingOutput> {
@@ -211,7 +211,7 @@ export function reliability(deps: Deps, input: z.output<typeof reliabilityInput>
     problem = 'The recorded history could not be read.';
   }
   const recording = recordingOf(since, deps.now);
-  const sto_credit = stoCreditFor(schedule, served.agency, since);
+  const sto_credit = stoCreditFor(schedule, served.agency);
   const summary = summaryOf({ delays, trips, days: daysCovered }, cancelledShare);
   if (summary.status === 'ok') return { ...selection, ...summary, recording, reason: null, sto_credit };
   const reason = problem ?? (since === null ? 'No delays have been recorded on this server yet: recording is off or has only just started.' : missedThresholds(delays.length, trips, daysCovered));
@@ -261,16 +261,14 @@ export function reliabilityRoutes(deps: Deps): z.output<typeof reliabilityRoutes
   const routes = busRoutes(schedule);
   const hasSto = routes.some((entry) => entry.agency === 'sto');
   let since: string | null = null;
-  let stoSince: string | null = null;
   let problem: string | null = null;
   try {
     since = deps.history?.recordingSince() ?? null;
-    stoSince = hasSto ? (deps.history?.recordingSince('sto') ?? null) : null;
   } catch (error) {
     console.error('ottawamcp reliability history could not be read:', error);
     problem = 'The recorded history could not be read.';
   }
-  const sto_updated = hasSto ? stoUpdated(stoSince, schedule.importedOn(), schedule.feedEnd.toString()) : null;
+  const sto_updated = hasSto ? stoUpdated(null, schedule.importedOn(), schedule.feedEnd.toString()) : null;
   return { recording: recordingOf(since, deps.now), sto_updated, problem, routes };
 }
 
@@ -343,7 +341,7 @@ export function reliabilityGrid(deps: Deps, input: z.output<typeof reliabilityGr
     problem,
     overall: summaryOf(samples.overall, shares.overall),
     cells,
-    sto_credit: stoCreditFor(schedule, served.agency, since),
+    sto_credit: stoCreditFor(schedule, served.agency),
   };
 }
 

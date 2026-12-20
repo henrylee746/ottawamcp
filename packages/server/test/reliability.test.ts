@@ -954,7 +954,7 @@ describe('the reliability tool', () => {
       // reliabilityRoutes lists both agencies with sto_updated; reliabilityGrid works for STO.
       const list = reliabilityRoutesOutput.parse(reliabilityRoutes({ schedule: combined, history, now: NOW }));
       assert.deepEqual(list.routes.map(({ agency, route }) => `${agency}:${route}`), ['oc-transpo:95', 'sto:15']);
-      assert.equal(list.sto_updated, '2027-03-08');
+      assert.equal(list.sto_updated, combined.feedEnd.toString());
       const stoGrid = reliabilityGridOutput.parse(reliabilityGrid({ schedule: combined, history, now: NOW }, reliabilityGridInput.parse({ agency: 'sto', route: '15' })));
       assert.equal(stoGrid.agency, 'sto');
       assert.equal(stoGrid.route_name, 'DES ÉRABLES');
