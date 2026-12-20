@@ -179,9 +179,6 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
           <Link className="language" href={`/${language}/eval`}>
             {guide.evalLink}
           </Link>
-          <Link className="language" href={`/${language}/changelog`}>
-            {guide.changelogLink}
-          </Link>
           <Link className="language" href={`/${other}/mcp`} lang={other} replace prefetch={false}>
             {guide.otherLanguage}
           </Link>

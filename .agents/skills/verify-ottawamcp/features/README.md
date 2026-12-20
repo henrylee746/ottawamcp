@@ -19,8 +19,8 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 - [Street address and place search](./address-search.md) covers Ottawa and Gatineau address lookup, landmark formatting, bilingual place-name URLs, French direction words, and stdio `find_place`.
 - [Stop departures inspector](./stop-departures.md) covers inspecting stops from itinerary buttons, a start-only or destination-only trip, and setting trip ends from the departure board.
 - [City road events, Park & Ride, and bilingual UI](./city-feeds-and-bilingual.md) covers map layer toggles, live buses, event and lot inspection, footer tool logs, and `/fr` switching.
-- [Use with AI / MCP setup guide](./mcp-guide.md) covers `/en/mcp` and `/fr/mcp`, planner links, the playground, changelog, and eval links, client setup tabs, copy buttons, bilingual toggle, and mobile layout.
-- [Changelog](./changelog.md) covers `/en/changelog` and `/fr/changelog`, the public plain-language bullets, the commit drawer, and the link back to the setup guide.
+- [Use with AI / MCP setup guide](./mcp-guide.md) covers `/en/mcp` and `/fr/mcp`, planner links, the playground and eval links, client setup tabs, copy buttons, bilingual toggle, and mobile layout.
+- [Changelog](./changelog.md) covers `/en/changelog` and `/fr/changelog`, the planner footer link, the public plain-language bullets, the commit drawer, and the link back to the trip planner.
 - [Eval results](./eval-results.md) covers `/en/eval` and `/fr/eval`, the side-by-side model comparison, per-model with-server and without-server scores, and the link back to the setup guide.
 - [Hosted site and MCP over HTTP](./hosting.md) covers `/mcp` over Streamable HTTP, `GET /api/health`, the per-visitor request limit shared across `/api/tools`, `/mcp`, `/api/status`, and `/api/reliability*`, visitor error wording, and data credits.
 - [Tool playground and data freshness](./playground-and-status.md) covers `/en/playground`, `/fr/playground`, the freshness line, and `GET /api/status`.

@@ -4,7 +4,7 @@ export type ChangelogCopy = {
   title: string;
   description: string;
   navLabel: string;
-  backToGuide: string;
+  backToPlanner: string;
   otherLanguage: string;
   intro: string;
   /** Names for the commit types. A type without one is shown as it is written. */
@@ -18,7 +18,7 @@ export const CHANGELOG_COPY: Record<Language, ChangelogCopy> = {
     title: 'Changelog',
     description: 'Every change to the Ottawa trip planner and the ottawamcp server, newest first.',
     navLabel: 'Page navigation',
-    backToGuide: 'Connect Claude or other AI tools',
+    backToPlanner: 'Back to trip planner',
     otherLanguage: 'Français',
     intro: 'What changed for riders and for people connecting AI tools, newest first. Open an entry to see the commit message and pull request.',
     type: { feat: 'New', fix: 'Fix', perf: 'Faster', docs: 'Docs', test: 'Tests', ci: 'Automation', chore: 'Upkeep', refactor: 'Cleanup' },
@@ -29,7 +29,7 @@ export const CHANGELOG_COPY: Record<Language, ChangelogCopy> = {
     title: 'Journal des modifications',
     description: 'Toutes les modifications du planificateur de trajets d’Ottawa et du serveur ottawamcp, les plus récentes d’abord.',
     navLabel: 'Navigation de la page',
-    backToGuide: 'Connecter Claude ou d’autres outils d’IA',
+    backToPlanner: 'Retour au planificateur',
     otherLanguage: 'English',
     intro: 'Ce qui a changé pour les usagers et pour les personnes qui connectent des outils d’IA, les plus récents d’abord. Ouvrez une entrée pour voir le message de commit et la demande de tirage.',
     type: { feat: 'Nouveau', fix: 'Correctif', perf: 'Plus rapide', docs: 'Docs', test: 'Tests', ci: 'Automatisation', chore: 'Entretien', refactor: 'Nettoyage' },
