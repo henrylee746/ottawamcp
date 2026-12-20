@@ -33,6 +33,8 @@ export type Trip = {
   readonly mode: ModeChoice | null;
   /** Kinds of service left out, each once, in `EXCLUDE_CHOICES` order. */
   readonly exclude: readonly ExcludeChoice[];
+  /** Whether to bike to and from stops (and bike-only when close). */
+  readonly bike: boolean;
   /** Whether to add an option that drives to a Park & Ride lot first. */
   readonly parkAndRide: boolean;
   /** An `optionKey`. It names the option by its vehicles, so it still fits after the list is refreshed. */
@@ -174,13 +176,14 @@ export function readTrip(params: { get(name: string): string | null }): Trip {
     when: isLocalTime(arrive) ? { kind: 'arrive_by', at: arrive } : isLocalTime(depart) ? { kind: 'depart_at', at: depart } : { kind: 'now' },
     mode: MODE_CHOICES.find((choice) => choice === params.get('mode')) ?? null,
     exclude: readExclude(params.get('exclude')),
+    bike: params.get('bike') === '1',
     parkAndRide: params.get('park') === '1',
     option: params.get('option'),
   };
 }
 
 /** The query string of a trip, with its "?", or "" for an empty trip. */
-export function writeTrip({ from, to, when, mode, exclude, parkAndRide, option }: Trip): string {
+export function writeTrip({ from, to, when, mode, exclude, bike, parkAndRide, option }: Trip): string {
   const entries: string[] = [];
   if (from) {
     entries.push(`from=${writePlace(from)}`);
@@ -193,18 +196,20 @@ export function writeTrip({ from, to, when, mode, exclude, parkAndRide, option }
   if (when.kind !== 'now') entries.push(`${when.kind === 'depart_at' ? 'depart' : 'arrive'}=${when.at}`);
   if (mode !== null) entries.push(`mode=${mode}`);
   if (exclude.length > 0) entries.push(`exclude=${EXCLUDE_CHOICES.filter((choice) => exclude.includes(choice)).join(',')}`);
+  if (bike) entries.push('bike=1');
   if (parkAndRide) entries.push('park=1');
   if (option) entries.push(`option=${encodeURIComponent(option)}`);
   return entries.length > 0 ? `?${entries.join('&')}` : '';
 }
 
 type KeyStop = { stop_code: string | null; name: string };
-type KeyLeg = { kind: 'walk' } | { kind: 'ride'; route: string; scheduled_depart: string; from: KeyStop; to: KeyStop };
+type KeyLeg = { kind: 'walk' | 'bike' } | { kind: 'ride'; route: string; scheduled_depart: string; from: KeyStop; to: KeyStop };
 
 /** Names an option by its lot and vehicles in the timetable. Live times change with every refresh, and these do not. */
 export function optionKey(option: { park_and_ride: { lot_id: number } | null; legs: readonly KeyLeg[] }): string {
   const stop = ({ stop_code: code, name }: KeyStop) => code ?? name;
   const rides = option.legs.flatMap((leg) => (leg.kind === 'ride' ? [`${leg.route}.${leg.scheduled_depart.slice(11, 16)}.${stop(leg.from)}.${stop(leg.to)}`] : []));
-  const key = rides.length > 0 ? rides.join('-') : 'walk';
+  const direct = option.legs.some((leg) => leg.kind === 'bike') ? 'bike' : 'walk';
+  const key = rides.length > 0 ? rides.join('-') : direct;
   return option.park_and_ride ? `park${option.park_and_ride.lot_id}-${key}` : key;
 }

@@ -64,8 +64,8 @@ test('plans a trip that changes from the O-Train to an STO bus a short walk away
   const advice = commuteAdviceOutput.parse(result);
 
   const legs = advice.options[0]?.legs.map((leg) =>
-    leg.kind === 'walk'
-      ? 'walk'
+    leg.kind === 'walk' || leg.kind === 'bike'
+      ? leg.kind
       : `${leg.agency} ${leg.route} ${leg.trip_id} ${leg.from.stop_code ?? '-'} ${leg.from.name} ${leg.depart.slice(11, 16)}` +
         ` - ${leg.to.stop_code ?? '-'} ${leg.to.name} ${leg.arrive.slice(11, 16)}`,
   );

@@ -117,6 +117,14 @@ export function addOverlay(map: MapLibre) {
     paint: { 'line-color': INK, 'line-width': 5, 'line-dasharray': [0.01, 1.8] },
   });
   map.addLayer({
+    id: 'bikes',
+    type: 'line',
+    source: 'legs',
+    filter: ['==', ['get', 'kind'], 'bike'],
+    layout: round,
+    paint: { 'line-color': '#0E7C66', 'line-width': 5, 'line-dasharray': [2.5, 1.5] },
+  });
+  map.addLayer({
     id: 'stops',
     type: 'circle',
     source: 'stops',

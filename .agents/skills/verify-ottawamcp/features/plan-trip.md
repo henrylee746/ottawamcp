@@ -13,7 +13,7 @@ Plan a transit trip lets a rider pick a start and destination stop or map point,
 - `plan-map-pick` sets either end by clicking the map.
 - `plan-location` sets the start from the device location (with an inline location icon on the button).
 - `plan-service-area` notes that the planner covers Ottawa and Gatineau only when a coordinate point falls far outside the region.
-- `plan-walk-and-park` sets the travel mode (`All`, `O-Train`, or `Bus`) and asks for a Park & Ride option. The example button keeps both. Options note `Less walking` and `More walking` when walk distances differ.
+- `plan-walk-and-park` sets the travel mode (`All`, `O-Train`, or `Bus`), asks to `Bike to and from stops` (`?bike=1`), and asks for a Park & Ride option. The example button keeps them. Options note `Less walking` and `More walking` when walk distances differ.
 - `plan-leave-out` leaves out `STO buses`, `School routes` or `Special event routes`. The URL writes `exclude=sto`, `exclude=school` or `exclude=special_event`, and the options skip those routes.
 - `plan-print` prints the planned trip. `Print this trip` calls the browser's print dialog. In print media the map, form, feed status, footer lists and tool log are hidden, and the trip shows `From … to …` above the options and the itinerary.
 - `plan-panel-width` changes the panel width on a window at least 900px wide. The width stays between 320px and half the window.
@@ -29,7 +29,7 @@ Plan a transit trip lets a rider pick a start and destination stop or map point,
 - Click a transit option row to highlight its legs on the map and show its itinerary.
 - Click the map to set `Leave from here` or `Go here` at a coordinate point.
 - Click `Use my location` (crosshair icon) above the start field.
-- Under `Travel by`, choose `All`, `O-Train`, or `Bus`, and check `Also show Park & Ride: drive to a lot, then take transit`. When options differ in walking distance, the shortest shows `Less walking` and the longest shows `More walking`.
+- Under `Travel by`, choose `All`, `O-Train`, or `Bus`, check `Bike to and from stops`, and check `Also show Park & Ride: drive to a lot, then take transit`. When biking is on, bike legs draw as dashed teal lines on the map, time ruler, and itinerary, and a direct bike trip reads `Bike all the way`. When options differ in walking distance, the shortest shows `Less walking` and the longest shows `More walking`.
 - On a phone, click `More map` to make the map taller while keeping the search form below it. Click `Less map` to shrink it back.
 - On a wide window, focus `Trip panel width` and press Left or Right.
 - Open a shared URL directly with `?from=...&to=...`.

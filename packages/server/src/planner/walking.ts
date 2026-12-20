@@ -14,12 +14,28 @@ export type Walking = {
   from(from: readonly LatLon[], straightLimit: number): (to: LatLon) => Route | null;
 };
 
-export function estimatedRoute(from: readonly LatLon[], to: LatLon): Route {
+export type AccessOptions = {
+  readonly speedMps: number;
+  readonly detourFactor: number;
+};
+
+const WALK_ACCESS: AccessOptions = { speedMps: RULES.walkMetresPerSecond, detourFactor: RULES.walkDetourFactor };
+const BIKE_ACCESS: AccessOptions = { speedMps: RULES.bikeMetresPerSecond, detourFactor: RULES.bikeDetourFactor };
+
+export function estimatedRoute(from: readonly LatLon[], to: LatLon, options: AccessOptions = WALK_ACCESS): Route {
   const { start, straight } = nearest(from, to);
-  return { walk: walkOf(straight * RULES.walkDetourFactor, true), path: () => [start, to] };
+  return { walk: accessOf(straight * options.detourFactor, true, options.speedMps), path: () => [start, to] };
 }
 
 export function createWalking(streets: Streets | null): Walking {
+  return createAccess(streets, WALK_ACCESS);
+}
+
+export function createBiking(streets: Streets | null): Walking {
+  return createAccess(streets, BIKE_ACCESS);
+}
+
+function createAccess(streets: Streets | null, options: AccessOptions): Walking {
   // Stops keep the same location object, so each is matched to the streets once.
   const joints = new WeakMap<LatLon, Joint | null>();
   const join = (place: LatLon): Joint | null => {
@@ -34,21 +50,23 @@ export function createWalking(streets: Streets | null): Walking {
       let reach: Reach | null = null;
       return (to) => {
         const end = join(to);
-        if (!streets || !end || starts.length === 0) return estimatedRoute(from, to);
+        if (!streets || !end || starts.length === 0) return estimatedRoute(from, to, options);
         const { start, straight } = nearest(from, to);
-        // Nearer to each other than to the street, so nobody would walk to the street and back.
-        if (straight <= Math.min(join(start)?.offset ?? 0, end.offset)) return { walk: walkOf(straight, false), path: () => [start, to] };
+        // Nearer to each other than to the street, so nobody would go to the street and back.
+        if (straight <= Math.min(join(start)?.offset ?? 0, end.offset)) {
+          return { walk: accessOf(straight, false, options.speedMps), path: () => [start, to] };
+        }
         reach ??= streets.walksFrom(starts, straightLimit * RULES.maxDetour);
         const metres = reach.metresTo(end);
         const found = reach;
-        return metres === null ? null : { walk: walkOf(metres, false), path: () => found.pathTo(end) };
+        return metres === null ? null : { walk: accessOf(metres, false, options.speedMps), path: () => found.pathTo(end) };
       };
     },
   };
 }
 
-function walkOf(metres: number, estimated: boolean): Walk {
-  return { metres, seconds: Math.ceil(metres / RULES.walkMetresPerSecond), estimated };
+function accessOf(metres: number, estimated: boolean, speedMps: number): Walk {
+  return { metres, seconds: Math.ceil(metres / speedMps), estimated };
 }
 
 function nearest(from: readonly LatLon[], to: LatLon): { start: LatLon; straight: number } {

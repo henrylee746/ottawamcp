@@ -1,6 +1,6 @@
 import { distanceMeters, type LatLon } from '../geo.ts';
 import { DEFAULT_WALK_LIMITS, RULES, type WalkLimits } from './rules.ts';
-import { estimatedRoute, type Route, type Walk, type Walking } from './walking.ts';
+import { createBiking, estimatedRoute, type Route, type Walk, type Walking } from './walking.ts';
 
 export type Pattern = {
   readonly id: number;
@@ -11,34 +11,42 @@ export type Pattern = {
   readonly canAlight: Uint8Array;
 };
 
-/** A walk between some point and `stop`. */
+/** A walk (or bike leg) between some point and `stop`. */
 export type StopWalk = Walk & { readonly stop: number };
 
 /** `code` is shared by the platforms of one station. */
 export type StopPlace = { readonly location: LatLon; readonly code: string | null };
 
-/** One end of a walk: a stop, or every point of a place. */
+/** One end of a walk or bike leg: a stop, or every point of a place. */
 export type WalkEnd = number | readonly LatLon[];
 
-/** Where stops are and how far apart, for riders who walk as far as `limits`. Holds for the whole feed; `ServiceDay` adds the trips. */
+/** Where stops are and how far apart, for riders who walk or bike as far as `limits`. Holds for the whole feed; `ServiceDay` adds the trips. */
 export type Network = {
   /** One more than the highest stop id, so stop ids index arrays of this length. */
   readonly stopIdLimit: number;
   readonly patterns: ReadonlyMap<number, Pattern>;
   readonly limits: WalkLimits;
+  readonly accessMode: 'walk' | 'bike';
   /** The same network for riders who walk as far as `limits`. */
   walkingUpTo(limits: WalkLimits): Network;
-  /** Stops with service within reach of any of `points`, each with its shortest walk. */
+  /** The same network for riders who bike to and from stops (walking on transfers). */
+  biking(): Network;
+  /** Stops with service within reach of any of `points`, each with its shortest access leg. */
   stopsNear(points: readonly LatLon[]): StopWalk[];
-  /** Stops reachable from `stop` when changing vehicles, itself included at no distance. */
+  /** Stops reachable from `stop` when changing vehicles (always walking), itself included at no distance. */
   changesAt(stop: number): readonly StopWalk[];
-  /** The walk from one place to another, or null when they are too far apart for that. */
+  /** The direct walk or bike ride from one place to another, or null when they are too far apart for that. */
   directWalk(from: readonly LatLon[], to: readonly LatLon[]): Route | null;
-  /** The way walked between the ends of a leg, in that direction. */
+  /** The way walked or biked between the ends of a leg, in that direction. */
   walkPath(from: WalkEnd, to: WalkEnd): LatLon[];
 };
 
-export function buildNetwork(stops: ReadonlyMap<number, StopPlace>, patterns: ReadonlyMap<number, Pattern>, walking: Walking): Network {
+export function buildNetwork(
+  stops: ReadonlyMap<number, StopPlace>,
+  patterns: ReadonlyMap<number, Pattern>,
+  walking: Walking,
+  biking: Walking = createBiking(null),
+): Network {
   const served = new Set<number>();
   for (const pattern of patterns.values()) for (const stop of pattern.stops) served.add(stop);
   const byLatitude = [...served]
@@ -74,8 +82,8 @@ export function buildNetwork(stops: ReadonlyMap<number, StopPlace>, patterns: Re
     return route && route.walk.metres <= estimate.walk.metres ? route : estimate;
   }
 
-  function shortest(from: readonly LatLon[], to: readonly LatLon[], straightLimit: number): Route | null {
-    const routeTo = walking.from(from, straightLimit);
+  function shortest(accessRouter: Walking, from: readonly LatLon[], to: readonly LatLon[], straightLimit: number): Route | null {
+    const routeTo = accessRouter.from(from, straightLimit);
     const routes = to.filter((b) => from.some((a) => distanceMeters(a, b) <= straightLimit)).flatMap((point) => routeTo(point) ?? []);
     return routes.length === 0 ? null : routes.reduce((best, next) => (next.walk.metres < best.walk.metres ? next : best));
   }
@@ -91,24 +99,31 @@ export function buildNetwork(stops: ReadonlyMap<number, StopPlace>, patterns: Re
   let maxStopId = 0;
   for (const id of stops.keys()) if (id > maxStopId) maxStopId = id;
   const stopIdLimit = maxStopId + 1;
-  // Only the default is kept: riders' own limits are too varied to be worth caching.
-  const standard = walkingUpTo(DEFAULT_WALK_LIMITS);
+  // Only the default walk and bike networks are kept: riders' own limits are too varied to be worth caching.
+  const standard = createView(DEFAULT_WALK_LIMITS, 'walk');
+  const bikeView = createView({ access: RULES.bikeAccessRadius, change: RULES.changeRadius }, 'bike');
   return standard;
 
-  function walkingUpTo(limits: WalkLimits): Network {
+  function createView(limits: WalkLimits, accessMode: 'walk' | 'bike'): Network {
     const { access, change } = limits;
+    const accessRouter = accessMode === 'bike' ? biking : walking;
+    const directLimit = accessMode === 'bike' ? RULES.bikeOnlyRadius : RULES.walkOnlyRadius;
+    const lockSeconds = accessMode === 'bike' ? RULES.bikeLockSeconds : 0;
     const changes = new Map<number, readonly StopWalk[]>();
     return {
       stopIdLimit,
       patterns,
       limits,
-      walkingUpTo: (next) => (next.access === standard.limits.access && next.change === standard.limits.change ? standard : walkingUpTo(next)),
+      accessMode,
+      walkingUpTo: (next) =>
+        next.access === standard.limits.access && next.change === standard.limits.change ? standard : createView(next, 'walk'),
+      biking: () => bikeView,
       stopsNear(points) {
         const near = new Map(points.flatMap((point) => within(point, access)).map(({ stop, point }) => [stop, point]));
-        const routeTo = walking.from(points, access);
+        const routeTo = accessRouter.from(points, access);
         return [...near].flatMap(([stop, point]) => {
           const route = routeTo(point);
-          return route ? [{ stop, ...route.walk }] : [];
+          return route ? [{ stop, ...route.walk, seconds: route.walk.seconds + (route.walk.metres > 0 ? lockSeconds : 0) }] : [];
         });
       },
       changesAt(stop) {
@@ -124,13 +139,13 @@ export function buildNetwork(stops: ReadonlyMap<number, StopPlace>, patterns: Re
         }
         return found;
       },
-      directWalk: (from, to) => shortest(from, to, RULES.walkOnlyRadius),
+      directWalk: (from, to) => shortest(accessRouter, from, to, directLimit),
       walkPath(from, to) {
-        const route =
-          typeof from === 'number' && typeof to === 'number'
-            ? changeRoute(walking.from([placeOf(from).location], change), placeOf(from), placeOf(to))
-            : // The search may have measured this walk the other way round, which can round differently.
-              shortest(pointsOf(from), pointsOf(to), access + 1);
+        const isChange = typeof from === 'number' && typeof to === 'number';
+        const route = isChange
+          ? changeRoute(walking.from([placeOf(from).location], change), placeOf(from), placeOf(to))
+          : // The search may have measured this leg the other way round, which can round differently.
+            shortest(accessRouter, pointsOf(from), pointsOf(to), Math.max(access, directLimit) + 1);
         if (!route) throw new Error('asked for the way of a walk that the search cannot have used');
         return route.path();
       },

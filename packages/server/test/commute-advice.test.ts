@@ -54,7 +54,9 @@ function itineraries(result: CommuteAdviceResult): string[] {
   return result.options.map((option) =>
     option.legs
       .map((leg) =>
-        leg.kind === 'walk' ? `walk ${leg.metres}` : `${leg.from.name} ${clock(leg.depart)} - ${leg.to.name} ${clock(leg.arrive)}`,
+        leg.kind === 'walk' || leg.kind === 'bike'
+          ? `${leg.kind} ${leg.metres}`
+          : `${leg.from.name} ${clock(leg.depart)} - ${leg.to.name} ${clock(leg.arrive)}`,
       )
       .join(', '),
   );

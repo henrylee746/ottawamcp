@@ -111,6 +111,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           ...(when.kind !== 'now' && { [when.kind]: when.at }),
           ...(trip.mode !== null && { modes: [trip.mode] }),
           ...(trip.exclude.length > 0 && { exclude: [...trip.exclude] }),
+          ...(trip.bike && { bike: true }),
           ...(trip.parkAndRide && { park_and_ride: true }),
         }
       : null;
@@ -264,7 +265,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             </button>,
           )}
           <WhenField when={when} onChange={(next) => setTrip({ when: next })} />
-          <WalkField mode={trip.mode} exclude={trip.exclude} parkAndRide={trip.parkAndRide} onChange={setTrip} />
+          <WalkField mode={trip.mode} exclude={trip.exclude} bike={trip.bike} parkAndRide={trip.parkAndRide} onChange={setTrip} />
         </form>
         <div className="answer">{answer()}</div>
         <div className="footer">
@@ -429,8 +430,8 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
     const { no_transit: noTransit, widened } = commute.search;
     const explanation = noTransit
       ? {
-          no_stop_near_origin: copy.noStopNearStart,
-          no_stop_near_destination: copy.noStopNearEnd,
+          no_stop_near_origin: trip.bike ? copy.noStopNearStartBike : copy.noStopNearStart,
+          no_stop_near_destination: trip.bike ? copy.noStopNearEndBike : copy.noStopNearEnd,
           no_service: trip.exclude.length > 0 ? copy.noTransitAfterExclude : trip.mode ? copy.noServiceForMode(trip.mode) : copy.noService,
         }[noTransit]
       : widened && (kind === 'depart_at' ? copy.widenedAfter : copy.widenedBefore);
@@ -499,8 +500,9 @@ function mapLegs(commute: Commute, selected: number): MapLeg[] {
   if (!option || !paths) return [];
   const legs = option.legs.map((leg, i): MapLeg => {
     const path = withoutSpurs(decodePolyline(paths[i] ?? '')).map(({ lat, lon }): [number, number] => [lon, lat]);
-    const route = leg.kind === 'ride' && leg.agency === 'sto' ? `STO ${leg.route}` : leg.kind === 'ride' ? leg.route : '';
-    return leg.kind === 'walk' ? { kind: 'walk', route: '', colour: '', path } : { kind: 'ride', route, colour: routeColour(leg), path };
+    if (leg.kind === 'walk' || leg.kind === 'bike') return { kind: leg.kind, route: '', colour: '', path };
+    const route = leg.agency === 'sto' ? `STO ${leg.route}` : leg.route;
+    return { kind: 'ride', route, colour: routeColour(leg), path };
   });
   const lot = option.park_and_ride;
   if (!lot) return legs;
