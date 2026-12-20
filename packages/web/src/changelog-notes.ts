@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#189': {
+    en: 'The street map builder now includes a separate bike-friendly street and path graph alongside the walking graph, while keeping existing street files readable.',
+    fr: 'Le générateur de carte des rues inclut maintenant un réseau de rues et pistes cyclables distinct en plus du réseau piétonnier, tout en restant compatible avec les fichiers existants.',
+  },
   '#188': {
     en: 'Fixed overlapping notes on page 2 when printing a multi-page trip plan.',
     fr: 'Correction du chevauchement des notes sur la deuxième page lors de l’impression d’un trajet sur plusieurs pages.',
