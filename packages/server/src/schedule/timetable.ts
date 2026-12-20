@@ -98,16 +98,17 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
 
   const tripsOn = db.prepare(`
     WITH ${ACTIVE_SERVICES}
-    SELECT id, timing, start FROM trips WHERE service IN (SELECT service FROM active)
+    SELECT t.id, t.timing, t.start, r.mode FROM trips t JOIN routes r ON r.id = t.route WHERE t.service IN (SELECT service FROM active)
   `);
   tripsOn.setReturnArrays(true);
   function readServiceDay(date: Temporal.PlainDate): ScheduledDay {
     const origin = serviceDayOrigin(date, timeZone).epochMilliseconds / 1000;
     const trips: DayTrip[] = [];
-    for (const [id, timingId, start] of tripsOn.iterate(serviceDateParams(date)) as IterableIterator<number[]>) {
-      const timing = timings.get(timingId!);
+    for (const row of tripsOn.iterate(serviceDateParams(date)) as IterableIterator<[number, number, number, Mode]>) {
+      const [id, timingId, start, mode] = row;
+      const timing = timings.get(timingId);
       if (!timing) throw new Error(`schedule database has no timing ${timingId}`);
-      trips.push({ id: id!, date: toGtfsDate(date), start: origin + start!, timing, live: null });
+      trips.push({ id, date: toGtfsDate(date), mode, start: origin + start, timing, live: null });
     }
     return { trips, day: buildServiceDay(network, trips) };
   }

@@ -1,4 +1,5 @@
 import type { Prediction } from '../live/predict.ts';
+import type { Mode } from '../schedule/mode.ts';
 import type { Network, Pattern } from './network.ts';
 
 /**
@@ -8,6 +9,7 @@ import type { Network, Pattern } from './network.ts';
  */
 export type Line = {
   readonly pattern: Pattern;
+  readonly mode: Mode;
   readonly trips: readonly DayTrip[];
   readonly arrive: Float64Array;
   readonly depart: Float64Array;
@@ -26,6 +28,7 @@ export type DayTrip = {
   readonly id: number;
   /** Service date, as `toGtfsDate` writes it. */
   readonly date: number;
+  readonly mode: Mode;
   readonly start: number;
   readonly timing: Timing;
   readonly live: Prediction | null;
@@ -36,20 +39,27 @@ export function buildServiceDay(network: Network, trips: Iterable<DayTrip>): Ser
   // Trips that will skip the same stops of a pattern share a version of it without those stops.
   const groups = new Map<string, DayTrip[]>();
   for (const trip of trips) {
-    const key = `${trip.timing.pattern}:${trip.live?.skipped ?? ''}`;
+    const key = `${trip.timing.pattern}:${trip.mode}:${trip.live?.skipped ?? ''}`;
     const group = groups.get(key);
     if (group) group.push(trip);
     else groups.set(key, [trip]);
   }
   const lines: Line[] = [];
   for (const group of groups.values()) {
-    const { timing, live } = group[0]!;
+    const { timing, mode, live } = group[0]!;
     const pattern = network.patterns.get(timing.pattern);
     if (!pattern) throw new Error(`trip on unknown pattern ${timing.pattern}`);
     const served = live?.skipped.length ? withoutStops(pattern, live.skipped) : pattern;
-    for (const ordered of splitOvertaking(group)) lines.push(toLine(served, ordered));
+    for (const ordered of splitOvertaking(group)) lines.push(toLine(served, mode, ordered));
   }
   return { lines, ...indexCalls(network.stopIdLimit, lines) };
+}
+
+/** Keeps only lines whose mode is in `modes`, rebuilding the stop-call index. */
+export function filterServiceDay(day: ServiceDay, modes: ReadonlySet<Mode>): ServiceDay {
+  const lines = day.lines.filter((line) => modes.has(line.mode));
+  if (lines.length === day.lines.length) return day;
+  return { lines, ...indexCalls(day.callsFrom.length - 1, lines) };
 }
 
 function withoutStops(pattern: Pattern, skipped: readonly number[]): Pattern {
@@ -77,7 +87,7 @@ function overtakes(later: DayTrip, earlier: DayTrip): boolean {
   return later.timing.arrive.some((_, p) => arriveAt(later, p) < arriveAt(earlier, p) || departAt(later, p) < departAt(earlier, p));
 }
 
-function toLine(pattern: Pattern, trips: readonly DayTrip[]): Line {
+function toLine(pattern: Pattern, mode: Mode, trips: readonly DayTrip[]): Line {
   const width = pattern.stops.length;
   const arrive = new Float64Array(trips.length * width);
   const depart = new Float64Array(trips.length * width);
@@ -87,7 +97,7 @@ function toLine(pattern: Pattern, trips: readonly DayTrip[]): Line {
       depart[t * width + p] = departAt(trip, p);
     }
   }
-  return { pattern, trips, arrive, depart };
+  return { pattern, mode, trips, arrive, depart };
 }
 
 function indexCalls(stopIdLimit: number, lines: readonly Line[]) {
