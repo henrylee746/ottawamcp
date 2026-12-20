@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#178': {
+    en: 'Assistants can ask for every trip of a route on one day, grouped by direction, including short turns.',
+    fr: 'Les assistants peuvent demander tous les trajets d’une ligne pour une journée, regroupés par direction, y compris les trajets partiels.',
+  },
   '#177': {
     en: 'Assistants can ask for a stop’s whole timetable on one day, grouped by route and destination.',
     fr: 'Les assistants peuvent demander l’horaire complet d’un arrêt pour une journée, regroupé par circuit et destination.',

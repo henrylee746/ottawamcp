@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { ToolError } from '../src/errors.ts';
 import { extraDestination } from '../src/live/extra-destination.ts';
 import { createLiveFeed, mergeLiveFeeds } from '../src/live/live-feed.ts';
 import { createStoLiveFeed, stoRequestUrl } from '../src/live/sto-feed.ts';
@@ -16,6 +17,7 @@ import { isStopCode } from '../src/schedule/stop-code.ts';
 import { commuteAdvice, commuteAdviceInput, commuteAdviceOutput, commuteAdviceText } from '../src/tools/commute-advice.ts';
 import { liveBuses, liveBusesInput, liveBusesOutput } from '../src/tools/live-buses.ts';
 import { nextDepartures, nextDeparturesInput } from '../src/tools/next-departures.ts';
+import { routeSchedule, routeScheduleInput, routeScheduleText } from '../src/tools/route-schedule.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { FIXTURES } from './helpers.ts';
 
@@ -75,6 +77,19 @@ test('plans a trip that changes from the O-Train to an STO bus a short walk away
   ]);
   assert.match(commuteAdviceText(advice), /08:20 STO Route 15 to Gatineau from BANK\/SOMERSET, off at PORTAGE\/LAURIER 08:35/);
   assert.match(advice.notes.join('\n'), /Société de transport de l'Outaouais \(STO\)/);
+});
+
+test('route_schedule answers for an STO route only when asked for agency sto, with STO stops and credit', async () => {
+  const schedule = await scheduleOf([OC, STO]);
+  const now = Temporal.Instant.from('2027-03-09T07:30-05:00');
+  const day = (input: Record<string, unknown>) => routeSchedule({ schedule, now }, routeScheduleInput.parse(input));
+  const result = day({ route: '15', agency: 'sto' });
+  assert.deepEqual(result.directions, [
+    { headsign: 'Gatineau', from: { name: 'BANK/SOMERSET', stop_code: null }, to: { name: 'PORTAGE/LAURIER', stop_code: null }, times: ['08:20'] },
+  ]);
+  assert.match(result.note, /Société de transport de l'Outaouais \(STO\)/);
+  assert.match(routeScheduleText(result), /^STO Route 15, DES ÉRABLES, 2027-03-09:\nToward Gatineau, BANK\/SOMERSET to PORTAGE\/LAURIER: 08:20/);
+  assert.throws(() => day({ route: '15' }), (error) => error instanceof ToolError && error.code === 'UNKNOWN_ROUTE');
 });
 
 test('an STO live update uses the timetable trip id, even when OC Transpo has no key', async () => {

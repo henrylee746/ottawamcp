@@ -47,6 +47,12 @@ export type ScheduledDeparture = {
   readonly position: number;
 };
 
+/** A stop at one end of a trip, by its rider-facing name. `code` is null for an STO stop and for one without a 4-digit code. */
+export type TripEnd = { readonly name: string; readonly code: StopCode | null };
+
+/** A trip of one service day. It leaves `from` `secs` after the start of the service day and ends at `to`. */
+export type RouteTrip = { readonly secs: number; readonly headsign: string; readonly from: TripEnd; readonly to: TripEnd };
+
 /** `gtfsId` is the trip's id in live data. `timing` and `start` identify its times in this database. */
 export type ScheduledTrip = { readonly gtfsId: string; readonly timing: number; readonly start: number };
 
@@ -83,6 +89,8 @@ export type Schedule = {
     limit: number;
     route: string | null;
   }): ScheduledDeparture[];
+  /** Every trip of route number `route` of `agency` on one service day, earliest first. */
+  routeTrips(query: { route: string; agency: Agency; serviceDate: Temporal.PlainDate }): RouteTrip[];
   /** Every call of a trip, in seconds after the start of its service day. */
   calls(trip: ScheduledTrip): Calls;
   /** A trip by its id in live data, or null when the timetable does not have it. */
@@ -127,6 +135,7 @@ type DepartureRow = {
   start: number;
   position: number;
 };
+type RouteTripRow = { secs: number; headsign: string; from_name: string; from_code: StopCode | null; to_name: string; to_code: StopCode | null };
 type RouteRow = { id: number; agency: Agency; route: string; mode: Mode; name: string };
 type RouteHeadsignRow = { route: number; headsign: string };
 type PlatformRow = { gtfs_id: string; platform: string | null };
@@ -151,6 +160,33 @@ WHERE s.code = :code
   AND (:route IS NULL OR r.short_name = :route)
 ORDER BY secs
 LIMIT :limit
+`;
+
+/** Trips start at their first stop, so `trips.start` is when they leave it. Each pattern's two ends are read once. */
+const ROUTE_TRIPS_SQL = `
+WITH ${ACTIVE_SERVICES},
+day AS MATERIALIZED (
+  SELECT t.start AS secs, t.headsign, tm.pattern
+  FROM routes r
+  JOIN trips t ON t.route = r.id AND t.service IN (SELECT service FROM active)
+  JOIN timings tm ON tm.id = t.timing
+  WHERE r.agency = :agency AND r.short_name = :route
+),
+ends AS MATERIALIZED (
+  SELECT p.pattern, pf.headsign,
+    coalesce(cf.name, sf.name) AS from_name, sf.code AS from_code,
+    coalesce(cl.name, sl.name) AS to_name, sl.code AS to_code
+  FROM (SELECT pattern, max(seq) AS last FROM pattern_stops WHERE pattern IN (SELECT pattern FROM day) GROUP BY pattern) p
+  JOIN pattern_stops pf ON pf.pattern = p.pattern AND pf.seq = 0
+  JOIN stops sf ON sf.id = pf.stop
+  LEFT JOIN stop_codes cf ON cf.code = sf.code
+  JOIN pattern_stops pl ON pl.pattern = p.pattern AND pl.seq = p.last
+  JOIN stops sl ON sl.id = pl.stop
+  LEFT JOIN stop_codes cl ON cl.code = sl.code
+)
+SELECT day.secs, coalesce(ends.headsign, day.headsign) AS headsign, ends.from_name, ends.from_code, ends.to_name, ends.to_code
+FROM day JOIN ends ON ends.pattern = day.pattern
+ORDER BY day.secs
 `;
 
 function fromGtfsDate(value: string): Temporal.PlainDate {
@@ -219,6 +255,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   const byCode = new Map(stops.map((stop) => [stop.code, stop]));
   const routes = readRoutes(db);
   const departuresQuery = db.prepare(DEPARTURES_SQL);
+  const routeTripsQuery = db.prepare(ROUTE_TRIPS_SQL);
   const callsQuery = db.prepare(`
     SELECT ps.sequence, ts.arrive, ts.depart FROM timing_stops ts
     JOIN timings tm ON tm.id = ts.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
@@ -343,6 +380,15 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       return rows.map(({ gtfs_id: gtfsId, timing, start, ...departure }) => ({
         ...departure,
         trip: { gtfsId, timing, start },
+      }));
+    },
+    routeTrips({ route, agency, serviceDate }) {
+      const rows = routeTripsQuery.all({ ...serviceDateParams(serviceDate), route, agency }) as RouteTripRow[];
+      return rows.map((row) => ({
+        secs: row.secs,
+        headsign: row.headsign,
+        from: { name: row.from_name, code: row.from_code },
+        to: { name: row.to_name, code: row.to_code },
       }));
     },
     calls({ timing, start }) {
