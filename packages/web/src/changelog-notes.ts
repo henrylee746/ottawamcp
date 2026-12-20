@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#170': {
+    en: 'When a live OC Transpo or STO feed fails, the status page now names a safe cause such as HTTP 400 or a timeout, instead of only saying the feed did not answer.',
+    fr: 'Lorsqu’un flux en direct d’OC Transpo ou de la STO échoue, la page d’état indique maintenant une cause sûre comme HTTP 400 ou un délai dépassé, au lieu de seulement dire que le flux n’a pas répondu.',
+  },
   '#169': {
     en: 'Moved How this was answered down alongside the disclaimer with a stacked list, collapsed Available tools and Good to know into closed drawers on the AI guide, added one-click Add to Claude.ai and Add to Cursor buttons plus copy-paste agent prompts, and made tables and code blocks wrap or stack into cards on phones to avoid horizontal scrolling.',
     fr: 'Déplacement de D’où viennent ces réponses près de l’avertissement avec une liste empilée, regroupement de Outils disponibles et Bon à savoir dans des tiroirs fermés sur le guide IA, ajout de boutons en un clic Ajouter à Claude.ai et Ajouter à Cursor ainsi que d’invites prêtes à coller pour les agents, et adaptation des tableaux et blocs de code en cartes empilées sur mobile pour éviter le défilement horizontal.',
