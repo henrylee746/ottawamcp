@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#192': {
+    en: 'The verification script now auto-discovers local timetable and street databases, checks whether the bike graph is present, and warns instead of silently falling back to fixtures or straight-line estimates.',
+    fr: 'Le script de vérification détecte maintenant automatiquement les bases locales d’horaires et de rues, vérifie la présence du réseau cyclable et avertit au lieu de se replier silencieusement sur les données de test ou des estimations à vol d’oiseau.',
+  },
   '#191': {
     en: 'The trip planner and commute_advice now let you bike to and from stops (within 3 km, adding 60 s to lock or unlock) or bike the whole trip (up to 8 km), while keeping transfers on foot. Bike legs draw as dashed teal lines on the map, time ruler, and itinerary.',
     fr: 'Le planificateur et commute_advice permettent maintenant d’aller aux arrêts à vélo (jusqu’à 3 km, avec 60 s pour verrouiller ou déverrouiller) ou de faire tout le trajet à vélo (jusqu’à 8 km), tout en gardant les correspondances à pied. Les trajets à vélo s’affichent en pointillés turquoise sur la carte, la frise et l’itinéraire.',
