@@ -1,5 +1,6 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
+import { estimateFare, FareEstimateSchema } from '../fares.ts';
 import { distanceMeters, type LatLon } from '../geo.ts';
 import { tripRun } from '../live/feed-message.ts';
 import type { LiveFeed, LiveReading } from '../live/live-feed.ts';
@@ -157,6 +158,7 @@ const optionOutput = z.object({
   park_and_ride: parkAndRideOutput
     .nullable()
     .describe('The lot this option drives to first, or null for the others. Its leave_at, duration and legs start at the lot.'),
+  fare: FareEstimateSchema.nullable().describe('Estimated adult single-ride fare in CAD for the transit legs, or null for a walk-only option.'),
   leave_at: z.string(),
   arrive_at: z.string(),
   duration_minutes: z.number().int(),
@@ -209,7 +211,7 @@ export const commuteAdviceReply = commuteAdviceOutput.extend({
   options: z.array(
     optionOutput
       .extend({ legs: z.array(z.discriminatedUnion('kind', [walkLegReply, rideLegReply])) })
-      .partial({ park_and_ride: true }),
+      .partial({ park_and_ride: true, fare: true }),
   ),
 });
 
@@ -287,7 +289,7 @@ export async function commuteAdvice(
   const plan = planJourneys({ network, days, from: from.points, to: to.points, when, limit: input.limit });
 
   const iso = (seconds: number) => isoTime(instantOf(seconds), timezone);
-  const context: LegContext = { timetable, events: roads.events, alerts, timezone, iso, reliability: deps.reliability, dayType: (d, agency) => resolveDayType(d, schedule, agency), cache: new Map() };
+  const context: LegContext = { timetable, events: roads.events, alerts, timezone, language: input.language, iso, reliability: deps.reliability, dayType: (d, agency) => resolveDayType(d, schedule, agency), cache: new Map() };
   const describe = (option: Option, start: Path, lot: ParkAndRide | null) => {
     const paths = option.legs.map((leg) => legPath(leg, timetable, network, start, to.points));
     return { option: describeOption(option, paths, context, lot && lotOutput(lot, from.origin, input.language)), paths };
@@ -361,8 +363,9 @@ function briefly(result: CommuteAdviceResult): CommuteAdviceReply {
   };
   return {
     ...result,
-    options: result.options.map(({ park_and_ride, legs, ...option }) => ({
+    options: result.options.map(({ park_and_ride, fare, legs, ...option }) => ({
       ...(park_and_ride ? { park_and_ride } : {}),
+      ...(fare === null ? {} : { fare }),
       ...option,
       legs: legs.map(leg),
     })),
@@ -491,6 +494,7 @@ type LegContext = {
   readonly events: readonly RoadEvent[];
   readonly alerts: readonly ServiceAlert[];
   readonly timezone: string;
+  readonly language: Language;
   readonly iso: Iso;
   readonly reliability: ReliabilityHistory | undefined;
   readonly dayType: (date: number, agency?: Agency) => DayType;
@@ -503,17 +507,20 @@ function describeOption(
   context: LegContext,
   parkAndRide: OptionResult['park_and_ride'],
 ): OptionResult {
-  const { iso } = context;
+  const { iso, timezone, language } = context;
   const walked = option.legs.reduce((sum, leg) => (leg.kind === 'walk' ? sum + leg.metres : sum), 0);
+  const legs = option.legs.map((leg, i) => describeLeg(leg, paths[i]!, context));
+  const rides = legs.filter((leg) => leg.kind === 'ride').map((leg) => ({ agency: leg.agency, depart: leg.depart }));
   return {
     park_and_ride: parkAndRide,
+    fare: estimateFare(rides, timezone, language),
     leave_at: iso(option.leave),
     arrive_at: iso(option.arrive),
     duration_minutes: Math.round((option.arrive - option.leave) / 60),
     transfers: option.rides - 1,
     walk_metres: Math.round(walked),
     labels: [],
-    legs: option.legs.map((leg, i) => describeLeg(leg, paths[i]!, context)),
+    legs,
   };
 }
 
@@ -621,6 +628,7 @@ function describeWalkOnly(walk: Walk, when: When, iso: Iso): OptionResult {
   const metres = Math.round(walk.metres);
   return {
     park_and_ride: null,
+    fare: null,
     ...times,
     duration_minutes: Math.round(walk.seconds / 60),
     transfers: 0,
@@ -734,9 +742,10 @@ export function commuteAdviceText(result: CommuteAdviceReply): string {
     const labels = option.labels.length > 0 ? ` [${option.labels.join(', ').replaceAll('_', ' ')}]` : '';
     const lot = option.park_and_ride;
     const drive = lot ? `Park & Ride: drive ${(lot.straight_line_m / 1000).toFixed(1)} km in a straight line to ${lot.name} (not timed), then ` : '';
+    const fare = option.fare ? `, $${option.fare.amount.toFixed(2)} CAD (cash $${option.fare.cash_amount.toFixed(2)})` : '';
     lines.push(
       `${i + 1}. ${drive}${clock(option.leave_at)} to ${clock(option.arrive_at)}, ${option.duration_minutes} min, ${changes}, ` +
-        `${option.walk_metres} m walking${labels}`,
+        `${option.walk_metres} m walking${fare}${labels}`,
     );
     for (const leg of option.legs) lines.push(...legLines(leg, clock));
   }
