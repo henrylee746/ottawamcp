@@ -535,7 +535,10 @@ function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone
       distance_m: Math.round(distance),
       timing,
     })),
-    service_alerts: alertsFor(alerts, [trip.route], codes).map((alert) => serviceAlertResult(alert, timezone)),
+    service_alerts:
+      trip.agency === 'oc-transpo'
+        ? alertsFor(alerts, [trip.route], codes).map((alert) => serviceAlertResult(alert, timezone))
+        : [],
     ...legReliability(reliability, cache, trip.agency, trip.mode, trip.route, from.stop_code, hourOf(serviceSeconds(leg.trip.date, leg.trip.start + leg.trip.timing.depart[fromPosition]!, timezone)), dayType(leg.trip.date)),
   };
 }

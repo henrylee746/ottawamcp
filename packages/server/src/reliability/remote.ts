@@ -13,7 +13,7 @@ export function remoteReliabilityUrl(
   base: string,
   input: { route: string; stop_code?: string | undefined; hour?: number | undefined; time?: string | undefined; day_type?: string | undefined },
 ): string {
-  const url = new URL('/api/reliability', `${base}/`);
+  const url = new URL('api/reliability', `${base.replace(/\/+$/, '')}/`);
   url.searchParams.set('route', input.route);
   if (input.stop_code !== undefined) url.searchParams.set('stop_code', input.stop_code);
   if (input.hour !== undefined) url.searchParams.set('hour', String(input.hour));

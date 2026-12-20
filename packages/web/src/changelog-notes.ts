@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#159': {
+    en: 'Fixed STO live trips after midnight, stopped OC Transpo alerts and extras from attaching to STO routes, excluded unscheduled dates from cancellation rates, skipped cancelled stops from delay recording, and hardened traffic, alerts, and timetable refresh handling.',
+    fr: 'Correction des trajets en direct de la STO après minuit, arrêt des alertes et trajets supplémentaires d’OC Transpo sur les circuits STO, exclusion des dates sans service des taux d’annulation, retrait des arrêts annulés de l’enregistrement des retards et renforcement du traitement du trafic, des alertes et des mises à jour d’horaire.',
+  },
   '#158': {
     en: 'The MCP server was released as version 0.6.2.',
     fr: 'Le serveur MCP a été publié en version 0.6.2.',

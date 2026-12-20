@@ -116,14 +116,29 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
   const tripsByGtfsId = db.prepare('SELECT id FROM trips WHERE gtfs_id = ?');
   function applyLive({ trips, day }: ScheduledDay, date: number, live: LiveTrips): ServiceDay {
     const updates = new Map<number, LiveTrip>();
+    const undated = new Map<number, LiveTrip>();
     for (const [gtfsId, update] of live.byDate.get(date) ?? []) {
       const id = tripsByGtfsId.get(gtfsId)?.['id'];
       if (typeof id === 'number') updates.set(id, update);
     }
-    if (updates.size === 0) return day;
+    for (const [gtfsId, update] of live.byDate.get(0) ?? []) {
+      const id = tripsByGtfsId.get(gtfsId)?.['id'];
+      if (typeof id === 'number') undated.set(id, update);
+    }
+    if (updates.size === 0 && undated.size === 0) return day;
     const running: DayTrip[] = [];
     for (const trip of trips) {
-      const update = updates.get(trip.id);
+      let update = updates.get(trip.id);
+      if (!update) {
+        const candidate = undated.get(trip.id);
+        if (candidate) {
+          const feedAt = candidate.kind === 'running' ? (candidate.feedAt ?? live.at) : live.at;
+          const firstOffset = trip.timing.depart[0] ?? 0;
+          const lastOffset = trip.timing.depart[trip.timing.depart.length - 1] ?? 0;
+          const midpoint = trip.start + (firstOffset + lastOffset) / 2;
+          if (Math.abs(feedAt - midpoint) < 12 * 3600) update = candidate;
+        }
+      }
       if (update?.kind === 'cancelled') continue;
       const { start, timing } = trip;
       const at = (seconds: Int32Array) => Float64Array.from(seconds, (offset) => start + offset);
@@ -132,7 +147,7 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
         const stopId = update?.byStop ? Array.from(pattern.stops, (stop) => platform(stop).gtfsId) : undefined;
         return { sequence: pattern.sequence, ...(stopId && { stopId }), arrive: at(timing.arrive), depart: at(timing.depart) };
       };
-      running.push(update ? { ...trip, live: predict(calls(), update, live.at) } : trip);
+      running.push(update ? { ...trip, live: predict(calls(), update, update.feedAt ?? live.at) } : trip);
     }
     return buildServiceDay(network, running);
   }

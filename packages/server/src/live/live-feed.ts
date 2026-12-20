@@ -91,12 +91,17 @@ function mergeTrips(feeds: readonly LiveTrips[]): LiveTrips {
     for (const [date, trips] of feed.byDate) {
       const bucket = byDate.get(date) ?? new Map();
       byDate.set(date, bucket);
-      for (const [id, trip] of trips) bucket.set(id, trip);
+      for (const [id, trip] of trips) {
+        bucket.set(id, trip.kind === 'running' ? { ...trip, feedAt: trip.feedAt ?? feed.at } : trip);
+      }
     }
   }
   return { at: Math.min(...feeds.map((feed) => feed.at)), byDate, extras: feeds.flatMap((feed) => feed.extras) };
 }
 
 function mergeBuses(feeds: readonly LiveBuses[]): LiveBuses {
-  return { at: Math.min(...feeds.map((feed) => feed.at)), buses: feeds.flatMap((feed) => feed.buses) };
+  return {
+    at: Math.min(...feeds.map((feed) => feed.at)),
+    buses: feeds.flatMap((feed) => feed.buses.map((bus) => ({ ...bus, feedAt: bus.feedAt ?? feed.at }))),
+  };
 }

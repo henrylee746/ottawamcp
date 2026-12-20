@@ -152,4 +152,70 @@ describe('delay validation', () => {
       schedule.close();
     }
   });
+
+  test('loop stop does not record first visit time for the return visit, and out-of-order samples stay sorted', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-validate-loop-'));
+    writeFileSync(join(dir, 'agency.txt'), 'agency_id,agency_name,agency_url,agency_timezone\nOC,OC Transpo,https://octranspo.com,America/Toronto\n');
+    writeFileSync(
+      join(dir, 'stops.txt'),
+      [
+        'stop_id,stop_code,stop_name,stop_lat,stop_lon,location_type,parent_station,platform_code,wheelchair_boarding',
+        'S1,3009,START,45.42,-75.7000,0,,,1',
+        'S2,3010,MID,45.42,-75.6900,0,,,1',
+      ].join('\n'),
+    );
+    writeFileSync(join(dir, 'routes.txt'), 'route_id,route_short_name,route_long_name,route_type\n7,7,Loop,3\n');
+    writeFileSync(
+      join(dir, 'calendar.txt'),
+      'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWK,1,1,1,1,1,0,0,20270301,20270331\n',
+    );
+    writeFileSync(
+      join(dir, 'shapes.txt'),
+      ['shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence', 'SH1,45.42,-75.7000,1', 'SH1,45.42,-75.6900,2', 'SH1,45.42,-75.7000,3'].join('\n'),
+    );
+    writeFileSync(join(dir, 'trips.txt'), 'route_id,service_id,trip_id,trip_headsign,shape_id,wheelchair_accessible\n7,WK,loop-1,Loop,SH1,1\n');
+    writeFileSync(
+      join(dir, 'stop_times.txt'),
+      [
+        'trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type',
+        'loop-1,08:00:00,08:00:00,S1,1,0,0',
+        'loop-1,08:20:00,08:20:00,S2,2,0,0',
+        'loop-1,08:45:00,08:45:00,S1,3,0,0',
+      ].join('\n'),
+    );
+    const dbPath = join(mkdtempSync(join(tmpdir(), 'ottawamcp-validate-loop-db-')), 'gtfs.sqlite');
+    await importGtfs([{ agency: 'oc-transpo', source: directorySource(dir) }], dbPath);
+    const schedule = openSchedule(dbPath)!;
+    const history = createReliabilityHistory(join(mkdtempSync(join(tmpdir(), 'ottawamcp-val-loop-hist-')), 'reliability.sqlite'), { write: true });
+    try {
+      history.record(
+        [
+          {
+            route: '7',
+            date: 20270309,
+            trip: 'loop-1',
+            observations: [
+              { sequence: 1, stop: '3009', scheduled: 8 * 3600, delay: 0 },
+              { sequence: 3, stop: '3009', scheduled: 8 * 3600 + 45 * 60, delay: 0 },
+            ],
+          },
+        ],
+        NOW,
+      );
+      const tracker = createValidationTracker(schedule);
+      // Out-of-order samples: return visit arrives first at 08:45, then early visit at 08:00.
+      tracker.observe([
+        { trip: { id: 'loop-1', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.7 }, bearing: 90, seenAt: unix('08:45:00') },
+        { trip: { id: 'loop-1', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.7 }, bearing: 90, seenAt: unix('08:00:00') },
+      ]);
+      const report = tracker.report(history, { startSec: unix('07:55:00'), endSec: unix('08:50:00') });
+      assert.equal(report.near50m.matchedObservations, 2);
+      assert.equal(report.near50m.medianAbsSeconds, 0);
+      assert.equal(report.matchedObservations, 2);
+      assert.equal(report.medianAbsSeconds, 0);
+    } finally {
+      history.close();
+      schedule.close();
+    }
+  });
 });

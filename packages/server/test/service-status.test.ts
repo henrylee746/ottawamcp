@@ -118,6 +118,19 @@ describe('service_status', () => {
       (error) => error instanceof ToolError && error.code === 'UNKNOWN_ROUTE',
     );
   });
+
+  test('normalizes route casing when matching alerts and truncates spaceless summaries', async () => {
+    const r1Schedule: Schedule = {
+      ...schedule,
+      routes: [...schedule.routes, { route: 'R1', agency: 'oc-transpo', mode: 'bus', name: 'Replacement', headsigns: [] }],
+    };
+    const longToken = 'x'.repeat(240);
+    const reading = await read(feedOf(item(900010, 'Detour on R1', 'R1', `<p>${longToken}</p>`)));
+    const result = serviceStatus({ schedule: r1Schedule, alerts: reading }, serviceStatusInput.parse({ route: 'r1' }));
+    assert.equal(result.route, 'R1');
+    assert.equal(result.alerts.length, 1);
+    assert.ok(result.alerts[0]!.summary.length <= 161);
+  });
 });
 
 test('service_status is a read-only tool of the MCP server and answers over the protocol', async () => {

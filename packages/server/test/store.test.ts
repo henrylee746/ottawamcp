@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { parseToolErrorText } from '../src/errors.ts';
 import { openSchedule, type Schedule } from '../src/schedule/schedule.ts';
 import { createScheduleStore } from '../src/schedule/store.ts';
 import { createServerFactory } from '../src/server.ts';
@@ -39,7 +40,7 @@ function wrapSchedule(schedule: Schedule) {
     dayType: (serviceDate) => schedule.dayType(serviceDate),
     platforms: (code) => schedule.platforms(code),
     headsign: (gtfsId) => schedule.headsign(gtfsId),
-    stopName: (gtfsId) => schedule.stopName(gtfsId),
+    stopName: (gtfsId, agency) => schedule.stopName(gtfsId, agency),
     importedOn: () => schedule.importedOn(),
     timetable: () => schedule.timetable(),
     close() {
@@ -258,5 +259,10 @@ describe('server hot reload', () => {
     await client.close();
     v1.schedule.close();
     v2.schedule.close();
+  });
+
+  test('parseToolErrorText rejects strings without the code separator', () => {
+    assert.equal(parseToolErrorText('NO_DATABASE!'), null);
+    assert.deepEqual(parseToolErrorText('NO_DATABASE: missing'), { code: 'NO_DATABASE', message: 'missing' });
   });
 });

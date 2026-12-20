@@ -319,13 +319,21 @@ export function createLocalPlaceSearch(path: string | undefined): PlaceSearch {
     const stat = statSync(path, { throwIfNoEntry: false });
     const key = stat ? `${stat.dev}:${stat.ino}:${stat.mtimeMs}:${stat.size}` : '';
     if (cached?.key === key) return cached.db;
-    cached?.db?.close();
     if (!stat) {
+      cached?.db?.close();
       cached = { key, db: null };
       return null;
     }
     const db = new DatabaseSync(path, { readOnly: true });
-    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'places'").get() === undefined) {
+    let hasPlaces = false;
+    try {
+      hasPlaces = db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'places'").get() !== undefined;
+    } catch (error) {
+      if (db.isOpen) db.close();
+      throw error;
+    }
+    cached?.db?.close();
+    if (!hasPlaces) {
       console.error(`${path} has no places, so find_place cannot answer. Rebuild it with bun run build:streets.`);
       db.close();
       cached = { key, db: null };

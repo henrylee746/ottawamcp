@@ -132,16 +132,27 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
             const soon = [...update.calls.values()].some((call) => isNear(due(call), feed.at));
             if (!soon) continue;
             const times = schedule.tripTimes(trip);
-            state = { route: times?.route ?? '', date, trip, times: times?.agency === 'oc-transpo' ? times : null, origin: originOf(date), pending: new Map() };
+            state = {
+              route: times?.route ?? '',
+              date,
+              trip,
+              times: times?.agency === 'oc-transpo' && times.mode === 'bus' ? times : null,
+              origin: originOf(date),
+              pending: new Map(),
+            };
             states.set(key, state);
           }
           const { times, origin } = state;
           if (!times) continue;
           const present = new Set<number>();
           for (const [sequence, call] of update.calls) {
+            if (call.skipped) {
+              state.pending.delete(sequence);
+              continue;
+            }
             const dueAt = due(call);
             const scheduled = times.calls.get(sequence);
-            if (call.skipped || dueAt === null || !scheduled?.stop) continue;
+            if (dueAt === null || !scheduled?.stop) continue;
             present.add(sequence);
             if (!state.pending.has(sequence) && !isNear(dueAt, feed.at)) continue;
             if (dueAt < feed.at - STALE_SECONDS) {
@@ -250,11 +261,10 @@ export function createReliabilityRecorder({
     async check() {
       try {
         const reading = await trips();
-        if (reading.status === 'unavailable') return;
         const now = Temporal.Instant.fromEpochMilliseconds(clock());
         await withSchedule((schedule) => {
           if (!schedule) return;
-          recorder.observe(reading.feed, schedule, now);
+          if (reading.status === 'checked') recorder.observe(reading.feed, schedule, now);
           if (clock() - lastPrune >= PRUNE_EVERY_MS) {
             lastPrune = clock();
             const cutoff = now.toZonedDateTimeISO(schedule.timezone).toPlainDate().subtract({ days: retentionDays });
@@ -304,7 +314,8 @@ export function startReliability(
     accessSync(dirname(config.path), constants.W_OK);
   } catch (error) {
     log(`ottawamcp reliability recording is off: ${dirname(config.path)} cannot be written.`, error);
-    return { history: createReliabilityHistory(config.path, { write: false }), health: () => idle, stop: () => undefined };
+    const readOnly = createReliabilityHistory(config.path, { write: false });
+    return { history: readOnly, health: () => idle, stop: () => readOnly.close() };
   }
   // Its own handle on the timetable: the store reopens the file when the daily refresh swaps it.
   const store = createScheduleStore(dbPath);

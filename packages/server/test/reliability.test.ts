@@ -26,6 +26,7 @@ import {
   writeDailyReliabilityExport,
 } from '../src/reliability/export.ts';
 import { createRecorder, createReliabilityRecorder, reliabilityConfig, reliabilityExportDir, startReliability } from '../src/reliability/recorder.ts';
+import { remoteReliabilityUrl } from '../src/reliability/remote.ts';
 import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../src/reliability/stats.ts';
 import type { Schedule, TripTimes } from '../src/schedule/schedule.ts';
 import { StopCodeSchema } from '../src/schedule/stop-code.ts';
@@ -733,7 +734,7 @@ describe('the reliability grid', () => {
     history.recordCancellations(
       [
         { route: '95', date: 20270309, trip: 'wk-0800', start: 28_800 },
-        { route: '95', date: 20270310, trip: 'wk-0800', start: 28_800 },
+        { route: '95', date: 20270311, trip: 'wk-0800', start: 28_800 },
         { route: '95', date: 20270310, trip: 'wk-2350', start: 23 * 3600 + 50 * 60 },
         { route: '95', date: 20270311, trip: 'wk-2510', start: 25 * 3600 + 10 * 60 },
         { route: '95', date: 20270313, trip: 'gone', start: 9 * 3600 },
@@ -984,5 +985,92 @@ describe('the daily summary export', () => {
     await check.check();
     assert.deepEqual(readdirSync(dir), ['reliability-2027-03-08.csv']);
     assert.equal(readFileSync(join(dir, 'reliability-2027-03-08.csv'), 'utf8'), `${DAILY_CSV_HEADER}\n95,8,weekday,1,1,1,0,30,30\n`);
+  });
+
+  test('prunes and exports yesterday even when the live feed is unavailable', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-recorder-offline-'));
+    writeFileSync(join(dir, 'reliability-2027-01-01.csv'), 'old');
+    const history = dayHistory();
+    const check = createReliabilityRecorder({
+      trips: async () => ({ status: 'unavailable', reason: 'outage' }),
+      withSchedule: async (use) => use(schedule),
+      history,
+      retentionDays: 30,
+      exportDir: dir,
+      clock: () => Date.parse('2027-03-09T09:00:00Z'),
+      log: (message, error) => assert.fail(`${message} ${String(error)}`),
+    });
+    await check.check();
+    assert.deepEqual(readdirSync(dir), ['reliability-2027-03-08.csv']);
+  });
+});
+
+describe('reliability edge-case regressions', () => {
+  test('cancelled_share ignores cancellations from dates with no scheduled trips in the loaded timetable', () => {
+    const history = seededHistory();
+    history.recordCancellations(
+      [
+        // Outside the fixture timetable's scheduled days for wk-0800 (2027-01-01 has 0 scheduled trips).
+        { route: '95', date: 20270101, trip: 'old-1', start: 8 * 3600 },
+        { route: '95', date: 20270101, trip: 'old-2', start: 8 * 3600 + 10 },
+        { route: '95', date: 20270101, trip: 'old-3', start: 8 * 3600 + 20 },
+        { route: '95', date: 20270101, trip: 'old-4', start: 8 * 3600 + 30 },
+        { route: '95', date: 20270309, trip: 'wk-0800', start: 8 * 3600 },
+      ],
+      NOW,
+    );
+    const point = reliability({ schedule, history, now: NOW }, reliabilityInput.parse({ route: '95', hour: 8, day_type: 'weekday' }));
+    const gridResult = reliabilityGrid({ schedule, history, now: NOW }, reliabilityGridInput.parse({ route: '95' }));
+    const cell = gridResult.cells.find((c) => c.day_type === 'weekday' && c.hour === 8)!;
+    assert.equal(point.cancelled_share, 0.333);
+    assert.equal(cell.cancelled_share, 0.333);
+  });
+
+  test('recorder removes a stop from pending when a later poll marks it skipped', () => {
+    const history = historyAt(tempFile());
+    const recorder = createRecorder({ history });
+    recorder.observe(feedAt('08:00', [{ trip: 'wk-0800', calls: [{ sequence: 1, arrive: '08:02' }] }]), schedule, NOW);
+    recorder.observe(feedAt('08:00:30', [{ trip: 'wk-0800', calls: [{ sequence: 1, skipped: true }] }]), schedule, NOW);
+    recorder.observe(feedAt('08:05', []), schedule, NOW);
+    assert.deepEqual(history.delays({ route: '95', stop: null, dayType: null, hour: null }).delays, []);
+  });
+
+  test('recorder ignores non-bus trips when recording observations', () => {
+    const history = historyAt(tempFile());
+    const recorder = createRecorder({ history });
+    const railSchedule: Schedule = {
+      ...schedule,
+      tripTimes: (id) => {
+        const found = schedule.tripTimes(id);
+        return found ? { ...found, mode: 'o-train' } : null;
+      },
+    };
+    recorder.observe(feedAt('08:00', [{ trip: 'wk-0800', calls: [{ sequence: 1, arrive: '08:02' }] }]), railSchedule, NOW);
+    recorder.observe(feedAt('08:05', []), railSchedule, NOW);
+    assert.deepEqual(history.delays({ route: '95', stop: null, dayType: null, hour: null }).delays, []);
+  });
+
+  test('history.record deduplicates repeated stop sequences inside a single batch', () => {
+    const history = historyAt(tempFile());
+    history.record(
+      [
+        {
+          route: '95',
+          date: 20270309,
+          trip: 'dup',
+          observations: [
+            { sequence: 1, stop: '3009', scheduled: 8 * 3600, delay: 60 },
+            { sequence: 1, stop: '3009', scheduled: 8 * 3600, delay: 120 },
+          ],
+        },
+      ],
+      NOW,
+    );
+    assert.deepEqual(history.delays({ route: '95', stop: null, dayType: null, hour: null }).delays, [60]);
+  });
+
+  test('remoteReliabilityUrl preserves subpath prefixes', () => {
+    assert.equal(remoteReliabilityUrl('https://example.test/ottawa', { route: '95' }), 'https://example.test/ottawa/api/reliability?route=95');
+    assert.equal(remoteReliabilityUrl('https://example.test/ottawa/', { route: '95' }), 'https://example.test/ottawa/api/reliability?route=95');
   });
 });

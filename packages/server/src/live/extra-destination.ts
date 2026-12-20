@@ -5,5 +5,5 @@ import type { ExtraTrip } from './trip-updates.ts';
 export function extraDestination(schedule: Schedule, extras: readonly ExtraTrip[], tripId: string): string | null {
   const found = extras.find((extra) => extra.trip.id === tripId);
   const stop = found?.calls.at(-1)?.stop;
-  return stop === undefined ? null : schedule.stopName(stop);
+  return stop === undefined ? null : schedule.stopName(stop, tripId.startsWith('sto:') ? 'sto' : 'oc-transpo');
 }

@@ -359,3 +359,19 @@ test('every dictionary key is used by the page', () => {
   const unused = Object.keys(BOARD_COPY.en).filter((key) => !nextDeparturesAppHtml.includes(`'${key}'`) && !nextDeparturesAppHtml.includes(`E.${key}`));
   assert.deepEqual(unused.filter((key) => !['htmlLang', 'minutes', 'noBuses'].includes(key)), []);
 });
+
+test('refresh clamps fallback limit to 50 when cancelled rows push departures past 50', async () => {
+  const page = await loadPage();
+  try {
+    const many = Array.from({ length: 55 }, (_, i) => departure({ route: '95', status: i < 5 ? 'cancelled' : 'predicted', trip_id: `t-${i}` }));
+    deliver(page.frame, { jsonrpc: '2.0', id: 1, result: { hostCapabilities: { serverTools: {} } } });
+    deliver(page.frame, { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: board(many) } });
+    await page.host.happyDOM.waitUntilComplete();
+    element(page.frame, 'refresh')?.click();
+    await page.host.happyDOM.waitUntilComplete();
+    const call = toolCalls(page.messages, 'next_departures').at(-1);
+    assert.equal(argsOf(call)?.limit, 50);
+  } finally {
+    await page.host.happyDOM.abort();
+  }
+});

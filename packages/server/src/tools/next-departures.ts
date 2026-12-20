@@ -200,17 +200,20 @@ function nextBoundary(found: readonly Found[], limit: number): Temporal.Instant 
  */
 function extras(schedule: Schedule, code: StopCode, route: string | null, trips: LiveTrips, buses: LiveBuses, reference: Temporal.Instant): Found[] {
   const platforms = schedule.platforms(code);
-  const reporting = new Set(buses.buses.filter(({ seenAt }) => buses.at - seenAt <= MAX_AGE_SECONDS).map(({ trip }) => tripRun(trip.date, trip.id)));
-  return trips.extras.flatMap(({ trip, calls }) =>
-    calls.flatMap(({ stop, at }): Found[] => {
+  const reporting = new Set(
+    buses.buses.filter((bus) => (bus.feedAt ?? buses.at) - bus.seenAt <= MAX_AGE_SECONDS).map(({ trip }) => tripRun(trip.date, trip.id)),
+  );
+  return trips.extras.flatMap(({ trip, calls }) => {
+    if (trip.id.startsWith('sto:')) return [];
+    return calls.flatMap(({ stop, at }): Found[] => {
       if (!reporting.has(tripRun(trip.date, trip.id))) return [];
       const platform = platforms.get(stop);
       const time = Temporal.Instant.fromEpochMilliseconds(at * 1000);
       if (platform === undefined || (route !== null && trip.route !== route) || Temporal.Instant.compare(time, reference) < 0) return [];
       const headsign = extraDestination(schedule, [{ trip, calls }], trip.id);
       return [{ route: trip.route, mode: 'bus', headsign, platform, run: tripRun(trip.date, trip.id), status: 'extra', at: time, scheduled: null }];
-    }),
-  );
+    });
+  });
 }
 
 function withLive(schedule: Schedule, departure: ScheduledDeparture, origin: Temporal.Instant, date: Temporal.PlainDate, trips: LiveTrips | null): Found {
@@ -224,7 +227,7 @@ function withLive(schedule: Schedule, departure: ScheduledDeparture, origin: Tem
   const { sequence, arrive, depart } = schedule.calls(departure.trip);
   const day = origin.epochMilliseconds / 1000;
   const unix = (seconds: ArrayLike<number>) => Array.from(seconds, (second) => day + second);
-  const prediction = predict({ sequence, arrive: unix(arrive), depart: unix(depart) }, update, trips.at);
+  const prediction = predict({ sequence, arrive: unix(arrive), depart: unix(depart) }, update, update.feedAt ?? trips.at);
   if (!prediction) return asScheduled('scheduled');
   if (prediction.skipped.includes(departure.position)) return asScheduled('cancelled');
   const at = Temporal.Instant.fromEpochMilliseconds(prediction.depart[departure.position]! * 1000);

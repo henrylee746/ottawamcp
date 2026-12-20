@@ -20,6 +20,7 @@ function closure(id: number, points: readonly LatLon[]): RoadEvent {
     schedule: [],
     direction: null,
     dailyHours: null,
+    parts: [points],
     points,
     updated: '2026-12-17T09:30:00-05:00',
   };
