@@ -125,6 +125,7 @@ const CALLS: Call[] = [
   { tool: 'park_and_ride', args: { ...place([3000, 0]) } },
   { tool: 'find_stop', args: { query: 'Rideau' } },
   { tool: 'find_route', args: { query: '7' } },
+  { tool: 'route_schedule', args: { route: '7', date: '2027-03-09' } },
   { tool: 'find_place', args: { query: 'City Hall' } },
   { tool: 'service_status', args: { route: '7' } },
   { tool: 'reliability', args: { route: '7' } },

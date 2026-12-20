@@ -22,6 +22,7 @@ import { NEXT_DEPARTURES_APP_URI, nextDeparturesAppHtml } from './tools/next-dep
 import { parkAndRide, parkAndRideDescription, parkAndRideInput, parkAndRideOutput, parkAndRideText } from './tools/park-and-ride.ts';
 import { reliabilityAnswer, reliabilityDescription, reliabilityInput, reliabilityOutput, reliabilityText } from './tools/reliability.ts';
 import { roadEvents, roadEventsDescription, roadEventsInput, roadEventsOutput, roadEventsText } from './tools/road-events.ts';
+import { routeSchedule, routeScheduleDescription, routeScheduleInput, routeScheduleOutput, routeScheduleText } from './tools/route-schedule.ts';
 import { serviceStatus, serviceStatusDescription, serviceStatusInput, serviceStatusOutput, serviceStatusText } from './tools/service-status.ts';
 import { stopSchedule, stopScheduleDescription, stopScheduleInput, stopScheduleOutput, stopScheduleText } from './tools/stop-schedule.ts';
 
@@ -125,6 +126,12 @@ export function createServerFactory({
       { title: 'Find OC Transpo or STO route', description: findRouteDescription, inputSchema: findRouteInput, outputSchema: findRouteOutput, openWorldHint: false },
       (input) => store.withSchedule((schedule) => findRoute({ schedule }, input)),
       findRouteText,
+    );
+    register(
+      'route_schedule',
+      { title: 'Day timetable of a route', description: routeScheduleDescription, inputSchema: routeScheduleInput, outputSchema: routeScheduleOutput, openWorldHint: false },
+      (input) => store.withSchedule((schedule) => routeSchedule({ schedule, now: Temporal.Now.instant() }, input)),
+      (result, input) => routeScheduleText(result, input.language),
     );
     registerAppTool(
       server,

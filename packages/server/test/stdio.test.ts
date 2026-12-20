@@ -26,7 +26,7 @@ test('the server tells clients the version of its package', () => {
 
 test('the stdio server lists its tools and answers find_stop', async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['commute_advice', 'find_place', 'find_route', 'find_stop', 'live_buses', 'next_departures', 'park_and_ride', 'reliability', 'road_events', 'service_status', 'stop_schedule']);
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['commute_advice', 'find_place', 'find_route', 'find_stop', 'live_buses', 'next_departures', 'park_and_ride', 'reliability', 'road_events', 'route_schedule', 'service_status', 'stop_schedule']);
 
   const result = await client.callTool({ name: 'find_stop', arguments: { query: 'rideau bank' } });
   assert.notEqual(result.isError, true);

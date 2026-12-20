@@ -32,6 +32,7 @@ function wrapSchedule(schedule: Schedule) {
     },
     stop: (code) => schedule.stop(code),
     departures: (query) => schedule.departures(query),
+    routeTrips: (query) => schedule.routeTrips(query),
     calls: (trip) => schedule.calls(trip),
     tripTimes: (gtfsId) => schedule.tripTimes(gtfsId),
     tripShape: (gtfsId) => schedule.tripShape(gtfsId),

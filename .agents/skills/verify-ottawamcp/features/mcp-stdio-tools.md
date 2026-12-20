@@ -1,11 +1,11 @@
 # Stdio MCP tools
 
-Stdio MCP tools expose all eleven `ottawamcp` tools (`commute_advice`, `find_place`, `find_route`, `find_stop`, `live_buses`, `next_departures`, `park_and_ride`, `reliability`, `road_events`, `service_status`, and `stop_schedule`) from the compiled server binary over standard input and output.
+Stdio MCP tools expose all twelve `ottawamcp` tools (`commute_advice`, `find_place`, `find_route`, `find_stop`, `live_buses`, `next_departures`, `park_and_ride`, `reliability`, `road_events`, `route_schedule`, `service_status`, and `stop_schedule`) from the compiled server binary over standard input and output.
 
 ## Sub-features
 
-- `mcp-list-tools` registers all eleven tools with titles.
-- `mcp-transit-tools` answers `find_stop`, `find_route` (including `mode` filter), `next_departures` (including `next_at` pagination up to `limit` 50), `stop_schedule`, `commute_advice` (including bus leg reliability when recorded), `service_status`, and `reliability` from the loaded SQLite schedule.
+- `mcp-list-tools` registers all twelve tools with titles.
+- `mcp-transit-tools` answers `find_stop`, `find_route` (including `mode` filter), `next_departures` (including `next_at` pagination up to `limit` 50), `stop_schedule`, `route_schedule`, `commute_advice` (including bus leg reliability when recorded), `service_status`, and `reliability` from the loaded SQLite schedule.
 - `mcp-departures-board` serves the HTML page that MCP Apps clients show for `next_departures`. The page contains no URL. It has a Refresh button and a map titled Where the buses are.
 - `mcp-live-buses` answers where a bus is from the `trip_id` of a departure or ride.
 - `mcp-point-tools` answers `find_place`, `road_events`, and `park_and_ride` without needing a schedule database.
@@ -23,11 +23,12 @@ Preconditions:
 - Workspace is built with `bun run build`. `mcp` checks for both the server and the web build.
 - For real transit queries, a `--run <id>` with a copied `gtfs.sqlite` is launched (or pass `--db <path>`).
 
-- **List tools.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp list --run <id>`. Output lists `commute_advice`, `find_place`, `find_route`, `find_stop`, `live_buses`, `next_departures`, `park_and_ride`, `reliability`, `road_events`, `service_status`, and `stop_schedule`.
+- **List tools.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp list --run <id>`. Output lists `commute_advice`, `find_place`, `find_route`, `find_stop`, `live_buses`, `next_departures`, `park_and_ride`, `reliability`, `road_events`, `route_schedule`, `service_status`, and `stop_schedule`.
 - **Find stop.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_stop '{"query":"tunneys pasture","limit":2}' --run <id> --out mcp/find-stop.json`. `isError` is `false` and `structuredContent.stops` includes stop code `3011`.
 - **Find route.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call find_route '{"query":"7"}' --run <id> --out mcp/find-route.json`. `isError` is `false` and `structuredContent.routes` has an OC Transpo route 7 named `Carleton <> St-Laurent`. This needs the real timetable. The fixture timetable has routes 1 and 95 only. Also verify `mode` filtering (`mcp call find_route '{"mode":"o-train"}' --run <id>` returns only O-Train routes, and `mcp call find_route '{}' --run <id>` returns a validation error requiring a query or mode).
 - **Next departures.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp call next_departures '{"stop_code":"3011","limit":3}' --run <id> --out mcp/next-departures.json`. `isError` is `false`, `structuredContent.departures` lists up to 3 departures in Ottawa time (plus any cancelled ones), and `structuredContent.next_at` holds the ISO timestamp for the next page (or `null` when no more follow in the 7-day search window), matching the `More departures from ...` text line. An extra bus has status `extra`, no scheduled time, and a headsign that is the last stop's timetable name, or null when that stop is unknown. `live_check.status` is `checked` with an API key and `unavailable` without one.
 - **Stop schedule.** Run `mcp call stop_schedule '{"stop_code":"3009","date":"<a Saturday in the feed>"}' --run <id> --out mcp/stop-schedule.json`. `isError` is `false`, `structuredContent.groups` lists each route and destination at Rideau with `HH:MM` times in service-day order, and `total` counts them. A malformed `date` returns `INVALID_INPUT`, and one outside the feed returns `OUT_OF_FEED_RANGE`.
+- **Route schedule.** Run `mcp call route_schedule '{"route":"7","date":"<a Saturday in the feed>"}' --run <id> --out mcp/route-schedule.json`. `isError` is `false`, `structuredContent.directions` holds the Carleton and St-Laurent trips with their first and last stops, short-turn trips listed apart, and `trips` counts them all. A number the agency does not run returns `UNKNOWN_ROUTE`.
 - **Service status and reliability.** Run `mcp call service_status '{}' --run <id>` (`isError` is `false` with `structuredContent.alerts` and `by_route`) and `mcp call reliability '{"route":"95"}' --run <id>` (`isError` is `false` with `status: "ok"` when enough history is recorded or `"insufficient_data"` otherwise).
 - **Departures board.** From `packages/server`, run the command below. It prints `ui://ottawamcp/next-departures.html text/html;profile=mcp-app true`. The page contains no URL. It has a Refresh button and a map titled Where the buses are.
 
