@@ -55,7 +55,7 @@ export type TripTimes = {
   readonly route: string;
   readonly agency: Agency;
   readonly mode: Mode;
-  readonly calls: ReadonlyMap<number, { readonly stop: StopCode | null; readonly arrive: number; readonly depart: number }>;
+  readonly calls: ReadonlyMap<number, { readonly stop: StopCode | null; readonly stopId?: string | undefined; readonly arrive: number; readonly depart: number }>;
   /** When the trip leaves its first stop. */
   readonly start: number;
 };
@@ -89,17 +89,18 @@ export type Schedule = {
   tripTimes(gtfsId: string): TripTimes | null;
   /** The trip's shape and stop distances along it, or null when the timetable has no shape for it. */
   tripShape(gtfsId: string): TripShape | null;
-  /** How many OC Transpo trips of `route` run on `serviceDate`, optionally at one stop and hour. */
+  /** How many trips of `route` run on `serviceDate` for `agency` (default OC Transpo), optionally at one stop and hour. */
   scheduledTrips(query: {
     route: string;
-    stop: StopCode | null;
+    agency?: Agency | undefined;
+    stop: string | null;
     serviceDate: Temporal.PlainDate;
     hour: number | null;
   }): number;
   /** What `scheduledTrips` gives for each hour of `serviceDate`, by hour. An hour with no trip is absent. */
-  scheduledTripsByHour(query: { route: string; stop: StopCode | null; serviceDate: Temporal.PlainDate }): ReadonlyMap<number, number>;
-  /** Day type the OC Transpo bus timetable actually runs on `serviceDate`, or null when the timetable cannot tell. */
-  dayType(serviceDate: Temporal.PlainDate): DayType | null;
+  scheduledTripsByHour(query: { route: string; agency?: Agency | undefined; stop: string | null; serviceDate: Temporal.PlainDate }): ReadonlyMap<number, number>;
+  /** Day type the bus timetable actually runs on `serviceDate` for `agency` (default OC Transpo), or null when the timetable cannot tell. */
+  dayType(serviceDate: Temporal.PlainDate, agency?: Agency): DayType | null;
   /** The platform of each stop with `code`, by its stop id in live data. */
   platforms(code: StopCode): ReadonlyMap<string, string | null>;
   /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
@@ -130,7 +131,7 @@ type RouteRow = { id: number; agency: Agency; route: string; mode: Mode; name: s
 type RouteHeadsignRow = { route: number; headsign: string };
 type PlatformRow = { gtfs_id: string; platform: string | null };
 type CallRow = { sequence: number; arrive: number; depart: number };
-type TripCallRow = CallRow & { route: string; agency: Agency; mode: Mode; code: StopCode | null };
+type TripCallRow = CallRow & { route: string; agency: Agency; mode: Mode; code: StopCode | null; stop_id: string };
 type TripShapeRow = { points: Uint8Array; sequence: number; shape_metres: number };
 type HourCountRow = { hour: number; n: number };
 type DayTypeRow = { days: number | null; trips: number };
@@ -223,7 +224,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     WHERE ts.timing = ? ORDER BY ts.seq
   `);
   const tripTimesQuery = db.prepare(`
-    SELECT r.short_name AS route, r.agency, r.mode, ps.sequence, s.code, t.start + ts.arrive AS arrive, t.start + ts.depart AS depart
+    SELECT r.short_name AS route, r.agency, r.mode, ps.sequence, s.code, s.gtfs_id AS stop_id, t.start + ts.arrive AS arrive, t.start + ts.depart AS depart
     FROM trips t JOIN routes r ON r.id = t.route JOIN timing_stops ts ON ts.timing = t.timing
     JOIN timings tm ON tm.id = t.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
     JOIN stops s ON s.id = ps.stop
@@ -246,9 +247,9 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     JOIN timing_stops ts ON ts.timing = tm.id
     JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
     JOIN stops s ON s.id = ps.stop
-    WHERE r.short_name = :route AND r.agency = 'oc-transpo'
+    WHERE r.short_name = :route AND r.agency = :agency
       AND t.service IN (SELECT service FROM active)
-      AND (:code IS NULL OR s.code = :code)
+      AND (:code IS NULL OR (:agency = 'oc-transpo' AND s.code = :code) OR (:agency != 'oc-transpo' AND s.gtfs_id = :code))
   `;
   const scheduledTripsQuery = db.prepare(`
     WITH ${ACTIVE_SERVICES}
@@ -268,7 +269,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     FROM trips t
     JOIN routes r ON r.id = t.route
     LEFT JOIN calendar c ON c.service = t.service AND c.start_date <= :date AND c.end_date >= :date
-    WHERE r.agency = 'oc-transpo' AND r.mode = 'bus'
+    WHERE r.agency = :agency AND r.mode = 'bus'
       AND t.service IN (SELECT service FROM active)
     GROUP BY c.days
   `);
@@ -278,6 +279,11 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     WHERE cd.date = :date AND cd.added = 0
       AND c.start_date <= :date AND c.end_date >= :date
       AND (c.days & :dayBit) != 0
+      AND EXISTS (
+        SELECT 1 FROM trips t
+        JOIN routes r ON r.id = t.route
+        WHERE t.service = c.service AND r.agency = :agency AND r.mode = 'bus'
+      )
     LIMIT 1
   `);
   const platformsQuery = db.prepare('SELECT gtfs_id, platform FROM stops WHERE code = ?');
@@ -301,7 +307,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   const activeServicesQuery = db.prepare(`WITH ${ACTIVE_SERVICES} SELECT service FROM active ORDER BY service`);
   const timezone = metaValue('timezone');
   let timetable: Timetable | null = null;
-  const dayTypeCache = new Map<number, DayType | null>();
+  const dayTypeCache = new Map<string, DayType | null>();
   const stopNameCache = new Map<string, string | null>();
   const activeKeyCache = new Map<number, string>();
   const scheduledCountCache = new Map<string, number>();
@@ -350,8 +356,8 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       const rows = tripTimesQuery.all(gtfsId) as TripCallRow[];
       const first = rows[0];
       if (!first) return null;
-      const calls = new Map<number, { readonly stop: StopCode | null; readonly arrive: number; readonly depart: number }>();
-      for (const row of rows) calls.set(row.sequence, { stop: row.code, arrive: row.arrive, depart: row.depart });
+      const calls = new Map<number, { readonly stop: StopCode | null; readonly stopId: string; readonly arrive: number; readonly depart: number }>();
+      for (const row of rows) calls.set(row.sequence, { stop: row.code, stopId: row.stop_id, arrive: row.arrive, depart: row.depart });
       return { route: first.route, agency: first.agency, mode: first.mode, calls, start: first.depart };
     },
     tripShape(gtfsId) {
@@ -362,30 +368,30 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       for (const row of rows) stopMetres.set(row.sequence, row.shape_metres);
       return { points: decodeShape(first.points), stopMetres };
     },
-    scheduledTrips({ route, stop, serviceDate, hour }) {
-      const key = `${activeKeyFor(serviceDate)}\0${route}\0${stop ?? ''}\0${hour ?? ''}`;
+    scheduledTrips({ route, agency = 'oc-transpo', stop, serviceDate, hour }) {
+      const key = `${activeKeyFor(serviceDate)}\0${agency}\0${route}\0${stop ?? ''}\0${hour ?? ''}`;
       let count = scheduledCountCache.get(key);
       if (count === undefined) {
-        const row = scheduledTripsQuery.get({ ...serviceDateParams(serviceDate), route, code: stop, hour }) as { n: number };
+        const row = scheduledTripsQuery.get({ ...serviceDateParams(serviceDate), agency, route, code: stop, hour }) as { n: number };
         count = row.n;
         scheduledCountCache.set(key, count);
       }
       return count;
     },
-    scheduledTripsByHour({ route, stop, serviceDate }) {
-      const key = `${activeKeyFor(serviceDate)}\0${route}\0${stop ?? ''}`;
+    scheduledTripsByHour({ route, agency = 'oc-transpo', stop, serviceDate }) {
+      const key = `${activeKeyFor(serviceDate)}\0${agency}\0${route}\0${stop ?? ''}`;
       let byHour = scheduledByHourCache.get(key);
       if (byHour === undefined) {
-        const rows = scheduledTripsByHourQuery.all({ ...serviceDateParams(serviceDate), route, code: stop }) as HourCountRow[];
+        const rows = scheduledTripsByHourQuery.all({ ...serviceDateParams(serviceDate), agency, route, code: stop }) as HourCountRow[];
         byHour = new Map(rows.map(({ hour, n }) => [hour, n] as const));
         scheduledByHourCache.set(key, byHour);
       }
       return byHour;
     },
-    dayType(serviceDate) {
-      const key = toGtfsDate(serviceDate);
+    dayType(serviceDate, agency = 'oc-transpo') {
+      const key = `${agency}\0${toGtfsDate(serviceDate)}`;
       if (dayTypeCache.has(key)) return dayTypeCache.get(key)!;
-      const params = serviceDateParams(serviceDate);
+      const params = { ...serviceDateParams(serviceDate), agency };
       const rows = dayTypeTripsQuery.all(params) as DayTypeRow[];
       let result: DayType | null = null;
       if (rows.length > 0) {
