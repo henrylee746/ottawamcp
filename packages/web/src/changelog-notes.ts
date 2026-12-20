@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#166': {
+    en: 'A timing-sensitive test of the timetable refresh scheduler now waits for the scheduler’s own events, so it no longer fails on a slow build machine.',
+    fr: 'Un test sensible au temps du planificateur de mise à jour de l’horaire attend maintenant les événements du planificateur lui-même et n’échoue plus sur une machine de compilation lente.',
+  },
   '#165': {
     en: 'The eval page now shows a rerun on the 20 December 2026 OC Transpo timetable: 35 of 36 questions right with the tools in both runs, against 5 and 4 without them.',
     fr: 'La page d’évaluation présente maintenant une nouvelle exécution sur l’horaire d’OC Transpo du 20 décembre 2026 : 35 questions sur 36 réussies avec les outils dans les deux exécutions, contre 5 et 4 sans eux.',
