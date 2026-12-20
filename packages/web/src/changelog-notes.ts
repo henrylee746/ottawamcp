@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#198': {
+    en: 'The route timetable page now uses a full-height split layout on desktop (matching the departures page) with route details and direction drawers in a resizable left panel and an expanded map on the right. On mobile, the route map appears above the timetable drawers.',
+    fr: 'La page d’horaire d’une ligne utilise maintenant une disposition pleine hauteur sur ordinateur (comme la page des départs) avec les détails et les directions dans un panneau gauche redimensionnable et une carte agrandie à droite. Sur mobile, la carte s’affiche au-dessus des horaires.',
+  },
   '#176': {
     en: 'The MCP server was released as version 0.8.0.',
     fr: 'Le serveur MCP a été publié en version 0.8.0.',
