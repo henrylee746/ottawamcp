@@ -15,7 +15,7 @@ export type Prediction = {
   readonly skipped: readonly number[];
 };
 
-function matchByStop(scheduled: Calls, byStop: ReadonlyMap<string, readonly LiveCall[]>): Map<number, LiveCall> {
+export function matchByStop(scheduled: Calls, byStop: ReadonlyMap<string, readonly LiveCall[]>): Map<number, LiveCall> {
   const matched = new Map<number, LiveCall>();
   if (!scheduled.stopId) return matched;
   const positionsByStop = new Map<string, number[]>();

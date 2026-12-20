@@ -6,8 +6,9 @@ import { handleReliability } from '../src/tools/reliability.ts';
 import { handleReliabilityGrid } from '../src/tools/reliability-grid.ts';
 import { createTtlCache, RELIABILITY_CACHE_TTL_MS } from '../src/tools/ttl-cache.ts';
 
-const sampleAnswer = (route: string): ToolAnswer<'reliability'> => ({
+const sampleAnswer = (route: string, agency: 'oc-transpo' | 'sto' = 'oc-transpo'): ToolAnswer<'reliability'> => ({
   status: 'insufficient_data',
+  agency,
   route,
   stop_code: null,
   stop_name: null,
@@ -27,6 +28,7 @@ const sampleAnswer = (route: string): ToolAnswer<'reliability'> => ({
   median_delay_seconds: null,
   p90_delay_seconds: null,
   cancelled_share: null,
+  sto_credit: null,
 });
 
 describe('reliability endpoint caching', () => {
@@ -35,9 +37,9 @@ describe('reliability endpoint caching', () => {
     let clock = 1_000_000;
     let calls = 0;
     const logs: string[] = [];
-    const call = async (input: { route: string }) => {
+    const call = async (input: { route: string; agency?: 'oc-transpo' | 'sto' | undefined }) => {
       calls += 1;
-      return { ok: true as const, answer: sampleAnswer(input.route), ms: 1 };
+      return { ok: true as const, answer: sampleAnswer(input.route, input.agency), ms: 1 };
     };
     const ask = (query: string) =>
       handleReliability(new Request(`http://localhost/api/reliability${query}`), call, {
@@ -64,11 +66,18 @@ describe('reliability endpoint caching', () => {
     assert.equal(otherHour.status, 200);
     assert.equal(calls, 2);
 
+    // Different agency for the same route must miss the cache.
+    const oc15 = await ask('?agency=oc-transpo&route=15');
+    const sto15 = await ask('?agency=sto&route=15');
+    assert.equal(oc15.status, 200);
+    assert.equal(sto15.status, 200);
+    assert.equal(calls, 4);
+
     // Advance past the 5-minute window for the original key.
     clock += 1;
     const third = await ask('?route=7&stop_code=3009&hour=8&day_type=weekday');
     assert.equal(third.status, 200);
-    assert.equal(calls, 3);
+    assert.equal(calls, 5);
   });
 
   test('does not cache errors and sends no-store on error responses', async () => {
@@ -98,9 +107,9 @@ describe('reliability endpoint caching', () => {
     const cache = createTtlCache<ReliabilityGridResult>();
     let clock = 2_000_000;
     let calls = 0;
-    const grid = async (input: { route: string }) => {
+    const grid = async (input: { agency?: 'oc-transpo' | 'sto' | undefined; route: string }) => {
       calls += 1;
-      return { route: input.route } as ReliabilityGridResult;
+      return { agency: input.agency ?? 'oc-transpo', route: input.route } as ReliabilityGridResult;
     };
     const ask = (query: string) =>
       handleReliabilityGrid(new Request(`http://localhost/api/reliability/grid${query}`), grid, {
@@ -118,9 +127,13 @@ describe('reliability endpoint caching', () => {
     assert.equal((await ask('?route=7&stop_code=3009')).status, 200);
     assert.equal(calls, 1);
 
+    assert.equal((await ask('?agency=oc-transpo&route=15')).status, 200);
+    assert.equal((await ask('?agency=sto&route=15')).status, 200);
+    assert.equal(calls, 3);
+
     clock += RELIABILITY_CACHE_TTL_MS;
     assert.equal((await ask('?route=7&stop_code=3009')).status, 200);
-    assert.equal(calls, 2);
+    assert.equal(calls, 4);
   });
 
   test('bounds cache size by evicting the least recently used entry', () => {

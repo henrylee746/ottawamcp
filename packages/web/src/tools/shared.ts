@@ -111,7 +111,7 @@ function startServer(): SharedServer {
   const { all: live, ocTranspo, sto } = ottawaLiveFeeds();
   const alerts = createServiceAlertFeed();
   const usage = createUsageMeter();
-  const reliability = startReliability({ dbPath, trips: ocTranspo.trips, enabledByDefault: true });
+  const reliability = startReliability({ dbPath, trips: [ocTranspo.trips, sto.trips], enabledByDefault: true });
   const store = createScheduleStore(dbPath);
   const history = reliability.history;
   const createServer = createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts, usage, reliability: history });

@@ -245,6 +245,7 @@ export function createValidationTracker(schedule: ValidationSchedule): Validatio
         const plainDate = Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
         const origin = serviceDayOrigin(plainDate, schedule.timezone).epochMilliseconds / 1000;
         for (const trip of history.observationsOn(date)) {
+          if (trip.agency !== 'oc-transpo') continue;
           const tripKey = `${date}:${trip.trip}`;
           const interpolatedBySeq = interpolatedCache.get(tripKey);
           for (const obs of trip.observations) {

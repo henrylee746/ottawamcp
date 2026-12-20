@@ -1,5 +1,7 @@
-import type { ReliabilityCellResult, ReliabilityGridResult } from '@ottawamcp/server';
+import type { ReliabilityCellResult, ReliabilityGridResult, ReliabilityRoute } from '@ottawamcp/server';
 import type { Language } from './language.ts';
+
+export type ReliabilityAgency = ReliabilityRoute['agency'];
 
 export type Recording = { readonly since: string | null; readonly days: number };
 
@@ -75,4 +77,35 @@ type FoundStop = { readonly stop_code: string; readonly routes: readonly { reado
 export function filterStopsForRoute<T extends FoundStop>(stops: readonly T[], route: string): T[] {
   const wanted = route.toLowerCase();
   return stops.filter((stop) => stop.routes.some((ref) => ref.mode === 'bus' && ref.route.toLowerCase() === wanted));
+}
+
+/** Resolves the initial agency and route from URL query parameters, defaulting to OC Transpo route 7 when available. */
+export function selectInitialRoute(
+  routes: readonly ReliabilityRoute[],
+  wantedAgency: string | undefined,
+  wantedRoute: string | undefined,
+): { readonly agency: ReliabilityAgency; readonly route: string } | null {
+  if (routes.length === 0) return null;
+  const agencyHint: ReliabilityAgency | null = wantedAgency === 'oc-transpo' || wantedAgency === 'sto' ? wantedAgency : null;
+  if (agencyHint !== null) {
+    const ofAgency = routes.filter((entry) => entry.agency === agencyHint);
+    if (ofAgency.length > 0) {
+      const picked =
+        ofAgency.find((entry) => entry.route === wantedRoute) ??
+        (agencyHint === 'oc-transpo' ? ofAgency.find((entry) => entry.route === '7') : undefined) ??
+        ofAgency[0]!;
+      return { agency: picked.agency, route: picked.route };
+    }
+  }
+  if (wantedRoute !== undefined) {
+    const picked =
+      routes.find((entry) => entry.agency === 'oc-transpo' && entry.route === wantedRoute) ??
+      routes.find((entry) => entry.route === wantedRoute);
+    if (picked) return { agency: picked.agency, route: picked.route };
+  }
+  const fallback =
+    routes.find((entry) => entry.agency === 'oc-transpo' && entry.route === '7') ??
+    routes.find((entry) => entry.agency === 'oc-transpo') ??
+    routes[0]!;
+  return { agency: fallback.agency, route: fallback.route };
 }

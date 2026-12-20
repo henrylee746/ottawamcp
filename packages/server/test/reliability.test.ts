@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { before, describe, test } from 'node:test';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { createStoLiveFeed } from '../src/live/sto-feed.ts';
 import { readTripUpdates } from '../src/live/trip-updates.ts';
 import {
   createReliabilityHistory,
@@ -114,7 +115,7 @@ describe('recording', () => {
     recorder.observe(feedAt('07:57', [bus([{ sequence: 1, depart: '08:03' }])]), schedule, NOW);
     recorder.observe(feedAt('07:58', [{ trip: 'wk-0800', cancelled: true }]), schedule, NOW);
     assert.deepEqual(recordedDelays(history), []);
-    assert.deepEqual(history.cancellations({ route: '95', dayType: null }), [{ route: '95', date: 20270309, trip: 'wk-0800', start: 28_800 }]);
+    assert.deepEqual(history.cancellations({ route: '95', dayType: null }), [{ agency: 'oc-transpo', route: '95', date: 20270309, trip: 'wk-0800', start: 28_800 }]);
   });
 
   test('a bus that has not started is never early, and a delay beyond 3 hours is a feed fault', () => {
@@ -129,16 +130,16 @@ describe('recording', () => {
     assert.deepEqual(recordedDelays(history), [0]);
   });
 
-  test('only trips of OC Transpo buses with a stop code are recorded, and the timetable is asked only about trips with a stop due soon', () => {
+  test('only bus trips with a stop key are recorded, and the timetable is asked only about trips with a stop due soon', () => {
     const history = historyAt(tempFile());
     const asked: string[] = [];
-    const call = (stop: string | null) => ({ stop, arrive: 28_800, depart: 28_800 });
+    const call = (stop: string | null, stopId?: string) => ({ stop, stopId, arrive: 28_800, depart: 28_800 });
     const source = {
       timezone: 'America/Toronto',
       tripTimes: (id: string) => {
         asked.push(id);
         const sto = id === 'sto:1';
-        return { route: sto ? '20' : '95', agency: sto ? 'sto' : 'oc-transpo', mode: 'bus', start: 28_800, calls: new Map([[1, call(sto ? '1111' : null)]]) } as TripTimes;
+        return { route: sto ? '20' : '95', agency: sto ? 'sto' : 'oc-transpo', mode: 'bus', start: 28_800, calls: new Map([[1, call(sto ? null : null, sto ? 'STO_A' : 'OC_A')]]) } as TripTimes;
       },
     };
     const recorder = createRecorder({ history });
@@ -146,7 +147,144 @@ describe('recording', () => {
     for (const madeAt of ['07:58', '07:59']) recorder.observe(feedAt(madeAt, [bus(calls, 'sto:1'), bus(calls, 'no-code'), bus([{ sequence: 1, depart: '09:30' }], 'far')]), source, NOW);
     recorder.observe(feedAt('08:03', []), source, NOW);
     assert.deepEqual(asked.sort(), ['no-code', 'sto:1']);
-    assert.deepEqual(recordedDelays(history), []);
+    assert.deepEqual(history.delays({ agency: 'oc-transpo', route: '95', stop: null, dayType: null, hour: null }).delays, []);
+    assert.deepEqual(history.delays({ agency: 'sto', route: '20', stop: 'STO_A', dayType: null, hour: null }).delays, [60]);
+  });
+
+  test('records STO trips with omitted start_date and stop_sequence, including after-midnight trips', async () => {
+    const { importGtfs } = await import('../src/schedule/import.ts');
+    const { openSchedule } = await import('../src/schedule/schedule.ts');
+    const { directorySource } = await import('../src/schedule/sources.ts');
+    const { FIXTURES } = await import('./helpers.ts');
+    const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-sto-rec-'));
+    writeFileSync(join(dir, 'agency.txt'), 'agency_id,agency_name,agency_url,agency_timezone\nSTO,STO,https://sto.ca,America/Toronto\n');
+    writeFileSync(
+      join(dir, 'stops.txt'),
+      [
+        'stop_id,stop_code,stop_name,stop_lat,stop_lon,location_type',
+        'S1,1111,NIGHT START,45.4292,-75.7185,0',
+        'S2,2222,NIGHT END,45.4562,-75.7185,0',
+      ].join('\n'),
+    );
+    writeFileSync(join(dir, 'routes.txt'), 'route_id,route_short_name,route_long_name,route_type\n15,15,Gatineau,3\n');
+    writeFileSync(
+      join(dir, 'calendar.txt'),
+      'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWK,1,1,1,1,1,0,0,20270301,20270331\n',
+    );
+    writeFileSync(join(dir, 'trips.txt'), 'route_id,service_id,trip_id,trip_headsign\n15,WK,night-trip,Gatineau\n');
+    writeFileSync(
+      join(dir, 'stop_times.txt'),
+      [
+        'trip_id,arrival_time,departure_time,stop_id,stop_sequence',
+        'night-trip,24:20:00,24:20:00,S1,1',
+        'night-trip,24:35:00,24:35:00,S2,2',
+      ].join('\n'),
+    );
+    const dbPath = join(mkdtempSync(join(tmpdir(), 'ottawamcp-sto-rec-db-')), 'gtfs.sqlite');
+    await importGtfs(
+      [
+        { agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) },
+        { agency: 'sto', source: directorySource(dir) },
+      ],
+      dbPath,
+    );
+    const combined = openSchedule(dbPath)!;
+    const history = historyAt(tempFile());
+    try {
+      const recorder = createRecorder({ history });
+      const observeSto = async (isoDate: string, clock: string, updates: readonly Update[]) => {
+        const atMs = Temporal.PlainDateTime.from(`${isoDate}T${clock}`).toZonedDateTime('America/Toronto').toInstant().epochMilliseconds;
+        const bytes = liveFeedBytes(clock, updates, isoDate);
+        const sto = createStoLiveFeed(undefined, async () => bytes, () => atMs);
+        const reading = await sto.trips();
+        assert.equal(reading.status, 'checked');
+        recorder.observe(reading.feed, combined, Temporal.Instant.fromEpochMilliseconds(atMs));
+      };
+      // 2027-03-10 00:18 Ottawa time belongs to 2027-03-09 service day (24:20 scheduled departure).
+      await observeSto('2027-03-10', '00:18', [{ trip: 'night-trip', date: '', calls: [{ stop: 'S1', arrive: '00:24' }, { stop: 'S2', arrive: '00:39' }] }]);
+      await observeSto('2027-03-10', '00:22', [{ trip: 'night-trip', date: '', calls: [{ stop: 'S1', arrive: '00:24' }, { stop: 'S2', arrive: '00:39' }] }]);
+      await observeSto('2027-03-10', '00:25', [{ trip: 'night-trip', date: '', calls: [{ stop: 'S2', arrive: '00:39' }] }]);
+      await observeSto('2027-03-10', '00:37', [{ trip: 'night-trip', date: '', calls: [{ stop: 'S2', arrive: '00:39' }] }]);
+      await observeSto('2027-03-10', '00:40', []);
+      assert.deepEqual(history.delays({ agency: 'sto', route: '15', stop: null, dayType: 'weekday', hour: 0 }).delays.sort((a, b) => a - b), [240, 240]);
+      assert.deepEqual(history.delays({ agency: 'sto', route: '15', stop: 'S1', dayType: 'weekday', hour: 0 }).delays, [240]);
+      assert.deepEqual(history.delays({ agency: 'sto', route: '15', stop: 'S2', dayType: 'weekday', hour: 0 }).delays, [240]);
+      assert.deepEqual(history.recordedDates(), [20270309]);
+
+      // Undated and dated STO cancellations.
+      await observeSto('2027-03-10', '00:10', [{ trip: 'night-trip', date: '', cancelled: true }]);
+      await observeSto('2027-03-10', '00:10', [{ trip: 'night-trip', date: '20270309', cancelled: true }]);
+      const cancels = history.cancellations({ agency: 'sto', route: '15', dayType: 'weekday' });
+      assert.equal(cancels.length, 1);
+      assert.equal(cancels[0]?.date, 20270309);
+      assert.equal(cancels[0]?.trip, 'sto:night-trip');
+      assert.equal(cancels[0]?.agency, 'sto');
+    } finally {
+      history.close();
+      combined.close();
+    }
+  });
+
+  test('one agency outage or error never finishes the other agency’s tracked trips', async () => {
+    const history = historyAt(tempFile());
+    const combined: Schedule = {
+      ...schedule,
+      tripTimes: (id) => {
+        if (id === 'sto:wk-0800') {
+          return {
+            route: '15',
+            agency: 'sto',
+            mode: 'bus',
+            start: 28_800,
+            calls: new Map([[1, { stop: null, stopId: 'RA', arrive: 28_800, depart: 28_800 }]]),
+          };
+        }
+        return schedule.tripTimes(id);
+      },
+    };
+    let ocReading: () => Promise<{ status: 'checked'; feed: ReturnType<typeof feedAt> } | { status: 'unavailable'; reason: string }> = async () => ({
+      status: 'checked',
+      feed: feedAt('07:59', [bus([{ sequence: 1, depart: '08:02' }])]),
+    });
+    let stoReading: () => Promise<{ status: 'checked'; feed: ReturnType<typeof feedAt> } | { status: 'unavailable'; reason: string }> = async () => ({
+      status: 'checked',
+      feed: feedAt('07:59', [bus([{ sequence: 1, depart: '08:02' }], 'sto:wk-0800')]),
+    });
+    const logs: string[] = [];
+    const recorder = createReliabilityRecorder({
+      trips: [() => ocReading(), () => stoReading()],
+      withSchedule: async (use) => use(combined),
+      history,
+      retentionDays: 90,
+      log: (msg) => logs.push(msg),
+    });
+
+    await recorder.check();
+    assert.equal(recorder.health().tripsTracked, 2);
+
+    // STO goes down / throws while OC Transpo finishes its trip: STO trip stays tracked.
+    ocReading = async () => ({ status: 'checked', feed: feedAt('08:05', []) });
+    stoReading = async () => Promise.reject(new Error('sto timeout'));
+    await recorder.check();
+    assert.equal(recorder.health().tripsTracked, 1);
+    assert.equal(logs.length, 1);
+    assert.deepEqual(history.delays({ agency: 'oc-transpo', route: '95', stop: '3009', dayType: null, hour: null }).delays, [120]);
+    assert.deepEqual(history.delays({ agency: 'sto', route: '15', stop: 'RA', dayType: null, hour: null }).delays, []);
+
+    // STO unavailable also preserves its tracked trip.
+    stoReading = async () => ({ status: 'unavailable', reason: 'no sto key' });
+    await recorder.check();
+    assert.equal(recorder.health().tripsTracked, 1);
+
+    // STO recovers with a later prediction and then finishes: 08:04 -> +240s.
+    stoReading = async () => ({ status: 'checked', feed: feedAt('08:02', [bus([{ sequence: 1, depart: '08:04' }], 'sto:wk-0800')]) });
+    await recorder.check();
+    stoReading = async () => ({ status: 'checked', feed: feedAt('08:06', []) });
+    await recorder.check();
+    assert.equal(recorder.health().tripsTracked, 0);
+    assert.equal(recorder.health().finishedWithObservationShare, 1);
+    assert.deepEqual(history.delays({ agency: 'sto', route: '15', stop: 'RA', dayType: null, hour: null }).delays, [240]);
+    history.close();
   });
 
   test('every kind of failure in a check is logged once and never thrown', async () => {
@@ -206,8 +344,8 @@ describe('the timetable', () => {
     const trip = schedule.tripTimes('wk-0800')!;
     assert.deepEqual([trip.route, trip.agency, trip.mode, trip.start], ['95', 'oc-transpo', 'bus', 28_800]);
     assert.deepEqual([...trip.calls], [
-      [1, { stop: '3009', arrive: 28_800, depart: 28_800 }],
-      [2, { stop: '1234', arrive: 29_400, depart: 29_400 }],
+      [1, { stop: '3009', stopId: 'RA', arrive: 28_800, depart: 28_800 }],
+      [2, { stop: '1234', stopId: 'BR', arrive: 29_400, depart: 29_400 }],
     ]);
     assert.equal(schedule.tripTimes('no-such-trip'), null);
     assert.equal(schedule.scheduledTrips({ route: '95', stop: null, serviceDate: Temporal.PlainDate.from('2027-03-09'), hour: null }), 4);
@@ -297,11 +435,11 @@ describe('the history file', () => {
     writer.close();
 
     const upgraded = new DatabaseSync(path, { readOnly: true });
-    assert.equal(Number(upgraded.prepare('PRAGMA user_version').get()?.['user_version']), 3);
+    assert.equal(Number(upgraded.prepare('PRAGMA user_version').get()?.['user_version']), 4);
     upgraded.close();
   });
 
-  test('a format 2 file keeps its trips and cancellations and upgrades in place to format 3', () => {
+  test('a format 2 file keeps its trips and cancellations and upgrades in place to format 4', () => {
     const path = tempFile();
     const format2 = new DatabaseSync(path);
     format2.exec(`
@@ -328,24 +466,123 @@ describe('the history file', () => {
     const reader = createReliabilityHistory(path, { write: false });
     assert.deepEqual(reader.delays({ route: '95', stop: null, dayType: 'weekday', hour: null }), { delays: [90], trips: 1, days: 1 });
     assert.equal(reader.cancellations({ route: '95', dayType: 'weekday' }).length, 1);
+    assert.equal(reader.recordingSince('oc-transpo'), NOW.toString());
+    assert.equal(reader.recordingSince('sto'), null);
+    assert.deepEqual(reader.delays({ agency: 'sto', route: '95', stop: null, dayType: null, hour: null }), { delays: [], trips: 0, days: 0 });
     reader.close();
 
     const writer = historyAt(path);
     assert.deepEqual(writer.delays({ route: '95', stop: '3009', dayType: 'weekday', hour: 8 }), { delays: [90], trips: 1, days: 1 });
     assert.equal(writer.cancellations({ route: '95', dayType: 'weekday' }).length, 1);
+    assert.equal(writer.recordingSince('oc-transpo'), NOW.toString());
+    assert.equal(writer.recordingSince('sto'), null);
     writer.close();
 
     const upgraded = new DatabaseSync(path, { readOnly: true });
-    assert.equal(Number(upgraded.prepare('PRAGMA user_version').get()?.['user_version']), 3);
+    assert.equal(Number(upgraded.prepare('PRAGMA user_version').get()?.['user_version']), 4);
     upgraded.close();
+  });
+
+  test('a format 3 file upgrades in place to format 4 and isolates OC Transpo from STO', () => {
+    const path = tempFile();
+    const format3 = new DatabaseSync(path);
+    format3.exec(`
+      CREATE TABLE trip_observations (
+        route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, day_type TEXT NOT NULL, data BLOB NOT NULL,
+        PRIMARY KEY (route, date, trip)
+      ) WITHOUT ROWID;
+      CREATE TABLE cancelled_trips (
+        route TEXT NOT NULL, date INTEGER NOT NULL, trip TEXT NOT NULL, day_type TEXT NOT NULL, start INTEGER NOT NULL,
+        PRIMARY KEY (route, date, trip)
+      ) WITHOUT ROWID;
+      CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      PRAGMA user_version = 3;
+    `);
+    format3
+      .prepare('INSERT INTO trip_observations (route, date, trip, day_type, data) VALUES (?, ?, ?, ?, ?)')
+      .run('15', 20270309, 'oc-1', 'weekday', packObservations([{ sequence: 1, stop: '3009', scheduled: 28_800, delay: 90 }]));
+    format3
+      .prepare('INSERT INTO cancelled_trips (route, date, trip, day_type, start) VALUES (?, ?, ?, ?, ?)')
+      .run('15', 20270309, 'oc-c', 'weekday', 29_000);
+    format3.prepare("INSERT INTO meta (key, value) VALUES ('recording_since', ?)").run(NOW.toString());
+    format3.close();
+
+    const readerBefore = createReliabilityHistory(path, { write: false });
+    assert.equal(readerBefore.recordingSince('oc-transpo'), NOW.toString());
+    assert.equal(readerBefore.recordingSince('sto'), null);
+    assert.deepEqual(readerBefore.delays({ agency: 'sto', route: '15', stop: null, dayType: null, hour: null }), { delays: [], trips: 0, days: 0 });
+    assert.deepEqual(readerBefore.cancellations({ agency: 'sto', route: '15', dayType: null }), []);
+    readerBefore.close();
+
+    const writer = historyAt(path);
+    const stoLater = NOW.add({ hours: 2 });
+    writer.record(
+      [
+        {
+          agency: 'sto',
+          route: '15',
+          date: 20270309,
+          trip: 'sto:wk-0800',
+          dayType: 'weekday',
+          observations: [
+            { sequence: 1, stop: 'RA', scheduled: 30_000, delay: 180 },
+            { sequence: 2, stop: 'PORTAGE', scheduled: 30_900, delay: 240 },
+          ],
+        },
+      ],
+      stoLater,
+    );
+    writer.recordCancellations([{ agency: 'sto', route: '15', date: 20270309, trip: 'sto:wk-c', dayType: 'weekday', start: 31_000 }], stoLater);
+    assert.deepEqual(writer.delays({ agency: 'oc-transpo', route: '15', stop: '3009', dayType: 'weekday', hour: 8 }), { delays: [90], trips: 1, days: 1 });
+    assert.deepEqual(writer.delays({ agency: 'sto', route: '15', stop: null, dayType: 'weekday', hour: 8 }), { delays: [180, 240], trips: 1, days: 1 });
+    assert.deepEqual(writer.delays({ agency: 'sto', route: '15', stop: 'RA', dayType: 'weekday', hour: 8 }), { delays: [180], trips: 1, days: 1 });
+    assert.equal(writer.delayOf('15', 20270309, 'sto:wk-0800', 'PORTAGE', 'sto'), 240);
+    assert.equal(writer.delayOf('15', 20270309, 'sto:wk-0800', 'NOPE', 'sto'), null);
+    assert.equal(writer.recordingSince('oc-transpo'), NOW.toString());
+    assert.equal(writer.recordingSince('sto'), stoLater.toString());
+    assert.equal(writer.cancellations({ agency: 'oc-transpo', route: '15', dayType: null }).length, 1);
+    assert.equal(writer.cancellations({ agency: 'sto', route: '15', dayType: null }).length, 1);
+
+    // A separate read-only handle sees newly interned STO stop keys via DB fallback.
+    const reader = createReliabilityHistory(path, { write: false });
+    assert.deepEqual(reader.delays({ agency: 'sto', route: '15', stop: 'PORTAGE', dayType: 'weekday', hour: 8 }), { delays: [240], trips: 1, days: 1 });
+    assert.deepEqual(
+      reader.observationsOn(20270309).find((trip) => trip.agency === 'sto')?.observations.map((o) => o.stop),
+      ['RA', 'PORTAGE'],
+    );
+    // Write a new STO stop on writer after reader is already open.
+    writer.record(
+      [{ agency: 'sto', route: '15', date: 20270309, trip: 'sto:wk-0900', dayType: 'weekday', observations: [{ sequence: 1, stop: 'NEWSTOP', scheduled: 32_400, delay: 30 }] }],
+      stoLater,
+    );
+    assert.deepEqual(reader.delays({ agency: 'sto', route: '15', stop: 'NEWSTOP', dayType: 'weekday', hour: 9 }), { delays: [30], trips: 1, days: 1 });
+    assert.equal(reader.observationsOn(20270309).find((trip) => trip.trip === 'sto:wk-0900')?.observations[0]?.stop, 'NEWSTOP');
+    reader.close();
+    writer.close();
+
+    const upgraded = new DatabaseSync(path, { readOnly: true });
+    assert.equal(Number(upgraded.prepare('PRAGMA user_version').get()?.['user_version']), 4);
+    upgraded.close();
+  });
+
+  test('recording only STO leaves recordingSince for OC Transpo null', () => {
+    const history = historyAt(tempFile());
+    history.record(
+      [{ agency: 'sto', route: '15', date: 20270309, trip: 'sto:t1', dayType: 'weekday', observations: [{ sequence: 1, stop: 'RA', scheduled: 30_000, delay: 60 }] }],
+      NOW,
+    );
+    assert.equal(history.recordingSince(), NOW.toString());
+    assert.equal(history.recordingSince('sto'), NOW.toString());
+    assert.equal(history.recordingSince('oc-transpo'), null);
+    history.close();
   });
 
   test('refuses a history file of an unknown version', () => {
     const path = tempFile();
     const other = new DatabaseSync(path);
-    other.exec('PRAGMA user_version = 4; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);');
+    other.exec('PRAGMA user_version = 5; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);');
     other.close();
-    assert.throws(() => createReliabilityHistory(path, { write: false }).recordingSince(), /format 4, not 3/);
+    assert.throws(() => createReliabilityHistory(path, { write: false }).recordingSince(), /format 5, not 4/);
   });
 });
 
@@ -414,8 +651,8 @@ describe('holiday service day types', () => {
       // Neither Christmas nor New Year's Day appears under weekday; both are stored under sunday.
       assert.equal(history.delays({ route: '95', stop: null, dayType: 'weekday', hour: null }).delays.length, 0);
       assert.equal(history.delays({ route: '95', stop: null, dayType: 'sunday', hour: null }).days, 2);
-      assert.equal(dailyReliabilityCsv(history, 20261225)?.split('\n')[1]?.startsWith('95,10,sunday,'), true);
-      assert.equal(dailyReliabilityCsv(history, 20270101)?.split('\n')[1]?.startsWith('95,10,sunday,'), true);
+      assert.equal(dailyReliabilityCsv(history, 20261225)?.split('\n')[1]?.startsWith('oc-transpo,95,10,sunday,'), true);
+      assert.equal(dailyReliabilityCsv(history, 20270101)?.split('\n')[1]?.startsWith('oc-transpo,95,10,sunday,'), true);
 
       // Asking reliability by ISO time on 2026-12-25 uses the holiday day type ('sunday'), not 'weekday'.
       const asked = reliability({ schedule: holidaySchedule, history, now: NOW }, reliabilityInput.parse({ route: '95', time: '2026-12-25T10:15' }));
@@ -469,6 +706,7 @@ describe('the reliability tool', () => {
     const result = ask(seededHistory(), { route: 'Route 95', stop_code: '3009', hour: 8, day_type: 'weekday' });
     assert.deepEqual(result, {
       status: 'ok',
+      agency: 'oc-transpo',
       route: '95',
       stop_code: '3009',
       stop_name: 'RIDEAU',
@@ -488,6 +726,7 @@ describe('the reliability tool', () => {
       median_delay_seconds: 120,
       p90_delay_seconds: 600,
       cancelled_share: 0,
+      sto_credit: null,
     });
     assert.equal(
       reliabilityText(result),
@@ -643,7 +882,92 @@ describe('the reliability tool', () => {
     assert.match(reliabilityText(ask(history, { route: '95' })), /Recording began 2027-03-09, less than a day ago\./);
   });
 
-  test('rejects what it has no history for: an unknown route or stop, an STO or O-Train route, a stop the route does not serve', () => {
+  test('answers whole-route STO reliability with attribution, disambiguates shared route numbers, and rejects stop_code on STO', async () => {
+    const { importGtfs } = await import('../src/schedule/import.ts');
+    const { openSchedule } = await import('../src/schedule/schedule.ts');
+    const { directorySource } = await import('../src/schedule/sources.ts');
+    const { FIXTURES } = await import('./helpers.ts');
+    const dbPath = join(mkdtempSync(join(tmpdir(), 'ottawamcp-rel-sto-')), 'gtfs.sqlite');
+    await importGtfs(
+      [
+        { agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) },
+        { agency: 'sto', source: directorySource(join(FIXTURES, 'sto-gtfs')) },
+      ],
+      dbPath,
+    );
+    const combined = openSchedule(dbPath)!;
+    const history = historyAt(tempFile());
+    const dates = [20270309, 20270310, 20270311];
+    try {
+      history.record(
+        Array.from({ length: 12 }, (_, i) => ({
+          agency: 'sto' as const,
+          route: '15',
+          date: dates[i % 3]!,
+          trip: `sto:t${i}`,
+          dayType: 'weekday' as const,
+          observations: [
+            { sequence: 1, stop: 'RA', scheduled: 8 * 3600 + 20 * 60, delay: i < 6 ? 60 : 400 },
+            { sequence: 2, stop: 'PORTAGE', scheduled: 8 * 3600 + 35 * 60, delay: i < 6 ? 60 : 400 },
+          ],
+        })),
+        NOW.subtract({ hours: 24 }),
+      );
+      history.recordCancellations([{ agency: 'sto', route: '15', date: 20270309, trip: 'sto:wk-0800', dayType: 'weekday', start: 8 * 3600 + 20 * 60 }], NOW.subtract({ hours: 24 }));
+
+      // Route 15 exists only on STO in the fixture, so omitting agency resolves to STO.
+      const autoSto = reliabilityOutput.parse(reliability({ schedule: combined, history, now: NOW }, reliabilityInput.parse({ route: '15', hour: 8, day_type: 'weekday' })));
+      assert.equal(autoSto.agency, 'sto');
+      assert.equal(autoSto.status, 'ok');
+      assert.equal(autoSto.n, 24);
+      assert.equal(autoSto.trips, 12);
+      assert.equal(autoSto.on_time_share, 0.5);
+      assert.equal(autoSto.late_share, 0.5);
+      // STO fixture schedules wk-0800 on 2027-03-09 and 2027-03-10 (not 2027-03-11): 1 cancelled of 2 scheduled = 0.5.
+      assert.equal(autoSto.cancelled_share, 0.5);
+      assert.match(autoSto.sto_credit ?? '', /Société de transport de l'Outaouais \(STO\)/);
+      assert.match(reliabilityText(autoSto), /^STO Route 15, weekdays, 08:00-08:59:/);
+      assert.match(reliabilityText(autoSto), /Société de transport de l'Outaouais \(STO\)/);
+
+      // stop_code on STO is rejected with INVALID_INPUT.
+      assert.throws(
+        () => reliability({ schedule: combined, history, now: NOW }, reliabilityInput.parse({ agency: 'sto', route: '15', stop_code: '3009' })),
+        { code: 'INVALID_INPUT' },
+      );
+
+      // When both OC Transpo and STO share a route number, default is OC Transpo; agency='sto' selects STO.
+      const shared: Schedule = {
+        ...combined,
+        routes: [...combined.routes, { route: '15', agency: 'oc-transpo', mode: 'bus', name: 'Blair', headsigns: [] }],
+      };
+      assert.equal(reliability({ schedule: shared, history, now: NOW }, reliabilityInput.parse({ route: '15' })).agency, 'oc-transpo');
+      assert.equal(reliability({ schedule: shared, history, now: NOW }, reliabilityInput.parse({ agency: 'sto', route: '15' })).agency, 'sto');
+      assert.throws(
+        () => reliability({ schedule: combined, history, now: NOW }, reliabilityInput.parse({ agency: 'oc-transpo', route: '15' })),
+        /not an OC Transpo route/,
+      );
+      assert.throws(
+        () => reliability({ schedule: combined, history, now: NOW }, reliabilityInput.parse({ agency: 'sto', route: '95' })),
+        /not an STO route/,
+      );
+
+      // reliabilityRoutes lists both agencies with sto_updated; reliabilityGrid works for STO.
+      const list = reliabilityRoutesOutput.parse(reliabilityRoutes({ schedule: combined, history, now: NOW }));
+      assert.deepEqual(list.routes.map(({ agency, route }) => `${agency}:${route}`), ['oc-transpo:95', 'sto:15']);
+      assert.equal(list.sto_updated, combined.feedEnd.toString());
+      const stoGrid = reliabilityGridOutput.parse(reliabilityGrid({ schedule: combined, history, now: NOW }, reliabilityGridInput.parse({ agency: 'sto', route: '15' })));
+      assert.equal(stoGrid.agency, 'sto');
+      assert.equal(stoGrid.route_name, 'DES ÉRABLES');
+      assert.equal(stoGrid.overall.status, 'ok');
+      assert.equal(stoGrid.cells.find((c) => c.day_type === 'weekday' && c.hour === 8)?.n, 24);
+      assert.match(stoGrid.sto_credit ?? '', /Société de transport de l'Outaouais \(STO\)/);
+    } finally {
+      history.close();
+      combined.close();
+    }
+  });
+
+  test('rejects what it has no history for: an unknown route or stop, an O-Train route, a stop the route does not serve', () => {
     for (const [input, message] of [
       [{ route: '999' }, /No route 999/],
       [{ route: '95', stop_code: '9999' }, /No OC Transpo stop has code 9999/],
@@ -691,7 +1015,7 @@ describe('the reliability tool', () => {
 });
 
 describe('the reliability routes list', () => {
-  test('lists each OC Transpo bus route once, joining its names, and leaves out STO and the O-Train', () => {
+  test('lists each OC Transpo and STO bus route once, joining its names, and leaves out the O-Train', () => {
     const withMore: Schedule = {
       ...schedule,
       routes: [
@@ -704,8 +1028,12 @@ describe('the reliability routes list', () => {
     const result = reliabilityRoutesOutput.parse(reliabilityRoutes({ schedule: withMore, history: seededHistory(), now: NOW }));
     assert.deepEqual(result, {
       recording: { since: '2027-03-08T01:00:00Z', days: 1.5 },
+      sto_updated: schedule.feedEnd.toString(),
       problem: null,
-      routes: [{ route: '95', name: 'Barrhaven Centre <> Trim / Express' }],
+      routes: [
+        { agency: 'oc-transpo', route: '95', name: 'Barrhaven Centre <> Trim / Express' },
+        { agency: 'sto', route: '20', name: 'Gatineau' },
+      ],
     });
   });
 
@@ -716,8 +1044,9 @@ describe('the reliability routes list', () => {
     const result = reliabilityRoutes({ schedule, history: unreadable, now: NOW });
     assert.deepEqual(result, {
       recording: { since: null, days: 0 },
+      sto_updated: null,
       problem: 'The recorded history could not be read.',
-      routes: [{ route: '95', name: 'Barrhaven Centre <> Trim' }],
+      routes: [{ agency: 'oc-transpo', route: '95', name: 'Barrhaven Centre <> Trim' }],
     });
   });
 });
@@ -789,13 +1118,14 @@ describe('the reliability grid', () => {
     assert.equal(result.overall.n, 27, 'the 25 at 8, the Saturday one and the 9 o’clock one, not the stop 1234 one');
   });
 
-  test('rejects an unknown route or stop, an STO or O-Train route and a stop the route does not serve, as the reliability tool does', () => {
+  test('rejects an unknown route or stop, an O-Train route, stop_code on STO, and a stop the route does not serve, as the reliability tool does', () => {
     const withSto: Schedule = { ...schedule, routes: [...schedule.routes, { route: '20', agency: 'sto', mode: 'bus', name: 'Gatineau', headsigns: [] }] };
     for (const [input, message] of [
       [{ route: '999' }, /No route 999/],
       [{ route: '95', stop_code: '9999' }, /No OC Transpo stop has code 9999/],
       [{ route: 'Line 1' }, /O-Train/],
-      [{ route: '20' }, /STO route/],
+      [{ agency: 'sto', route: '20', stop_code: '3009' }, /OC Transpo 4-digit stop codes/],
+      [{ agency: 'oc-transpo', route: '20' }, /not an OC Transpo route/],
     ] as const) {
       assert.throws(() => reliabilityGrid({ schedule: withSto, history: seededHistory(), now: NOW }, reliabilityGridInput.parse(input)), message);
     }
@@ -918,19 +1248,23 @@ describe('the daily summary export', () => {
       csv,
       [
         DAILY_CSV_HEADER,
-        '7,1,weekday,1,1,1,0,120,120',
-        '10,8,weekday,2,1,1,0,0,0',
-        '10,9,weekday,2,2,0.5,0.5,0,400',
-        '95,8,weekday,10,10,0.5,0.4,299,900',
+        'oc-transpo,7,1,weekday,1,1,1,0,120,120',
+        'oc-transpo,10,8,weekday,2,1,1,0,0,0',
+        'oc-transpo,10,9,weekday,2,2,0.5,0.5,0,400',
+        'oc-transpo,95,8,weekday,10,10,0.5,0.4,299,900',
         '',
       ].join('\n'),
     );
-    assert.equal(DAILY_CSV_HEADER, 'route,hour,day_type,observations,trips,on_time_share,late_share,median_delay_seconds,p90_delay_seconds');
+    assert.equal(DAILY_CSV_HEADER, 'agency,route,hour,day_type,observations,trips,on_time_share,late_share,median_delay_seconds,p90_delay_seconds');
     assert.equal(dailyReliabilityCsv(dayHistory(), 20270310), null);
 
     const thirds = historyAt(tempFile());
     thirds.record([0, 0, 400].map((delay, i) => ({ route: '95', date: 20270313, trip: `s${i}`, observations: [observation(1, at(8), delay)] })), NOW);
-    assert.equal(dailyReliabilityCsv(thirds, 20270313)?.split('\n')[1], '95,8,saturday,3,3,0.667,0.333,0,400');
+    assert.equal(dailyReliabilityCsv(thirds, 20270313)?.split('\n')[1], 'oc-transpo,95,8,saturday,3,3,0.667,0.333,0,400');
+
+    const mixed = dayHistory();
+    mixed.record([{ agency: 'sto', route: '15', date: 20270309, trip: 'sto:s1', observations: [{ sequence: 1, stop: 'RA', scheduled: at(8), delay: 60 }] }], NOW);
+    assert.equal(dailyReliabilityCsv(mixed, 20270309)?.split('\n').at(-2), 'sto,15,8,weekday,1,1,1,0,60,60');
   });
 
   test('writes a date once, whole, and leaves a date with nothing recorded alone', () => {
@@ -984,7 +1318,7 @@ describe('the daily summary export', () => {
     clock = Date.parse('2027-03-09T09:00:00Z');
     await check.check();
     assert.deepEqual(readdirSync(dir), ['reliability-2027-03-08.csv']);
-    assert.equal(readFileSync(join(dir, 'reliability-2027-03-08.csv'), 'utf8'), `${DAILY_CSV_HEADER}\n95,8,weekday,1,1,1,0,30,30\n`);
+    assert.equal(readFileSync(join(dir, 'reliability-2027-03-08.csv'), 'utf8'), `${DAILY_CSV_HEADER}\noc-transpo,95,8,weekday,1,1,1,0,30,30\n`);
   });
 
   test('prunes and exports yesterday even when the live feed is unavailable', async () => {
@@ -1069,8 +1403,9 @@ describe('reliability edge-case regressions', () => {
     assert.deepEqual(history.delays({ route: '95', stop: null, dayType: null, hour: null }).delays, [60]);
   });
 
-  test('remoteReliabilityUrl preserves subpath prefixes', () => {
+  test('remoteReliabilityUrl preserves subpath prefixes and agency', () => {
     assert.equal(remoteReliabilityUrl('https://example.test/ottawa', { route: '95' }), 'https://example.test/ottawa/api/reliability?route=95');
     assert.equal(remoteReliabilityUrl('https://example.test/ottawa/', { route: '95' }), 'https://example.test/ottawa/api/reliability?route=95');
+    assert.equal(remoteReliabilityUrl('https://example.test/ottawa', { agency: 'sto', route: '15' }), 'https://example.test/ottawa/api/reliability?agency=sto&route=15');
   });
 });

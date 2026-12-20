@@ -2,27 +2,28 @@
 
 Back to the [README](../README.md).
 
-`commute_advice` and `next_departures` do not estimate delays: they show the timetable, or OC Transpo's live prediction for a bus that is already running. The `reliability` tool answers a different question, about the past: "how often is route 7 late at stop 3009 around 8 am on weekdays?" It does so from delays this server recorded itself, so it knows nothing until it has been recording for a while, and it says that plainly instead of guessing.
+`commute_advice` and `next_departures` do not estimate delays: they show the timetable, or the live prediction for a bus that is already running. The `reliability` tool answers a different question, about the past: "how often is route 7 late at stop 3009 around 8 am on weekdays?" or "how reliable is STO route 400?" It does so from delays this server recorded itself, so it knows nothing until it has been recording for a while, and it says that plainly instead of guessing.
 
 ## What is recorded
 
-One observation is a service date, a route, a trip id, a stop code, the scheduled time and the delay in seconds, early being negative. Only public timetable and live-feed data: nothing about riders, devices or who asked.
+One observation is an agency, a service date, a route, a trip id, a stop key (4-digit stop code for OC Transpo, GTFS `stop_id` for STO), the scheduled time and the delay in seconds, early being negative. Only public timetable and live-feed data: nothing about riders, devices or who asked.
 
-- The server checks OC Transpo's trip-update feed every 30 seconds. It reads the same cached copy the tools use, so it fetches nothing a visitor's request would not. A server nobody visits now fetches that feed twice a minute, which is within the four requests a minute [hosting](hosting.md) already counts on.
+- The server checks both OC Transpo's and STO's trip-update feeds every 30 seconds, each with its own recorder state so an outage on one agency never finishes the other agency's tracked trips. It reads the same cached copies the tools use, so it fetches nothing a visitor's request would not. STO's `trip` feed therefore sees about 10 requests per 10 minutes at idle (20 to 40 requests per 10 minutes across `trip` and `vehicule` with active traffic, well under STO's 120 per 10 minutes cap).
+- For STO trips that omit `start_date` and `stop_sequence`, the recorder resolves the active service day by closest trip midpoint within 12 hours (matching after-midnight trips to the previous service day) and matches calls by GTFS `stop_id`.
 - A stop enters the pending list when its bus is predicted there within 10 minutes. Each check replaces that stop's prediction with the newest one.
 - When a stop leaves the feed, the bus has passed it. Its last prediction, the nearest to the real passage, becomes the observation, written once. This is a deliberate choice over "the last prediction before the scheduled time", which would record a bus that is 8 minutes late as however late it was 8 minutes earlier.
 - A stop that vanishes while its bus was still more than 3 minutes away is dropped: the trip was cancelled or the feed lost it, which says nothing about lateness. So is a prediction that puts a bus more than 3 hours from its schedule, or one in the past by more than 15 minutes.
-- When the feed marks a trip `TRIP_CANCELED` or `TRIP_DELETED`, the recorder stores the route, service date, trip id and scheduled start. A cancellation here means the feed said the trip would not run. Trips the feed never mentions cannot be counted.
+- When the feed marks a trip `TRIP_CANCELED` or `TRIP_DELETED`, the recorder stores the agency, route, service date, trip id and scheduled start. A cancellation here means the feed said the trip would not run. Trips the feed never mentions cannot be counted.
 - Before its first departure a bus counts as no earlier than on time, as in `next_departures`, because the feed counts a waiting bus as leaving at once.
 - The delay is the departure prediction minus the scheduled departure, or arrival against arrival when the feed gives only that.
 
-Left out: STO (its feed is separate and its stops have no rider codes), the O-Train (no live predictions), trips the timetable does not have, and the last stops of a trip where the feed gives no prediction.
+Left out: the O-Train (no live predictions), trips the timetable does not have, and the last stops of a trip where the feed gives no prediction. STO stop-level queries are not exposed in `reliability` or `/[lang]/reliability` because STO stops have no rider-facing 4-digit codes in `find_stop`, though `commute_advice` reads STO boarding-stop history directly by GTFS `stop_id` for `late_share`.
 
 ## Where it lives
 
-`reliability.sqlite` in the same folder as the timetable (`/data` on Fly.io), never inside `gtfs.sqlite`, whose file the daily timetable refresh swaps. The file format is 3. Format 1 and format 2 files are upgraded in place: the recorded trips stay, a cancellations table is added if missing, and each row keeps its resolved `day_type`. Any other version is refused. The journal is SQLite's default rollback journal, not WAL: one process commits about once every 30 seconds, so WAL would speed up nothing and would leave two more files on the volume.
+`reliability.sqlite` in the same folder as the timetable (`/data` on Fly.io), never inside `gtfs.sqlite`, whose file the daily timetable refresh swaps. The file format is 4. Formats 1, 2 and 3 are upgraded in place atomically: existing rows are tagged `oc-transpo`, existing 10-byte OC Transpo BLOBs stay unchanged, a `stop_keys` table is created for interning STO GTFS `stop_id` values into 16-bit keys, and `recording_since:oc-transpo` is seeded from `recording_since`. Any other version is refused. Read-only mode continues to read Formats 1 through 3. The journal is SQLite's default rollback journal, not WAL: one process commits about once every 30 seconds, so WAL would speed up nothing and would leave two more files on the volume.
 
-A trip is one row, and its observations are packed into it as 10-byte records (stop, sequence, scheduled time, delay). One row per observation would be about ten times the size. Data older than the retention is deleted every six hours.
+A trip is one row keyed by `(agency, route, date, trip)`, and its observations are packed into it as 10-byte records (stop key, sequence, scheduled time, delay). One row per observation would be about ten times the size. Data older than the retention is deleted every six hours. `meta` tracks `recording_since` overall plus `recording_since:oc-transpo` and `recording_since:sto` per agency.
 
 | Variable | Meaning |
 |---|---|
@@ -52,7 +53,7 @@ At 90 days that is about 22 million observations in 570,000 rows and 330 MB. Che
 
 ## The answer
 
-`reliability` takes a `route`, and optionally `stop_code`, `hour` (or `time`, "08:15" or an ISO date-time) and `day_type`. What is left out means all of it. It returns, for the observations that match:
+`reliability` takes a `route`, and optionally `agency` (`oc-transpo` or `sto`), `stop_code` (OC Transpo 4-digit stop codes only), `hour` (or `time`, "08:15" or an ISO date-time) and `day_type`. When `agency` is omitted and both agencies operate the route number, or when `stop_code` is given, it picks OC Transpo. What is left out means all of it. It returns, for the observations that match:
 
 - `n`, the number of observations.
 - `trips`, the number of distinct trips. The same trip id on two service dates counts as two.

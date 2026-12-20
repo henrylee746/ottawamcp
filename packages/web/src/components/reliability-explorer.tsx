@@ -17,6 +17,7 @@ import {
   formatHourRange,
   formatPercent,
   onTimeTier,
+  type ReliabilityAgency,
   type Tier,
   TIERS,
 } from '../reliability-view.ts';
@@ -42,8 +43,8 @@ export function ReliabilityLanguageLink({ language }: { language: Language }) {
 
 type GridReply = { readonly ok: true; readonly grid: ReliabilityGridResult } | { readonly ok: false; readonly error: ToolFailure };
 
-async function fetchGrid(route: string, stop: string | null): Promise<GridReply> {
-  const params = new URLSearchParams({ route, ...(stop === null ? {} : { stop_code: stop }) });
+async function fetchGrid(agency: ReliabilityAgency, route: string, stop: string | null): Promise<GridReply> {
+  const params = new URLSearchParams({ agency, route, ...(stop === null ? {} : { stop_code: stop }) });
   try {
     const response = await fetch(`/api/reliability/grid?${params}`);
     const body: unknown = await response.json();
@@ -64,15 +65,19 @@ function stopNotice(copy: ReliabilityCopy, failure: StopFailure, route: string, 
 type Props = {
   language: Language;
   routes: readonly ReliabilityRoute[];
+  initialAgency: ReliabilityAgency;
   initialRoute: string;
   initialGrid: ReliabilityGridResult | null;
   initialFailure: ToolFailure | null;
   initialStopFailure: StopFailure | null;
 };
 
-export function ReliabilityExplorer({ language, routes, initialRoute, initialGrid, initialFailure, initialStopFailure }: Props) {
+const AGENCIES: readonly ReliabilityAgency[] = ['oc-transpo', 'sto'];
+
+export function ReliabilityExplorer({ language, routes, initialAgency, initialRoute, initialGrid, initialFailure, initialStopFailure }: Props) {
   const copy = RELIABILITY_COPY[language];
   const routeId = useId();
+  const [agency, setAgency] = useState<ReliabilityAgency>(initialAgency);
   const [route, setRoute] = useState(initialRoute);
   const [stop, setStop] = useState(initialGrid?.stop_code ?? null);
   const [grid, setGrid] = useState(initialGrid);
@@ -80,19 +85,26 @@ export function ReliabilityExplorer({ language, routes, initialRoute, initialGri
   const [stopFailure, setStopFailure] = useState(initialStopFailure);
   const [loading, setLoading] = useState(false);
   const latest = useRef(0);
+  const hasBothAgencies = routes.some((entry) => entry.agency === 'oc-transpo') && routes.some((entry) => entry.agency === 'sto');
+  const agencyRoutes = routes.filter((entry) => entry.agency === agency);
 
-  async function load(nextRoute: string, nextStop: string | null, notice: StopFailure | null = null) {
+  async function load(nextAgency: ReliabilityAgency, nextRoute: string, nextStop: string | null, notice: StopFailure | null = null) {
     const request = ++latest.current;
+    setAgency(nextAgency);
     setRoute(nextRoute);
     setStop(nextStop);
     setStopFailure(notice);
     setLoading(true);
-    const query = new URLSearchParams({ route: nextRoute, ...(nextStop === null ? {} : { stop: nextStop }) });
+    const query = new URLSearchParams({
+      ...(nextAgency === 'sto' ? { agency: 'sto' } : {}),
+      route: nextRoute,
+      ...(nextStop === null ? {} : { stop: nextStop }),
+    });
     window.history.replaceState(null, '', `/${language}/reliability?${query}`);
-    const reply = await fetchGrid(nextRoute, nextStop);
+    const reply = await fetchGrid(nextAgency, nextRoute, nextStop);
     if (request !== latest.current) return;
     if (!reply.ok && nextStop !== null && (reply.error.code === 'UNKNOWN_ROUTE' || reply.error.code === 'UNKNOWN_STOP' || reply.error.code === 'INVALID_INPUT')) {
-      return load(nextRoute, null, { stop: nextStop, code: reply.error.code });
+      return load(nextAgency, nextRoute, null, { stop: nextStop, code: reply.error.code });
     }
     setLoading(false);
     if (reply.ok) {
@@ -103,29 +115,58 @@ export function ReliabilityExplorer({ language, routes, initialRoute, initialGri
     }
   }
 
+  function switchAgency(nextAgency: ReliabilityAgency) {
+    if (nextAgency === agency) return;
+    const options = routes.filter((entry) => entry.agency === nextAgency);
+    const next = (nextAgency === 'oc-transpo' ? options.find((entry) => entry.route === '7') : undefined) ?? options[0];
+    if (next) void load(nextAgency, next.route, null);
+  }
+
   return (
     <section className="guide-section" aria-labelledby={`${routeId}-heading`} aria-busy={loading}>
       <div className="reliability-controls">
+        {hasBothAgencies && (
+          <div className="reliability-agency">
+            <span className="control-label">{copy.agencyLabel}</span>
+            <div className="segment-tabs reliability-agencies" role="group" aria-label={copy.agencyLabel}>
+              {AGENCIES.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className="segment"
+                  aria-pressed={agency === option}
+                  onClick={() => switchAgency(option)}
+                >
+                  {copy.agencies[option]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="reliability-route">
           <label htmlFor={routeId}>{copy.routeLabel}</label>
-          <select id={routeId} value={route} onChange={(event) => void load(event.target.value, null)}>
-            {routes.map((option) => (
-              <option key={option.route} value={option.route}>
+          <select id={routeId} value={route} onChange={(event) => void load(agency, event.target.value, null)}>
+            {agencyRoutes.map((option) => (
+              <option key={`${option.agency}:${option.route}`} value={option.route}>
                 {copy.routeOption(option.route, option.name)}
               </option>
             ))}
           </select>
         </div>
-        <StopSearch
-          language={language}
-          stop={stop}
-          route={route}
-          onSelect={(code) => void load(route, code)}
-          label={copy.stopLabel}
-          hint={copy.stopHint}
-          clearLabel={copy.allStops}
-          noRouteMatchText={copy.noRouteMatch(route)}
-        />
+        {agency === 'oc-transpo' ? (
+          <StopSearch
+            language={language}
+            stop={stop}
+            route={route}
+            onSelect={(code) => void load(agency, route, code)}
+            label={copy.stopLabel}
+            hint={copy.stopHint}
+            clearLabel={copy.allStops}
+            noRouteMatchText={copy.noRouteMatch(route)}
+          />
+        ) : (
+          <p className="stop-hint reliability-whole-route">{copy.stoWholeRouteNote}</p>
+        )}
       </div>
       {stopFailure && (
         <p className="note" role="status">
@@ -138,11 +179,11 @@ export function ReliabilityExplorer({ language, routes, initialRoute, initialGri
         </p>
       )}
       {failure ? (
-        <Problem error={failure} retry={() => void load(route, stop)} />
+        <Problem error={failure} retry={() => void load(agency, route, stop)} />
       ) : grid?.problem ? (
         <p className="reliability-banner" role="status">{copy.historyUnreadable}</p>
       ) : (
-        grid && <GridView key={`${grid.route}:${grid.stop_code}`} headingId={`${routeId}-heading`} grid={grid} language={language} copy={copy} />
+        grid && <GridView key={`${grid.agency}:${grid.route}:${grid.stop_code}`} headingId={`${routeId}-heading`} grid={grid} language={language} copy={copy} />
       )}
     </section>
   );
@@ -171,7 +212,12 @@ function GridView({ grid, language, copy, headingId }: { grid: ReliabilityGridRe
 
   return (
     <>
-      <h2 id={headingId}>{copy.gridHeading(grid.route, grid.route_name, stop)}</h2>
+      <h2 id={headingId}>{copy.gridHeading(grid.agency, grid.route, grid.route_name, stop)}</h2>
+      {grid.recording.since === null && (
+        <p className="note" role="status">
+          {copy.agencyEmpty(grid.agency)}
+        </p>
+      )}
       <p className="guide-lead">{grid.overall.status === 'ok' ? copy.overall(formatPercent(grid.overall.on_time_share, language)) : copy.overallNotEnough}</p>
       <div className="segment-tabs reliability-views" role="tablist" aria-label={copy.viewLabel}>
         {VIEWS.map((option, index) => (

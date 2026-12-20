@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#163': {
+    en: 'Reliability history now records STO bus delays and cancellations alongside OC Transpo, exposes whole-route STO stats in the reliability tool, API, and page with an agency switcher, adds STO late shares to trip planning, and includes the agency in daily CSV exports.',
+    fr: 'L’historique de fiabilité enregistre maintenant les retards et annulations des autobus de la STO aux côtés d’OC Transpo, affiche les statistiques de la STO par circuit dans l’outil, l’API et la page de fiabilité avec un sélecteur d’organisme, ajoute la part de retard de la STO dans la planification de trajet et inclut l’organisme dans les exports CSV quotidiens.',
+  },
   '#162': {
     en: 'The footer now says the site is not affiliated with OC Transpo, the City of Ottawa, or the STO.',
     fr: 'Le pied de page indique maintenant que le site n’est pas affilié à OC Transpo, à la Ville d’Ottawa ni à la STO.',

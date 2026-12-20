@@ -15,8 +15,8 @@ export type GridCacheOptions = {
 const defaultGridCache = createTtlCache<ReliabilityGridResult>();
 const DEFAULT_SLOW_MS = 50;
 
-export const gridCacheKey = ({ route, stop_code }: z.output<typeof reliabilityGridInput>) =>
-  JSON.stringify([route, stop_code ?? null]);
+export const gridCacheKey = ({ agency, route, stop_code }: z.output<typeof reliabilityGridInput>) =>
+  JSON.stringify([agency ?? null, route, stop_code ?? null]);
 
 /** The code and message of a ToolError thrown by a reliability helper, or INTERNAL for anything else. */
 export function toolFailure(error: unknown): ToolFailure {
@@ -40,8 +40,13 @@ export async function handleReliabilityGrid(
   const wait = waitSeconds(request);
   if (wait > 0) return fail(429, { code: 'RATE_LIMITED', message: `Retry in ${wait} s.` }, { 'retry-after': String(wait) });
   const url = new URL(request.url);
+  const agency = url.searchParams.get('agency');
   const stopCode = url.searchParams.get('stop_code');
-  const parsed = reliabilityGridInput.safeParse({ route: url.searchParams.get('route') ?? '', ...(stopCode ? { stop_code: stopCode } : {}) });
+  const parsed = reliabilityGridInput.safeParse({
+    ...(agency ? { agency } : {}),
+    route: url.searchParams.get('route') ?? '',
+    ...(stopCode ? { stop_code: stopCode } : {}),
+  });
   if (!parsed.success) {
     const message = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
     return fail(400, { code: 'INVALID_INPUT', message });
