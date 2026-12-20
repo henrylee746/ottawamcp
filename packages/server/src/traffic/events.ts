@@ -27,6 +27,8 @@ export type RoadEvent = {
   readonly schedule: readonly { start: string; end: string | null }[];
   readonly direction: TravelDirection | null;
   readonly dailyHours: DailyHours | null;
+  /** Disconnected geometry parts (lines, rings, or points), preserving part boundaries for MultiLineString/MultiPoint. */
+  readonly parts: readonly (readonly LatLon[])[];
   /** Every vertex of the event geometry. Empty when the City published none or it is unreadable. */
   readonly points: readonly LatLon[];
   readonly updated: string;
@@ -61,8 +63,24 @@ const RawEvent = z.object({
 
 const RawFeed = z.object({ events: z.array(z.unknown()) });
 
-/** Collects every [lon, lat] pair from a coordinates string such as "[-75.7, 45.4]" or "[[...],[...]]". */
-function vertices(coordinates: string | null): LatLon[] {
+function toPoint(node: unknown): LatLon | null {
+  if (!Array.isArray(node) || node.length < 2) return null;
+  const [lon, lat] = node;
+  return typeof lon === 'number' && typeof lat === 'number' ? { lat, lon } : null;
+}
+
+function toLine(node: unknown): LatLon[] {
+  if (!Array.isArray(node)) return [];
+  const line: LatLon[] = [];
+  for (const item of node) {
+    const point = toPoint(item);
+    if (point !== null) line.push(point);
+  }
+  return line;
+}
+
+/** Collects disconnected geometry parts from GeoJSON coordinates without bridging across separate parts. */
+function geometryParts(type: string, coordinates: string | null): LatLon[][] {
   if (coordinates === null) return [];
   let parsed: unknown;
   try {
@@ -70,18 +88,39 @@ function vertices(coordinates: string | null): LatLon[] {
   } catch {
     return [];
   }
-  const found: LatLon[] = [];
-  const visit = (node: unknown): void => {
-    if (!Array.isArray(node)) return;
-    const [lon, lat] = node;
-    if (node.length >= 2 && typeof lon === 'number' && typeof lat === 'number') {
-      found.push({ lat, lon });
-      return;
+  switch (type.toUpperCase()) {
+    case 'POINT': {
+      const point = toPoint(parsed);
+      return point === null ? [] : [[point]];
     }
-    node.forEach(visit);
-  };
-  visit(parsed);
-  return found;
+    case 'MULTIPOINT':
+      return toLine(parsed).map((point) => [point]);
+    case 'LINESTRING': {
+      const line = toLine(parsed);
+      return line.length > 0 ? [line] : [];
+    }
+    case 'MULTILINESTRING':
+    case 'POLYGON':
+      return Array.isArray(parsed) ? parsed.map(toLine).filter((line) => line.length > 0) : [];
+    case 'MULTIPOLYGON':
+      return Array.isArray(parsed)
+        ? parsed.flatMap((poly) => (Array.isArray(poly) ? poly.map(toLine).filter((line) => line.length > 0) : []))
+        : [];
+    default: {
+      const found: LatLon[] = [];
+      const visit = (node: unknown): void => {
+        if (!Array.isArray(node)) return;
+        const point = toPoint(node);
+        if (point !== null) {
+          found.push(point);
+          return;
+        }
+        node.forEach(visit);
+      };
+      visit(parsed);
+      return found.length > 0 ? [found] : [];
+    }
+  }
 }
 
 /** Parses the City feed. A malformed event is skipped and counted; it never drops the rest. */
@@ -92,6 +131,7 @@ export function parseRoadEvents(json: unknown): RoadEventFeed {
     const parsed = RawEvent.safeParse(item);
     if (!parsed.success) continue;
     const raw = parsed.data;
+    const parts = geometryParts(raw.geodata.type, raw.geodata.coordinates);
     events.push({
       id: raw.id,
       type: raw.eventType,
@@ -105,7 +145,8 @@ export function parseRoadEvents(json: unknown): RoadEventFeed {
       schedule: raw.schedule.map((entry) => ({ start: entry.startDateTime, end: entry.endDateTime ?? null })),
       direction: readDirection(raw.direction, `${raw.headline} ${raw.message} ${raw.lanes ?? ''}`),
       dailyHours: readDailyHours(`${raw.headline} ${raw.message}`),
-      points: vertices(raw.geodata.coordinates),
+      parts,
+      points: parts.flat(),
       updated: raw.updated,
     });
   }
@@ -136,12 +177,13 @@ const OTTAWA = 'America/Toronto';
 
 function namedDirection(value: string | null): TravelDirection | null {
   if (value === null) return null;
-  return NAMED_DIRECTION.find(({ pattern }) => pattern.test(value))?.direction ?? null;
+  const matched = NAMED_DIRECTION.filter(({ pattern }) => pattern.test(value));
+  return matched.length === 1 ? matched[0]!.direction : null;
 }
 
 /** "Each direction" wins over a one-way token. The field is read before the prose. */
 function readDirection(field: string | null, text: string): TravelDirection | null {
-  if (BOTH_WAYS.test(text)) return null;
+  if (BOTH_WAYS.test(`${field ?? ''} ${text}`)) return null;
   return namedDirection(field) ?? namedDirection(text);
 }
 
@@ -216,6 +258,7 @@ export function timingDuring(event: RoadEvent, from: Temporal.Instant, to: Tempo
   if (event.schedule.length > 0 && !overlaps) return 'not_in_effect';
   const clock = event.dailyHours === null ? null : clockFit(event.dailyHours, from, to);
   if (clock === 'outside') return 'not_in_effect';
-  if (PART_TIME.test(event.headline) || PART_TIME.test(event.message) || clock === 'partial') return 'part_time';
+  if (event.dailyHours === null && (PART_TIME.test(event.headline) || PART_TIME.test(event.message))) return 'part_time';
+  if (clock === 'partial') return 'part_time';
   return overlaps || clock === 'inside' ? 'in_effect' : 'unknown';
 }

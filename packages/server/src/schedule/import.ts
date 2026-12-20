@@ -55,12 +55,24 @@ export async function importGtfs(
   }
 }
 
+function isPidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
 function removeStaleTempFiles(outPath: string): void {
   const dir = dirname(outPath);
   if (!existsSync(dir)) return;
   const prefix = `${basename(outPath)}.tmp-`;
   for (const name of readdirSync(dir)) {
-    if (name.startsWith(prefix)) rmSync(join(dir, name), { force: true });
+    if (!name.startsWith(prefix)) continue;
+    const suffix = name.slice(prefix.length);
+    if (/^\d+$/.test(suffix) && isPidAlive(Number(suffix))) continue;
+    rmSync(join(dir, name), { force: true });
   }
 }
 
@@ -116,18 +128,22 @@ async function* readRows(source: GtfsSource, fileName: string, required: readonl
   if (!stream) throw new Error(`GTFS feed has no ${fileName}`);
   const parser = stream.pipe(parse({ bom: true, skip_empty_lines: true, relax_column_count: true }));
   let index: Map<string, number> | null = null;
-  for await (const record of parser) {
-    const cells: unknown = record;
-    if (!Array.isArray(cells)) throw new Error(`${fileName}: unreadable CSV record`);
-    const values = cells.map(String);
-    if (!index) {
-      index = new Map(values.map((name, i) => [name.trim(), i]));
-      const missing = required.filter((column) => !index?.has(column));
-      if (missing.length > 0) throw new Error(`${fileName} is missing columns: ${missing.join(', ')}`);
-      continue;
+  try {
+    for await (const record of parser) {
+      const cells: unknown = record;
+      if (!Array.isArray(cells)) throw new Error(`${fileName}: unreadable CSV record`);
+      const values = cells.map(String);
+      if (!index) {
+        index = new Map(values.map((name, i) => [name.trim(), i]));
+        const missing = required.filter((column) => !index?.has(column));
+        if (missing.length > 0) throw new Error(`${fileName} is missing columns: ${missing.join(', ')}`);
+        continue;
+      }
+      const columns = index;
+      yield { get: (column) => values[columns.get(column) ?? -1]?.trim() ?? '' };
     }
-    const columns = index;
-    yield { get: (column) => values[columns.get(column) ?? -1]?.trim() ?? '' };
+  } finally {
+    stream.destroy();
   }
 }
 

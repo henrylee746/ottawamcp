@@ -188,14 +188,14 @@ function readRoutes(db: DatabaseSync): RouteSummary[] {
 export function openSchedule(path: string, streets: () => Streets | null = () => null): Schedule | null {
   if (!existsSync(path)) return null;
   const db = new DatabaseSync(path, { readOnly: true });
-  if (db.prepare('PRAGMA user_version').get()?.['user_version'] !== SCHEMA_VERSION) {
-    db.close();
-    throw new ToolError(
-      'OUTDATED_DATABASE',
-      `The schedule database at ${path} was built by another version of ottawamcp. Rebuild with \`bun run build:gtfs\`, then retry.`,
-      `La base de données de l’horaire à ${path} a été créée par une autre version d’ottawamcp. Reconstruisez-la avec \`bun run build:gtfs\`, puis réessayez.`,
-    );
-  }
+  try {
+    if (db.prepare('PRAGMA user_version').get()?.['user_version'] !== SCHEMA_VERSION) {
+      throw new ToolError(
+        'OUTDATED_DATABASE',
+        `The schedule database at ${path} was built by another version of ottawamcp. Rebuild with \`bun run build:gtfs\`, then retry.`,
+        `La base de données de l’horaire à ${path} a été créée par une autre version d’ottawamcp. Reconstruisez-la avec \`bun run build:gtfs\`, puis réessayez.`,
+      );
+    }
   const meta = new Map(
     (db.prepare('SELECT key, value FROM meta').all() as MetaRow[]).map(({ key, value }) => [key, value] as const),
   );
@@ -267,7 +267,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     SELECT c.days, count(*) AS trips
     FROM trips t
     JOIN routes r ON r.id = t.route
-    LEFT JOIN calendar c ON c.service = t.service
+    LEFT JOIN calendar c ON c.service = t.service AND c.start_date <= :date AND c.end_date >= :date
     WHERE r.agency = 'oc-transpo' AND r.mode = 'bus'
       AND t.service IN (SELECT service FROM active)
     GROUP BY c.days
@@ -441,4 +441,8 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     timetable: () => (timetable ??= readTimetable(db, timezone, streets())),
     close: () => db.close(),
   };
+  } catch (error) {
+    if (db.isOpen) db.close();
+    throw error;
+  }
 }

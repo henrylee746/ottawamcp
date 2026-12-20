@@ -10,6 +10,7 @@
  * A reply is what a model reads: the text content plus the structured content. `_meta` (map paths) is counted apart, because a model does not read it.
  * Tokens are approximate: characters / 4.
  */
+import 'temporal-polyfill/global';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createLiveFeed } from '../src/live/live-feed.ts';
 import type { PlaceSearch } from '../src/places/place-index.ts';
@@ -124,6 +125,8 @@ const CALLS: Call[] = [
   { tool: 'find_stop', args: { query: 'Rideau' } },
   { tool: 'find_route', args: { query: '7' } },
   { tool: 'find_place', args: { query: 'City Hall' } },
+  { tool: 'service_status', args: { route: '7' } },
+  { tool: 'reliability', args: { route: '7' } },
 ];
 
 const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();

@@ -400,4 +400,52 @@ describe('startGtfsRefresh', () => {
     assert.equal(attemptTimes.length, 2);
     assert.ok(attemptTimes[1]! - attemptTimes[0]! >= 30, 'expected retryMs backoff before retry');
   });
+
+  test('does not send stored validators when a feed source_url changes', async () => {
+    const { dbPath } = makeTempDbPath();
+    await refreshGtfs({
+      dbPath,
+      feeds: [FEEDS[0]],
+      fetchFn: async (url) => zipResponse(url, { etag: '"v1"', 'last-modified': 'Fri, 11 Dec 2026 04:11:53 GMT' }),
+    });
+
+    const movedUrl = 'https://example.test/moved/GTFS.zip';
+    const seenHeaders: Headers[] = [];
+    const res = await refreshGtfs({
+      dbPath,
+      feeds: [{ agency: 'oc-transpo', url: movedUrl }],
+      fetchFn: async (_url, init) => {
+        seenHeaders.push(new Headers(init?.headers));
+        return zipResponse(FEEDS[0].url, { etag: '"v2"' });
+      },
+    });
+    assert.equal(res.status, 'updated');
+    assert.equal(seenHeaders[0]?.get('if-none-match'), null);
+    assert.equal(seenHeaders[0]?.get('if-modified-since'), null);
+  });
+
+  test('does not remove a lock taken over by another owner', async () => {
+    const { dir, dbPath } = makeTempDbPath();
+    const lockPath = `${dbPath}.lock`;
+    await refreshGtfs({
+      dbPath,
+      feeds: [FEEDS[0]],
+      fetchFn: async (url) => {
+        writeFileSync(lockPath, JSON.stringify({ pid: process.pid, at: Date.now(), token: 'other-owner' }));
+        return zipResponse(url, {});
+      },
+    });
+    assert.equal(readdirSync(dir).includes('gtfs.sqlite.lock'), true);
+  });
+
+  test('importGtfs preserves temp files owned by a live PID', async () => {
+    const { dbPath } = makeTempDbPath();
+    const liveSibling = `${dbPath}.tmp-${process.ppid}`;
+    const deadSibling = `${dbPath}.tmp-99999999`;
+    writeFileSync(liveSibling, 'live');
+    writeFileSync(deadSibling, 'dead');
+    await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], dbPath);
+    assert.equal(existsSync(liveSibling), true);
+    assert.equal(existsSync(deadSibling), false);
+  });
 });

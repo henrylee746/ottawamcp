@@ -63,8 +63,13 @@ type Located = { event: RoadEvent; point: LatLon | null; distance: number | null
 
 function locate(event: RoadEvent, from: LatLon | null): Located {
   if (!from) return { event, point: event.points[0] ?? null, distance: null };
-  const closest = closestOnLine(from, event.points);
-  return closest === null ? { event, point: null, distance: null } : { event, point: closest.point, distance: closest.distance };
+  const parts = event.parts.length > 0 ? event.parts : event.points.length > 0 ? [event.points] : [];
+  let best: { point: LatLon; distance: number } | null = null;
+  for (const part of parts) {
+    const closest = closestOnLine(from, part);
+    if (closest !== null && (best === null || closest.distance < best.distance)) best = closest;
+  }
+  return best === null ? { event, point: null, distance: null } : { event, point: best.point, distance: best.distance };
 }
 
 export async function roadEvents(

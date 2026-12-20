@@ -17,13 +17,22 @@ const OPPOSITE: Readonly<Record<TravelDirection, TravelDirection>> = {
   south: 'north',
 };
 
+function distanceToParts(parts: readonly (readonly LatLon[])[], path: readonly LatLon[]): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (const part of parts) {
+    const distance = distanceBetweenLines(part, path);
+    if (distance < best) best = distance;
+  }
+  return best;
+}
+
 /** Bearing of the segment of `path` nearest the event. Null when the path has no length. */
-function pathDirection(points: readonly LatLon[], path: readonly LatLon[]): TravelDirection | null {
+function pathDirection(parts: readonly (readonly LatLon[])[], path: readonly LatLon[]): TravelDirection | null {
   let best: { a: LatLon; b: LatLon; distance: number } | null = null;
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1]!;
     const b = path[i]!;
-    const distance = distanceBetweenLines(points, [a, b]);
+    const distance = distanceToParts(parts, [a, b]);
     if (best === null || distance < best.distance) best = { a, b, distance };
   }
   if (best === null) return null;
@@ -49,9 +58,10 @@ export function eventsAlongPath(
       if (event.status !== 'ACTIVE') return [];
       const timing = timingDuring(event, from, to);
       if (timing === 'not_in_effect') return [];
-      const distance = distanceBetweenLines(event.points, path);
+      const parts = event.parts.length > 0 ? event.parts : event.points.length > 0 ? [event.points] : [];
+      const distance = distanceToParts(parts, path);
       if (distance > ON_PATH_METRES) return [];
-      const way = event.direction === null ? null : pathDirection(event.points, path);
+      const way = event.direction === null ? null : pathDirection(parts, path);
       if (way !== null && event.direction !== null && way === OPPOSITE[event.direction]) return [];
       return [{ event, distance, timing }];
     })
