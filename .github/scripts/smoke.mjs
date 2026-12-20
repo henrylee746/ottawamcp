@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Checks the live site after a deploy.
 //
-//   node .github/scripts/smoke.mjs [--url https://ottawa-trip-planner.fly.dev] [--attempts 6] [--delay 20] [--force-fail]
+//   node .github/scripts/smoke.mjs [--url https://ottawatransportmcp.xyz] [--attempts 6] [--delay 20] [--force-fail]
 //
 // Prints one JSON line, { ok, failures, warnings }, and exits 1 when a check failed. Only the site's own answers fail
 // the test. A stale OC Transpo feed is a warning, because an agency outage is not a bad deploy.
 
 import { fileURLToPath } from 'node:url';
 
-export const SITE = 'https://ottawa-trip-planner.fly.dev';
+export const SITE = 'https://ottawatransportmcp.xyz';
 const FEEDS = ['liveTrips', 'liveBuses', 'alerts'];
 
 /** Reads the JSON-RPC message from a streamable HTTP reply, which is a JSON body or a server-sent event. */

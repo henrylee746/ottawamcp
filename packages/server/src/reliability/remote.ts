@@ -1,4 +1,4 @@
-export const DEFAULT_RELIABILITY_URL = 'https://ottawa-trip-planner.fly.dev';
+export const DEFAULT_RELIABILITY_URL = 'https://ottawatransportmcp.xyz';
 
 /** Hosted history URL for a stdio server with no history of its own. `0`, `off` or empty turns the fetch off. */
 export function reliabilityRemoteUrl(env: NodeJS.ProcessEnv = process.env): string | null {

@@ -31,12 +31,12 @@ It needs Node 24 or newer. On its first run it downloads the OC Transpo and STO 
 | `OC_TRANSPO_API_KEY` | OC Transpo's live feed key. Without it, OC Transpo times come from the timetable. |
 | `STO_PUBLIC_KEY` | STO's public GTFS-realtime key. Both STO keys are required for live STO times. |
 | `STO_PRIVATE_KEY` | STO's private key. It signs each download and is not sent. |
-| `OTTAWA_RELIABILITY_URL` | Hosted delay history URL when no local history exists (default `https://ottawa-trip-planner.fly.dev`). Set `off` or `0` to turn it off. |
+| `OTTAWA_RELIABILITY_URL` | Hosted delay history URL when no local history exists (default `https://ottawatransportmcp.xyz`). Set `off` or `0` to turn it off. |
 
-When no local delay history has been recorded, `reliability` sends its query (`route`, and optional `stop_code`, `hour`, `time` and `day_type`) to `https://ottawa-trip-planner.fly.dev`; `OTTAWA_RELIABILITY_URL=off` turns that off, and the hosted server counts only calls and errors per tool name, not what was asked or who made them.
+When no local delay history has been recorded, `reliability` sends its query (`route`, and optional `stop_code`, `hour`, `time` and `day_type`) to `https://ottawatransportmcp.xyz`; `OTTAWA_RELIABILITY_URL=off` turns that off, and the hosted server counts only calls and errors per tool name, not what was asked or who made them.
 
 Address search and street-level walking or biking need a street file that takes about 1.3 GB of memory to build, so the npx install skips them. Walks and bike legs are estimated and `find_place` says it needs the street file. The repository has `bun run build:streets` for it.
 
 The tools, a hosted copy and the source are at https://github.com/henrylee746/ottawamcp.
 
-The MCP Registry listing is `server.json` in this directory. Its name, `io.github.henrylee746/ottawamcp`, matches `mcpName` above. Publish this package first, then publish the listing with `npx mcp-publisher publish` after `npx mcp-publisher login github`. The hosted endpoint in that file is `https://ottawa-trip-planner.fly.dev/mcp`.
+The MCP Registry listing is `server.json` in this directory. Its name, `io.github.henrylee746/ottawamcp`, matches `mcpName` above. Publish this package first, then publish the listing with `npx mcp-publisher publish` after `npx mcp-publisher login github`. The hosted endpoint in that file is `https://ottawatransportmcp.xyz/mcp`.

@@ -41,7 +41,7 @@ jobs:
         id: download
         run: |
           file="reliability-$TARGET_DATE.csv"
-          status=$(curl -sS --retry 3 --retry-all-errors -o "$file" -w '%{http_code}' "https://ottawa-trip-planner.fly.dev/api/reliability/daily?date=$TARGET_DATE")
+          status=$(curl -sS --retry 3 --retry-all-errors -o "$file" -w '%{http_code}' "https://ottawatransportmcp.xyz/api/reliability/daily?date=$TARGET_DATE")
           if [ "$status" = 404 ]; then
             echo "::notice::No data for $TARGET_DATE yet. Nothing to back up."
             echo "found=false" >> "$GITHUB_OUTPUT"
