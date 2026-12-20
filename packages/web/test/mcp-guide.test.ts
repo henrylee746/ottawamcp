@@ -138,7 +138,7 @@ describe('buildMcpGuide', () => {
   ];
   const EXPECTED_CLIENTS = ['claude', 'chatgpt', 'gemini', 'claude-code', 'other-http'];
 
-  test('returns complete bilingual guide with all 5 clients, 4 prompts, and 12 tools', () => {
+  test('returns complete bilingual guide with all 5 clients, 9 prompts, and 12 tools', () => {
     const hosted = { url: 'https://ottawa.example.com/mcp', isLocalhost: false };
     const en = buildMcpGuide('en', hosted);
     const fr = buildMcpGuide('fr', hosted);
@@ -157,7 +157,7 @@ describe('buildMcpGuide', () => {
         guide.tools.map((tool) => tool.name),
         EXPECTED_TOOLS,
       );
-      assert.equal(guide.prompts.length, 4);
+      assert.equal(guide.prompts.length, 9);
 
       for (const client of guide.clients) {
         assert.ok(client.label.length > 0);

@@ -380,16 +380,48 @@ const PROMPTS: Readonly<Record<Language, readonly ExamplePrompt[]>> = {
   en: [
     {
       id: 'commute-construction',
-      title: 'Commute with road work check',
+      title: 'Commute, road work, and fare',
       prompt:
-        'How do I get from 110 Laurier Ave W to Carleton University by 9:00 AM tomorrow, and is any road construction on the bus route?',
+        'How do I get from 110 Laurier Ave W to Carleton University by 9:00 AM tomorrow, what is the estimated adult fare, and is any road construction on the bus route?',
       tools: ['find_place', 'commute_advice', 'road_events'],
+    },
+    {
+      id: 'commute-filters',
+      title: 'Filter modes or skip school routes',
+      prompt:
+        'Plan a trip from Barrhaven to Rideau Centre leaving at 8:00 AM, leaving out school, special-event, and STO routes. Is there an O-Train-only option?',
+      tools: ['commute_advice'],
+    },
+    {
+      id: 'bike-to-transit',
+      title: 'Bike to a stop or station',
+      prompt:
+        'How do I get from Westboro to Carleton University if I bike to the nearest O-Train station or bus stop?',
+      tools: ['find_place', 'commute_advice'],
     },
     {
       id: 'next-departures',
       title: 'Live departures at a stop',
       prompt: 'What are the next live bus departures from Tunney’s Pasture station right now?',
       tools: ['find_stop', 'next_departures'],
+    },
+    {
+      id: 'day-timetables',
+      title: 'Whole-day stop or route timetable',
+      prompt: 'When does Route 7 run this Saturday, including short turns, and what is every scheduled departure at Rideau (3009) that day?',
+      tools: ['route_schedule', 'stop_schedule'],
+    },
+    {
+      id: 'elevator-status',
+      title: 'O-Train status and elevator outages',
+      prompt: 'Is O-Train Line 1 running normally right now, and are there any elevator outages at Blair Station?',
+      tools: ['service_status', 'next_departures'],
+    },
+    {
+      id: 'reliability',
+      title: 'How often a route runs late',
+      prompt: 'How reliable is Route 75 on weekday mornings around 8:00 AM? How often is it more than 5 minutes late?',
+      tools: ['reliability'],
     },
     {
       id: 'live-buses',
@@ -408,16 +440,48 @@ const PROMPTS: Readonly<Record<Language, readonly ExamplePrompt[]>> = {
   fr: [
     {
       id: 'commute-construction',
-      title: 'Trajet et travaux routiers',
+      title: 'Trajet, travaux et tarif',
       prompt:
-        'Comment aller du 110, avenue Laurier Ouest à l’Université Carleton pour arriver avant 9 h demain, et y a-t-il des travaux routiers sur le parcours d’autobus ?',
+        'Comment aller du 110, avenue Laurier Ouest à l’Université Carleton pour arriver avant 9 h demain, quel est le tarif adulte estimé, et y a-t-il des travaux routiers sur le parcours d’autobus ?',
       tools: ['find_place', 'commute_advice', 'road_events'],
+    },
+    {
+      id: 'commute-filters',
+      title: 'Filtrer les modes ou exclure des circuits',
+      prompt:
+        'Planifie un trajet de Barrhaven au Centre Rideau à 8 h en excluant les circuits scolaires, d’événements spéciaux et de la STO. Y a-t-il une option O-Train seulement ?',
+      tools: ['commute_advice'],
+    },
+    {
+      id: 'bike-to-transit',
+      title: 'Vélo jusqu’à un arrêt ou une station',
+      prompt:
+        'Comment aller de Westboro à l’Université Carleton si je fais du vélo jusqu’à la station de l’O-Train ou l’arrêt le plus proche ?',
+      tools: ['find_place', 'commute_advice'],
     },
     {
       id: 'next-departures',
       title: 'Prochains départs en temps réel',
       prompt: 'Quels sont les prochains départs d’autobus en temps réel à la station Tunney’s Pasture maintenant ?',
       tools: ['find_stop', 'next_departures'],
+    },
+    {
+      id: 'day-timetables',
+      title: 'Horaire complet d’une ligne ou d’un arrêt',
+      prompt: 'À quelles heures circule la ligne 7 samedi, y compris les trajets partiels, et quels sont tous les départs prévus à Rideau (3009) ce jour-là ?',
+      tools: ['route_schedule', 'stop_schedule'],
+    },
+    {
+      id: 'elevator-status',
+      title: 'État de l’O-Train et ascenseurs',
+      prompt: 'La ligne 1 de l’O-Train fonctionne-t-elle normalement en ce moment, et y a-t-il des pannes d’ascenseur à la station Blair ?',
+      tools: ['service_status', 'next_departures'],
+    },
+    {
+      id: 'reliability',
+      title: 'Fréquence des retards',
+      prompt: 'Quelle est la fiabilité de la ligne 75 en semaine vers 8 h ? À quelle fréquence a-t-elle plus de 5 minutes de retard ?',
+      tools: ['reliability'],
     },
     {
       id: 'live-buses',
@@ -453,20 +517,22 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
     {
       name: 'next_departures',
       summary:
-        'Upcoming departures at a stop across all platforms, with route, headsign, live and scheduled time, minutes away, platform, and cancellations.',
+        'Upcoming departures at a stop across all platforms, with route, headsign, live and scheduled time, minutes away, platform, extra buses, cancellations, and OC Transpo alerts (including elevator and station-only notices).',
     },
     {
       name: 'stop_schedule',
-      summary: 'Every scheduled departure at a stop on one service day, grouped by route and destination. Times are the timetable’s, not live.',
+      summary:
+        'Every scheduled OC Transpo departure at a stop on one service day, grouped by route and destination. After-midnight trips belong to that day and come last. Times are the timetable’s, not live.',
     },
     {
       name: 'route_schedule',
-      summary: 'Every trip of one OC Transpo or STO route on one service day, grouped by direction, with the time each trip leaves its first stop.',
+      summary:
+        'Every trip of one OC Transpo or STO route on one service day, grouped by direction (including short turns), with first-stop departure times and map geometry metadata for drawing the route.',
     },
     {
       name: 'commute_advice',
       summary:
-        'Transit trips between two stop codes or points (up to 3 transfers), leaving at or arriving by a time, using live bus times and listing road events along each bus leg. Can leave out STO, school routes or special event routes.',
+        'Transit trips between two stop codes or points (up to 3 transfers), leaving at or arriving by a time, with live bus times, 2026 adult single-ride fare estimates (card and cash), road events, and OC Transpo route, stop, station, and elevator alerts. Supports walk limit, bike-to-transit (or bike-only), travel modes, service exclusions (STO, school, special events), and Park & Ride.',
     },
     {
       name: 'live_buses',
@@ -474,7 +540,8 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
     },
     {
       name: 'service_status',
-      summary: 'Active OC Transpo alerts (detours, closures, O-Train disruptions) grouped by route, or for one route such as "1", in English or French.',
+      summary:
+        'Active OC Transpo alerts (detours, closures, O-Train disruptions, station-only notices, and elevator/escalator outages tagged kind: "elevator") grouped by route or for one route such as "1", in English or French.',
     },
     {
       name: 'reliability',
@@ -506,20 +573,22 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
     {
       name: 'next_departures',
       summary:
-        'Prochains départs à un arrêt sur tous ses quais, avec circuit, destination, heure prévue et en temps réel, minutes restantes, quai et annulations.',
+        'Prochains départs à un arrêt sur tous ses quais, avec circuit, destination, heure prévue et en temps réel, minutes restantes, quai, autobus supplémentaires, annulations et avis d’OC Transpo (y compris ascenseurs et avis de station).',
     },
     {
       name: 'stop_schedule',
-      summary: 'Tous les départs prévus à un arrêt un jour de service, regroupés par circuit et destination. Les heures sont celles de l’horaire, pas en temps réel.',
+      summary:
+        'Tous les départs prévus d’OC Transpo à un arrêt un jour de service, regroupés par circuit et destination. Les départs après minuit restent sur ce jour de service et viennent en dernier. Heures de l’horaire, pas en temps réel.',
     },
     {
       name: 'route_schedule',
-      summary: 'Tous les trajets d’une ligne d’OC Transpo ou de la STO un jour de service, regroupés par direction, avec l’heure de départ du premier arrêt.',
+      summary:
+        'Tous les trajets d’une ligne d’OC Transpo ou de la STO un jour de service, regroupés par direction (y compris les trajets partiels), avec les heures de départ du premier arrêt et les métadonnées cartographiques de la ligne.',
     },
     {
       name: 'commute_advice',
       summary:
-        'Trajets entre deux arrêts ou points (jusqu’à 3 correspondances), départ à ou arrivée avant une heure, avec prévisions d’autobus et perturbations routières sur le parcours. Peut exclure la STO, les circuits scolaires ou les circuits d’événements spéciaux.',
+        'Trajets entre deux arrêts ou points (jusqu’à 3 correspondances), départ à ou arrivée avant une heure, avec prévisions d’autobus, estimation du tarif adulte 2026 (carte et comptant), perturbations routières et avis d’OC Transpo (circuits, arrêts, stations et ascenseurs). Gère la distance de marche, le vélo vers le transport en commun (ou vélo seul), le mode, les exclusions (STO, scolaire, événements spéciaux) et Parc-O-Bus.',
     },
     {
       name: 'live_buses',
@@ -527,7 +596,8 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
     },
     {
       name: 'service_status',
-      summary: 'Avis d’OC Transpo en vigueur (détours, fermetures, perturbations de l’O-Train), regroupés par circuit ou pour un seul circuit comme « 1 », en français ou en anglais.',
+      summary:
+        'Avis d’OC Transpo en vigueur (détours, fermetures, perturbations de l’O-Train, avis de station et pannes d’ascenseur marquées kind: "elevator"), regroupés par circuit ou pour un seul circuit comme « 1 », en français ou en anglais.',
     },
     {
       name: 'reliability',
@@ -546,15 +616,19 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
 
 const LIMITS: Readonly<Record<Language, readonly string[]>> = {
   en: [
-    'Uses public OC Transpo GTFS and GTFS-realtime feeds plus City of Ottawa traffic feeds. When no API key is configured or OC Transpo does not answer, times fall back to the timetable and say so. This project is not affiliated with OC Transpo or the City of Ottawa.',
+    'Uses public OC Transpo and STO GTFS and GTFS-realtime feeds, OC Transpo’s Live Updates RSS feed, and City of Ottawa traffic feeds. When no API key is configured or an agency does not answer, times fall back to the timetable and say so. This project is not affiliated with OC Transpo, the STO, or the City of Ottawa.',
     'OC Transpo’s public live feed covers buses only: O-Train times are always scheduled. Park & Ride data shows total capacity only, with no live count of free spaces.',
-    'commute_advice matches road events within 40 m of a bus path during the scheduled ride. Events may affect one direction only, and the tools do not know OC Transpo detours.',
+    'commute_advice matches road events within 40 m of a bus path during the scheduled ride, and attaches OC Transpo detour, stop, station, and elevator notices. Trip times and paths do not adjust for detours.',
+    'Fare estimates use published 2026 adult single-ride rates (OC Transpo PRESTO/O-Payment $4.10, cash $4.15; STO Multi e-wallet $4.00, cash $4.75) with official transfer windows. Discounts, passes, and paper transfer quirks are not applied.',
+    'With bike: true, commute_advice bikes to and from stops at about 15 km/h (up to 3 km around each end, or bike-only up to 8 km) and adds 60 seconds to lock or unlock. Transfers stay on foot, and car one-way restrictions are not enforced on bikes yet.',
     'find_place searches a local OpenStreetMap index of the urban area of Ottawa and Gatineau. It does not find postal codes, misspellings or rural addresses outside that area. Stop search and map coordinates still work.',
   ],
   fr: [
-    'Utilise les données publiques GTFS et GTFS-realtime d’OC Transpo ainsi que les flux de circulation de la Ville d’Ottawa. Sans clé d’API ou si OC Transpo ne répond pas, les heures reviennent à l’horaire et l’indiquent. Ce projet n’est pas affilié à OC Transpo ni à la Ville d’Ottawa.',
+    'Utilise les données publiques GTFS et GTFS-realtime d’OC Transpo et de la STO, le flux RSS Live Updates d’OC Transpo ainsi que les flux de circulation de la Ville d’Ottawa. Sans clé d’API ou si un organisme ne répond pas, les heures reviennent à l’horaire et l’indiquent. Ce projet n’est pas affilié à OC Transpo, à la STO ni à la Ville d’Ottawa.',
     'Le flux en temps réel public d’OC Transpo couvre seulement les autobus : l’O-Train reste toujours à l’horaire. Les Parcs-O-Bus indiquent la capacité totale, sans nombre de places libres en direct.',
-    'commute_advice associe les perturbations routières situées à moins de 40 m du parcours d’autobus pendant le trajet. Une perturbation peut toucher une seule direction, et les détours d’OC Transpo ne sont pas connus.',
+    'commute_advice associe les perturbations routières situées à moins de 40 m du parcours d’autobus pendant le trajet, et affiche les avis d’OC Transpo (détours, arrêts, stations et ascenseurs). Les heures et les tracés ne tiennent pas compte des détours.',
+    'Les estimations tarifaires utilisent les tarifs adultes 2026 pour un passage (OC Transpo PRESTO/O-Paiement 4,10 $, comptant 4,15 $ ; STO porte-monnaie Multi 4,00 $, comptant 4,75 $) selon les fenêtres de correspondance officielles. Les rabais, laissez-passer et règles de billets papier ne sont pas appliqués.',
+    'Avec bike: true, commute_advice roule à vélo vers et depuis les arrêts à environ 15 km/h (jusqu’à 3 km de chaque extrémité, ou vélo seul jusqu’à 8 km) et ajoute 60 secondes pour verrouiller ou déverrouiller. Les correspondances restent à pied, et les sens uniques pour autos ne sont pas encore appliqués aux vélos.',
     'find_place cherche dans un index OpenStreetMap local de la zone urbaine d’Ottawa et de Gatineau. Il ne trouve pas les codes postaux, les fautes d’orthographe ni les adresses rurales hors de cette zone. La recherche d’arrêts et les coordonnées fonctionnent toujours.',
   ],
 };

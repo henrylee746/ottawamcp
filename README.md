@@ -9,13 +9,17 @@ An MCP server that answers Ottawa transit and road questions from public data. A
 - **Live site:** https://ottawa-trip-planner.fly.dev
 - **Unofficial:** not affiliated with OC Transpo, the City of Ottawa or the STO. See [Unofficial](#unofficial).
 
-![Departures board for Tunney's Pasture (stop 3011): a table of the next buses with live status, and a street map of nearby buses.](assets/screenshot-departures.webp)
+![Departures board for Tunney's Pasture (stop 3011): Upcoming and Whole day tabs, a table of the next buses with live status, and a street map of nearby buses.](assets/screenshot-departures.webp)
 
-*The departures board for stop 3011, with live predicted times and the buses on a street map.*
+*The departures board for stop 3011, with live predicted times, the Whole day timetable toggle, and the buses on a street map.*
 
-![Trip planner showing a direct route 75 trip from Tunney's Pasture (3011) to Rideau (3009), drawn on the map with the road events layer on.](assets/screenshot-trip-planner.webp)
+![Trip planner showing an O-Train Line 1 trip from Tunney's Pasture (3011) to Rideau (3009), with Travel by and Leave out filters, drawn on the map with the road events layer on.](assets/screenshot-trip-planner.webp)
 
-*The trip planner for stop 3011 to stop 3009: options on the left, the chosen route on the map.*
+*The trip planner for stop 3011 to stop 3009: Travel by, Leave out, and Park & Ride controls on the left, the chosen O-Train Line 1 route on the map.*
+
+![Route timetable page for Route 7 (Carleton to St-Laurent) showing direction and short-turn toggles, an interactive route map with 65 stop pins, and collapsible timetable drawers.](assets/screenshot-route-map.webp)
+
+*The route timetable page for Route 7, with direction and short-turn toggles, an interactive map of 65 stops, and collapsible schedule drawers below.*
 
 ## Quick start
 
@@ -36,15 +40,15 @@ For Claude Desktop, a local clone, live bus times and street-accurate walks, see
 | `find_place` | Addresses, landmarks and neighbourhoods, as coordinates |
 | `find_stop` | Stops by 4-digit code or name |
 | `find_route` | Routes by number or name |
-| `route_schedule` | Every trip of a route on one day, by direction |
-| `next_departures` | Live and scheduled departures at a stop |
+| `route_schedule` | Every trip of a route on one day, by direction (including short turns), with route map geometry metadata |
+| `next_departures` | Live and scheduled departures at a stop, plus route, stop, and elevator alerts |
 | `stop_schedule` | A stop's whole timetable for one day, by route and destination |
-| `commute_advice` | Trips between two places, with transfers, walks, accessibility, road events and alerts |
+| `commute_advice` | Trips between two places, with transfers, walks or bike legs, estimated 2026 adult fares, accessibility, road events, and alerts (including station/elevator notices) |
 | `live_buses` | Where buses are right now |
 | `road_events` | Construction, events and incidents near a point |
 | `park_and_ride` | Park & Ride lots near a point |
 | `reliability` | How often a bus route has run late, from delays this server recorded |
-| `service_status` | OC Transpo detours and disruptions by route, such as whether Line 1 is running normally |
+| `service_status` | OC Transpo detours, disruptions, station notices, and elevator outages by route, such as whether Line 1 is running normally |
 
 In a client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude Desktop, `next_departures` also shows a departures board. [Tools](docs/tools.md) describes the refresh and the map.
 
@@ -56,7 +60,7 @@ A local install with no delay history of its own sends `reliability` queries (`r
 bun run dev            # http://localhost:3000
 ```
 
-Pick a start and destination by name, address, stop number, map click or your location. Compare trips on one time axis, and see the chosen trip, its buses and its road events on the map. Leave out STO, school routes or special-event routes. Open a stop's whole day, or a route's trips for a chosen day. The page is at `/en` and `/fr`, and its address holds the trip, so you can share it.
+Pick a start and destination by name, address, stop number, map click, recent history, or your location. Compare trips on one time axis, and see the chosen trip, its buses and its road events on the map. Filter by mode (`All`, `O-Train`, `Bus`), bike to and from stops (or bike the whole way), leave out STO, school routes or special-event routes, print a trip cleanly, open a stop's whole day or a route's trips inside collapsible drawers highlighting first/last times and typical frequency, and inspect interactive route maps with stop pins linking to each stop's departures. The page is at `/en` and `/fr`, and its address holds the trip, so you can share it.
 
 ## Packages
 
@@ -79,7 +83,7 @@ ottawamcp is an independent project. OC Transpo, the City of Ottawa and the STO 
 - [Tools](docs/tools.md): what each tool answers, in full
 - [Limits](docs/limits.md): what the data does and does not cover
 - [Running it for others](docs/hosting.md): hosting the web app and a shared `/mcp` endpoint
-- [With tools and without](packages/eval/post.md): how Claude scored on 30 questions. The site shows the same numbers at `/en/eval`.
+- [With tools and without](packages/eval/post.md): how Claude scored on 36 questions. The site shows the same numbers at `/en/eval`.
 
 ## Development
 

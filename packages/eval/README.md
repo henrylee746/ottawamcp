@@ -63,7 +63,7 @@ This package is the combination: generated questions with answers grounded in th
 
 ## The Ottawa set
 
-`questions.json` here is a hand-built set of 30 questions about Ottawa transit and parking, with answers computed from the timetable database and the City's Park & Ride feed. It is the set behind the `/eval` page.
+`questions.json` here is a hand-built set of 36 questions about Ottawa transit and parking, with answers computed from the timetable database and the City's Park & Ride feed. It is the set behind the `/eval` page.
 
 - `bun run build:questions` rebuilds it from `packages/server/data/gtfs.sqlite` and the City feed. It stops when an anchor stop or route no longer fits. Run it after each timetable change.
 - `bun run ottawa` asks every question both ways with this repository's server, from `packages/server/dist` (run `bun run build` first). It takes no options. For `--model`, `--run 2` or `--limit 5`, run the command in `package.json` yourself with the option before the `--`.
