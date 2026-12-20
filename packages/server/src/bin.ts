@@ -25,7 +25,7 @@ function logRefresh(event: RefreshEvent): void {
 
 const dbPath = gtfsDbPath();
 const traffic = createTrafficFeeds(fetchJson);
-const { all: live, ocTranspo } = ottawaLiveFeeds();
+const { all: live, ocTranspo, sto } = ottawaLiveFeeds();
 let downloading = false;
 if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
   // The refresh below only keeps a timetable up to date. With none yet, as on a first run from npx, download it now.
@@ -41,7 +41,7 @@ if (process.env['OTTAWA_GTFS_AUTO_REFRESH'] !== '0') {
   startGtfsRefresh({ dbPath, onEvent: logRefresh });
 }
 // On a laptop the server lives only while a client is open, so it records delays only when OTTAWA_RELIABILITY=1.
-const { history } = startReliability({ dbPath, trips: ocTranspo.trips, enabledByDefault: false });
+const { history } = startReliability({ dbPath, trips: [ocTranspo.trips, sto.trips], enabledByDefault: false });
 serveStdio(createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts: createServiceAlertFeed(), reliability: history, reliabilityRemote: reliabilityRemoteUrl() }));
 console.error(
   existsSync(dbPath) || downloading

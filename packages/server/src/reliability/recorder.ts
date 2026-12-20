@@ -1,7 +1,9 @@
 import { accessSync, constants, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { LiveReading } from '../live/live-feed.ts';
-import type { LiveTrips } from '../live/trip-updates.ts';
+import { matchByStop } from '../live/predict.ts';
+import type { LiveCall, LiveTrip, LiveTrips } from '../live/trip-updates.ts';
+import type { Agency } from '../schedule/agency.ts';
 import type { Schedule, TripTimes } from '../schedule/schedule.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
 import { createScheduleStore } from '../schedule/store.ts';
@@ -37,7 +39,15 @@ export type TripSource = Pick<Schedule, 'timezone' | 'tripTimes'> & { readonly d
 
 /** The last prediction seen for one stop of a running trip. */
 type Pending = { readonly stop: string; readonly scheduled: number; readonly delay: number; readonly dueAt: number; readonly seenAt: number };
-type TripState = { readonly route: string; readonly date: number; readonly trip: string; readonly times: TripTimes | null; readonly origin: number; readonly pending: Map<number, Pending> };
+type TripState = {
+  readonly agency: Agency;
+  readonly route: string;
+  readonly date: number;
+  readonly trip: string;
+  readonly times: TripTimes | null;
+  readonly origin: number;
+  readonly pending: Map<number, Pending>;
+};
 
 export type RecorderHealth = {
   /** Trips the recorder is watching right now. */
@@ -54,6 +64,10 @@ export type Recorder = {
   health(now?: Temporal.Instant): RecorderHealth;
 };
 
+type InternalRecorder = Recorder & {
+  counts(): { readonly tripsTracked: number; readonly observationsLastHour: number; readonly finished: number; readonly finishedWithObservation: number };
+};
+
 /**
  * Turns successive readings of the live trip feed into one observation per trip and stop.
  *
@@ -61,8 +75,9 @@ export type Recorder = {
  * the bus has passed it, and that last prediction, the nearest to the real passage, is the observation. It is written
  * once: later checks cannot add the stop again, and neither can a restart, because the history skips stops it has.
  */
-export function createRecorder({ history }: { readonly history: ReliabilityHistory }): Recorder {
+function createFeedRecorder(history: ReliabilityHistory): InternalRecorder {
   const states = new Map<string, TripState>();
+  const undatedStates = new Map<string, TripState>();
   let source: TripSource | null = null;
   const writes: { at: number; n: number }[] = [];
   let finished = 0;
@@ -73,6 +88,14 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
   };
 
   return {
+    counts() {
+      return {
+        tripsTracked: states.size,
+        observationsLastHour: writes.reduce((sum, write) => sum + write.n, 0),
+        finished,
+        finishedWithObservation,
+      };
+    },
     health(now = Temporal.Now.instant()) {
       pruneWrites(now);
       return {
@@ -83,10 +106,13 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
     },
     observe(feed, schedule, now) {
       // A new timetable may have other times for a trip id, so what was read from the old one is dropped.
-      if (source !== null && source !== schedule) states.clear();
+      if (source !== null && source !== schedule) {
+        states.clear();
+        undatedStates.clear();
+      }
       source = schedule;
       const origins = new Map<number, number>();
-      const dayTypes = new Map<number, DayType>();
+      const dayTypes = new Map<string, DayType>();
       const originOf = (date: number) => {
         let origin = origins.get(date);
         if (origin === undefined) {
@@ -95,9 +121,10 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
         }
         return origin;
       };
-      const dayTypeOfDate = (date: number) => {
-        let found = dayTypes.get(date);
-        if (found === undefined) dayTypes.set(date, (found = resolveDayType(date, schedule)));
+      const dayTypeOfDate = (date: number, agency: Agency) => {
+        const key = `${agency}\0${date}`;
+        let found = dayTypes.get(key);
+        if (found === undefined) dayTypes.set(key, (found = resolveDayType(date, schedule, agency)));
         return found;
       };
       const finishedTrips: TripObservations[] = [];
@@ -108,63 +135,90 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
           .sort(([a], [b]) => a - b)
           .map(([sequence, { stop, scheduled, delay }]): Observation => ({ sequence, stop, scheduled, delay }));
         if (state.times && observations.length > 0) {
-          finishedTrips.push({ route: state.route, date: state.date, trip: state.trip, dayType: dayTypeOfDate(state.date), observations });
+          finishedTrips.push({
+            agency: state.agency,
+            route: state.route,
+            date: state.date,
+            trip: state.trip,
+            dayType: dayTypeOfDate(state.date, state.agency),
+            observations,
+          });
         }
         return observations.length;
       };
 
       const alive = new Set<string>();
-      for (const [date, trips] of feed.byDate) {
+      for (const [rawDate, trips] of feed.byDate) {
         for (const [trip, update] of trips) {
-          const key = `${date}:${trip}`;
           if (update.kind === 'cancelled') {
             const times = schedule.tripTimes(trip);
-            if (times?.agency === 'oc-transpo' && times.mode === 'bus') {
-              cancelled.push({ route: times.route, date, trip, dayType: dayTypeOfDate(date), start: times.start });
+            const date = rawDate === 0 ? (times ? resolveTripDate(times, feed.at, schedule.timezone) : null) : rawDate;
+            if (times?.mode === 'bus' && date !== null) {
+              cancelled.push({
+                agency: times.agency,
+                route: times.route,
+                date,
+                trip,
+                dayType: dayTypeOfDate(date, times.agency),
+                start: times.start,
+              });
             }
-            states.delete(key);
+            if (rawDate === 0) {
+              const prev = undatedStates.get(trip);
+              if (prev) {
+                states.delete(`${prev.date}:${trip}`);
+                undatedStates.delete(trip);
+              }
+            } else {
+              states.delete(`${rawDate}:${trip}`);
+            }
             continue;
           }
-          alive.add(key);
-          let state = states.get(key);
+          const tripFeedAt = update.feedAt ?? feed.at;
+          let state = rawDate === 0 ? undatedStates.get(trip) : states.get(`${rawDate}:${trip}`);
           if (!state) {
-            // Looking a trip up costs a query, so it waits until the trip has a stop due soon.
-            const soon = [...update.calls.values()].some((call) => isNear(due(call), feed.at));
-            if (!soon) continue;
+            if (!hasNearCall(update, tripFeedAt)) continue;
             const times = schedule.tripTimes(trip);
+            const date = rawDate === 0 ? (times ? resolveTripDate(times, tripFeedAt, schedule.timezone) : null) : rawDate;
+            if (date === null) continue;
             state = {
+              agency: times?.agency ?? 'oc-transpo',
               route: times?.route ?? '',
               date,
               trip,
-              times: times?.agency === 'oc-transpo' && times.mode === 'bus' ? times : null,
+              times: times?.mode === 'bus' ? times : null,
               origin: originOf(date),
               pending: new Map(),
             };
-            states.set(key, state);
+            states.set(`${date}:${trip}`, state);
+            if (rawDate === 0) undatedStates.set(trip, state);
           }
+          const key = `${state.date}:${trip}`;
+          alive.add(key);
           const { times, origin } = state;
           if (!times) continue;
           const present = new Set<number>();
-          for (const [sequence, call] of update.calls) {
+          for (const [sequence, call] of resolveTripCalls(times, origin, update)) {
             if (call.skipped) {
               state.pending.delete(sequence);
               continue;
             }
             const dueAt = due(call);
             const scheduled = times.calls.get(sequence);
-            if (dueAt === null || !scheduled?.stop) continue;
+            const stopKey = times.agency === 'oc-transpo' ? scheduled?.stop : (scheduled?.stopId ?? scheduled?.stop);
+            if (dueAt === null || !scheduled || !stopKey) continue;
             present.add(sequence);
-            if (!state.pending.has(sequence) && !isNear(dueAt, feed.at)) continue;
-            if (dueAt < feed.at - STALE_SECONDS) {
+            if (!state.pending.has(sequence) && !isNear(dueAt, tripFeedAt)) continue;
+            if (dueAt < tripFeedAt - STALE_SECONDS) {
               state.pending.delete(sequence);
               continue;
             }
             const at = call.depart === null ? scheduled.arrive : scheduled.depart;
             let delay = dueAt - (origin + at);
             // As in predict(): before its first departure the feed counts a waiting bus as leaving at once, so a bus that has not started is never early.
-            if (feed.at < origin + times.start) delay = Math.max(0, delay);
+            if (tripFeedAt < origin + times.start) delay = Math.max(0, delay);
             if (Math.abs(delay) > MAX_DELAY_SECONDS) state.pending.delete(sequence);
-            else state.pending.set(sequence, { stop: scheduled.stop, scheduled: at, delay, dueAt, seenAt: feed.at });
+            else state.pending.set(sequence, { stop: stopKey, scheduled: at, delay, dueAt, seenAt: tripFeedAt });
           }
           // Stops no longer in the feed were passed.
           const passed = new Map([...state.pending].filter(([sequence]) => !present.has(sequence)));
@@ -183,6 +237,7 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
           if (wrote > 0) finishedWithObservation += 1;
         }
         states.delete(key);
+        if (undatedStates.get(state.trip) === state) undatedStates.delete(state.trip);
       }
       if (finishedTrips.length > 0) {
         history.record(finishedTrips, now);
@@ -194,8 +249,67 @@ export function createRecorder({ history }: { readonly history: ReliabilityHisto
   };
 }
 
+export function createRecorder({ history }: { readonly history: ReliabilityHistory }): Recorder {
+  return createFeedRecorder(history);
+}
+
 const due = (call: { readonly arrive: number | null; readonly depart: number | null }) => call.depart ?? call.arrive;
 const isNear = (dueAt: number | null, feedAt: number) => dueAt !== null && dueAt >= feedAt - 60 && dueAt <= feedAt + NEAR_SECONDS;
+
+function hasNearCall(update: Extract<LiveTrip, { kind: 'running' }>, feedAt: number): boolean {
+  for (const call of update.calls.values()) {
+    if (isNear(due(call), feedAt)) return true;
+  }
+  if (update.byStop) {
+    for (const list of update.byStop.values()) {
+      for (const call of list) {
+        if (isNear(due(call), feedAt)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function resolveTripDate(times: TripTimes, atEpochSec: number, timezone: string): number | null {
+  const calDate = Temporal.Instant.fromEpochMilliseconds(atEpochSec * 1000).toZonedDateTimeISO(timezone).toPlainDate();
+  let lastSec = times.start;
+  for (const call of times.calls.values()) {
+    if (call.depart > lastSec) lastSec = call.depart;
+  }
+  const midOffset = (times.start + lastSec) / 2;
+  let bestDate: number | null = null;
+  let bestDiff = 12 * 3600;
+  for (const candidate of [calDate.subtract({ days: 1 }), calDate, calDate.add({ days: 1 })]) {
+    const midEpoch = serviceDayOrigin(candidate, timezone).epochMilliseconds / 1000 + midOffset;
+    const diff = Math.abs(atEpochSec - midEpoch);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestDate = candidate.year * 10_000 + candidate.month * 100 + candidate.day;
+    }
+  }
+  return bestDate;
+}
+
+function resolveTripCalls(
+  times: TripTimes,
+  origin: number,
+  update: Extract<LiveTrip, { kind: 'running' }>,
+): Iterable<readonly [number, LiveCall]> {
+  if (!update.byStop || update.byStop.size === 0) return update.calls;
+  const sorted = [...times.calls.entries()].sort(([a], [b]) => a - b);
+  const scheduled = {
+    sequence: sorted.map(([sequence]) => sequence),
+    stopId: sorted.map(([, call]) => call.stopId ?? ''),
+    arrive: sorted.map(([, call]) => origin + call.arrive),
+    depart: sorted.map(([, call]) => origin + call.depart),
+  };
+  const resolved = new Map<number, LiveCall>(update.calls);
+  for (const [position, call] of matchByStop(scheduled, update.byStop)) {
+    const sequence = scheduled.sequence[position]!;
+    if (!resolved.has(sequence)) resolved.set(sequence, call);
+  }
+  return resolved;
+}
 
 export type ReliabilityConfig = {
   /** Where the history lives. */
@@ -225,8 +339,8 @@ export function reliabilityExportDir(config: Pick<ReliabilityConfig, 'path'>, en
 }
 
 export type ReliabilityDeps = {
-  /** The OC Transpo trip updates, the same cached reading the tools use, so a check fetches nothing a visitor's request would not. */
-  readonly trips: () => Promise<LiveReading>;
+  /** One or more cached agency trip-update feeds. Each gets its own recorder state so one agency outage never drops the other's tracked trips. */
+  readonly trips: (() => Promise<LiveReading>) | readonly (() => Promise<LiveReading>)[];
   /** Runs `use` with the current timetable. A `ScheduleStore` does this. */
   readonly withSchedule: <T>(use: (schedule: Schedule | null) => T | Promise<T>) => Promise<T>;
   readonly history: ReliabilityHistory;
@@ -253,18 +367,29 @@ export function createReliabilityRecorder({
   clock = Date.now,
   log = (message, error) => console.error(message, error),
 }: ReliabilityDeps): ReliabilityRecorder {
-  const recorder = createRecorder({ history });
+  const feedReaders = Array.isArray(trips) ? trips : [trips];
+  const recorders = feedReaders.map(() => createFeedRecorder(history));
+  const lastFeedFailures = feedReaders.map(() => '');
   let lastPrune = Number.NEGATIVE_INFINITY;
   let lastExported: number | null = null;
   let lastFailure = '';
   return {
     async check() {
       try {
-        const reading = await trips();
+        const readings = await Promise.allSettled(feedReaders.map((read) => read()));
         const now = Temporal.Instant.fromEpochMilliseconds(clock());
         await withSchedule((schedule) => {
           if (!schedule) return;
-          if (reading.status === 'checked') recorder.observe(reading.feed, schedule, now);
+          readings.forEach((result, i) => {
+            if (result.status === 'fulfilled') {
+              if (result.value.status === 'checked') recorders[i]!.observe(result.value.feed, schedule, now);
+              lastFeedFailures[i] = '';
+            } else {
+              const message = result.reason instanceof Error ? result.reason.message : String(result.reason);
+              if (message !== lastFeedFailures[i]) log('ottawamcp reliability recording failed:', result.reason);
+              lastFeedFailures[i] = message;
+            }
+          });
           if (clock() - lastPrune >= PRUNE_EVERY_MS) {
             lastPrune = clock();
             const cutoff = now.toZonedDateTimeISO(schedule.timezone).toPlainDate().subtract({ days: retentionDays });
@@ -286,7 +411,26 @@ export function createReliabilityRecorder({
         lastFailure = message;
       }
     },
-    health: () => recorder.health(Temporal.Instant.fromEpochMilliseconds(clock())),
+    health() {
+      const now = Temporal.Instant.fromEpochMilliseconds(clock());
+      let tripsTracked = 0;
+      let observationsLastHour = 0;
+      let finished = 0;
+      let finishedWithObservation = 0;
+      for (const recorder of recorders) {
+        recorder.health(now);
+        const counts = recorder.counts();
+        tripsTracked += counts.tripsTracked;
+        observationsLastHour += counts.observationsLastHour;
+        finished += counts.finished;
+        finishedWithObservation += counts.finishedWithObservation;
+      }
+      return {
+        tripsTracked,
+        observationsLastHour,
+        finishedWithObservationShare: finished === 0 ? null : finishedWithObservation / finished,
+      };
+    },
   };
 }
 
