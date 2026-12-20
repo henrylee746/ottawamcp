@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { EXCLUDE_CHOICES, MODE_CHOICES, type ExcludeChoice, type ModeChoice } from '../trip-url.ts';
 import { useCopy } from './locale.tsx';
 
@@ -20,6 +20,7 @@ export function WalkField({
 }) {
   const { copy } = useCopy();
   const modeId = useId();
+  const [excludeOpen, setExcludeOpen] = useState(() => exclude.length > 0);
   const modeChoices = [
     { value: null, label: copy.travelModes.all },
     { value: MODE_CHOICES[0], label: copy.travelModes['o-train'] },
@@ -40,15 +41,25 @@ export function WalkField({
           ))}
         </div>
       </fieldset>
-      <fieldset className="leave-out">
-        <legend>{copy.leaveOut}</legend>
-        {EXCLUDE_CHOICES.map((choice) => (
-          <label key={choice} className="check">
-            <input type="checkbox" checked={exclude.includes(choice)} onChange={() => toggle(choice)} />
-            {copy.leaveOutChoices[choice]}
-          </label>
-        ))}
-      </fieldset>
+      <details
+        className="leave-out-drawer"
+        open={excludeOpen}
+        onToggle={(event) => setExcludeOpen(event.currentTarget.open)}
+      >
+        <summary className="leave-out-summary">
+          <span>{copy.leaveOut}</span>
+          {exclude.length > 0 && <span className="leave-out-count">{exclude.length}</span>}
+        </summary>
+        <fieldset className="leave-out">
+          <legend className="visually-hidden">{copy.leaveOut}</legend>
+          {EXCLUDE_CHOICES.map((choice) => (
+            <label key={choice} className="check">
+              <input type="checkbox" checked={exclude.includes(choice)} onChange={() => toggle(choice)} />
+              {copy.leaveOutChoices[choice]}
+            </label>
+          ))}
+        </fieldset>
+      </details>
       <label className="check">
         <input type="checkbox" checked={bike} onChange={() => onChange({ bike: !bike })} />
         {copy.bikeAccess}

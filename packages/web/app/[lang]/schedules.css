@@ -225,19 +225,6 @@
   border-radius: 4px;
 }
 
-.leave-out {
-  display: grid;
-  gap: 0;
-  margin-block-start: 8px;
-  padding: 0;
-  border: 0;
-}
-
-.leave-out legend {
-  margin-block-end: 4px;
-  font-weight: 600;
-}
-
 .board-bar .board-views {
   margin-inline-end: auto;
 }
