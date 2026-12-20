@@ -1,6 +1,9 @@
 'use client';
 
+import { decodePolyline } from '@ottawamcp/server/polyline';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { ottawaNow } from '../ottawa-time.ts';
@@ -8,8 +11,11 @@ import { stopName } from '../stop-name.ts';
 import { useTool } from '../tools/client.ts';
 import { Problem } from './problem.tsx';
 import { RouteBadge } from './route-badge.tsx';
+import type { RouteMapDirection } from './route-map.tsx';
 import { ScheduleDateField } from './schedule-date-field.tsx';
 import { ScheduleDrawer } from './schedule-drawer.tsx';
+
+const RouteMap = dynamic(() => import('./route-map.tsx').then((mod) => mod.RouteMap), { ssr: false });
 
 export function RouteDay({
   language,
@@ -26,6 +32,28 @@ export function RouteDay({
   const router = useRouter();
   const day = date ?? ottawaNow().slice(0, 10);
   const schedule = useTool('route_schedule', { route, agency, date: day, language });
+  const [selectedDirection, setSelectedDirection] = useState(0);
+
+  useEffect(() => {
+    setSelectedDirection(0);
+  }, [route, agency, day]);
+
+  const mapDirections = useMemo<RouteMapDirection[]>(() => {
+    if (schedule.status !== 'ready') return [];
+    return schedule.answer.directions.flatMap((direction, index) => {
+      const mapped = schedule.answer.mapDirections[index];
+      if (!mapped) return [];
+      const from = stopName(direction.from.name, language);
+      const to = stopName(direction.to.name, language);
+      return [
+        {
+          label: `${stopName(direction.headsign, language)} (${from} → ${to})`,
+          path: decodePolyline(mapped.path).map(({ lat, lon }) => [lon, lat] as [number, number]),
+          stops: mapped.stops,
+        },
+      ];
+    });
+  }, [schedule, language]);
 
   function go(next: string) {
     const params = new URLSearchParams({ route, date: next });
@@ -49,6 +77,16 @@ export function RouteDay({
             <RouteBadge ride={schedule.answer} /> {schedule.answer.name}
           </h1>
           <p className="quiet">{copy.timetableNote}</p>
+          {mapDirections.length > 0 && (
+            <RouteMap
+              language={language}
+              mode={schedule.answer.mode}
+              route={schedule.answer.route}
+              directions={mapDirections}
+              selected={selectedDirection < mapDirections.length ? selectedDirection : 0}
+              onSelect={setSelectedDirection}
+            />
+          )}
           {schedule.answer.directions.length === 0 ? (
             <p className="note">{copy.routeDayEmpty}</p>
           ) : (
