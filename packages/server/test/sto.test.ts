@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { extraDestination } from '../src/live/extra-destination.ts';
 import { createLiveFeed, mergeLiveFeeds } from '../src/live/live-feed.ts';
 import { createStoLiveFeed, stoRequestUrl } from '../src/live/sto-feed.ts';
 import { liveFeedBytes, unix, vehicleFeedBytes } from './live-feed-bytes.ts';
-import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
+import { NO_SERVICE_ALERTS, type ServiceAlerts } from '../src/live/service-alerts.ts';
 import { importGtfs } from '../src/schedule/import.ts';
 import { openSchedule, type Schedule } from '../src/schedule/schedule.ts';
 import { directorySource } from '../src/schedule/sources.ts';
 import { isStopCode } from '../src/schedule/stop-code.ts';
 import { commuteAdvice, commuteAdviceInput, commuteAdviceOutput, commuteAdviceText } from '../src/tools/commute-advice.ts';
 import { liveBuses, liveBusesInput, liveBusesOutput } from '../src/tools/live-buses.ts';
+import { nextDepartures, nextDeparturesInput } from '../src/tools/next-departures.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { FIXTURES } from './helpers.ts';
 
@@ -141,4 +143,143 @@ test('the STO download signs the private key and does not send it', () => {
   assert.equal(url.searchParams.get('hash'), hash);
   assert.equal(url.searchParams.has('stream'), false);
   assert.equal(url.href.includes(secret), false);
+});
+
+test('after-midnight STO trips resolve to yesterday service day for updates and vehicle positions', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-sto-night-'));
+  writeFileSync(join(dir, 'agency.txt'), 'agency_id,agency_name,agency_url,agency_timezone\nSTO,STO,https://sto.ca,America/Toronto\n');
+  writeFileSync(
+    join(dir, 'stops.txt'),
+    [
+      'stop_id,stop_code,stop_name,stop_lat,stop_lon,location_type,parent_station,platform_code,wheelchair_boarding',
+      'S1,,NIGHT START,45.4292,-75.7185,0,,,1',
+      'S2,,NIGHT END,45.4562,-75.7185,0,,,1',
+    ].join('\n'),
+  );
+  writeFileSync(join(dir, 'routes.txt'), 'route_id,route_short_name,route_long_name,route_type\n15,15,Gatineau,3\n');
+  writeFileSync(
+    join(dir, 'calendar.txt'),
+    'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWK,1,1,1,1,1,0,0,20270301,20270331\n',
+  );
+  writeFileSync(join(dir, 'trips.txt'), 'route_id,service_id,trip_id,trip_headsign,wheelchair_accessible\n15,WK,night-trip,Gatineau,1\n');
+  writeFileSync(
+    join(dir, 'stop_times.txt'),
+    [
+      'trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type',
+      'night-trip,24:20:00,24:20:00,S1,1,0,0',
+      'night-trip,24:35:00,24:35:00,S2,2,0,0',
+    ].join('\n'),
+  );
+  const schedule = await scheduleOf([OC, { agency: 'sto', source: directorySource(dir) }]);
+  const traffic = createTrafficFeeds(async () => ({ events: [] }));
+  // 2027-03-10 00:10 Ottawa time (EST, before 2027-03-14 spring-forward): yesterday's service day is 2027-03-09.
+  const nowSec = Temporal.Instant.from('2027-03-10T00:10:00-05:00').epochMilliseconds / 1000;
+  const now = Temporal.Instant.fromEpochMilliseconds(nowSec * 1000);
+  const tripBytes = liveFeedBytes('00:10', [{ trip: 'night-trip', date: '', calls: [{ stop: 'S1', arrive: '00:26' }] }], '2027-03-10');
+  const stoTrips = createStoLiveFeed(undefined, async () => tripBytes, () => nowSec * 1000);
+  const live = mergeLiveFeeds([createLiveFeed(undefined), stoTrips]);
+  const advice = commuteAdviceOutput.parse(
+    (
+      await commuteAdvice(
+        { schedule, live, alerts: NO_SERVICE_ALERTS, traffic, now },
+        commuteAdviceInput.parse({
+          from: { latitude: 45.4292, longitude: -75.7185 },
+          to: { latitude: 45.4562, longitude: -75.7185 },
+        }),
+      )
+    ).result,
+  );
+  const ride = advice.options[0]?.legs.find((leg) => leg.kind === 'ride');
+  assert.ok(ride && ride.kind === 'ride');
+  assert.equal(ride.trip_id, '20270309:sto:night-trip');
+  assert.equal(ride.status, 'predicted');
+  assert.equal(ride.depart.slice(11, 16), '00:26');
+
+  // VehiclePositions feed with omitted start_date at 00:10 on 2027-03-10 must also resolve to 20270309.
+  const seenEpoch = Temporal.Instant.from('2027-03-10T00:09:00-05:00').epochMilliseconds / 1000;
+  const directBuses = {
+    status: 'checked' as const,
+    feed: {
+      at: nowSec,
+      buses: [
+        {
+          trip: { id: 'sto:night-trip', date: 0, route: '15', relationship: 0 },
+          number: '8499',
+          location: { lat: 45.4292, lon: -75.7185 },
+          bearing: 90,
+          seenAt: seenEpoch,
+        },
+      ],
+    },
+  };
+  const buses = liveBusesOutput.parse(liveBuses({ schedule, live: directBuses }, liveBusesInput.parse({ trip_ids: ['20270309:sto:night-trip'] })));
+  assert.equal(buses.total, 1);
+  assert.equal(buses.buses[0]?.trip_id, '20270309:sto:night-trip');
+  schedule.close();
+});
+
+test('does not attach OC Transpo service alerts to STO legs', async () => {
+  const schedule = await scheduleOf([OC, STO]);
+  const traffic = createTrafficFeeds(async () => ({ events: [] }));
+  const now = Temporal.Instant.from('2027-03-09T07:30:00-05:00');
+  const alerts: ServiceAlerts = {
+    at: unix('07:30'),
+    alerts: [
+      {
+        id: '999',
+        header: 'OC Transpo Route 15 detour',
+        description: 'Detour on OC Transpo route 15.',
+        routes: ['15'],
+        stops: [],
+        published: unix('07:00'),
+        url: 'https://www.octranspo.com/en/alerts/999',
+      },
+    ],
+  };
+  const advice = commuteAdviceOutput.parse(
+    (
+      await commuteAdvice(
+        { schedule, live: createLiveFeed(undefined), alerts: { alerts: async () => ({ status: 'checked', feed: alerts }) }, traffic, now },
+        commuteAdviceInput.parse({ from: { stop_code: '3009' }, to: { latitude: 45.4292, longitude: -75.7185 } }),
+      )
+    ).result,
+  );
+  const stoRide = advice.options[0]?.legs.find((leg) => leg.kind === 'ride' && leg.agency === 'sto');
+  assert.ok(stoRide && stoRide.kind === 'ride');
+  assert.deepEqual(stoRide.service_alerts, []);
+  schedule.close();
+});
+
+test('STO extra trips do not leak into OC Transpo next_departures and extraDestination scopes stop names by agency', async () => {
+  const schedule = await scheduleOf([OC, STO]);
+  const at = unix('07:30');
+  const stoExtra = {
+    trip: { id: 'sto:-900', date: 20270309, route: '15', relationship: 8 },
+    calls: [{ stop: 'RA', at: unix('08:10') }],
+  };
+  const ocExtra = {
+    trip: { id: '-900', date: 20270309, route: '1', relationship: 8 },
+    calls: [{ stop: 'RA', at: unix('08:10') }],
+  };
+  assert.equal(extraDestination(schedule, [stoExtra], 'sto:-900'), 'BANK/SOMERSET');
+  assert.equal(extraDestination(schedule, [ocExtra], '-900'), 'RIDEAU A');
+
+  const departures = nextDepartures(
+    {
+      schedule,
+      live: { status: 'checked', feed: { at, byDate: new Map(), extras: [stoExtra] } },
+      buses: {
+        status: 'checked',
+        feed: {
+          at,
+          buses: [{ trip: stoExtra.trip, number: '8400', location: { lat: 45.429, lon: -75.718 }, bearing: 0, seenAt: at - 30 }],
+        },
+      },
+      alerts: { status: 'unavailable', reason: 'off' },
+      now: Temporal.Instant.fromEpochMilliseconds(at * 1000),
+    },
+    nextDeparturesInput.parse({ stop_code: '3009', limit: 10 }),
+  );
+  assert.equal(departures.departures.some((d) => d.trip_id.includes('sto:')), false);
+  schedule.close();
 });

@@ -6,6 +6,7 @@ import type { ExtraTrip } from '../live/trip-updates.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
 import type { LiveBuses } from '../live/vehicles.ts';
 import type { Schedule, StopSummary } from '../schedule/schedule.ts';
+import { serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
 import { stoCredit, stoUpdated } from '../sto-credit.ts';
 import { liveCheck, liveCheckOutput } from './live-check.ts';
 import { requireSchedule } from './require-schedule.ts';
@@ -51,6 +52,28 @@ export const liveBusesDescription =
 
 const NEAR_METRES = 500;
 
+function resolveServiceDate(schedule: Schedule, tripId: string, seenAt: number): number {
+  const calDate = Temporal.Instant.fromEpochMilliseconds(seenAt * 1000).toZonedDateTimeISO(schedule.timezone).toPlainDate();
+  const times = schedule.tripTimes(tripId);
+  if (!times) return toGtfsDate(calDate);
+  let lastSec = times.start;
+  for (const call of times.calls.values()) {
+    if (call.depart > lastSec) lastSec = call.depart;
+  }
+  const midOffset = (times.start + lastSec) / 2;
+  let bestDate = calDate;
+  let bestDiff = Number.POSITIVE_INFINITY;
+  for (const candidate of [calDate.subtract({ days: 1 }), calDate, calDate.add({ days: 1 })]) {
+    const midEpoch = serviceDayOrigin(candidate, schedule.timezone).epochMilliseconds / 1000 + midOffset;
+    const diff = Math.abs(seenAt - midEpoch);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestDate = candidate;
+    }
+  }
+  return toGtfsDate(bestDate);
+}
+
 export function liveBuses(
   deps: { schedule: Schedule | null; live: LiveReading<LiveBuses>; extras?: readonly ExtraTrip[] },
   input: z.output<typeof liveBusesInput>,
@@ -62,8 +85,11 @@ export function liveBuses(
   if (live.status === 'unavailable') return { live_check: check, total: 0, buses: [], sto_credit: null };
   const wanted = input.trip_ids && new Set(input.trip_ids);
   const found = live.feed.buses
-    .filter((bus) => live.feed.at - bus.seenAt <= MAX_AGE_SECONDS)
-    .map((bus) => ({ ...bus, run: tripRun(bus.trip.date, bus.trip.id) }))
+    .filter((bus) => (bus.feedAt ?? live.feed.at) - bus.seenAt <= MAX_AGE_SECONDS)
+    .map((bus) => {
+      const date = bus.trip.date === 0 ? resolveServiceDate(schedule, bus.trip.id, bus.seenAt) : bus.trip.date;
+      return { ...bus, run: tripRun(date, bus.trip.id) };
+    })
     .filter(({ run, trip }) => (!wanted || wanted.has(run)) && (input.route === undefined || trip.route === input.route));
   const listed = found.slice(0, input.limit);
   const sto = listed.some(({ trip }) => trip.id.startsWith('sto:'));

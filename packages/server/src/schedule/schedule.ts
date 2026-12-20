@@ -104,8 +104,8 @@ export type Schedule = {
   platforms(code: StopCode): ReadonlyMap<string, string | null>;
   /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
   headsign(gtfsId: string): string | null;
-  /** The name of a stop by its id in live data, or null when the timetable does not have it. */
-  stopName(gtfsId: string): string | null;
+  /** The name of a stop by its id in live data, scoped by agency when given, or null when the timetable does not have it. */
+  stopName(gtfsId: string, agency?: Agency): string | null;
   /** The day the timetable was imported, as YYYY-MM-DD, or null when that was not recorded. */
   importedOn(): string | null;
   /** The timetable for trip planning. Read from the database on first use, which takes a moment. */
@@ -282,7 +282,22 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   `);
   const platformsQuery = db.prepare('SELECT gtfs_id, platform FROM stops WHERE code = ?');
   const headsignQuery = db.prepare('SELECT headsign FROM trips WHERE gtfs_id = ?');
-  const stopNameQuery = db.prepare('SELECT name FROM stops WHERE gtfs_id = ?');
+  const stopNameQuery = db.prepare('SELECT name FROM stops WHERE gtfs_id = ? LIMIT 1');
+  const stopNameByAgencyQuery = db.prepare(`
+    SELECT s.name FROM stops s
+    WHERE s.gtfs_id = ? AND EXISTS (
+      SELECT 1 FROM pattern_stops ps
+      JOIN timings tm ON tm.pattern = ps.pattern
+      JOIN trips t ON t.timing = tm.id
+      JOIN routes r ON r.id = t.route
+      WHERE ps.stop = s.id AND r.agency = ?
+    )
+    LIMIT 1
+  `);
+  const stopNameByCodePresence = {
+    'oc-transpo': db.prepare('SELECT name FROM stops WHERE gtfs_id = ? AND code IS NOT NULL LIMIT 1'),
+    sto: db.prepare('SELECT name FROM stops WHERE gtfs_id = ? AND code IS NULL LIMIT 1'),
+  } as const;
   const activeServicesQuery = db.prepare(`WITH ${ACTIVE_SERVICES} SELECT service FROM active ORDER BY service`);
   const timezone = metaValue('timezone');
   let timetable: Timetable | null = null;
@@ -405,12 +420,17 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       const row = headsignQuery.get(gtfsId) as { headsign: string } | undefined;
       return row ? row.headsign : null;
     },
-    stopName(gtfsId) {
-      let name = stopNameCache.get(gtfsId);
+    stopName(gtfsId, agency) {
+      const cacheKey = `${agency ?? ''}\0${gtfsId}`;
+      let name = stopNameCache.get(cacheKey);
       if (name === undefined) {
-        const row = stopNameQuery.get(gtfsId) as { name: string } | undefined;
+        const row = (
+          agency
+            ? (stopNameByAgencyQuery.get(gtfsId, agency) ?? stopNameByCodePresence[agency].get(gtfsId) ?? stopNameQuery.get(gtfsId))
+            : stopNameQuery.get(gtfsId)
+        ) as { name: string } | undefined;
         name = row ? row.name : null;
-        stopNameCache.set(gtfsId, name);
+        stopNameCache.set(cacheKey, name);
       }
       return name;
     },

@@ -53,10 +53,7 @@ function prefixTrips(feed: LiveTrips): LiveTrips {
 function prefixBuses(feed: LiveBuses): LiveBuses {
   return {
     at: feed.at,
-    buses: feed.buses.map((bus) => {
-      const trip = prefixDescriptor(bus.trip);
-      return { ...bus, trip: trip.date === 0 ? { ...trip, date: gtfsDateAt(bus.seenAt) } : trip };
-    }),
+    buses: feed.buses.map((bus) => ({ ...bus, trip: prefixDescriptor(bus.trip) })),
   };
 }
 
@@ -72,7 +69,7 @@ export function createStoLiveFeed(keys: StoKeys | undefined, fetchFeed?: StoFetc
   const load = fetchFeed ?? (keys ? download(keys, clock) : fetchSto);
   const absent = keys || fetchFeed ? null : 'No STO API key is set up on this server.';
   return {
-    trips: cachedLiveReading('STO', absent, () => load(FILES.trips).then((bytes) => readTripUpdates(bytes, { defaultDate: gtfsDateAt })).then(prefixTrips), clock),
+    trips: cachedLiveReading('STO', absent, () => load(FILES.trips).then((bytes) => readTripUpdates(bytes, { allowUndated: true, defaultDate: gtfsDateAt })).then(prefixTrips), clock),
     buses: cachedLiveReading('STO', absent, () => load(FILES.buses).then(readVehicles).then(prefixBuses), clock),
   };
 }
