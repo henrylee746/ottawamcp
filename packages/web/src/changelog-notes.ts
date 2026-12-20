@@ -20,6 +20,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Moved How this was answered down alongside the disclaimer with a stacked list, collapsed Available tools and Good to know into closed drawers on the AI guide, added one-click Add to Claude.ai and Add to Cursor buttons plus copy-paste agent prompts, and made tables and code blocks wrap or stack into cards on phones to avoid horizontal scrolling.',
     fr: 'Déplacement de D’où viennent ces réponses près de l’avertissement avec une liste empilée, regroupement de Outils disponibles et Bon à savoir dans des tiroirs fermés sur le guide IA, ajout de boutons en un clic Ajouter à Claude.ai et Ajouter à Cursor ainsi que d’invites prêtes à coller pour les agents, et adaptation des tableaux et blocs de code en cartes empilées sur mobile pour éviter le défilement horizontal.',
   },
+  '#168': {
+    en: 'The eval tool was released as version 0.3.1.',
+    fr: 'L’outil d’évaluation a été publié en version 0.3.1.',
+  },
   '#167': {
     en: 'The eval no longer lets Claude’s browser tools into runs that are meant to have no tools, so the no-tools score cannot come from looking answers up on the web.',
     fr: 'L’évaluation ne laisse plus les outils de navigation de Claude entrer dans les exécutions censées n’avoir aucun outil, de sorte que le résultat sans outils ne peut pas venir de recherches sur le Web.',
