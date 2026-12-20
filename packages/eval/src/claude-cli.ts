@@ -46,7 +46,8 @@ export type Tools = { target: Target; allowed: ToolInfo[]; all: ToolInfo[] };
 
 /**
  * Sends each question to `claude -p`, so a run bills the logged-in account's plan and not an API key.
- * It starts in an empty folder with none of Claude Code's own tools, no settings and no skills. With `tools`
+ * It starts in an empty folder with none of Claude Code's own tools, no settings, no skills and no Chrome integration, whose browser tools
+ * would otherwise reach a baseline run and let it look answers up on the web. With `tools`
  * the only tools are the server's `allowed` ones. Without, there are none, which is the baseline.
  */
 export function claudeCliAsk({ model, system, tools, timeoutMs = 300_000 }: { model: string; system: string; tools?: Tools; timeoutMs?: number }): Ask {
@@ -56,6 +57,7 @@ export function claudeCliAsk({ model, system, tools, timeoutMs = 300_000 }: { mo
     '--model', model,
     '--tools', '',
     '--strict-mcp-config',
+    '--no-chrome',
     '--setting-sources', '',
     '--disable-slash-commands',
     '--no-session-persistence',
