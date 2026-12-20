@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { handleDailyReliability } from '../src/tools/daily-export.ts';
 import { REQUESTS_PER_MINUTE } from '../src/tools/rate-limit.ts';
 
-const CSV = 'route,hour,day_type,observations,trips,on_time_share,late_share,median_delay_seconds,p90_delay_seconds\n95,8,weekday,10,10,0.5,0.4,299,900\n';
+const CSV = 'agency,route,hour,day_type,observations,trips,on_time_share,late_share,median_delay_seconds,p90_delay_seconds\noc-transpo,95,8,weekday,10,10,0.5,0.4,299,900\n';
 // 08:00 in Ottawa on 2027-03-09.
 const NOW = Temporal.Instant.from('2027-03-09T13:00:00Z');
 

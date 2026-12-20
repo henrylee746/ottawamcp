@@ -12,6 +12,7 @@ import {
   formatPercent,
   onTimeTier,
   recordingBannerState,
+  selectInitialRoute,
 } from '../src/reliability-view.ts';
 import { handleReliabilityGrid } from '../src/tools/reliability-grid.ts';
 import { REQUESTS_PER_MINUTE } from '../src/tools/rate-limit.ts';
@@ -116,14 +117,42 @@ test('a stop search on a route keeps the stops that route serves as a bus', () =
   assert.deepEqual(filterStopsForRoute(stops, '1'), []);
 });
 
+describe('initial route selection', () => {
+  const routes = [
+    { agency: 'oc-transpo' as const, route: '7', name: 'St-Laurent' },
+    { agency: 'oc-transpo' as const, route: '15', name: 'Blair' },
+    { agency: 'sto' as const, route: '15', name: 'DES ERABLES' },
+    { agency: 'sto' as const, route: '400', name: 'Rapibus' },
+  ];
+
+  test('picks explicit agency, STO-only route without agency, OC Transpo on collision, and route 7 by default', () => {
+    assert.deepEqual(selectInitialRoute(routes, 'sto', '15'), { agency: 'sto', route: '15' });
+    assert.deepEqual(selectInitialRoute(routes, 'sto', undefined), { agency: 'sto', route: '15' });
+    assert.deepEqual(selectInitialRoute(routes, undefined, '400'), { agency: 'sto', route: '400' });
+    assert.deepEqual(selectInitialRoute(routes, undefined, '15'), { agency: 'oc-transpo', route: '15' });
+    assert.deepEqual(selectInitialRoute(routes, undefined, undefined), { agency: 'oc-transpo', route: '7' });
+    assert.equal(selectInitialRoute([], 'sto', '15'), null);
+  });
+});
+
 describe('the page copy', () => {
   test('has the same strings in English and French', () => {
     assert.deepEqual(Object.keys(RELIABILITY_COPY.fr).sort(), Object.keys(RELIABILITY_COPY.en).sort());
   });
 
   test('has no long dashes or curly quotes', () => {
-    const texts = (value: unknown): string[] =>
-      typeof value === 'string' ? [value] : typeof value === 'function' ? texts(value('7', '3009', 'Rideau')) : value && typeof value === 'object' ? Object.values(value).flatMap(texts) : [];
+    const texts = (value: unknown): string[] => {
+      if (typeof value === 'string') return [value];
+      if (typeof value === 'function') {
+        return [
+          ...texts(value('oc-transpo', '7', 'St-Laurent', '3009')),
+          ...texts(value('sto', '15', 'DES ERABLES', null)),
+          ...texts(value('7', '3009', 'Rideau')),
+        ];
+      }
+      if (value && typeof value === 'object') return Object.values(value).flatMap(texts);
+      return [];
+    };
     for (const text of texts(RELIABILITY_COPY)) assert.doesNotMatch(text, /[—–‘’“”]/, text);
   });
 });
@@ -141,17 +170,17 @@ describe('the grid route', () => {
       cache: options.cache ?? createTtlCache(),
     });
 
-  test('answers with the grid for the route and stop asked for', async () => {
+  test('answers with the grid for the agency, route and stop asked for', async () => {
     let asked: object | null = null;
-    const response = await ask('?route=7&stop_code=3009', async (input) => ((asked = input), grid), {}, {});
+    const response = await ask('?agency=sto&route=15', async (input) => ((asked = input), grid), {}, {});
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'public, max-age=300');
     assert.deepEqual(await response.json(), grid);
-    assert.deepEqual(asked, { route: '7', stop_code: '3009' });
+    assert.deepEqual(asked, { agency: 'sto', route: '15' });
   });
 
-  test('turns down a missing route or a stop code that is not 4 digits', async () => {
-    for (const query of ['', '?route=7&stop_code=12']) {
+  test('turns down a missing route, an invalid agency, or a stop code that is not 4 digits', async () => {
+    for (const query of ['', '?agency=bad&route=15', '?route=7&stop_code=12']) {
       const response = await ask(query);
       assert.equal(response.status, 400);
       assert.equal(((await response.json()) as { error: { code: string } }).error.code, 'INVALID_INPUT');

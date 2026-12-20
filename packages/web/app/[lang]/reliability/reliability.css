@@ -43,6 +43,35 @@
   gap: 12px 24px;
 }
 
+.reliability-agency {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.reliability-agencies {
+  inline-size: min(100%, 16rem);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 760px) {
+  .reliability-agencies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.reliability-agencies .segment[aria-pressed='true'],
+.reliability-agencies .segment[aria-pressed='true']:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.reliability-whole-route {
+  align-self: end;
+  padding-block-end: 10px;
+}
+
 .reliability-route {
   display: grid;
   gap: 4px;
@@ -50,7 +79,8 @@
   max-inline-size: 100%;
 }
 
-.reliability label {
+.reliability label,
+.reliability .control-label {
   font-weight: 600;
 }
 

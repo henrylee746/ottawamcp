@@ -8,7 +8,7 @@ import { ReliabilityExplorer, ReliabilityLanguageLink, type StopFailure } from '
 import { COPY } from '../../../src/copy.ts';
 import { isLanguage, type Language } from '../../../src/language.ts';
 import { RELIABILITY_COPY } from '../../../src/reliability-copy.ts';
-import { type RecordingBanner, recordingBannerState } from '../../../src/reliability-view.ts';
+import { type RecordingBanner, recordingBannerState, type ReliabilityAgency, selectInitialRoute } from '../../../src/reliability-view.ts';
 import type { ToolFailure } from '../../../src/tools/caller.ts';
 import { toolFailure } from '../../../src/tools/reliability-grid.ts';
 import { sharedReliabilityGrid, sharedReliabilityRoutes } from '../../../src/tools/shared.ts';
@@ -18,10 +18,8 @@ import './reliability.css';
 // The history grows as buses run, so every visit reads it.
 export const dynamic = 'force-dynamic';
 
-const DEFAULT_ROUTE = '7';
-
 type Param = string | string[] | undefined;
-type Props = { params: Promise<{ lang: string }>; searchParams: Promise<{ route?: Param; stop?: Param }> };
+type Props = { params: Promise<{ lang: string }>; searchParams: Promise<{ agency?: Param; route?: Param; stop?: Param }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await params;
@@ -34,17 +32,17 @@ const first = (value: Param) => (Array.isArray(value) ? value[0] : value);
 type InitialView = { grid: ReliabilityGridResult | null; failure: ToolFailure | null; stopFailure: StopFailure | null };
 
 /** The grid for the stop when it has one on this route, else for the whole route with the reason the stop was dropped. */
-async function loadInitialView(route: string, stop: string | null): Promise<InitialView> {
+async function loadInitialView(agency: ReliabilityAgency, route: string, stop: string | null): Promise<InitialView> {
   let stopFailure: StopFailure | null = null;
-  if (stop !== null) {
+  if (stop !== null && agency === 'oc-transpo') {
     try {
-      return { grid: await sharedReliabilityGrid(reliabilityGridInput.parse({ route, stop_code: stop })), failure: null, stopFailure };
+      return { grid: await sharedReliabilityGrid(reliabilityGridInput.parse({ agency, route, stop_code: stop })), failure: null, stopFailure };
     } catch (error) {
       stopFailure = { stop, code: toolFailure(error).code };
     }
   }
   try {
-    return { grid: await sharedReliabilityGrid(reliabilityGridInput.parse({ route })), failure: null, stopFailure };
+    return { grid: await sharedReliabilityGrid(reliabilityGridInput.parse({ agency, route })), failure: null, stopFailure };
   } catch (error) {
     return { grid: null, failure: toolFailure(error), stopFailure };
   }
@@ -91,21 +89,27 @@ export default async function Page({ params, searchParams }: Props) {
     return frame(<Problem error={toolFailure(error)} />);
   }
   const banner = recordingBannerState(routes.recording, routes.problem);
-  const wanted = first(query.route);
-  const route = [wanted, DEFAULT_ROUTE].find((candidate) => routes.routes.some((option) => option.route === candidate)) ?? routes.routes[0]?.route;
-  if (banner.kind !== 'active' || route === undefined) {
+  const selected = selectInitialRoute(routes.routes, first(query.agency), first(query.route));
+  const credit = routes.sto_updated !== null ? <p className="credits">{COPY[language].credits.sto(routes.sto_updated)}</p> : null;
+  if (banner.kind !== 'active' || selected === null) {
     return frame(
       <>
         <Banner banner={banner} language={language} />
         {banner.kind === 'active' && <p className="note">{copy.noRoutes}</p>}
+        {credit}
       </>,
     );
   }
 
   const stop = first(query.stop);
-  const initial = await loadInitialView(route, stop !== undefined && /^\d{4}$/.test(stop) ? stop : null);
+  const initial = await loadInitialView(selected.agency, selected.route, selected.agency === 'oc-transpo' && stop !== undefined && /^\d{4}$/.test(stop) ? stop : null);
   if (initial.grid?.problem) {
-    return frame(<p className="reliability-banner" role="status">{copy.historyUnreadable}</p>);
+    return frame(
+      <>
+        <p className="reliability-banner" role="status">{copy.historyUnreadable}</p>
+        {credit}
+      </>,
+    );
   }
   return frame(
     <>
@@ -113,11 +117,13 @@ export default async function Page({ params, searchParams }: Props) {
       <ReliabilityExplorer
         language={language}
         routes={routes.routes}
-        initialRoute={route}
+        initialAgency={selected.agency}
+        initialRoute={selected.route}
         initialGrid={initial.grid}
         initialFailure={initial.failure}
         initialStopFailure={initial.stopFailure}
       />
+      {credit}
     </>,
   );
 }

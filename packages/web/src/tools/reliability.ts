@@ -17,8 +17,8 @@ export type ReliabilityCacheOptions = {
 const defaultCache = createTtlCache<ToolAnswer<'reliability'>>();
 const DEFAULT_SLOW_MS = 50;
 
-const cacheKey = ({ route, stop_code, hour, time, day_type }: ReliabilityInput) =>
-  JSON.stringify([route, stop_code ?? null, hour ?? null, time ?? null, day_type ?? null]);
+const cacheKey = ({ agency, route, stop_code, hour, time, day_type }: ReliabilityInput) =>
+  JSON.stringify([agency ?? null, route, stop_code ?? null, hour ?? null, time ?? null, day_type ?? null]);
 
 const STATUS: Partial<Record<ToolFailure['code'], number>> = { NO_DATABASE: 503, OUTDATED_DATABASE: 503, INTERNAL: 500 };
 const HISTORY_UNREADABLE = 'The recorded history could not be read.';
@@ -46,6 +46,7 @@ export async function handleReliability(
           : { hour: Number.NaN }
         : { hour: Number(hour) };
   const parsed = reliabilityInput.safeParse({
+    ...(url.searchParams.get('agency') ? { agency: url.searchParams.get('agency') } : {}),
     route: url.searchParams.get('route') ?? '',
     ...(url.searchParams.get('stop_code') ? { stop_code: url.searchParams.get('stop_code') } : {}),
     ...hourArg,
