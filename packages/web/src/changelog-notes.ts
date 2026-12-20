@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#182': {
+    en: 'Added a Print this trip button to the trip planner. On paper the trip shows its start and destination, every option and the step-by-step details, without the map, the form or the page links.',
+    fr: 'Ajout d’un bouton Imprimer ce trajet au planificateur. Sur papier, le trajet affiche son départ et son arrivée, toutes les options et le détail étape par étape, sans la carte, le formulaire ni les liens de la page.',
+  },
   '#181': {
     en: 'The site can show a stop’s whole day, a route’s trips for a chosen day, and leave STO, school, or special-event routes out of a trip.',
     fr: 'Le site peut afficher la journée complète d’un arrêt, les trajets d’une ligne pour un jour choisi, et exclure la STO, les circuits scolaires ou les circuits d’événements spéciaux d’un trajet.',
