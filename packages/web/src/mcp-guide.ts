@@ -456,9 +456,17 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
         'Upcoming departures at a stop across all platforms, with route, headsign, live and scheduled time, minutes away, platform, and cancellations.',
     },
     {
+      name: 'stop_schedule',
+      summary: 'Every scheduled departure at a stop on one service day, grouped by route and destination. Times are the timetable’s, not live.',
+    },
+    {
+      name: 'route_schedule',
+      summary: 'Every trip of one OC Transpo or STO route on one service day, grouped by direction, with the time each trip leaves its first stop.',
+    },
+    {
       name: 'commute_advice',
       summary:
-        'Transit trips between two stop codes or points (up to 3 transfers), leaving at or arriving by a time, using live bus times and listing road events along each bus leg.',
+        'Transit trips between two stop codes or points (up to 3 transfers), leaving at or arriving by a time, using live bus times and listing road events along each bus leg. Can leave out STO, school routes or special event routes.',
     },
     {
       name: 'live_buses',
@@ -501,9 +509,17 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
         'Prochains départs à un arrêt sur tous ses quais, avec circuit, destination, heure prévue et en temps réel, minutes restantes, quai et annulations.',
     },
     {
+      name: 'stop_schedule',
+      summary: 'Tous les départs prévus à un arrêt un jour de service, regroupés par circuit et destination. Les heures sont celles de l’horaire, pas en temps réel.',
+    },
+    {
+      name: 'route_schedule',
+      summary: 'Tous les trajets d’une ligne d’OC Transpo ou de la STO un jour de service, regroupés par direction, avec l’heure de départ du premier arrêt.',
+    },
+    {
       name: 'commute_advice',
       summary:
-        'Trajets entre deux arrêts ou points (jusqu’à 3 correspondances), départ à ou arrivée avant une heure, avec prévisions d’autobus et perturbations routières sur le parcours.',
+        'Trajets entre deux arrêts ou points (jusqu’à 3 correspondances), départ à ou arrivée avant une heure, avec prévisions d’autobus et perturbations routières sur le parcours. Peut exclure la STO, les circuits scolaires ou les circuits d’événements spéciaux.',
     },
     {
       name: 'live_buses',

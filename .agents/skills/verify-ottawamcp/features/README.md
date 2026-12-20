@@ -15,7 +15,7 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 
 ## Features
 
-- [Plan a transit trip](./plan-trip.md) covers stop selection, example trip, time modes, walk limit, Park & Ride, swapping, map clicks, device location, URL reload, panel width, More map, and phone layout.
+- [Plan a transit trip](./plan-trip.md) covers stop selection, example trip, time modes, travel mode, leaving out STO, school and special-event routes, Park & Ride, swapping, map clicks, device location, URL reload, panel width, More map, and phone layout.
 - [Street address and place search](./address-search.md) covers Ottawa and Gatineau address lookup, landmark formatting, bilingual place-name URLs, French direction words, and stdio `find_place`.
 - [Stop departures inspector](./stop-departures.md) covers inspecting stops from itinerary buttons, a start-only or destination-only trip, and setting trip ends from the departure board.
 - [City road events, Park & Ride, and bilingual UI](./city-feeds-and-bilingual.md) covers map layer toggles, live buses, event and lot inspection, footer tool logs, and `/fr` switching.
@@ -26,4 +26,5 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 - [Tool playground and data freshness](./playground-and-status.md) covers `/en/playground`, `/fr/playground`, the freshness line, and `GET /api/status`.
 - [Public reliability page](./reliability-page.md) covers `/en/reliability` and `/fr/reliability`, empty history state, route picker, heatmap and table views, cell details, stop drill-down, `/api/reliability/daily` export, bilingual links, and mobile layout.
 - [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all twelve tools over stdio, `find_route` mode filtering, `next_departures` pagination, and `NO_DATABASE` vs missing-file behavior.
-- [Stop board](./stop-board.md) covers `/en/departures` and `/fr/departures`, stop-code suggestions, the street map, and the embedded departures board.
+- [Stop board](./stop-board.md) covers `/en/departures` and `/fr/departures`, stop-code suggestions, the street map, the embedded departures board, and a stop's whole day.
+- [Route timetable](./route-timetable.md) covers `/en/routes` and `/fr/routes`, route search, suggested routes, a day's trips by direction, and the date field.

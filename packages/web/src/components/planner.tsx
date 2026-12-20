@@ -102,6 +102,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           limit: 4,
           ...(when.kind !== 'now' && { [when.kind]: when.at }),
           ...(trip.mode !== null && { modes: [trip.mode] }),
+          ...(trip.exclude.length > 0 && { exclude: [...trip.exclude] }),
           ...(trip.parkAndRide && { park_and_ride: true }),
         }
       : null;
@@ -221,6 +222,9 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             <Link className="language" href={`/${language}/departures`}>
               {copy.departuresLink}
             </Link>
+            <Link className="language" href={`/${language}/routes`}>
+              {copy.routesLink}
+            </Link>
             <Link className="language" href={`/${language}/reliability`}>
               {copy.reliabilityLink}
             </Link>
@@ -252,7 +256,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             </button>,
           )}
           <WhenField when={when} onChange={(next) => setTrip({ when: next })} />
-          <WalkField mode={trip.mode} parkAndRide={trip.parkAndRide} onChange={setTrip} />
+          <WalkField mode={trip.mode} exclude={trip.exclude} parkAndRide={trip.parkAndRide} onChange={setTrip} />
         </form>
         <div className="answer">{answer()}</div>
         <div className="footer">
@@ -419,7 +423,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
       ? {
           no_stop_near_origin: copy.noStopNearStart,
           no_stop_near_destination: copy.noStopNearEnd,
-          no_service: trip.mode ? copy.noServiceForMode(trip.mode) : copy.noService,
+          no_service: trip.exclude.length > 0 ? copy.noTransitAfterExclude : trip.mode ? copy.noServiceForMode(trip.mode) : copy.noService,
         }[noTransit]
       : widened && (kind === 'depart_at' ? copy.widenedAfter : copy.widenedBefore);
     const today = ottawaNow().slice(0, 10) === time.slice(0, 10);

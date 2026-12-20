@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#181': {
+    en: 'The site can show a stop’s whole day, a route’s trips for a chosen day, and leave STO, school, or special-event routes out of a trip.',
+    fr: 'Le site peut afficher la journée complète d’un arrêt, les trajets d’une ligne pour un jour choisi, et exclure la STO, les circuits scolaires ou les circuits d’événements spéciaux d’un trajet.',
+  },
   '#180': {
     en: 'Trip planning can leave out STO buses, OC Transpo school routes, or special-event routes.',
     fr: 'La planification de trajet peut exclure les autobus de la STO, les circuits scolaires d’OC Transpo ou les circuits d’événements spéciaux.',
