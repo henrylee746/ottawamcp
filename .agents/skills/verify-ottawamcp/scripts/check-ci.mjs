@@ -34,7 +34,7 @@ const HTML_CHECKS = [
   ['/fr/eval', ['Les modèles côte à côte', 'Sans le serveur', 'Avec le serveur']],
   ['/en/mcp', ['Use ottawamcp with AI tools', 'service_status', 'reliability']],
   ['/en/playground', ['Try the tools', 'Is the data fresh?']],
-  ['/en/reliability', ['How often OC Transpo buses run late', 'Recording has only just started on this server']],
+  ['/en/reliability', ['How often OC Transpo and STO buses run late', 'Recording has only just started on this server']],
   ['/en/departures', ['Stop code']],
 ];
 
