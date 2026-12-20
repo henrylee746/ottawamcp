@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#195': {
+    en: 'The trip planner note now mentions walking and/or biking time estimates only when the options include those legs, and notes that they are estimated from average speed.',
+    fr: 'La note du planificateur mentionne maintenant les estimations de marche et/ou de vélo seulement lorsque les options comprennent ces trajets, et précise qu’elles sont calculées à vitesse moyenne.',
+  },
   '#194': {
     en: 'Updated the README trip planner screenshot to show the bike-to-transit toggle added in #191.',
     fr: 'Mise à jour de la capture d’écran du planificateur dans le README pour afficher l’option vélo vers le transport en commun ajoutée dans #191.',
