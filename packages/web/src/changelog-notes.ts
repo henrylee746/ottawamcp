@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#197': {
+    en: 'The Leave out filters in the trip planner are now inside a collapsible container (collapsed by default, auto-opened when a link includes excluded routes) with a count badge showing how many filters are active.',
+    fr: 'Les filtres Exclure du planificateur sont maintenant regroupés dans un panneau repliable (fermé par défaut, ouvert automatiquement si le lien exclut déjà des circuits) avec un badge indiquant le nombre de filtres actifs.',
+  },
   '#196': {
     en: 'Bike routes now obey OpenStreetMap one-way rules, while respecting contraflow bike lanes and two-way bicycle exceptions. Walking routes remain two-way.',
     fr: 'Les itinéraires à vélo respectent maintenant les sens uniques d’OpenStreetMap, tout en tenant compte des pistes à contresens et des exceptions pour vélos. Les trajets à pied restent à double sens.',
