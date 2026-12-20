@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#180': {
+    en: 'Trip planning can leave out STO buses, OC Transpo school routes, or special-event routes.',
+    fr: 'La planification de trajet peut exclure les autobus de la STO, les circuits scolaires d’OC Transpo ou les circuits d’événements spéciaux.',
+  },
   '#178': {
     en: 'Assistants can ask for every trip of a route on one day, grouped by direction, including short turns.',
     fr: 'Les assistants peuvent demander tous les trajets d’une ligne pour une journée, regroupés par direction, y compris les trajets partiels.',

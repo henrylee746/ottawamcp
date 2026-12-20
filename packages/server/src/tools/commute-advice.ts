@@ -6,6 +6,7 @@ import type { LiveFeed, LiveReading } from '../live/live-feed.ts';
 import { alertsFor, type ServiceAlert, type ServiceAlertFeed } from '../live/service-alerts.ts';
 import type { Leg } from '../planner/itinerary.ts';
 import type { Network } from '../planner/network.ts';
+import { type Exclusion, ExclusionSchema, excluding } from '../planner/exclusions.ts';
 import { type Option, type Plan, planJourneys, type When } from '../planner/plan.ts';
 import { RULES, walkLimits } from '../planner/rules.ts';
 import { filterServiceDay } from '../planner/service-day.ts';
@@ -55,6 +56,14 @@ export const commuteAdviceInput = z.object({
     .max(2)
     .optional()
     .describe('Transit modes to use: "o-train" (O-Train rail lines), "bus" (OC Transpo and STO buses). Leave out for all modes.'),
+  exclude: z
+    .array(ExclusionSchema)
+    .default([])
+    .describe(
+      'Kinds of service to leave out of every option, Park & Ride included. sto: STO buses in Gatineau. ' +
+        'school: OC Transpo school routes, numbered 600 to 699. special_event: OC Transpo special event routes, numbered 400 to 499. ' +
+        'A walk-only option is still given when walking is quicker. Use modes to keep only the O-Train or only buses.',
+    ),
   park_and_ride: z
     .boolean()
     .default(false)
@@ -170,6 +179,7 @@ export const commuteAdviceOutput = z.object({
     time: z.string(),
     walk_limit_m: z.number().int().describe('The straight-line walk to or from a stop that was searched.'),
     change_walk_limit_m: z.number().int().describe('The straight-line walk between vehicles that was searched.'),
+    exclude: z.array(ExclusionSchema).describe('The kinds of service left out, as asked.'),
   }),
   live_check: liveCheckOutput,
   alert_check: alertCheckOutput,
@@ -228,7 +238,7 @@ export const commuteAdviceDescription =
   'find_stop first for a stop or station name, or find_place for a street address or landmark. Buses in the next few hours run at ' +
   'OC Transpo and STO live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train and later ' +
   'trips use the timetable. A feed that did not answer leaves that agency on the timetable. Stops and rides say whether they take a wheelchair when the feed publishes it. Set ' +
-  'walk_limit_m for a shorter or longer walk, modes to keep only "o-train" or "bus", and park_and_ride for one option that drives to a lot first. Each ride lists ' +
+  'walk_limit_m for a shorter or longer walk, modes to keep only "o-train" or "bus", exclude to leave out STO, school routes or special event routes, and park_and_ride for one option that drives to a lot first. Each ride lists ' +
   'the OC Transpo alerts that name its route or stops, but trip times do not account for them. A road event on the route does not say whether or how long a bus will be held up.';
 
 type Place = { readonly origin: NonNullable<Origin>; readonly points: readonly LatLon[] };
@@ -271,7 +281,8 @@ export async function commuteAdvice(
   const filterModes = requestedModes && requestedModes.size < 2 ? requestedModes : null;
   const days = dayOffsets
     .map((offset) => timetable.serviceDay(date.add({ days: offset }), trips))
-    .map((day) => (filterModes ? filterServiceDay(day, filterModes) : day));
+    .map((day) => (filterModes ? filterServiceDay(day, filterModes) : day))
+    .map((day) => excluding(timetable.network, timetable.routes, day, input.exclude));
   const when: When = { kind, time: kind === 'depart_at' ? Math.ceil(unixSeconds(time)) : Math.floor(unixSeconds(time)) };
   const plan = planJourneys({ network, days, from: from.points, to: to.points, when, limit: input.limit });
 
@@ -298,12 +309,19 @@ export async function commuteAdvice(
   const result: CommuteAdviceResult = {
       from: from.origin,
       to: to.origin,
-      request: { kind, time: isoTime(time, timezone), walk_limit_m: network.limits.access, change_walk_limit_m: network.limits.change },
+      request: {
+        kind,
+        time: isoTime(time, timezone),
+        walk_limit_m: network.limits.access,
+        change_walk_limit_m: network.limits.change,
+        exclude: input.exclude,
+      },
       live_check: liveCheck(live, timezone),
       alert_check: liveCheck(alertFeed, timezone),
       options,
       road_check: roads.check,
       notes: [
+        ...exclusionNotes(input.exclude, options),
         ...notesFor(plan, network, when, live, alertFeed.status === 'checked', schedule, deps.now, filterModes),
         ...parkAndRideNotes(lots, parked, input.language, filterModes),
         ...wheelchairNotes(options),
@@ -690,6 +708,11 @@ function stoNotes(options: readonly OptionResult[], language: Language, schedule
   return [stoCredit(language, stoUpdated(liveAsOf, schedule.importedOn(), schedule.feedEnd.toString()))];
 }
 
+function exclusionNotes(exclude: readonly Exclusion[], options: readonly OptionResult[]): string[] {
+  if (exclude.length === 0 || options.some((option) => option.legs.some((leg) => leg.kind === 'ride'))) return [];
+  return [`With ${new Intl.ListFormat('en').format(new Set(exclude))} excluded, no transit trip was found. Excluding less may find one.`];
+}
+
 function wheelchairNotes(options: readonly OptionResult[]): string[] {
   const stops = options.flatMap((option) => option.legs.flatMap((leg) => (leg.kind === 'ride' ? [leg.from, leg.to] : [])));
   return stops.some((stop) => stop.wheelchair_boarding === 'unknown')
@@ -702,7 +725,8 @@ export function commuteAdviceText(result: CommuteAdviceReply): string {
     place.stop_code ? `${place.stop_name} (${place.stop_code})` : `${place.latitude}, ${place.longitude}`;
   const day = result.request.time.slice(0, 10);
   const clock = (time: string) => (time.startsWith(day) ? time.slice(11, 16) : `${time.slice(0, 10)} ${time.slice(11, 16)}`);
-  const asked = `${result.request.kind === 'depart_at' ? 'leaving from' : 'arriving by'} ${day} ${clock(result.request.time)}`;
+  const excluded = result.request.exclude.length > 0 ? `, excluding ${result.request.exclude.join(', ')}` : '';
+  const asked = `${result.request.kind === 'depart_at' ? 'leaving from' : 'arriving by'} ${day} ${clock(result.request.time)}${excluded}`;
   const lines = [`${placeName(result.from)} to ${placeName(result.to)}, ${asked}:`];
   for (const [i, option] of result.options.entries()) {
     const rides = option.legs.filter((leg) => leg.kind === 'ride').length;
