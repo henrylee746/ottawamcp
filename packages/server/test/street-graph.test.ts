@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isCyclable, isWalkable, readBikeGraph, readStreetGraph } from '../src/streets/street-graph.ts';
+import { bikeOneWay, isCyclable, isWalkable, readBikeGraph, readStreetGraph } from '../src/streets/street-graph.ts';
+import { createStreets } from '../src/streets/streets.ts';
 import { openBikeStreets, openStreets, writeStreetGraph } from '../src/streets/streets-file.ts';
 import { osmFile } from './osm-file.ts';
 
@@ -131,4 +132,79 @@ test('stores an optional bike graph in streets.sqlite while keeping walk-only fi
   writeStreetGraph(bothPath, walkGraph, [], bikeGraph);
   assert.ok(openStreets(bothPath));
   assert.ok(openBikeStreets(bothPath));
+});
+
+test('interprets OSM one-way rules for bicycles including contraflow exceptions', () => {
+  const dir = (tags: Record<string, string>) => bikeOneWay(new Map(Object.entries(tags)));
+  assert.equal(dir({ highway: 'residential' }), 0);
+  assert.equal(dir({ highway: 'residential', oneway: 'yes' }), 1);
+  assert.equal(dir({ highway: 'residential', oneway: '-1' }), -1);
+  assert.equal(dir({ highway: 'residential', oneway: 'no' }), 0);
+  assert.equal(dir({ highway: 'residential', oneway: 'yes', 'oneway:bicycle': 'no' }), 0);
+  assert.equal(dir({ highway: 'residential', oneway: 'no', 'oneway:bicycle': 'yes' }), 1);
+  assert.equal(dir({ highway: 'residential', 'oneway:bicycle': '-1' }), -1);
+  assert.equal(dir({ highway: 'residential', oneway: 'yes', cycleway: 'opposite_lane' }), 0);
+  assert.equal(dir({ highway: 'residential', oneway: 'yes', 'cycleway:left': 'opposite' }), 0);
+  assert.equal(dir({ highway: 'primary', junction: 'roundabout' }), 1);
+});
+
+test('bike routing respects one-way direction while walking stays two-way', () => {
+  // West (1) -> East (2) is one-way eastbound; South (3) -> North (4) gives a longer return loop only when present.
+  const oneWayFile = osmFile(
+    [[1, 45.4, -75.702], [2, 45.4, -75.7]],
+    [{ refs: [1, 2], tags: { highway: 'residential', oneway: 'yes' } }],
+  );
+  const walk = createStreets(readStreetGraph(oneWayFile));
+  const bike = createStreets(readBikeGraph(oneWayFile));
+  const west = { lat: 45.4, lon: -75.702 };
+  const midWest = { lat: 45.4, lon: -75.7015 };
+  const midEast = { lat: 45.4, lon: -75.7005 };
+  const east = { lat: 45.4, lon: -75.7 };
+
+  // Walking goes both ways.
+  assert.ok(walk.walksFrom([walk.join(east)!], 500).metresTo(walk.join(west)!));
+  // Biking goes forward (west -> east) and along same edge forward, never backward.
+  assert.ok(bike.walksFrom([bike.join(west)!], 500).metresTo(bike.join(east)!));
+  assert.equal(bike.walksFrom([bike.join(east)!], 500).metresTo(bike.join(west)!), null);
+  assert.ok(bike.walksFrom([bike.join(midWest)!], 500).metresTo(bike.join(midEast)!));
+  assert.equal(bike.walksFrom([bike.join(midEast)!], 500).metresTo(bike.join(midWest)!), null);
+
+  // oneway=-1 allows reverse only, and contraflow keeps both ways.
+  const reverseFile = osmFile(
+    [[1, 45.4, -75.702], [2, 45.4, -75.7]],
+    [{ refs: [1, 2], tags: { highway: 'residential', oneway: '-1' } }],
+  );
+  const reverseBike = createStreets(readBikeGraph(reverseFile));
+  assert.ok(reverseBike.walksFrom([reverseBike.join(east)!], 500).metresTo(reverseBike.join(west)!));
+  assert.equal(reverseBike.walksFrom([reverseBike.join(west)!], 500).metresTo(reverseBike.join(east)!), null);
+
+  const contraflowFile = osmFile(
+    [[1, 45.4, -75.702], [2, 45.4, -75.7]],
+    [{ refs: [1, 2], tags: { highway: 'residential', oneway: 'yes', 'oneway:bicycle': 'no' } }],
+  );
+  const contraflowBike = createStreets(readBikeGraph(contraflowFile));
+  assert.ok(contraflowBike.walksFrom([contraflowBike.join(east)!], 500).metresTo(contraflowBike.join(west)!));
+  assert.ok(contraflowBike.walksFrom([contraflowBike.join(west)!], 500).metresTo(contraflowBike.join(east)!));
+});
+
+test('bike routing detours around a one-way street instead of going the wrong way', () => {
+  const loopFile = osmFile(
+    [
+      [1, 45.4, -75.702],
+      [2, 45.4, -75.7],
+      [3, 45.401, -75.7],
+      [4, 45.401, -75.702],
+    ],
+    [
+      { refs: [1, 2], tags: { highway: 'residential', oneway: 'yes' } },
+      { refs: [2, 3, 4, 1], tags: { highway: 'residential' } },
+    ],
+  );
+  const bike = createStreets(readBikeGraph(loopFile));
+  const west = { lat: 45.4, lon: -75.702 };
+  const east = { lat: 45.4, lon: -75.7 };
+  const forward = bike.walksFrom([bike.join(west)!], 1000).metresTo(bike.join(east)!);
+  const backward = bike.walksFrom([bike.join(east)!], 1000).metresTo(bike.join(west)!);
+  assert.ok(forward !== null && backward !== null);
+  assert.ok(backward > forward * 2, `expected detour ${backward} to exceed twice direct ${forward}`);
 });
