@@ -862,7 +862,7 @@ describe('the reliability tool', () => {
   });
 
   test('tool description states what local installs send to the hosted history, how to disable it, and what is kept', () => {
-    assert.match(reliabilityDescription, /https:\/\/ottawa-trip-planner\.fly\.dev/);
+    assert.match(reliabilityDescription, /https:\/\/ottawatransportmcp\.xyz/);
     assert.match(reliabilityDescription, /route.*stop_code.*hour.*time.*day_type/);
     assert.match(reliabilityDescription, /OTTAWA_RELIABILITY_URL=off/);
     assert.match(reliabilityDescription, /counts only calls and errors per tool name, not what was asked or who made them/);
@@ -1170,7 +1170,7 @@ describe('starting the recorder', () => {
     assert.equal(reliabilityConfig('/data/gtfs.sqlite', true, { OTTAWA_RELIABILITY_DAYS: '0' }).retentionDays, 90);
     assert.equal(reliabilityExportDir({ path: join('/data', 'reliability.sqlite') }, {}), join('/data', 'exports'));
     assert.equal(reliabilityExportDir({ path: join('/data', 'reliability.sqlite') }, { OTTAWA_RELIABILITY_EXPORT_DIR: '/backups' }), '/backups');
-    assert.equal(reliabilityRemoteUrl({}), 'https://ottawa-trip-planner.fly.dev');
+    assert.equal(reliabilityRemoteUrl({}), 'https://ottawatransportmcp.xyz');
     assert.equal(reliabilityRemoteUrl({ OTTAWA_RELIABILITY_URL: '0' }), null);
     assert.equal(reliabilityRemoteUrl({ OTTAWA_RELIABILITY_URL: 'https://example.test/' }), 'https://example.test');
   });

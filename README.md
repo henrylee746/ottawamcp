@@ -6,7 +6,7 @@ An MCP server that answers Ottawa transit and road questions from public data. A
 
 - **Transit:** OC Transpo timetables (GTFS), live predictions and bus positions (GTFS-realtime), plus STO buses in Gatineau.
 - **Roads:** City of Ottawa construction, events, incidents and Park & Ride lots.
-- **Live site:** https://ottawa-trip-planner.fly.dev
+- **Live site:** https://ottawatransportmcp.xyz
 - **Unofficial:** not affiliated with OC Transpo, the City of Ottawa or the STO. See [Unofficial](#unofficial).
 
 ![Departures board for Tunney's Pasture (stop 3011): Upcoming and Whole day tabs, a table of the next buses with live status, and a street map of nearby buses.](assets/screenshot-departures.webp)
@@ -52,7 +52,7 @@ For Claude Desktop, a local clone, live bus times and street-accurate walks, see
 
 In a client that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude Desktop, `next_departures` also shows a departures board. [Tools](docs/tools.md) describes the refresh and the map.
 
-A local install with no delay history of its own sends `reliability` queries (`route`, and optional `stop_code`, `hour`, `time` and `day_type`) to `https://ottawa-trip-planner.fly.dev`; `OTTAWA_RELIABILITY_URL=off` turns that off, and the hosted server counts only calls and errors per tool name, not what was asked or who made them.
+A local install with no delay history of its own sends `reliability` queries (`route`, and optional `stop_code`, `hour`, `time` and `day_type`) to `https://ottawatransportmcp.xyz`; `OTTAWA_RELIABILITY_URL=off` turns that off, and the hosted server counts only calls and errors per tool name, not what was asked or who made them.
 
 ## Web app
 

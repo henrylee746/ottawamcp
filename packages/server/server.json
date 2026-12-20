@@ -3,10 +3,10 @@
   "name": "io.github.henrylee746/ottawamcp",
   "title": "Ottawa transit",
   "description": "OC Transpo and STO timetables, live buses, Ottawa road events and Park & Ride.",
-  "websiteUrl": "https://ottawa-trip-planner.fly.dev",
+  "websiteUrl": "https://ottawatransportmcp.xyz",
   "icons": [
     {
-      "src": "https://ottawa-trip-planner.fly.dev/icon.svg",
+      "src": "https://ottawatransportmcp.xyz/icon.svg",
       "mimeType": "image/svg+xml",
       "sizes": [
         "any"
@@ -48,7 +48,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://ottawa-trip-planner.fly.dev/mcp"
+      "url": "https://ottawatransportmcp.xyz/mcp"
     }
   ]
 }

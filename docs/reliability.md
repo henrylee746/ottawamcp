@@ -31,7 +31,7 @@ A trip is one row keyed by `(agency, route, date, trip)`, and its observations a
 | `OTTAWA_RELIABILITY_DAYS` | Days of history kept. Default 90. |
 | `OTTAWA_RELIABILITY_DB` | The file, if not beside the timetable. |
 | `OTTAWA_RELIABILITY_EXPORT_DIR` | Where the nightly `reliability-YYYY-MM-DD.csv` summaries go. Default: `exports` beside the history. |
-| `OTTAWA_RELIABILITY_URL` | Hosted history for a stdio server with none of its own. Unset: `https://ottawa-trip-planner.fly.dev`. `0` or `off` turns the fetch off. The hosted server does not use this. |
+| `OTTAWA_RELIABILITY_URL` | Hosted history for a stdio server with none of its own. Unset: `https://ottawatransportmcp.xyz`. `0` or `off` turns the fetch off. The hosted server does not use this. |
 
 Recording is off, and says so in the log, when the folder cannot be written. A failure while recording is logged once and never reaches a tool answer. The tool still reads a history file that is there when recording is off.
 
