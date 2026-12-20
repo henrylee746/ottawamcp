@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#188': {
+    en: 'Fixed overlapping notes on page 2 when printing a multi-page trip plan.',
+    fr: 'Correction du chevauchement des notes sur la deuxième page lors de l’impression d’un trajet sur plusieurs pages.',
+  },
   '#187': {
     en: 'Planned transit trips now include an estimated 2026 adult single-ride fare in CAD (card and cash) using OC Transpo and STO transfer windows.',
     fr: 'Les trajets planifiés incluent maintenant une estimation du tarif adulte 2026 en CAD (carte et comptant) selon les fenêtres de correspondance d’OC Transpo et de la STO.',
