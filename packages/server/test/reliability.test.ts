@@ -706,6 +706,7 @@ describe('the reliability tool', () => {
     const result = ask(seededHistory(), { route: 'Route 95', stop_code: '3009', hour: 8, day_type: 'weekday' });
     assert.deepEqual(result, {
       status: 'ok',
+      agency: 'oc-transpo',
       route: '95',
       stop_code: '3009',
       stop_name: 'RIDEAU',
@@ -725,6 +726,7 @@ describe('the reliability tool', () => {
       median_delay_seconds: 120,
       p90_delay_seconds: 600,
       cancelled_share: 0,
+      sto_credit: null,
     });
     assert.equal(
       reliabilityText(result),
@@ -880,7 +882,92 @@ describe('the reliability tool', () => {
     assert.match(reliabilityText(ask(history, { route: '95' })), /Recording began 2027-03-09, less than a day ago\./);
   });
 
-  test('rejects what it has no history for: an unknown route or stop, an STO or O-Train route, a stop the route does not serve', () => {
+  test('answers whole-route STO reliability with attribution, disambiguates shared route numbers, and rejects stop_code on STO', async () => {
+    const { importGtfs } = await import('../src/schedule/import.ts');
+    const { openSchedule } = await import('../src/schedule/schedule.ts');
+    const { directorySource } = await import('../src/schedule/sources.ts');
+    const { FIXTURES } = await import('./helpers.ts');
+    const dbPath = join(mkdtempSync(join(tmpdir(), 'ottawamcp-rel-sto-')), 'gtfs.sqlite');
+    await importGtfs(
+      [
+        { agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) },
+        { agency: 'sto', source: directorySource(join(FIXTURES, 'sto-gtfs')) },
+      ],
+      dbPath,
+    );
+    const combined = openSchedule(dbPath)!;
+    const history = historyAt(tempFile());
+    const dates = [20270309, 20270310, 20270311];
+    try {
+      history.record(
+        Array.from({ length: 12 }, (_, i) => ({
+          agency: 'sto' as const,
+          route: '15',
+          date: dates[i % 3]!,
+          trip: `sto:t${i}`,
+          dayType: 'weekday' as const,
+          observations: [
+            { sequence: 1, stop: 'RA', scheduled: 8 * 3600 + 20 * 60, delay: i < 6 ? 60 : 400 },
+            { sequence: 2, stop: 'PORTAGE', scheduled: 8 * 3600 + 35 * 60, delay: i < 6 ? 60 : 400 },
+          ],
+        })),
+        NOW.subtract({ hours: 24 }),
+      );
+      history.recordCancellations([{ agency: 'sto', route: '15', date: 20270309, trip: 'sto:wk-0800', dayType: 'weekday', start: 8 * 3600 + 20 * 60 }], NOW.subtract({ hours: 24 }));
+
+      // Route 15 exists only on STO in the fixture, so omitting agency resolves to STO.
+      const autoSto = reliabilityOutput.parse(reliability({ schedule: combined, history, now: NOW }, reliabilityInput.parse({ route: '15', hour: 8, day_type: 'weekday' })));
+      assert.equal(autoSto.agency, 'sto');
+      assert.equal(autoSto.status, 'ok');
+      assert.equal(autoSto.n, 24);
+      assert.equal(autoSto.trips, 12);
+      assert.equal(autoSto.on_time_share, 0.5);
+      assert.equal(autoSto.late_share, 0.5);
+      // STO fixture schedules wk-0800 on 2027-03-09 and 2027-03-10 (not 2027-03-11): 1 cancelled of 2 scheduled = 0.5.
+      assert.equal(autoSto.cancelled_share, 0.5);
+      assert.match(autoSto.sto_credit ?? '', /Société de transport de l'Outaouais \(STO\)/);
+      assert.match(reliabilityText(autoSto), /^STO Route 15, weekdays, 08:00-08:59:/);
+      assert.match(reliabilityText(autoSto), /Société de transport de l'Outaouais \(STO\)/);
+
+      // stop_code on STO is rejected with INVALID_INPUT.
+      assert.throws(
+        () => reliability({ schedule: combined, history, now: NOW }, reliabilityInput.parse({ agency: 'sto', route: '15', stop_code: '3009' })),
+        { code: 'INVALID_INPUT' },
+      );
+
+      // When both OC Transpo and STO share a route number, default is OC Transpo; agency='sto' selects STO.
+      const shared: Schedule = {
+        ...combined,
+        routes: [...combined.routes, { route: '15', agency: 'oc-transpo', mode: 'bus', name: 'Blair', headsigns: [] }],
+      };
+      assert.equal(reliability({ schedule: shared, history, now: NOW }, reliabilityInput.parse({ route: '15' })).agency, 'oc-transpo');
+      assert.equal(reliability({ schedule: shared, history, now: NOW }, reliabilityInput.parse({ agency: 'sto', route: '15' })).agency, 'sto');
+      assert.throws(
+        () => reliability({ schedule: combined, history, now: NOW }, reliabilityInput.parse({ agency: 'oc-transpo', route: '15' })),
+        /not an OC Transpo route/,
+      );
+      assert.throws(
+        () => reliability({ schedule: combined, history, now: NOW }, reliabilityInput.parse({ agency: 'sto', route: '95' })),
+        /not an STO route/,
+      );
+
+      // reliabilityRoutes lists both agencies with sto_updated; reliabilityGrid works for STO.
+      const list = reliabilityRoutesOutput.parse(reliabilityRoutes({ schedule: combined, history, now: NOW }));
+      assert.deepEqual(list.routes.map(({ agency, route }) => `${agency}:${route}`), ['oc-transpo:95', 'sto:15']);
+      assert.equal(list.sto_updated, '2027-03-08');
+      const stoGrid = reliabilityGridOutput.parse(reliabilityGrid({ schedule: combined, history, now: NOW }, reliabilityGridInput.parse({ agency: 'sto', route: '15' })));
+      assert.equal(stoGrid.agency, 'sto');
+      assert.equal(stoGrid.route_name, 'DES ÉRABLES');
+      assert.equal(stoGrid.overall.status, 'ok');
+      assert.equal(stoGrid.cells.find((c) => c.day_type === 'weekday' && c.hour === 8)?.n, 24);
+      assert.match(stoGrid.sto_credit ?? '', /Société de transport de l'Outaouais \(STO\)/);
+    } finally {
+      history.close();
+      combined.close();
+    }
+  });
+
+  test('rejects what it has no history for: an unknown route or stop, an O-Train route, a stop the route does not serve', () => {
     for (const [input, message] of [
       [{ route: '999' }, /No route 999/],
       [{ route: '95', stop_code: '9999' }, /No OC Transpo stop has code 9999/],
@@ -928,7 +1015,7 @@ describe('the reliability tool', () => {
 });
 
 describe('the reliability routes list', () => {
-  test('lists each OC Transpo bus route once, joining its names, and leaves out STO and the O-Train', () => {
+  test('lists each OC Transpo and STO bus route once, joining its names, and leaves out the O-Train', () => {
     const withMore: Schedule = {
       ...schedule,
       routes: [
@@ -941,8 +1028,12 @@ describe('the reliability routes list', () => {
     const result = reliabilityRoutesOutput.parse(reliabilityRoutes({ schedule: withMore, history: seededHistory(), now: NOW }));
     assert.deepEqual(result, {
       recording: { since: '2027-03-08T01:00:00Z', days: 1.5 },
+      sto_updated: schedule.feedEnd.toString(),
       problem: null,
-      routes: [{ route: '95', name: 'Barrhaven Centre <> Trim / Express' }],
+      routes: [
+        { agency: 'oc-transpo', route: '95', name: 'Barrhaven Centre <> Trim / Express' },
+        { agency: 'sto', route: '20', name: 'Gatineau' },
+      ],
     });
   });
 
@@ -953,8 +1044,9 @@ describe('the reliability routes list', () => {
     const result = reliabilityRoutes({ schedule, history: unreadable, now: NOW });
     assert.deepEqual(result, {
       recording: { since: null, days: 0 },
+      sto_updated: null,
       problem: 'The recorded history could not be read.',
-      routes: [{ route: '95', name: 'Barrhaven Centre <> Trim' }],
+      routes: [{ agency: 'oc-transpo', route: '95', name: 'Barrhaven Centre <> Trim' }],
     });
   });
 });
@@ -1026,13 +1118,14 @@ describe('the reliability grid', () => {
     assert.equal(result.overall.n, 27, 'the 25 at 8, the Saturday one and the 9 o’clock one, not the stop 1234 one');
   });
 
-  test('rejects an unknown route or stop, an STO or O-Train route and a stop the route does not serve, as the reliability tool does', () => {
+  test('rejects an unknown route or stop, an O-Train route, stop_code on STO, and a stop the route does not serve, as the reliability tool does', () => {
     const withSto: Schedule = { ...schedule, routes: [...schedule.routes, { route: '20', agency: 'sto', mode: 'bus', name: 'Gatineau', headsigns: [] }] };
     for (const [input, message] of [
       [{ route: '999' }, /No route 999/],
       [{ route: '95', stop_code: '9999' }, /No OC Transpo stop has code 9999/],
       [{ route: 'Line 1' }, /O-Train/],
-      [{ route: '20' }, /STO route/],
+      [{ agency: 'sto', route: '20', stop_code: '3009' }, /OC Transpo 4-digit stop codes/],
+      [{ agency: 'oc-transpo', route: '20' }, /not an OC Transpo route/],
     ] as const) {
       assert.throws(() => reliabilityGrid({ schedule: withSto, history: seededHistory(), now: NOW }, reliabilityGridInput.parse(input)), message);
     }
@@ -1310,8 +1403,9 @@ describe('reliability edge-case regressions', () => {
     assert.deepEqual(history.delays({ route: '95', stop: null, dayType: null, hour: null }).delays, [60]);
   });
 
-  test('remoteReliabilityUrl preserves subpath prefixes', () => {
+  test('remoteReliabilityUrl preserves subpath prefixes and agency', () => {
     assert.equal(remoteReliabilityUrl('https://example.test/ottawa', { route: '95' }), 'https://example.test/ottawa/api/reliability?route=95');
     assert.equal(remoteReliabilityUrl('https://example.test/ottawa/', { route: '95' }), 'https://example.test/ottawa/api/reliability?route=95');
+    assert.equal(remoteReliabilityUrl('https://example.test/ottawa', { agency: 'sto', route: '15' }), 'https://example.test/ottawa/api/reliability?agency=sto&route=15');
   });
 });

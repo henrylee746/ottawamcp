@@ -709,4 +709,49 @@ describe('commute_advice road events', () => {
     assert.equal(briefRide && 'late_share' in briefRide ? briefRide.late_share : undefined, undefined);
     history.close();
   });
+
+  test('shows late share on an STO bus leg using its GTFS stop id', async () => {
+    const { importGtfs } = await import('../src/schedule/import.ts');
+    const { openSchedule } = await import('../src/schedule/schedule.ts');
+    const { directorySource } = await import('../src/schedule/sources.ts');
+    const { FIXTURES } = await import('./helpers.ts');
+    const dbPath = join(mkdtempSync(join(tmpdir(), 'ottawamcp-sto-leg-db-')), 'gtfs.sqlite');
+    await importGtfs(
+      [
+        { agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) },
+        { agency: 'sto', source: directorySource(join(FIXTURES, 'sto-gtfs')) },
+      ],
+      dbPath,
+    );
+    const combined = openSchedule(dbPath)!;
+    const history = createReliabilityHistory(join(mkdtempSync(join(tmpdir(), 'ottawamcp-sto-leg-')), 'reliability.sqlite'), { write: true });
+    const dates = [20270309, 20270310, 20270311, 20270312];
+    try {
+      history.record(
+        Array.from({ length: 10 }, (_, i) => ({
+          agency: 'sto' as const,
+          route: '15',
+          date: dates[i % 4]!,
+          trip: `sto:t${i}`,
+          dayType: 'weekday' as const,
+          observations: [
+            { sequence: 1, stop: 'RA', scheduled: 8 * 3600 + 20 * 60, delay: 600 },
+            { sequence: 2, stop: 'RA', scheduled: 8 * 3600 + 21 * 60, delay: 600 },
+          ],
+        })),
+        NOW,
+      );
+      const { result } = await commuteAdvice(
+        { schedule: combined, live: createLiveFeed(undefined), alerts: NO_SERVICE_ALERTS, traffic: cityReporting(), now: Temporal.Instant.from('2027-03-09T07:30-05:00'), reliability: history },
+        commuteAdviceInput.parse({ from: { stop_code: '3009' }, to: { latitude: 45.4292, longitude: -75.7185 } }),
+      );
+      const stoRide = commuteAdviceOutput.parse(result).options[0]!.legs.find((leg) => leg.kind === 'ride' && leg.agency === 'sto');
+      assert.ok(stoRide && stoRide.kind === 'ride');
+      assert.equal(stoRide.late_share, 1);
+      assert.equal(stoRide.trips, 10);
+    } finally {
+      history.close();
+      combined.close();
+    }
+  });
 });

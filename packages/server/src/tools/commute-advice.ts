@@ -10,7 +10,7 @@ import { type Option, type Plan, planJourneys, type When } from '../planner/plan
 import { RULES, walkLimits } from '../planner/rules.ts';
 import type { Walk } from '../planner/walking.ts';
 import { encodePolyline } from '../polyline.ts';
-import { AgencySchema } from '../schedule/agency.ts';
+import { type Agency, AgencySchema } from '../schedule/agency.ts';
 import { ModeSchema } from '../schedule/mode.ts';
 import { hourOf, resolveDayType, type DayType, type ReliabilityHistory } from '../reliability/history.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
@@ -264,7 +264,7 @@ export async function commuteAdvice(
   const plan = planJourneys({ network, days, from: from.points, to: to.points, when, limit: input.limit });
 
   const iso = (seconds: number) => isoTime(instantOf(seconds), timezone);
-  const context: LegContext = { timetable, events: roads.events, alerts, timezone, iso, reliability: deps.reliability, dayType: (d) => resolveDayType(d, schedule), cache: new Map() };
+  const context: LegContext = { timetable, events: roads.events, alerts, timezone, iso, reliability: deps.reliability, dayType: (d, agency) => resolveDayType(d, schedule, agency), cache: new Map() };
   const describe = (option: Option, start: Path, lot: ParkAndRide | null) => {
     const paths = option.legs.map((leg) => legPath(leg, timetable, network, start, to.points));
     return { option: describeOption(option, paths, context, lot && lotOutput(lot, from.origin, input.language)), paths };
@@ -462,7 +462,7 @@ type LegContext = {
   readonly timezone: string;
   readonly iso: Iso;
   readonly reliability: ReliabilityHistory | undefined;
-  readonly dayType: (date: number) => DayType;
+  readonly dayType: (date: number, agency?: Agency) => DayType;
   readonly cache: Map<string, { late_share: number; trips: number } | null>;
 };
 
@@ -510,6 +510,8 @@ function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone
     trip.mode === 'bus'
       ? eventsAlongPath(events, path, instantOf(leg.depart), instantOf(leg.arrive))
       : [];
+  const fromPlatform = timetable.platform(pattern.stops[fromPosition]!);
+  const stopKey = trip.agency === 'oc-transpo' ? fromPlatform.code : fromPlatform.gtfsId;
   return {
     kind: 'ride',
     agency: trip.agency,
@@ -539,25 +541,34 @@ function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone
       trip.agency === 'oc-transpo'
         ? alertsFor(alerts, [trip.route], codes).map((alert) => serviceAlertResult(alert, timezone))
         : [],
-    ...legReliability(reliability, cache, trip.agency, trip.mode, trip.route, from.stop_code, hourOf(serviceSeconds(leg.trip.date, leg.trip.start + leg.trip.timing.depart[fromPosition]!, timezone)), dayType(leg.trip.date)),
+    ...legReliability(
+      reliability,
+      cache,
+      trip.agency,
+      trip.mode,
+      trip.route,
+      stopKey,
+      hourOf(serviceSeconds(leg.trip.date, leg.trip.start + leg.trip.timing.depart[fromPosition]!, timezone)),
+      dayType(leg.trip.date, trip.agency),
+    ),
   };
 }
 
 function legReliability(
   history: ReliabilityHistory | undefined,
   cache: Map<string, { late_share: number; trips: number } | null>,
-  agency: string,
+  agency: Agency,
   mode: string,
   route: string,
   stop: string | null,
   hour: number,
   dayType: DayType,
 ): { late_share: number; trips: number } | Record<string, never> {
-  if (!history || agency !== 'oc-transpo' || mode !== 'bus' || stop === null) return {};
-  const key = `${route}\0${stop}\0${hour}\0${dayType}`;
+  if (!history || mode !== 'bus' || stop === null) return {};
+  const key = `${agency}\0${route}\0${stop}\0${hour}\0${dayType}`;
   let found = cache.get(key);
   if (found === undefined) {
-    const sample = history.delays({ route, stop, dayType, hour });
+    const sample = history.delays({ agency, route, stop, dayType, hour });
     const summary = summariseDelays(sample.delays);
     found =
       summary && summary.n >= MIN_OBSERVATIONS && sample.trips >= MIN_TRIPS && sample.days >= MIN_DAYS
