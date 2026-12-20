@@ -1323,7 +1323,19 @@ td + td code {
   }
 
   .option,
-  .leg {
+  .leg,
+  .itinerary > .note {
     break-inside: avoid;
+  }
+
+  /* Chromium misplaces grid siblings after a break-inside: avoid item wraps to the next page. */
+  .answer,
+  .itinerary {
+    display: block;
+  }
+
+  .answer > * + *,
+  .itinerary > * + * {
+    margin-block-start: 12px;
   }
 }
