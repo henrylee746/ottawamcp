@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#200': {
+    en: 'Switched the hosted site and MCP endpoint URL from ottawa-trip-planner.fly.dev to ottawatransportmcp.xyz (including the default remote reliability URL, MCP Registry listing, docs, and CI checks).',
+    fr: 'Remplacement de l’adresse du site hébergé et du point d’accès MCP de ottawa-trip-planner.fly.dev vers ottawatransportmcp.xyz (y compris l’URL distante par défaut de fiabilité, la fiche du registre MCP, la documentation et les vérifications CI).',
+  },
   '#199': {
     en: 'Added a collapsible How we measure reliability section at the bottom of the reliability page explaining how live predictions are recorded, what counts as on time, minimum data thresholds, and what is excluded.',
     fr: 'Ajout d’une section repliable Comment nous mesurons la fiabilité au bas de la page de fiabilité expliquant l’enregistrement des prévisions en temps réel, la définition d’à l’heure, les seuils minimaux de données et les exclusions.',
