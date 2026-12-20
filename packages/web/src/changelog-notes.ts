@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#199': {
+    en: 'Added a collapsible How we measure reliability section at the bottom of the reliability page explaining how live predictions are recorded, what counts as on time, minimum data thresholds, and what is excluded.',
+    fr: 'Ajout d’une section repliable Comment nous mesurons la fiabilité au bas de la page de fiabilité expliquant l’enregistrement des prévisions en temps réel, la définition d’à l’heure, les seuils minimaux de données et les exclusions.',
+  },
   '#198': {
     en: 'The route timetable page now uses a full-height split layout on desktop (matching the departures page) with route details and direction drawers in a resizable left panel and an expanded map on the right. On mobile, the route map appears above the timetable drawers.',
     fr: 'La page d’horaire d’une ligne utilise maintenant une disposition pleine hauteur sur ordinateur (comme la page des départs) avec les détails et les directions dans un panneau gauche redimensionnable et une carte agrandie à droite. Sur mobile, la carte s’affiche au-dessus des horaires.',
