@@ -1,10 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CHANGELOG_COPY } from '../../../src/changelog-copy.ts';
-import { SiteNote } from '../../../src/components/site-note.tsx';
+import { GuidePage, LanguageLink } from '../../../src/components/guide-page.tsx';
 import { noteFor } from '../../../src/changelog-notes.ts';
 import { parseChangelog, publicChangelog } from '../../../src/changelog.ts';
 import { isLanguage, LANGUAGES } from '../../../src/language.ts';
@@ -37,27 +36,18 @@ export default async function Page({ params }: Props) {
   const { lang } = await params;
   if (!isLanguage(lang)) notFound();
   const copy = CHANGELOG_COPY[lang];
-  const other = lang === 'en' ? 'fr' : 'en';
   const days = loadChangelog();
   const longDate = (date: string) => new Date(date).toLocaleDateString(`${lang}-CA`, { dateStyle: 'long', timeZone: 'UTC' });
 
   return (
-    <main className="guide">
-      <header className="guide-head">
-        <nav className="guide-nav" aria-label={copy.navLabel}>
-          <Link className="language guide-back" href={`/${lang}/mcp`}>
-            <span aria-hidden="true">←</span>
-            <span>{copy.backToGuide}</span>
-          </Link>
-          <Link className="language" href={`/${other}/changelog`} lang={other} replace prefetch={false}>
-            {copy.otherLanguage}
-          </Link>
-        </nav>
-      </header>
-      <div className="guide-hero">
-        <h1>{copy.title}</h1>
-        <p className="guide-intro">{days.length > 0 ? copy.intro : copy.empty}</p>
-      </div>
+    <GuidePage
+      navLabel={copy.navLabel}
+      backHref={`/${lang}/mcp`}
+      backLabel={copy.backToGuide}
+      languageSwitch={<LanguageLink language={lang} path="/changelog" label={copy.otherLanguage} />}
+      title={copy.title}
+      intro={days.length > 0 ? copy.intro : copy.empty}
+    >
       {days.map(({ date, commits }) => (
         <section key={date} className="guide-section" aria-labelledby={`day-${date}`}>
           <h2 id={`day-${date}`}>
@@ -83,7 +73,6 @@ export default async function Page({ params }: Props) {
           </ul>
         </section>
       ))}
-      <SiteNote />
-    </main>
+    </GuidePage>
   );
 }

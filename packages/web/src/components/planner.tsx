@@ -4,10 +4,9 @@ import { decodePolyline } from '@ottawamcp/server/polyline';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { filterOtherBuses } from '../bus-layers.ts';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
-import { clampPanelWidth, maxPanelWidth, PANEL_MIN } from '../panel-width.ts';
 import { formatPlaceLabel } from '../place-search.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName } from '../stop-name.ts';
@@ -27,6 +26,7 @@ import { Problem } from './problem.tsx';
 import { StopField } from './stop-field.tsx';
 import { ToolLog } from './tool-log.tsx';
 import type { MapLeg } from './trip-map.tsx';
+import { useResizablePanel } from './use-resizable-panel.ts';
 import { WalkField } from './walk-field.tsx';
 import { WhenField } from './when-field.tsx';
 
@@ -51,31 +51,9 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const [inspected, setInspected] = useState<Inspected | null>(null);
   const [layers, setLayers] = useState({ events: true, lots: false, ocBuses: false, stoBuses: false });
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
-  const [panelWidth, setPanelWidth] = useState<number | null>(null);
-  const [panelBounds, setPanelBounds] = useState<{ max: number; value: number } | null>(null);
   const [filtersHidden, setFiltersHidden] = useState(false);
   const appRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const app = appRef.current;
-    if (!app) return;
-    const raw = localStorage.getItem(PANEL_WIDTH_KEY);
-    if (raw !== null) {
-      const stored = Number(raw);
-      if (Number.isFinite(stored)) setPanelWidth(clampPanelWidth(stored, app.clientWidth));
-    }
-    const syncBounds = () => {
-      const max = maxPanelWidth(app.clientWidth);
-      const rendered = app.querySelector('.panel')?.getBoundingClientRect().width;
-      const value = rendered ? clampPanelWidth(rendered, app.clientWidth) : PANEL_MIN;
-      setPanelBounds({ max, value });
-      setPanelWidth((prev) => (prev === null ? null : clampPanelWidth(prev, app.clientWidth)));
-    };
-    syncBounds();
-    const observer = new ResizeObserver(syncBounds);
-    observer.observe(app);
-    return () => observer.disconnect();
-  }, []);
+  const panel = useResizablePanel(appRef, PANEL_WIDTH_KEY, '.panel');
 
   function go(change: Partial<Trip>, how: 'pushState' | 'replaceState' = 'pushState') {
     window.history[how](null, '', `${pathname}${writeTrip({ ...trip, ...change })}`);
@@ -193,38 +171,8 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
     />
   );
 
-  function resizeBy(next: number) {
-    const app = appRef.current;
-    if (!app) return;
-    const width = clampPanelWidth(next, app.clientWidth);
-    setPanelWidth(width);
-    localStorage.setItem(PANEL_WIDTH_KEY, String(width));
-  }
-
-  function startResize(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (!window.matchMedia('(min-width: 900px)').matches) return;
-    const app = appRef.current;
-    const handle = event.currentTarget;
-    if (!app) return;
-    event.preventDefault();
-    const originX = event.clientX;
-    const origin = app.querySelector('.panel')?.getBoundingClientRect().width ?? PANEL_MIN;
-    handle.setPointerCapture(event.pointerId);
-    const move = (pointer: PointerEvent) => resizeBy(origin + pointer.clientX - originX);
-    const stop = (pointer: PointerEvent) => {
-      handle.removeEventListener('pointermove', move);
-      handle.removeEventListener('pointerup', stop);
-      handle.removeEventListener('pointercancel', stop);
-      resizeBy(origin + pointer.clientX - originX);
-    };
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', stop);
-    handle.addEventListener('pointercancel', stop);
-  }
-
-  const appStyle: CSSProperties | undefined = panelWidth === null ? undefined : ({ '--panel-width': `${panelWidth}px` } as CSSProperties);
   return (
-    <div className="app" ref={appRef} style={appStyle} data-filters={filtersHidden ? 'hidden' : 'shown'}>
+    <div className="app" ref={appRef} style={panel.style} data-filters={filtersHidden ? 'hidden' : 'shown'}>
       <main className="panel">
         <header>
           <h1>{copy.title}</h1>
@@ -279,24 +227,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
         </p>
         <StoCredit />
       </main>
-      <button
-        type="button"
-        className="panel-resize"
-        role="slider"
-        aria-label={copy.panelWidth}
-        aria-valuemin={PANEL_MIN}
-        aria-valuemax={panelBounds?.max}
-        aria-valuenow={panelWidth ?? panelBounds?.value}
-        aria-orientation="horizontal"
-        onPointerDown={startResize}
-        onKeyDown={(event) => {
-          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-          const app = appRef.current;
-          const current = app?.querySelector('.panel')?.getBoundingClientRect().width ?? panelWidth ?? PANEL_MIN;
-          event.preventDefault();
-          resizeBy(current + (event.key === 'ArrowRight' ? 24 : -24));
-        }}
-      />
+      <button type="button" className="panel-resize" aria-label={copy.panelWidth} {...panel.sliderProps} />
       <section className="map-area" aria-label={copy.map}>
         <TripMap
           view={`${fromPosition} ${toPosition} ${option ? optionKey(option) : ''}`}

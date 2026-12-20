@@ -1,12 +1,12 @@
 'use client';
 
-import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BoardMap, type BoardBus, type BoardPlace } from './board-map.tsx';
 import { boardInput, isBoardTool, toBoardResult } from '../departures-board.ts';
 import type { Language } from '../language.ts';
 import { COPY } from '../copy.ts';
-import { clampPanelWidth, maxPanelWidth, PANEL_MIN } from '../panel-width.ts';
 import type { ToolReply } from '../tools/caller.ts';
+import { useResizablePanel } from './use-resizable-panel.ts';
 
 const PANEL_WIDTH_KEY = 'ottawamcp-board-panel-width';
 const WIDE_SCREEN = '(min-width: 900px)';
@@ -48,59 +48,8 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
   const stageRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<BoardPlace | null>(null);
   const [buses, setBuses] = useState<readonly BoardBus[]>([]);
-  const [panelWidth, setPanelWidth] = useState<number | null>(null);
-  const [panelBounds, setPanelBounds] = useState<{ max: number; value: number } | null>(null);
+  const panel = useResizablePanel(stageRef, PANEL_WIDTH_KEY, 'iframe');
   const copy = COPY[language];
-
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    const raw = localStorage.getItem(PANEL_WIDTH_KEY);
-    if (raw !== null) {
-      const stored = Number(raw);
-      if (Number.isFinite(stored)) setPanelWidth(clampPanelWidth(stored, stage.clientWidth));
-    }
-    const syncBounds = () => {
-      const max = maxPanelWidth(stage.clientWidth);
-      const rendered = stage.querySelector('iframe')?.getBoundingClientRect().width;
-      const value = rendered ? clampPanelWidth(rendered, stage.clientWidth) : PANEL_MIN;
-      setPanelBounds({ max, value });
-      setPanelWidth((prev) => (prev === null ? null : clampPanelWidth(prev, stage.clientWidth)));
-    };
-    syncBounds();
-    const observer = new ResizeObserver(syncBounds);
-    observer.observe(stage);
-    return () => observer.disconnect();
-  }, []);
-
-  function resizeBy(next: number) {
-    const stage = stageRef.current;
-    if (!stage) return;
-    const width = clampPanelWidth(next, stage.clientWidth);
-    setPanelWidth(width);
-    localStorage.setItem(PANEL_WIDTH_KEY, String(width));
-  }
-
-  function startResize(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (!window.matchMedia(WIDE_SCREEN).matches) return;
-    const stage = stageRef.current;
-    const handle = event.currentTarget;
-    if (!stage) return;
-    event.preventDefault();
-    const originX = event.clientX;
-    const origin = stage.querySelector('iframe')?.getBoundingClientRect().width ?? PANEL_MIN;
-    handle.setPointerCapture(event.pointerId);
-    const move = (pointer: PointerEvent) => resizeBy(origin + pointer.clientX - originX);
-    const stop = (pointer: PointerEvent) => {
-      handle.removeEventListener('pointermove', move);
-      handle.removeEventListener('pointerup', stop);
-      handle.removeEventListener('pointercancel', stop);
-      resizeBy(origin + pointer.clientX - originX);
-    };
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', stop);
-    handle.addEventListener('pointercancel', stop);
-  }
 
   useEffect(() => {
     setPlace(null);
@@ -159,28 +108,10 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
     };
   }, [language, stop]);
 
-  const stageStyle: CSSProperties | undefined = panelWidth === null ? undefined : ({ '--panel-width': `${panelWidth}px` } as CSSProperties);
   return (
-    <div className="board-stage" ref={stageRef} style={stageStyle}>
+    <div className="board-stage" ref={stageRef} style={panel.style}>
       <iframe ref={iframe} title={copy.departures} />
-      <button
-        type="button"
-        className="panel-resize"
-        role="slider"
-        aria-label={copy.boardPanelWidth}
-        aria-valuemin={PANEL_MIN}
-        aria-valuemax={panelBounds?.max}
-        aria-valuenow={panelWidth ?? panelBounds?.value}
-        aria-orientation="horizontal"
-        onPointerDown={startResize}
-        onKeyDown={(event) => {
-          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-          const stage = stageRef.current;
-          const current = stage?.querySelector('iframe')?.getBoundingClientRect().width ?? panelWidth ?? PANEL_MIN;
-          event.preventDefault();
-          resizeBy(current + (event.key === 'ArrowRight' ? 24 : -24));
-        }}
-      />
+      <button type="button" className="panel-resize" aria-label={copy.boardPanelWidth} {...panel.sliderProps} />
       <BoardMap place={place} buses={buses} label={copy.whereBuses} controls={copy.mapControls} />
     </div>
   );
