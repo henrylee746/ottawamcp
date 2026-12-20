@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#187': {
+    en: 'Planned transit trips now include an estimated 2026 adult single-ride fare in CAD (card and cash) using OC Transpo and STO transfer windows.',
+    fr: 'Les trajets planifiés incluent maintenant une estimation du tarif adulte 2026 en CAD (carte et comptant) selon les fenêtres de correspondance d’OC Transpo et de la STO.',
+  },
   '#186': {
     en: 'Elevator outages and station-only OC Transpo notices now match trips and departures by station name, and alerts mark whether they are an elevator notice.',
     fr: 'Les pannes d’ascenseur et les avis propres à une station d’OC Transpo s’affichent maintenant sur les trajets et les départs selon le nom de la station, et les avis indiquent s’il s’agit d’un ascenseur.',
