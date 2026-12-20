@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.8.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.7.0...server-v0.8.0) (2026-12-20)
+
+
+### Features
+
+* add bike-to-transit routing and UI ([#191](https://github.com/henrylee746/ottawamcp/issues/191)) ([c26571e](https://github.com/henrylee746/ottawamcp/commit/c26571ec416bda1b5983ab1ed63572ff01fda0e8))
+* add travel mode filter and relative walk labels ([#174](https://github.com/henrylee746/ottawamcp/issues/174)) ([6183ee3](https://github.com/henrylee746/ottawamcp/commit/6183ee3c121def1963868d72dd53c5e7eaeee8be))
+* **server:** add adult fare estimates to commute_advice ([#187](https://github.com/henrylee746/ottawamcp/issues/187)) ([22a9dd0](https://github.com/henrylee746/ottawamcp/commit/22a9dd01570012c8f1ae31a880442faf9f36faf1))
+* **server:** add bike street graph to streets.sqlite ([#189](https://github.com/henrylee746/ottawamcp/issues/189)) ([c756cca](https://github.com/henrylee746/ottawamcp/commit/c756cca73064d35c7a39d9be905a0b7343223479))
+* **server:** add route_schedule tool ([#178](https://github.com/henrylee746/ottawamcp/issues/178)) ([a35ffc1](https://github.com/henrylee746/ottawamcp/commit/a35ffc1c91594d45f26205a649d69a42960ffeae))
+* **server:** add stop_schedule tool ([#177](https://github.com/henrylee746/ottawamcp/issues/177)) ([7db110a](https://github.com/henrylee746/ottawamcp/commit/7db110a2a05a5f094aea690b5f5bd73309fe2407))
+* **server:** include route map data in route_schedule _meta ([#184](https://github.com/henrylee746/ottawamcp/issues/184)) ([b73e69f](https://github.com/henrylee746/ottawamcp/commit/b73e69f0e05e348744e87f6255edfbc276a34fd6))
+* **server:** leave out STO, school and special-event routes ([#180](https://github.com/henrylee746/ottawamcp/issues/180)) ([38eae3b](https://github.com/henrylee746/ottawamcp/commit/38eae3bb91e184249a63f58eb213b38227da6af6))
+* **server:** match elevator and station alerts ([#186](https://github.com/henrylee746/ottawamcp/issues/186)) ([19fdaf3](https://github.com/henrylee746/ottawamcp/commit/19fdaf3db61fcb17c21474c7ceab0858d71f970c))
+
+
+### Bug Fixes
+
+* **server:** respect one-way streets in bike graph ([#196](https://github.com/henrylee746/ottawamcp/issues/196)) ([6b87a80](https://github.com/henrylee746/ottawamcp/commit/6b87a80548f96a4f448444d950ec6924e2d35d09))
+
 ## [0.7.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.6.2...server-v0.7.0) (2026-12-20)
 
 
