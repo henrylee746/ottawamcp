@@ -8,6 +8,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Updated the README trip planner screenshot to show the bike-to-transit toggle added in #191.',
     fr: 'Mise à jour de la capture d’écran du planificateur dans le README pour afficher l’option vélo vers le transport en commun ajoutée dans #191.',
   },
+  '#193': {
+    en: 'The trip planner now shows the estimated 2026 adult fare on transit options and a card/cash summary note below the itinerary, and marks elevator alerts with an Elevator badge.',
+    fr: 'Le planificateur affiche maintenant le tarif adulte estimé 2026 sur les options de transport en commun ainsi qu’une note carte/comptant sous l’itinéraire, et signale les avis d’ascenseur avec une pastille Ascenseur.',
+  },
   '#192': {
     en: 'The verification script now auto-discovers local timetable and street databases, checks whether the bike graph is present, and warns instead of silently falling back to fixtures or straight-line estimates.',
     fr: 'Le script de vérification détecte maintenant automatiquement les bases locales d’horaires et de rues, vérifie la présence du réseau cyclable et avertit au lieu de se replier silencieusement sur les données de test ou des estimations à vol d’oiseau.',
