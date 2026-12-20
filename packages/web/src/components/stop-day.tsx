@@ -4,13 +4,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
-import { clockHm } from '../schedule-date.ts';
 import { stopName } from '../stop-name.ts';
 import { ottawaNow } from '../ottawa-time.ts';
 import { useTool } from '../tools/client.ts';
 import { Problem } from './problem.tsx';
 import { RouteBadge } from './route-badge.tsx';
 import { ScheduleDateField } from './schedule-date-field.tsx';
+import { ScheduleDrawer } from './schedule-drawer.tsx';
 
 export function StopDay({ language, stop, date }: { language: Language; stop: string; date: string | null }) {
   const copy = COPY[language];
@@ -41,13 +41,26 @@ export function StopDay({ language, stop, date }: { language: Language; stop: st
             <ul className="schedule-groups">
               {schedule.answer.groups.map((group) => (
                 <li key={`${group.route}\0${group.headsign}`}>
-                  <p className="schedule-group-head">
-                    <Link href={`/${language}/routes?route=${encodeURIComponent(group.route)}${date ? `&date=${day}` : ''}`}>
-                      <RouteBadge ride={group} />
-                    </Link>
-                    <span>{copy.toward(stopName(group.headsign, language))}</span>
-                  </p>
-                  <p className="schedule-times">{group.times.map((time) => clockHm(time, language)).join('  ')}</p>
+                  <ScheduleDrawer
+                    language={language}
+                    times={group.times}
+                    heading={
+                      <>
+                        <RouteBadge ride={group} />
+                        <span>{copy.toward(stopName(group.headsign, language))}</span>
+                      </>
+                    }
+                    countLabel={copy.stopDayCount}
+                    defaultOpen={schedule.answer.groups.length === 1}
+                    footer={
+                      <Link
+                        className="schedule-route-link"
+                        href={`/${language}/routes?route=${encodeURIComponent(group.route)}${date ? `&date=${day}` : ''}`}
+                      >
+                        {copy.fullRouteTimetable} →
+                      </Link>
+                    }
+                  />
                 </li>
               ))}
             </ul>

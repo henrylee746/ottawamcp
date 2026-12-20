@@ -4,12 +4,12 @@ import { useRouter } from 'next/navigation';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { ottawaNow } from '../ottawa-time.ts';
-import { clockHm } from '../schedule-date.ts';
 import { stopName } from '../stop-name.ts';
 import { useTool } from '../tools/client.ts';
 import { Problem } from './problem.tsx';
 import { RouteBadge } from './route-badge.tsx';
 import { ScheduleDateField } from './schedule-date-field.tsx';
+import { ScheduleDrawer } from './schedule-drawer.tsx';
 
 export function RouteDay({
   language,
@@ -55,11 +55,14 @@ export function RouteDay({
             <ul className="schedule-groups">
               {schedule.answer.directions.map((direction) => (
                 <li key={`${direction.headsign}\0${direction.from.name}\0${direction.to.name}\0${direction.from.stop_code}\0${direction.to.stop_code}`}>
-                  <p className="schedule-group-head">
-                    <span>{copy.toward(stopName(direction.headsign, language))}</span>
-                    <span className="quiet">{copy.leavesFrom(end(direction.from), end(direction.to))}</span>
-                  </p>
-                  <p className="schedule-times">{direction.times.map((time) => clockHm(time, language)).join('  ')}</p>
+                  <ScheduleDrawer
+                    language={language}
+                    times={direction.times}
+                    heading={<span>{copy.toward(stopName(direction.headsign, language))}</span>}
+                    subheading={<span className="quiet">{copy.leavesFrom(end(direction.from), end(direction.to))}</span>}
+                    countLabel={copy.routeTripCount}
+                    defaultOpen={schedule.answer.directions.length === 1}
+                  />
                 </li>
               ))}
             </ul>
