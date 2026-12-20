@@ -3,13 +3,17 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { StopBoard } from '../../../src/components/stop-board.tsx';
 import { SiteNote } from '../../../src/components/site-note.tsx';
+import { StopDay } from '../../../src/components/stop-day.tsx';
 import { StopSearch } from '../../../src/components/stop-search.tsx';
 import { COPY } from '../../../src/copy.ts';
 import { SUGGESTED_STOPS } from '../../../src/departures-board.ts';
 import { isLanguage, type Language } from '../../../src/language.ts';
+import { readServiceDate } from '../../../src/schedule-date.ts';
 import './departures.css';
+import '../schedules.css';
 
-type Props = { params: Promise<{ lang: string }>; searchParams: Promise<{ stop?: string | string[] }> };
+type Param = string | string[] | undefined;
+type Props = { params: Promise<{ lang: string }>; searchParams: Promise<{ stop?: Param; view?: Param; date?: Param }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await params;
@@ -17,8 +21,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: COPY[lang].departuresTitle, description: COPY[lang].departuresDescription };
 }
 
-function stopCode(value: string | string[] | undefined): string | null {
-  const code = Array.isArray(value) ? value[0] : value;
+function first(value: Param): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function stopCode(value: Param): string | null {
+  const code = first(value);
   return code !== undefined && /^\d{4}$/.test(code) ? code : null;
 }
 
@@ -28,8 +36,13 @@ export default async function Page({ params, searchParams }: Props) {
   const language: Language = lang;
   const copy = COPY[language];
   const other: Language = language === 'en' ? 'fr' : 'en';
-  const stop = stopCode((await searchParams).stop);
-  const query = stop ? `?stop=${stop}` : '';
+  const asked = await searchParams;
+  const stop = stopCode(asked.stop);
+  const wholeDay = stop !== null && first(asked.view) === 'day';
+  const date = readServiceDate(first(asked.date));
+  const query = stop ? `?stop=${stop}${wholeDay ? `&view=day${date ? `&date=${date}` : ''}` : ''}` : '';
+  const upcoming = stop ? `/${language}/departures?stop=${stop}` : `/${language}/departures`;
+  const day = stop ? `/${language}/departures?stop=${stop}&view=day${date ? `&date=${date}` : ''}` : upcoming;
   return (
     <div className="board-page">
       <header className={stop ? 'board-bar' : 'board-bar board-bar-empty'}>
@@ -43,7 +56,17 @@ export default async function Page({ params, searchParams }: Props) {
         </Link>
       </header>
       {stop ? (
-        <StopBoard language={language} stop={stop} />
+        <>
+          <nav className="board-views" aria-label={copy.departures}>
+            <Link href={upcoming} aria-current={wholeDay ? undefined : 'page'}>
+              {copy.upcomingView}
+            </Link>
+            <Link href={day} aria-current={wholeDay ? 'page' : undefined}>
+              {copy.wholeDayView}
+            </Link>
+          </nav>
+          {wholeDay ? <StopDay language={language} stop={stop} date={date} /> : <StopBoard language={language} stop={stop} />}
+        </>
       ) : (
         <main className="board-empty">
           <div className="board-empty-card">

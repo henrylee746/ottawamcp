@@ -1,0 +1,59 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { COPY } from '../copy.ts';
+import type { Language } from '../language.ts';
+import { clockHm } from '../schedule-date.ts';
+import { stopName } from '../stop-name.ts';
+import { ottawaNow } from '../ottawa-time.ts';
+import { useTool } from '../tools/client.ts';
+import { Problem } from './problem.tsx';
+import { RouteBadge } from './route-badge.tsx';
+import { ScheduleDateField } from './schedule-date-field.tsx';
+
+export function StopDay({ language, stop, date }: { language: Language; stop: string; date: string | null }) {
+  const copy = COPY[language];
+  const router = useRouter();
+  const day = date ?? ottawaNow().slice(0, 10);
+  const schedule = useTool('stop_schedule', { stop_code: stop, date: day, language });
+
+  function go(next: string) {
+    router.push(`/${language}/departures?stop=${stop}&view=day&date=${next}`);
+  }
+
+  return (
+    <main className="schedule-page">
+      <div className="schedule-toolbar">
+        <ScheduleDateField value={day} onChange={go} />
+      </div>
+      {schedule.status === 'failed' && <Problem error={schedule.error} retry={schedule.retry} />}
+      {schedule.status !== 'ready' && schedule.status !== 'failed' && <p className="quiet">{copy.loadingSchedule}</p>}
+      {schedule.status === 'ready' && (
+        <>
+          <h1>
+            {stop} {stopName(schedule.answer.stop_name, language)}
+          </h1>
+          <p className="quiet">{copy.timetableNote}</p>
+          {schedule.answer.groups.length === 0 ? (
+            <p className="note">{copy.stopDayEmpty}</p>
+          ) : (
+            <ul className="schedule-groups">
+              {schedule.answer.groups.map((group) => (
+                <li key={`${group.route}\0${group.headsign}`}>
+                  <p className="schedule-group-head">
+                    <Link href={`/${language}/routes?route=${encodeURIComponent(group.route)}${date ? `&date=${day}` : ''}`}>
+                      <RouteBadge ride={group} />
+                    </Link>
+                    <span>{copy.toward(stopName(group.headsign, language))}</span>
+                  </p>
+                  <p className="schedule-times">{group.times.map((time) => clockHm(time, language)).join('  ')}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </main>
+  );
+}

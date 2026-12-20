@@ -56,7 +56,7 @@ A local install with no delay history of its own sends `reliability` queries (`r
 bun run dev            # http://localhost:3000
 ```
 
-Pick a start and destination by name, address, stop number, map click or your location. Compare trips on one time axis, and see the chosen trip, its buses and its road events on the map. The page is at `/en` and `/fr`, and its address holds the trip, so you can share it.
+Pick a start and destination by name, address, stop number, map click or your location. Compare trips on one time axis, and see the chosen trip, its buses and its road events on the map. Leave out STO, school routes or special-event routes. Open a stop's whole day, or a route's trips for a chosen day. The page is at `/en` and `/fr`, and its address holds the trip, so you can share it.
 
 ## Packages
 

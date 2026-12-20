@@ -9,6 +9,7 @@
 - `stop-board-stop` shows the board for a stop code, including its name, Refresh, and the street map.
 - `stop-board-split` drags the departures list and the map on a wide window. The map stays at least half the width.
 - `stop-board-bilingual` keeps the stop code when the language link is used.
+- `stop-board-day` opens `Whole day` for a stop and lists every scheduled departure that day by route and destination, with a `Date` field.
 
 ## How to get to it (user POV)
 
@@ -27,6 +28,7 @@ Preconditions:
 - **Suggest a stop.** The field is a combobox inside the centered card (the compact header search only appears once a stop is loaded). Run `browser fill --role combobox --name "Stop code" --value "301" --run <id>` and `browser wait --role option --name "3011" --run <id>`. The hint below the field says a stop code is the 4-digit number posted at the stop. Capture `browser screenshot --path stop-board/suggest.png --run <id>`.
 - **Show a stop.** Run `browser click --role option --name "3011" --run <id>` (or click a suggested stop link such as `3009 Rideau` on the empty page) and `browser wait --url "/en/departures?stop=3011" --text "Where the buses are" --run <id>`. The stop name is inside the departures iframe. Read it with `browser eval "document.querySelector('iframe').contentDocument.body.innerText" --run <id>` and expect `TUNNEY`. The street map is the section headed `Where the buses are`, outside the iframe. Capture `browser screenshot --path stop-board/en.png --run <id>` and `browser snapshot --aria --path stop-board/en.aria.txt --run <id>`.
 - **Drag the split.** On a `1280x900` window the list and the map are side by side, and the map starts at half the width. Run `browser eval "localStorage.removeItem('ottawamcp-board-panel-width'); true" --run <id>`, then reload the stop. Focus the handle with `browser eval "document.querySelector('.panel-resize').focus(); document.activeElement.getAttribute('aria-label')" --run <id>` (a click does not drag). Run `browser press --key ArrowLeft --run <id>`. The departures iframe is at least 320px and at most half the stage, and narrower than it was. Below 900px the handle is not shown.
+- **Whole day.** From a loaded stop, run `browser click --role link --name "Whole day" --run <id>` and `browser wait --url "view=day" --text "Every scheduled departure" --run <id>`. The page lists routes and destinations with `HH:MM` times, and a `Date` field.
 - **French.** Run `browser click --role link --name "Français" --run <id>` and `browser wait --url "/fr/departures?stop=3011" --text "4 chiffres" --run <id>`. The stop code is still `3011`, and the iframe document speaks French (`document.querySelector('iframe').contentDocument.documentElement.lang` is `fr-CA`). Capture `browser screenshot --path stop-board/fr.png --run <id>`.
 
 ## Gotchas

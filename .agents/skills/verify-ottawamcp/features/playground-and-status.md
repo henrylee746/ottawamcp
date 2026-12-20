@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `playground-tools` lists all ten tools as radio buttons and pre-fills each tool's form with a working example.
+- `playground-tools` lists all twelve tools as radio buttons and pre-fills each tool's form with a working example.
 - `playground-run` posts to `/api/tools`, then shows the arguments sent, the latency and the JSON answer, or the error code and message.
 - `playground-validation` names an empty required field, a non-number and invalid JSON before anything is sent.
 - `status-line` shows `Live data <n> s old · Timetable to <date>` when the predictions are under a minute old and the timetable is current, appending `(<agency> unavailable)` when only one agency's feed is down. The age rolls to minutes, hours, and days. The line has a mark and a hidden health phrase, and expands to one row per feed (separate rows for OC Transpo and STO when `liveAgencies` is present).

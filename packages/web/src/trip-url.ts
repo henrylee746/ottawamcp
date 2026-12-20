@@ -21,12 +21,18 @@ export type When = { readonly kind: 'now' } | { readonly kind: 'depart_at' | 'ar
 export const MODE_CHOICES = ['o-train', 'bus'] as const;
 export type ModeChoice = (typeof MODE_CHOICES)[number];
 
+/** Kinds of service a rider can leave out, in the order the URL lists them. */
+export const EXCLUDE_CHOICES = ['sto', 'school', 'special_event'] as const;
+export type ExcludeChoice = (typeof EXCLUDE_CHOICES)[number];
+
 export type Trip = {
   readonly from: Place | null;
   readonly to: Place | null;
   readonly when: When;
   /** A single transit mode to keep, or null for all modes. */
   readonly mode: ModeChoice | null;
+  /** Kinds of service left out, each once, in `EXCLUDE_CHOICES` order. */
+  readonly exclude: readonly ExcludeChoice[];
   /** Whether to add an option that drives to a Park & Ride lot first. */
   readonly parkAndRide: boolean;
   /** An `optionKey`. It names the option by its vehicles, so it still fits after the list is refreshed. */
@@ -34,6 +40,11 @@ export type Trip = {
 };
 
 const MAX_LABEL_LENGTH = 120;
+
+function readExclude(value: string | null): ExcludeChoice[] {
+  const asked = new Set((value ?? '').split(','));
+  return EXCLUDE_CHOICES.filter((choice) => asked.has(choice));
+}
 
 function cleanLabel(label: string | null | undefined): string | undefined {
   const trimmed = label?.trim().slice(0, MAX_LABEL_LENGTH).trim();
@@ -162,13 +173,14 @@ export function readTrip(params: { get(name: string): string | null }): Trip {
     to: readPlace(params, 'to'),
     when: isLocalTime(arrive) ? { kind: 'arrive_by', at: arrive } : isLocalTime(depart) ? { kind: 'depart_at', at: depart } : { kind: 'now' },
     mode: MODE_CHOICES.find((choice) => choice === params.get('mode')) ?? null,
+    exclude: readExclude(params.get('exclude')),
     parkAndRide: params.get('park') === '1',
     option: params.get('option'),
   };
 }
 
 /** The query string of a trip, with its "?", or "" for an empty trip. */
-export function writeTrip({ from, to, when, mode, parkAndRide, option }: Trip): string {
+export function writeTrip({ from, to, when, mode, exclude, parkAndRide, option }: Trip): string {
   const entries: string[] = [];
   if (from) {
     entries.push(`from=${writePlace(from)}`);
@@ -180,6 +192,7 @@ export function writeTrip({ from, to, when, mode, parkAndRide, option }: Trip): 
   }
   if (when.kind !== 'now') entries.push(`${when.kind === 'depart_at' ? 'depart' : 'arrive'}=${when.at}`);
   if (mode !== null) entries.push(`mode=${mode}`);
+  if (exclude.length > 0) entries.push(`exclude=${EXCLUDE_CHOICES.filter((choice) => exclude.includes(choice)).join(',')}`);
   if (parkAndRide) entries.push('park=1');
   if (option) entries.push(`option=${encodeURIComponent(option)}`);
   return entries.length > 0 ? `?${entries.join('&')}` : '';

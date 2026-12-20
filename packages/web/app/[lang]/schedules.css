@@ -1,0 +1,91 @@
+.schedule-page {
+  display: grid;
+  gap: 16px;
+  padding: 20px var(--gutter) 40px;
+  max-inline-size: 52rem;
+}
+
+.schedule-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: end;
+}
+
+.schedule-date {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.schedule-date input {
+  font: inherit;
+  font-weight: 400;
+  min-block-size: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.board-views {
+  display: flex;
+  gap: 8px;
+  padding: 8px var(--gutter) 0;
+}
+
+.board-views a {
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-decoration: none;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.board-views a[aria-current='page'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.schedule-groups {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.schedule-times {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+
+.leave-out {
+  display: grid;
+  gap: 0;
+  margin-block-start: 8px;
+  padding: 0;
+  border: 0;
+}
+
+.leave-out legend {
+  margin-block-end: 4px;
+  font-weight: 600;
+}
+
+.board-bar .board-views {
+  margin-inline-end: auto;
+}

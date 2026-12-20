@@ -1,18 +1,20 @@
 'use client';
 
 import { useId } from 'react';
-import { MODE_CHOICES, type ModeChoice } from '../trip-url.ts';
+import { EXCLUDE_CHOICES, MODE_CHOICES, type ExcludeChoice, type ModeChoice } from '../trip-url.ts';
 import { useCopy } from './locale.tsx';
 
-/** How the rider travels: transit mode and whether to add a Park & Ride option. */
+/** How the rider travels: transit mode, kinds of service to leave out, and whether to add a Park & Ride option. */
 export function WalkField({
   mode,
+  exclude,
   parkAndRide,
   onChange,
 }: {
   mode: ModeChoice | null;
+  exclude: readonly ExcludeChoice[];
   parkAndRide: boolean;
-  onChange: (change: { mode?: ModeChoice | null; parkAndRide?: boolean }) => void;
+  onChange: (change: { mode?: ModeChoice | null; exclude?: ExcludeChoice[]; parkAndRide?: boolean }) => void;
 }) {
   const { copy } = useCopy();
   const modeId = useId();
@@ -21,6 +23,8 @@ export function WalkField({
     { value: MODE_CHOICES[0], label: copy.travelModes['o-train'] },
     { value: MODE_CHOICES[1], label: copy.travelModes.bus },
   ] as const;
+  const toggle = (choice: ExcludeChoice) =>
+    onChange({ exclude: EXCLUDE_CHOICES.filter((other) => (other === choice ? !exclude.includes(other) : exclude.includes(other))) });
   return (
     <>
       <fieldset className="walk-limit">
@@ -33,6 +37,15 @@ export function WalkField({
             </label>
           ))}
         </div>
+      </fieldset>
+      <fieldset className="leave-out">
+        <legend>{copy.leaveOut}</legend>
+        {EXCLUDE_CHOICES.map((choice) => (
+          <label key={choice} className="check">
+            <input type="checkbox" checked={exclude.includes(choice)} onChange={() => toggle(choice)} />
+            {copy.leaveOutChoices[choice]}
+          </label>
+        ))}
       </fieldset>
       <label className="check">
         <input type="checkbox" checked={parkAndRide} onChange={() => onChange({ parkAndRide: !parkAndRide })} />
