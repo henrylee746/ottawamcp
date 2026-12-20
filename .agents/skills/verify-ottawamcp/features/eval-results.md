@@ -8,7 +8,7 @@
 - `eval-scores` shows `Without the server` and `With the server` per model, each with a percent and how many of the 36 questions were right.
 - `eval-breakdown` lists accuracy by kind of question, a square per question with a table of every question, the cost of a question, and the unofficial notice.
 - `eval-links` returns to the setup guide and switches language.
-- `eval-responsive` fits a `390x844` phone with no horizontal overflow.
+- `eval-responsive` fits a `390x844` phone with no horizontal overflow; on narrow screens the comparison and questions tables stack into cards with labels instead of scrolling sideways.
 
 ## How to get to it (user POV)
 

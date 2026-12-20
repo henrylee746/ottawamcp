@@ -55,7 +55,7 @@ function Comparison({ reports, copy, format }: { reports: EvalReport[]; copy: Ev
       <h2 id="eval-compare">{copy.compareHeading}</h2>
       <p className="guide-lead">{copy.compareIntro}</p>
       <div className="eval-table-scroll">
-        <table>
+        <table className="eval-card-table eval-compare-table">
           <thead>
             <tr>
               <th scope="col">{copy.model}</th>
@@ -69,14 +69,14 @@ function Comparison({ reports, copy, format }: { reports: EvalReport[]; copy: Ev
           <tbody>
             {reports.map((report) => (
               <tr key={report.model}>
-                <th scope="row">
+                <th scope="row" className="eval-card-title">
                   <a href={`#${modelSlug(report.model)}`}>{modelName(report.model)}</a>
                 </th>
-                <td className="number">{`${report.without.runs} / ${report.with.runs}`}</td>
-                <td className="number">{percent(report.without.accuracy)}</td>
-                <td className="number">{percent(report.with.accuracy)}</td>
-                <td className="number">{number(report.with.toolCallsPerQuestion, 1)}</td>
-                <td className="number">{number(report.with.secondsPerQuestion, 1)}</td>
+                <td className="number" data-label={copy.runs}>{`${report.without.runs} / ${report.with.runs}`}</td>
+                <td className="number" data-label={copy.without}>{percent(report.without.accuracy)}</td>
+                <td className="number" data-label={copy.withServer}>{percent(report.with.accuracy)}</td>
+                <td className="number" data-label={copy.toolCalls}>{number(report.with.toolCallsPerQuestion, 1)}</td>
+                <td className="number" data-label={copy.seconds}>{number(report.with.secondsPerQuestion, 1)}</td>
               </tr>
             ))}
           </tbody>
@@ -168,7 +168,7 @@ function Report({ report, slug, copy, format }: { report: EvalReport; slug: stri
         <details className="eval-table">
           <summary>{copy.tableSummary}</summary>
           <div className="eval-table-scroll">
-            <table>
+            <table className="eval-card-table eval-questions-table">
               <thead>
                 <tr>
                   <th scope="col">{copy.tableId}</th>
@@ -181,11 +181,11 @@ function Report({ report, slug, copy, format }: { report: EvalReport; slug: stri
               <tbody>
                 {report.rows.map((row) => (
                   <tr key={row.id}>
-                    <th scope="row">{row.id}</th>
-                    <td lang={row.language}>{row.question}</td>
-                    <td>{row.expected}</td>
-                    <td className="number">{copy.runsRight(row.without.right, report.without.runs)}</td>
-                    <td className="number">{copy.runsRight(row.with.right, report.with.runs)}</td>
+                    <th scope="row" className="eval-card-title">{row.id}</th>
+                    <td lang={row.language} data-label={copy.tableQuestion}>{row.question}</td>
+                    <td data-label={copy.tableExpected}>{row.expected}</td>
+                    <td className="number" data-label={copy.without}>{copy.runsRight(row.without.right, report.without.runs)}</td>
+                    <td className="number" data-label={copy.withServer}>{copy.runsRight(row.with.right, report.with.runs)}</td>
                   </tr>
                 ))}
               </tbody>

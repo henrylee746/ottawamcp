@@ -433,22 +433,25 @@ function ReliabilityTable({ grid, language, copy }: { grid: ReliabilityGridResul
         <tbody>
           {grid.cells.map((cell) => (
             <tr key={cellKey(cell)}>
-              <th scope="row">{copy.dayTypes[cell.day_type]}</th>
-              <td>{formatHour(cell.hour, language)}</td>
+              <th scope="row" className="reliability-row-head">
+                {copy.dayTypes[cell.day_type]}
+                <span className="reliability-row-hour">{` · ${formatHour(cell.hour, language)}`}</span>
+              </th>
+              <td className="reliability-hour-cell">{formatHour(cell.hour, language)}</td>
               {cell.status === 'ok' ? (
                 <>
-                  <td className="number">{percent(cell.on_time_share)}</td>
-                  <td className="number">{percent(cell.late_share)}</td>
-                  <td className="number">{formatDelay(cell.median_delay_seconds, language)}</td>
-                  <td className="number">{formatDelay(cell.p90_delay_seconds, language)}</td>
+                  <td className="number" data-label={copy.tableOnTime}>{percent(cell.on_time_share)}</td>
+                  <td className="number" data-label={copy.tableLate}>{percent(cell.late_share)}</td>
+                  <td className="number" data-label={copy.tableMedian}>{formatDelay(cell.median_delay_seconds, language)}</td>
+                  <td className="number" data-label={copy.tableP90}>{formatDelay(cell.p90_delay_seconds, language)}</td>
                 </>
               ) : (
-                <td colSpan={4}>{copy.notEnoughData}</td>
+                <td colSpan={4} data-label={copy.tableOnTime}>{copy.notEnoughData}</td>
               )}
-              <td className="number">{cell.cancelled_share === null ? '' : percent(cell.cancelled_share)}</td>
-              <td className="number">{cell.trips}</td>
-              <td className="number">{cell.days_covered}</td>
-              <td className="number">{cell.n}</td>
+              <td className="number" data-label={copy.tableCancelled}>{cell.cancelled_share === null ? '-' : percent(cell.cancelled_share)}</td>
+              <td className="number" data-label={copy.tableTrips}>{cell.trips}</td>
+              <td className="number" data-label={copy.tableDays}>{cell.days_covered}</td>
+              <td className="number" data-label={copy.observations}>{cell.n}</td>
             </tr>
           ))}
         </tbody>

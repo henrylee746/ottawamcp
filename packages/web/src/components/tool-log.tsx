@@ -8,36 +8,23 @@ export function ToolLog() {
   const { language, copy } = useCopy();
   const calls = useToolCalls();
   return (
-    <details className="more">
+    <details className="more more-quiet">
       <summary>{copy.howAnswered}</summary>
       <p className="quiet">
         {copy.howAnsweredIntro}{' '}
         <Link href={`/${language}/mcp`}>{copy.connectAiTools}</Link>
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">{copy.tool}</th>
-            <th scope="col">{copy.arguments}</th>
-            <th scope="col" className="number">
-              {copy.milliseconds}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {calls.map((call) => (
-            <tr key={call.id}>
-              <td>
-                <code>{call.tool}</code>
-              </td>
-              <td>
-                <code>{JSON.stringify(call.arguments)}</code>
-              </td>
-              <td className="number">{call.ms}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul className="tool-log-list">
+        {calls.map((call) => (
+          <li key={call.id} className="tool-log-item">
+            <div className="tool-log-head">
+              <code>{call.tool}</code>
+              <span className="quiet number">{`${call.ms} ${copy.milliseconds}`}</span>
+            </div>
+            <code className="tool-log-args">{JSON.stringify(call.arguments)}</code>
+          </li>
+        ))}
+      </ul>
     </details>
   );
 }

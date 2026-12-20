@@ -122,6 +122,8 @@
   background: var(--ink);
   color: var(--paper);
   font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   overflow: auto;
 }
 

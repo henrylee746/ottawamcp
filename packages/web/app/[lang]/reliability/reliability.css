@@ -333,6 +333,80 @@
 
 .reliability-table th,
 .reliability-table td {
-  padding: 6px 10px;
+  padding: 6px 8px;
+}
+
+.reliability-table thead th {
+  vertical-align: bottom;
+}
+
+.reliability-table tbody td {
   white-space: nowrap;
+}
+
+.reliability-row-hour {
+  display: none;
+}
+
+@media (max-width: 699px) {
+  .reliability-row-hour {
+    display: inline;
+  }
+  .reliability-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .reliability-table,
+  .reliability-table tbody {
+    display: grid;
+    gap: 10px;
+    background: transparent;
+  }
+
+  .reliability-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+  }
+
+  .reliability-table th.reliability-row-head {
+    grid-column: 1 / -1;
+    padding: 0 0 6px;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .reliability-table td.reliability-hour-cell {
+    display: none;
+  }
+
+  .reliability-table td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 0;
+    border: 0;
+    text-align: end;
+    white-space: normal;
+  }
+
+  .reliability-table td[colspan] {
+    grid-column: 1 / -1;
+  }
+
+  .reliability-table td::before {
+    content: attr(data-label);
+    color: var(--quiet);
+    font-size: 0.8125rem;
+    text-align: start;
+  }
 }
