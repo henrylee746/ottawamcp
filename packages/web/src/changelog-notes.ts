@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#173': {
+    en: 'Added a pull request check, template section, and agent instructions requiring screenshots for UI changes under packages/web.',
+    fr: 'Ajout d’une vérification de demande de fusion, d’une section de modèle et de consignes aux agents exigeant des captures d’écran pour les changements d’interface dans packages/web.',
+  },
   '#172': {
     en: 'On phones, More map now makes the map taller without hiding the search form, and toggles to Less map.',
     fr: 'Sur téléphone, Plus de carte agrandit maintenant la carte sans masquer le formulaire de recherche, et devient Moins de carte.',

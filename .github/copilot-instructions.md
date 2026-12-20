@@ -12,6 +12,7 @@
 - Breaking changes to an MCP tool's name, inputs, or output shape in `packages/server/src` need `feat!` or `fix!`.
 - New network calls need a timeout and must return `{ status: 'unavailable', reason }` on feed failure instead of throwing.
 - Behaviour changes need tests in the package's `test/` directory (using `node:test`, no network).
+- UI changes under `packages/web` need desktop and mobile screenshots embedded in the PR description (enforced by `.github/workflows/pr-screenshots.yml`).
 
 ## Leave alone
 
