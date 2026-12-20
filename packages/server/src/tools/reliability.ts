@@ -356,6 +356,8 @@ type CancelledShares = { readonly overall: number | null; readonly cells: Readon
 /** `cancelledShareOf` for every day type and hour, and for all of them, asking the timetable about each covered date and cancelled trip once. */
 function cancelledSharesByHour(schedule: Schedule, history: ReliabilityHistory, route: string, stop: StopCode | null): CancelledShares {
   const scheduled = new Map<HourCell, number>();
+  const coveredCells = new Map<HourCell, Set<number>>();
+  const coveredOverall = new Set<number>();
   const seenDates = new Set<number>();
   let scheduledOverall = 0;
   const cancelled = new Map<HourCell, number>();
@@ -366,23 +368,30 @@ function cancelledSharesByHour(schedule: Schedule, history: ReliabilityHistory, 
       const serviceDate = fromGtfsDate(date);
       if (!seenDates.has(date)) {
         seenDates.add(date);
-        scheduledOverall += schedule.scheduledTrips({ route, stop, serviceDate, hour: null });
+        const count = schedule.scheduledTrips({ route, stop, serviceDate, hour: null });
+        scheduledOverall += count;
+        if (count > 0) coveredOverall.add(date);
       }
       for (const [hour, n] of schedule.scheduledTripsByHour({ route, stop, serviceDate })) {
         const key: HourCell = `${dayType}:${hour}`;
         scheduled.set(key, (scheduled.get(key) ?? 0) + n);
+        if (n > 0) {
+          let cellDates = coveredCells.get(key);
+          if (!cellDates) coveredCells.set(key, (cellDates = new Set()));
+          cellDates.add(date);
+        }
       }
     }
     for (const trip of history.cancellations({ route, dayType })) {
       const hours = cancelledHours(schedule, trip, stop);
       const id = `${trip.date}:${trip.trip}`;
-      if (hours.size > 0 && !seenCancelled.has(id)) {
+      if (hours.size > 0 && coveredOverall.has(trip.date) && !seenCancelled.has(id)) {
         seenCancelled.add(id);
         cancelledOverall += 1;
       }
       for (const hour of hours) {
         const key: HourCell = `${dayType}:${hour}`;
-        cancelled.set(key, (cancelled.get(key) ?? 0) + 1);
+        if (coveredCells.get(key)?.has(trip.date)) cancelled.set(key, (cancelled.get(key) ?? 0) + 1);
       }
     }
   }
@@ -401,10 +410,17 @@ function cancelledShareOf(
   if (!history) return null;
   const dates = history.coveredDates(query.route, query.dayType);
   if (dates.length === 0) return null;
+  const covered = new Set<number>();
   let scheduled = 0;
-  for (const date of dates) scheduled += schedule.scheduledTrips({ route: query.route, stop: query.stop, serviceDate: fromGtfsDate(date), hour: query.hour });
+  for (const date of dates) {
+    const count = schedule.scheduledTrips({ route: query.route, stop: query.stop, serviceDate: fromGtfsDate(date), hour: query.hour });
+    scheduled += count;
+    if (count > 0) covered.add(date);
+  }
   if (scheduled === 0) return null;
-  const cancelled = history.cancellations({ route: query.route, dayType: query.dayType }).filter((trip) => cancellationMatches(schedule, trip, query.stop, query.hour)).length;
+  const cancelled = history
+    .cancellations({ route: query.route, dayType: query.dayType })
+    .filter((trip) => covered.has(trip.date) && cancellationMatches(schedule, trip, query.stop, query.hour)).length;
   return round(cancelled / scheduled);
 }
 
