@@ -6,3 +6,4 @@
 - Do not edit package versions or `CHANGELOG.md` by hand; the release PR owns them.
 - Open the PR first to get its number, then add its English and French note to `packages/web/src/changelog-notes.ts`.
 - Before declaring a UI or MCP tool change done, run the matching recipe in `.agents/skills/verify-ottawamcp/SKILL.md` against `bun run build`.
+- For UI changes under `packages/web`, capture desktop and mobile screenshots with `.agents/skills/verify-ottawamcp/SKILL.md`, inspect them, show them to the user, and embed them in the PR description (enforced by `.github/workflows/pr-screenshots.yml`).

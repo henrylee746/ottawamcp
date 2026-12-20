@@ -17,16 +17,16 @@ export type Place =
 /** `at` is Ottawa local time, "2026-12-18T08:00". */
 export type When = { readonly kind: 'now' } | { readonly kind: 'depart_at' | 'arrive_by'; readonly at: string };
 
-/** Walk limits a rider can pick besides the planner's own 800 m. */
-export const WALK_CHOICES = [400, 1200] as const;
-export type WalkChoice = (typeof WALK_CHOICES)[number];
+/** Transit modes a rider can restrict a trip to, or null for all modes. */
+export const MODE_CHOICES = ['o-train', 'bus'] as const;
+export type ModeChoice = (typeof MODE_CHOICES)[number];
 
 export type Trip = {
   readonly from: Place | null;
   readonly to: Place | null;
   readonly when: When;
-  /** The longest walk to or from a stop, or null for the planner's own. */
-  readonly walk: WalkChoice | null;
+  /** A single transit mode to keep, or null for all modes. */
+  readonly mode: ModeChoice | null;
   /** Whether to add an option that drives to a Park & Ride lot first. */
   readonly parkAndRide: boolean;
   /** An `optionKey`. It names the option by its vehicles, so it still fits after the list is refreshed. */
@@ -161,14 +161,14 @@ export function readTrip(params: { get(name: string): string | null }): Trip {
     from: readPlace(params, 'from'),
     to: readPlace(params, 'to'),
     when: isLocalTime(arrive) ? { kind: 'arrive_by', at: arrive } : isLocalTime(depart) ? { kind: 'depart_at', at: depart } : { kind: 'now' },
-    walk: WALK_CHOICES.find((choice) => String(choice) === params.get('walk')) ?? null,
+    mode: MODE_CHOICES.find((choice) => choice === params.get('mode')) ?? null,
     parkAndRide: params.get('park') === '1',
     option: params.get('option'),
   };
 }
 
 /** The query string of a trip, with its "?", or "" for an empty trip. */
-export function writeTrip({ from, to, when, walk, parkAndRide, option }: Trip): string {
+export function writeTrip({ from, to, when, mode, parkAndRide, option }: Trip): string {
   const entries: string[] = [];
   if (from) {
     entries.push(`from=${writePlace(from)}`);
@@ -179,7 +179,7 @@ export function writeTrip({ from, to, when, walk, parkAndRide, option }: Trip): 
     writeNames('to', to, entries);
   }
   if (when.kind !== 'now') entries.push(`${when.kind === 'depart_at' ? 'depart' : 'arrive'}=${when.at}`);
-  if (walk !== null) entries.push(`walk=${walk}`);
+  if (mode !== null) entries.push(`mode=${mode}`);
   if (parkAndRide) entries.push('park=1');
   if (option) entries.push(`option=${encodeURIComponent(option)}`);
   return entries.length > 0 ? `?${entries.join('&')}` : '';

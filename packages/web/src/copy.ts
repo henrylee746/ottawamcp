@@ -44,8 +44,8 @@ const en = {
   arriveBy: 'Arrive by',
   dateAndTime: 'Date and time in Ottawa',
   time: 'Time',
-  walkLimit: 'Walk to a stop',
-  walkMinutes: (minutes: number) => `${minutes} min`,
+  travelMode: 'Travel by',
+  travelModes: { all: 'All', 'o-train': 'O-Train', bus: 'Bus' },
   addParkAndRide: 'Also show Park & Ride: drive to a lot, then take transit',
   searching: 'Searching',
   searchingPlaces: 'Searching addresses',
@@ -84,6 +84,10 @@ const en = {
   noStopNearStart: 'No stop with service is within walking distance of the start. Pick a start closer to a stop.',
   noStopNearEnd: 'No stop with service is within walking distance of the destination. Pick a destination closer to a stop.',
   noService: 'Nothing is scheduled between these places around that time. Try another time.',
+  noServiceForMode: (mode: 'o-train' | 'bus'): string =>
+    mode === 'o-train'
+      ? 'No O-Train trip is scheduled between these places around that time. Try another time or switch to All.'
+      : 'No bus trip is scheduled between these places around that time. Try another time or switch to All.',
   noParkAndRide: 'No Park & Ride option was found: no lot on the way has a transit trip at that time, or the City lot list did not load.',
   until: 'to',
   walkOnly: 'Walk all the way',
@@ -92,6 +96,8 @@ const en = {
   walking: (distance: string) => `${distance} on foot`,
   parkAndRideFrom: (lot: string) => `Park & Ride from ${lot}`,
   labels: { earliest_arrival: 'Arrives first', latest_departure: 'Leaves last', fewest_transfers: 'Fewest transfers' },
+  less_walking: 'Less walking',
+  more_walking: 'More walking',
   eventsOnRoute: (count: number) => (count === 1 ? '1 road event on the route' : `${count} road events on the route`),
   nowMark: 'Now',
 
@@ -267,8 +273,8 @@ const fr: Copy = {
   arriveBy: 'Arriver avant',
   dateAndTime: 'Date et heure à Ottawa',
   time: 'Heure',
-  walkLimit: 'Marche jusqu’à un arrêt',
-  walkMinutes: (minutes) => `${minutes} min`,
+  travelMode: 'Mode de transport',
+  travelModes: { all: 'Tous', 'o-train': 'O-Train', bus: 'Autobus' },
   addParkAndRide: 'Afficher aussi un Parc-O-Bus : aller en voiture à un stationnement, puis prendre le transport en commun',
   searching: 'Recherche en cours',
   searchingPlaces: 'Recherche d’adresses',
@@ -307,6 +313,10 @@ const fr: Copy = {
   noStopNearStart: 'Aucun arrêt desservi à distance de marche du départ. Choisissez un départ plus près d’un arrêt.',
   noStopNearEnd: 'Aucun arrêt desservi à distance de marche de l’arrivée. Choisissez une arrivée plus près d’un arrêt.',
   noService: 'Rien n’est prévu entre ces endroits autour de cette heure. Essayez une autre heure.',
+  noServiceForMode: (mode) =>
+    mode === 'o-train'
+      ? 'Aucun trajet d’O-Train n’est prévu entre ces endroits autour de cette heure. Essayez une autre heure ou choisissez Tous.'
+      : 'Aucun trajet d’autobus n’est prévu entre ces endroits autour de cette heure. Essayez une autre heure ou choisissez Tous.',
   noParkAndRide: 'Aucun trajet Parc-O-Bus trouvé : aucun stationnement sur le chemin n’a de trajet à cette heure, ou la liste de la Ville n’a pas chargé.',
   until: 'à',
   walkOnly: 'Tout le trajet à pied',
@@ -315,6 +325,8 @@ const fr: Copy = {
   walking: (distance) => `${distance} à pied`,
   parkAndRideFrom: (lot) => `Parc-O-Bus ${lot}`,
   labels: { earliest_arrival: 'Arrive en premier', latest_departure: 'Part en dernier', fewest_transfers: 'Le moins de correspondances' },
+  less_walking: 'Moins de marche',
+  more_walking: 'Plus de marche',
   eventsOnRoute: (count) => (count === 1 ? '1 perturbation routière sur le parcours' : `${count} perturbations routières sur le parcours`),
   nowMark: 'Maintenant',
 

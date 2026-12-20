@@ -12,7 +12,7 @@ Plan a transit trip lets a rider pick a start and destination stop or map point,
 - `plan-map-pick` sets either end by clicking the map.
 - `plan-location` sets the start from the device location (with an inline location icon on the button).
 - `plan-service-area` notes that the planner covers Ottawa and Gatineau only when a coordinate point falls far outside the region.
-- `plan-walk-and-park` sets the walk to a stop, shown as walking time, and asks for a Park & Ride option. The example button keeps both.
+- `plan-walk-and-park` sets the travel mode (`All`, `O-Train`, or `Bus`) and asks for a Park & Ride option. The example button keeps both. Options note `Less walking` and `More walking` when walk distances differ.
 - `plan-panel-width` changes the panel width on a window at least 900px wide. The width stays between 320px and half the window.
 - `plan-more-map` grows the map on a phone from 52dvh to 70dvh while keeping the search form visible.
 - `plan-responsive` keeps the page free of horizontal overflow at phone width (`390x844`).
@@ -26,7 +26,7 @@ Plan a transit trip lets a rider pick a start and destination stop or map point,
 - Click a transit option row to highlight its legs on the map and show its itinerary.
 - Click the map to set `Leave from here` or `Go here` at a coordinate point.
 - Click `Use my location` (crosshair icon) above the start field.
-- Under `Walk to a stop`, choose `5 min`, `10 min`, or `15 min` (400 m, 800 m and 1,200 m in the accessible name), and check `Also show Park & Ride: drive to a lot, then take transit`.
+- Under `Travel by`, choose `All`, `O-Train`, or `Bus`, and check `Also show Park & Ride: drive to a lot, then take transit`. When options differ in walking distance, the shortest shows `Less walking` and the longest shows `More walking`.
 - On a phone, click `More map` to make the map taller while keeping the search form below it. Click `Less map` to shrink it back.
 - On a wide window, focus `Trip panel width` and press Left or Right.
 - Open a shared URL directly with `?from=...&to=...`.
@@ -57,8 +57,8 @@ Preconditions:
 - With an API key, buses in the next few hours run at live times, so two reads a minute apart can differ. Test fixed expectations on a later day, where every time is scheduled.
 - `Date and time in Ottawa` is a button that opens a popover with a month calendar and a `Time` field. Escape closes it. Day buttons are named like `Friday, December 18th, 2026` (`vendredi 18 décembre 2026` on `/fr`). Use `Go to the Next Month` for a later month. The picker debounces date and time edits for 600 ms. Wait for the URL parameter (`arrive=` or `depart=`) before reading results.
 - A date outside `feedRange` (shown by `doctor`) replaces the options with `The loaded timetable covers … Pick a date in that range.`
-- `Show Tunney's Pasture to Rideau` fills the two ends and keeps the current time mode, walk limit, and Park & Ride checkbox. Late at night, switch to `Leave at` on a weekday morning.
+- `Show Tunney's Pasture to Rideau` fills the two ends and keeps the current time mode, travel mode, and Park & Ride checkbox. Late at night, switch to `Leave at` on a weekday morning.
 - `browser click` cannot drag the panel. Use `ArrowLeft` and `ArrowRight` on `Trip panel width`. Below 900px the handle is hidden and a drag does nothing.
 - On a phone, opening either combobox unpins the map and stretches the panel to at least 150dvh.
-- `5 min` and `15 min` write `walk=400` and `walk=1200`. `10 min` is the default 800 m and stays out of the URL. The Park & Ride checkbox writes `park=1`. Changing either one clears `option=`.
+- `O-Train` and `Bus` write `mode=o-train` and `mode=bus`. `All` stays out of the URL. The Park & Ride checkbox writes `park=1`. Changing either clears `option=`.
 - The `Leave now`, `Leave at` and `Arrive by` radios are visually hidden 1x1 inputs inside labels. Use `control-ottawamcp.mjs browser click --role radio --name ...` so the helper clicks the enclosing label.

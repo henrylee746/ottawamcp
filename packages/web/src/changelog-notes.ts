@@ -8,6 +8,14 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Moved the Changelog link out of the Use with AI page into the trip planner footer, and updated the changelog back link to return to the trip planner.',
     fr: 'Déplacement du lien Journal des modifications hors de la page Utiliser avec l’IA vers le pied de page du planificateur de trajets, avec un lien de retour vers le planificateur.',
   },
+  '#174': {
+    en: 'Added a Travel by filter (All, O-Train, Bus) to both the trip planner and commute_advice, removed the Walk to a stop picker from the web form, and labeled returned options with Less walking or More walking when their walking distances differ.',
+    fr: 'Ajout d’un filtre Mode de transport (Tous, O-Train, Autobus) au planificateur et à commute_advice, retrait du sélecteur Marche jusqu’à un arrêt du formulaire Web, et ajout des mentions Moins de marche ou Plus de marche sur les options lorsque les distances à pied diffèrent.',
+  },
+  '#173': {
+    en: 'Added a pull request check, template section, and agent instructions requiring screenshots for UI changes under packages/web.',
+    fr: 'Ajout d’une vérification de demande de fusion, d’une section de modèle et de consignes aux agents exigeant des captures d’écran pour les changements d’interface dans packages/web.',
+  },
   '#172': {
     en: 'On phones, More map now makes the map taller without hiding the search form, and toggles to Less map.',
     fr: 'Sur téléphone, Plus de carte agrandit maintenant la carte sans masquer le formulaire de recherche, et devient Moins de carte.',
