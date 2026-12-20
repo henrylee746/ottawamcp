@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { buildArguments, type Field, startingValues } from '../playground.ts';
 import type { PlaygroundTool } from '../playground-tools.ts';
 import { PLAYGROUND_COPY } from '../playground-copy.ts';
@@ -23,12 +23,25 @@ export function Playground({ tools, docs }: { tools: readonly PlaygroundTool[]; 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [running, setRunning] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const runIdRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      runIdRef.current += 1;
+      abortRef.current?.abort();
+    };
+  }, []);
 
   function choose(next: ToolName) {
+    runIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
     const nextTool = tools.find((candidate) => candidate.name === next)!;
     setName(next);
     setValues(startingValues(nextTool.example));
     setErrors({});
+    setRunning(false);
     setOutcome(null);
   }
 
@@ -39,17 +52,31 @@ export function Playground({ tools, docs }: { tools: readonly PlaygroundTool[]; 
       setErrors(built.errors);
       return;
     }
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const runId = ++runIdRef.current;
     setErrors({});
     setRunning(true);
     const started = performance.now();
     try {
-      const response = await fetch('/api/tools', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tool: name, arguments: built.arguments }) });
+      const response = await fetch('/api/tools', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ tool: name, arguments: built.arguments }),
+        signal: controller.signal,
+      });
       const reply = (await response.json()) as ToolReply;
+      if (runId !== runIdRef.current) return;
       setOutcome({ ok: reply.ok, ms: reply.ms, sent: built.arguments, text: reply.ok ? JSON.stringify(reply.answer, null, 2) : failureText(reply) });
     } catch {
+      if (runId !== runIdRef.current || controller.signal.aborted) return;
       setOutcome({ ok: false, ms: Math.round(performance.now() - started), sent: built.arguments, text: 'NETWORK: The request did not reach the server.' });
     } finally {
-      setRunning(false);
+      if (runId === runIdRef.current) {
+        abortRef.current = null;
+        setRunning(false);
+      }
     }
   }
 

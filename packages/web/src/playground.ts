@@ -63,7 +63,7 @@ export function buildArguments(fields: readonly Field[], values: Readonly<Record
     }
     if (field.kind === 'number') {
       const value = Number(raw);
-      if (Number.isNaN(value)) errors[field.name] = messages.number;
+      if (!Number.isFinite(value)) errors[field.name] = messages.number;
       else built[field.name] = value;
     } else if (field.kind === 'boolean') {
       built[field.name] = raw === 'true';

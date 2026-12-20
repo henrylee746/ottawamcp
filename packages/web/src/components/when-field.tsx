@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { DayPicker, TZDate } from 'react-day-picker';
 import { enCA, frCA } from 'react-day-picker/locale';
 import { dateAndClock, ottawaNow } from '../ottawa-time.ts';
@@ -47,12 +47,14 @@ function DateTimePicker({ value, onCommit }: { value: string; onCommit: (value: 
   const { language, copy } = useCopy();
   const id = useId();
   const [draft, setDraft] = useState(value);
+  const commitRef = useRef(onCommit);
+  commitRef.current = onCommit;
   useEffect(() => setDraft(value), [value]);
   useEffect(() => {
     if (draft === value) return;
-    const timer = setTimeout(() => onCommit(draft), COMMIT_MS);
+    const timer = setTimeout(() => commitRef.current(draft), COMMIT_MS);
     return () => clearTimeout(timer);
-  });
+  }, [draft, value]);
   const [year, month, day] = draft.slice(0, 10).split('-').map(Number);
   const selected = new TZDate(year!, month! - 1, day!, OTTAWA);
   const date = draft.slice(0, 10);

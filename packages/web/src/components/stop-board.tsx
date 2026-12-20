@@ -17,17 +17,27 @@ function fitFrame(frame: HTMLIFrameElement, contentHeight: number) {
   else if (contentHeight > 0) frame.style.height = `${Math.ceil(contentHeight)}px`;
 }
 
-async function callBoardTool(language: Language, name: string, args: unknown): Promise<ReturnType<typeof toBoardResult>> {
+async function callBoardTool(
+  language: Language,
+  name: string,
+  args: unknown,
+  signal: AbortSignal,
+): Promise<ReturnType<typeof toBoardResult>> {
   if (!isBoardTool(name) || args === null || typeof args !== 'object' || Array.isArray(args)) {
     return { isError: true, content: [{ type: 'text', text: COPY[language].boardToolUnavailable }] };
   }
-  const response = await fetch('/api/tools', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ tool: name, arguments: args }),
-  });
-  const reply = (await response.json()) as ToolReply;
-  return toBoardResult(reply, language === 'en' ? undefined : COPY[language].errors);
+  try {
+    const response = await fetch('/api/tools', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ tool: name, arguments: args }),
+      signal,
+    });
+    const reply = (await response.json()) as ToolReply;
+    return toBoardResult(reply, language === 'en' ? undefined : COPY[language].errors);
+  } catch {
+    return { isError: true, content: [{ type: 'text', text: COPY[language].boardToolUnavailable }] };
+  }
 }
 
 function record(name: string, result: ReturnType<typeof toBoardResult>, stop: string, setPlace: (place: BoardPlace) => void, setBuses: (buses: BoardBus[]) => void) {
@@ -59,6 +69,8 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
   useEffect(() => {
     const frame = iframe.current;
     if (!frame) return;
+    const controller = new AbortController();
+    let active = true;
 
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frame.contentWindow) return;
@@ -82,14 +94,16 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
         );
         frame.contentWindow.postMessage({ jsonrpc: '2.0', method: 'ottawamcp/host-map' }, '*');
         frame.contentWindow.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: input } }, '*');
-        void callBoardTool(language, 'next_departures', input).then((result) => {
+        void callBoardTool(language, 'next_departures', input, controller.signal).then((result) => {
+          if (!active || controller.signal.aborted) return;
           frame.contentWindow?.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: result }, '*');
         });
         return;
       }
       if (message.method === 'tools/call' && typeof message.id === 'number') {
         const name = message.params?.name ?? '';
-        void callBoardTool(language, name, message.params?.arguments).then((result) => {
+        void callBoardTool(language, name, message.params?.arguments, controller.signal).then((result) => {
+          if (!active || controller.signal.aborted) return;
           record(name, result, stop, setPlace, setBuses);
           frame.contentWindow?.postMessage({ jsonrpc: '2.0', id: message.id, result }, '*');
         });
@@ -102,6 +116,8 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
     window.addEventListener('message', onMessage);
     frame.src = '/api/departures-board';
     return () => {
+      active = false;
+      controller.abort();
       wide.removeEventListener('change', onWideChange);
       window.removeEventListener('message', onMessage);
       frame.src = 'about:blank';
@@ -112,7 +128,7 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
     <div className="board-stage" ref={stageRef} style={panel.style}>
       <iframe ref={iframe} title={copy.departures} />
       <button type="button" className="panel-resize" aria-label={copy.boardPanelWidth} {...panel.sliderProps} />
-      <BoardMap place={place} buses={buses} label={copy.whereBuses} controls={copy.mapControls} />
+      <BoardMap place={place} buses={buses} label={copy.whereBuses} controls={copy.mapControls} unsupportedLabel={copy.mapUnsupported} />
     </div>
   );
 }

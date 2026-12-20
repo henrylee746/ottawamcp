@@ -113,10 +113,18 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     let current = true;
     void document.fonts.load(`700 14px ${fontFamily}`).then(() => {
       if (!current) return;
-      setFeatures(map, 'badges', legs.filter((leg) => leg.kind === 'ride').map((leg) => point(middleOf(leg.path), { icon: badgeImage(map, leg.route, leg.colour, fontFamily) })));
+      setFeatures(
+        map,
+        'badges',
+        legs.filter((leg) => leg.kind === 'ride' && leg.path.length > 0).map((leg) => point(middleOf(leg.path), { icon: badgeImage(map, leg.route, leg.colour, fontFamily) })),
+      );
     });
     setFeatures(map, 'legs', legs.map(({ kind, colour, path }): Feature => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: [...path] }, properties: { kind, colour } })));
-    setFeatures(map, 'stops', legs.filter((leg) => leg.kind === 'ride').flatMap(({ path }) => [point(path[0]!), point(path.at(-1)!)]));
+    setFeatures(
+      map,
+      'stops',
+      legs.filter((leg) => leg.kind === 'ride' && leg.path.length > 0).flatMap(({ path }) => [point(path[0]!), point(path.at(-1)!)]),
+    );
     return () => {
       current = false;
     };

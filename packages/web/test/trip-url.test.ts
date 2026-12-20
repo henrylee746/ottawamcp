@@ -88,6 +88,9 @@ test('unreadable parts are ignored', () => {
     parkAndRide: false,
     option: null,
   });
+  for (const impossible of ['2026-02-30T08:00', '2026-02-31T12:00']) {
+    assert.deepEqual(read(`depart=${impossible}`).when, { kind: 'now' });
+  }
 });
 
 test('a Park & Ride option and a plain one on the same bus have different keys', () => {

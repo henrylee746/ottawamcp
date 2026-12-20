@@ -54,18 +54,23 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
       reset();
       return;
     }
+    const controller = new AbortController();
+    let active = true;
     const handle = window.setTimeout(() => {
       void fetch('/api/tools', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ tool: 'find_stop', arguments: { query, limit: route === null ? SHOW_LIMIT + 1 : ROUTE_LIMIT } }),
+        signal: controller.signal,
       })
         .then((response) => response.json())
         .then((reply: { ok?: boolean; answer?: { stops?: Match[] } }) => {
+          if (!active || controller.signal.aborted) return;
           const all = reply.ok ? (reply.answer?.stops ?? []) : [];
           const found = route === null ? all : filterStopsForRoute(all, route);
-          setNoRouteMatch(route !== null && all.length > 0 && found.length === 0);
-          if (digits && query.length < 3 && found.length > SHOW_LIMIT) {
+          const truncated = route !== null && all.length === ROUTE_LIMIT && found.length === 0;
+          setNoRouteMatch(route !== null && all.length > 0 && !truncated && found.length === 0);
+          if (truncated || (digits && query.length < 3 && found.length > SHOW_LIMIT)) {
             setMatches([]);
             setTooMany(true);
             return;
@@ -73,9 +78,15 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
           setTooMany(false);
           setMatches(found.slice(0, SHOW_LIMIT));
         })
-        .catch(reset);
+        .catch(() => {
+          if (active && !controller.signal.aborted) reset();
+        });
     }, 200);
-    return () => window.clearTimeout(handle);
+    return () => {
+      active = false;
+      window.clearTimeout(handle);
+      controller.abort();
+    };
   }, [open, value, route]);
 
   function choose(code: string) {

@@ -40,6 +40,24 @@ describe('the shared axis', () => {
     assert.deepEqual(clocks(axisFor([option('61 08:07 08:33')], at('06:00'), 360).ticks), ['08:10', '08:15', '08:20', '08:25', '08:30']);
     assert.deepEqual(clocks(axisFor([option('61 08:07 18:33')], at('01:00'), 300).ticks), ['10:00', '12:00', '14:00', '16:00', '18:00']);
   });
+
+  test('keeps multi-hour ticks on even Ottawa local hours across DST transitions', () => {
+    const localClock = (time: number) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(time);
+    const springForward: RulerOption = {
+      leave_at: '2026-03-08T00:10:00-05:00',
+      arrive_at: '2026-03-08T10:30:00-04:00',
+      legs: [{ kind: 'ride', route: '1', depart: '2026-03-08T00:10:00-05:00', arrive: '2026-03-08T10:30:00-04:00' }],
+    };
+    assert.deepEqual(axisFor([springForward], '2026-03-08T00:10:00-05:00', 300).ticks.map((t) => localClock(t.time)), ['04:00', '06:00', '08:00', '10:00']);
+
+    const fallBack: RulerOption = {
+      leave_at: '2026-11-01T00:10:00-04:00',
+      arrive_at: '2026-11-01T08:30:00-05:00',
+      legs: [{ kind: 'ride', route: '1', depart: '2026-11-01T00:10:00-04:00', arrive: '2026-11-01T08:30:00-05:00' }],
+    };
+    assert.deepEqual(axisFor([fallBack], '2026-11-01T00:10:00-04:00', 300).ticks.map((t) => localClock(t.time)), ['02:00', '04:00', '06:00', '08:00']);
+  });
 });
 
 describe('the segments of an option', () => {
