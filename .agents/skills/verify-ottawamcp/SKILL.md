@@ -22,7 +22,7 @@ Build the server and web app once before launching a verification run.
 bun run build
 ```
 
-Start an isolated verification run with `--run <id>`. The script copies `packages/server/data/gtfs.sqlite` into `/tmp/ottawamcp-verify-<id>/gtfs.sqlite`, allocates free localhost ports, starts `next start` with `OTTAWA_GTFS_AUTO_REFRESH=0`, waits until `/en` and `POST /api/tools` respond with HTTP `200`, and starts headless Chrome with WebGL 2 enabled.
+Start an isolated verification run with `--run <id>`. The script looks for `gtfs.sqlite` in `OTTAWA_GTFS_DB`, `packages/server/data/gtfs.sqlite`, and `$XDG_DATA_HOME/ottawamcp/gtfs.sqlite` (default `~/.local/share/ottawamcp/gtfs.sqlite`), copies it into `/tmp/ottawamcp-verify-<id>/gtfs.sqlite`, resolves `streets.sqlite` the same way, allocates free localhost ports, starts `next start` with `OTTAWA_GTFS_AUTO_REFRESH=0`, waits until `/en` and `POST /api/tools` respond with HTTP `200`, and starts headless Chrome with WebGL 2 enabled.
 
 ```sh
 .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs launch --run <id>
@@ -30,10 +30,10 @@ Start an isolated verification run with `--run <id>`. The script copies `package
 
 Pick a database mode for `launch`:
 
-- Default copies `packages/server/data/gtfs.sqlite` if present, or builds the small fixture database from `packages/server/test/fixtures/gtfs` (OC Transpo) and `packages/server/test/fixtures/sto-gtfs` (STO) when no real database exists.
-- `--fixture` forces a disposable fixture database even when a local `gtfs.sqlite` exists.
+- Default copies the first existing `gtfs.sqlite` from `OTTAWA_GTFS_DB`, `packages/server/data/gtfs.sqlite`, or `~/.local/share/ottawamcp/gtfs.sqlite`. If none exist, it prints a warning on stderr and builds the small fixture database from `packages/server/test/fixtures/gtfs` (OC Transpo) and `packages/server/test/fixtures/sto-gtfs` (STO).
+- `--fixture` forces a disposable fixture database even when a local `gtfs.sqlite` exists (with no fallback warning).
 - `--no-db` sets `OTTAWA_GTFS_DB` to a nonexistent file so you can verify `NO_DATABASE` error handling and address search without a timetable.
-- `OTTAWA_STREETS_DB=<missing path>` in the environment checks trips without the street map. Set it on both `launch` and `mcp call`, because each starts its own server. Otherwise every run reads `packages/server/data/streets.sqlite` in place when it exists, and walk lengths depend on whether it does.
+- `OTTAWA_STREETS_DB=<missing path>` in the environment checks trips without the street map. Set it on both `launch` and `mcp call` when overriding a run. Otherwise `launch` resolves `streets.sqlite` from `packages/server/data/streets.sqlite` or `~/.local/share/ottawamcp/streets.sqlite`, warns on stderr if it is missing or lacks the bike graph (`bike_lat`), and passes that path to both `next start` and `mcp call`.
 - `OC_TRANSPO_API_KEY=` (empty) in the environment turns live data off, again on both `launch` and `mcp call`. Otherwise runs use the key in `packages/server/data/oc-transpo.env` when it exists, and call OC Transpo. Never print that file or copy it into evidence.
 - `--db <path>` copies a specific SQLite file into the run directory.
 - `--no-browser` starts Next.js without launching headless Chrome, for HTTP, API, or stdio MCP checks (`check-ci.mjs` uses it so CI does not wait on browser startup).
@@ -48,7 +48,7 @@ Run the read-only health check before driving or whenever a page fails to load.
 .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs doctor --run <id>
 ```
 
-`doctor` checks that the Next.js and Chrome PIDs are alive, the compiled binaries match the current `HEAD` commit, `/en` returns `200` with `Plan an Ottawa trip`, `/api/tools` responds `200` JSON with the expected `dbMode` status, and Chrome CDP has an active page target. Exit code `0` means the run is ready to drive.
+`doctor` checks that the Next.js and Chrome PIDs are alive, the compiled binaries match the current `HEAD` commit, `/en` returns `200` with `Plan an Ottawa trip`, `/api/tools` responds `200` JSON with the expected `dbMode` status, and Chrome CDP has an active page target. It also reports `dbSource`, `streetsPath`, `streetsExists`, and `hasBikeGraph` so runs can confirm they are not silently falling back to straight-line estimates. Exit code `0` means the run is ready to drive.
 
 ## Drive
 

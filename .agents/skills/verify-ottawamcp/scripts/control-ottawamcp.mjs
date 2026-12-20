@@ -27,8 +27,47 @@ const findPackageFile = (pkgDir, relPath) => {
 };
 const NEXT_BIN = findPackageFile('packages/web', 'next/dist/bin/next');
 const DEFAULT_DB = join(REPO_ROOT, 'packages/server/data/gtfs.sqlite');
+const DEFAULT_STREETS_DB = join(REPO_ROOT, 'packages/server/data/streets.sqlite');
+const USER_DATA_DIR = join(process.env['XDG_DATA_HOME'] || join(homedir(), '.local', 'share'), 'ottawamcp');
+const USER_GTFS_DB = join(USER_DATA_DIR, 'gtfs.sqlite');
+const USER_STREETS_DB = join(USER_DATA_DIR, 'streets.sqlite');
 const FIXTURE_GTFS = join(REPO_ROOT, 'packages/server/test/fixtures/gtfs');
 const FIXTURE_STO_GTFS = join(REPO_ROOT, 'packages/server/test/fixtures/sto-gtfs');
+
+function findExistingFile(candidates) {
+  for (const candidate of candidates) {
+    if (candidate && existsSync(candidate)) return resolve(candidate);
+  }
+  return null;
+}
+
+function findGtfsDb() {
+  return findExistingFile([process.env['OTTAWA_GTFS_DB'], DEFAULT_DB, USER_GTFS_DB]);
+}
+
+function findStreetsDb() {
+  if (process.env['OTTAWA_STREETS_DB'] !== undefined) {
+    const raw = process.env['OTTAWA_STREETS_DB'];
+    return raw ? resolve(raw) : null;
+  }
+  return findExistingFile([DEFAULT_STREETS_DB, USER_STREETS_DB]);
+}
+
+function inspectStreetsDb(streetsPath) {
+  if (!streetsPath || !existsSync(streetsPath)) {
+    return { streetsPath: streetsPath ?? null, streetsExists: false, hasBikeGraph: false };
+  }
+  let db = null;
+  try {
+    db = new DatabaseSync(streetsPath, { readOnly: true });
+    const row = db.prepare("SELECT 1 FROM arrays WHERE name = 'bike_lat'").get();
+    return { streetsPath, streetsExists: true, hasBikeGraph: Boolean(row) };
+  } catch {
+    return { streetsPath, streetsExists: true, hasBikeGraph: false };
+  } finally {
+    if (db?.isOpen) db.close();
+  }
+}
 
 const CLIENT_MOD = pathToFileURL(findPackageFile('packages/server', '@modelcontextprotocol/client/dist/index.mjs')).href;
 const STDIO_MOD = pathToFileURL(findPackageFile('packages/server', '@modelcontextprotocol/client/dist/stdio.mjs')).href;
@@ -300,10 +339,17 @@ async function cmdLaunch(argv) {
     saveState({});
     let dbPath = join(runDir, 'gtfs.sqlite');
     let dbMode;
+    let dbSource = null;
+    const discoveredGtfs = !values.db && !values.fixture && !values['no-db'] ? findGtfsDb() : null;
     if (values['no-db']) {
       dbPath = join(runDir, 'missing.sqlite');
       dbMode = 'no-db';
-    } else if (values.fixture || (!values.db && !existsSync(DEFAULT_DB))) {
+    } else if (values.fixture || (!values.db && !discoveredGtfs)) {
+      if (!values.fixture) {
+        console.error(
+          `Warning: no gtfs.sqlite found (checked OTTAWA_GTFS_DB, ${DEFAULT_DB}, ${USER_GTFS_DB}); falling back to fixture timetable. Pass --db or --fixture explicitly.`,
+        );
+      }
       const [{ importGtfs }, { directorySource }] = await Promise.all([import(IMPORT_MOD), import(SOURCES_MOD)]);
       const feeds = [
         { agency: 'oc-transpo', source: directorySource(FIXTURE_GTFS) },
@@ -315,10 +361,24 @@ async function cmdLaunch(argv) {
       });
       dbMode = 'fixture';
     } else {
-      const sourceDb = resolve(values.db ?? DEFAULT_DB);
+      const sourceDb = values.db ? resolve(values.db) : discoveredGtfs;
       if (!existsSync(sourceDb)) throw new Error(`Database not found: ${sourceDb}`);
       copyFileSync(sourceDb, dbPath);
       dbMode = 'copy';
+      dbSource = sourceDb;
+    }
+
+    const streetsInfo = inspectStreetsDb(findStreetsDb());
+    if (!values.fixture && !values['no-db'] && process.env['OTTAWA_STREETS_DB'] === undefined) {
+      if (!streetsInfo.streetsExists) {
+        console.error(
+          `Warning: no streets.sqlite found (checked OTTAWA_STREETS_DB, ${DEFAULT_STREETS_DB}, ${USER_STREETS_DB}); walks and bike rides will use straight-line estimates. Run bun run build:streets.`,
+        );
+      } else if (!streetsInfo.hasBikeGraph) {
+        console.error(
+          `Warning: ${streetsInfo.streetsPath} has no bike graph (bike_lat missing); bike rides will use straight-line estimates. Run bun run build:streets.`,
+        );
+      }
     }
 
     const webPort = values.port ? Number(values.port) : await freePort();
@@ -326,13 +386,21 @@ async function cmdLaunch(argv) {
     const cdpPort = noBrowser ? null : await freePort();
     const url = `http://127.0.0.1:${webPort}`;
 
+    const webEnv = {
+      ...process.env,
+      OTTAWA_GTFS_DB: dbPath,
+      OTTAWA_GTFS_AUTO_REFRESH: '0',
+    };
+    if (streetsInfo.streetsPath) webEnv['OTTAWA_STREETS_DB'] = streetsInfo.streetsPath;
+    else delete webEnv['OTTAWA_STREETS_DB'];
+
     const webLogFd = openSync(join(runDir, 'web.log'), 'a');
     webProc = spawn(process.execPath, [NEXT_BIN, 'start', '--hostname', '127.0.0.1', '--port', String(webPort)], {
       cwd: join(REPO_ROOT, 'packages/web'),
       detached: true,
       windowsHide: true,
       stdio: ['ignore', webLogFd, webLogFd],
-      env: { ...process.env, OTTAWA_GTFS_DB: dbPath, OTTAWA_GTFS_AUTO_REFRESH: '0' },
+      env: webEnv,
     });
     closeSync(webLogFd);
     webProc.unref();
@@ -372,6 +440,8 @@ async function cmdLaunch(argv) {
       cdpPort,
       dbPath,
       dbMode,
+      dbSource,
+      ...streetsInfo,
       gitSha: currentGitSha(),
       startedAt: new Date().toISOString(),
     });
@@ -446,6 +516,7 @@ async function cmdDoctor(argv) {
     } catch {}
   }
 
+  const streetsInfo = inspectStreetsDb(state.streetsPath ?? null);
   const dbCheckOk = state.dbMode === 'no-db' ? dbErrorCode === 'NO_DATABASE' : dbReady;
   const viewportHeld = !state.viewport || isAlive(state.viewportPid);
   const browserOk = state.noBrowser || (chromeAlive && cdpOk);
@@ -458,7 +529,9 @@ async function cmdDoctor(argv) {
         runId: state.runId,
         url: state.url,
         dbMode: state.dbMode,
+        dbSource: state.dbSource ?? null,
         dbPath: state.dbPath,
+        ...streetsInfo,
         feedRange,
         checks: { viewportHeld, webAlive, chromeAlive, builtServer, builtWeb, gitMatches, pageStatus, pageOk, toolsStatus, dbReady, dbErrorCode, cdpOk },
       },
@@ -920,23 +993,30 @@ async function cmdMcp(argv) {
   ensureBuilt();
 
   let dbPath;
+  let streetsPath = null;
   let evidenceDir = null;
   if (values.db) {
     dbPath = resolve(values.db);
+    streetsPath = findStreetsDb();
   } else if (values.run || existsSync(runPaths(sanitizeRunId(process.env['OTTAWA_VERIFY_RUN'])).statePath)) {
     const runId = sanitizeRunId(values.run ?? process.env['OTTAWA_VERIFY_RUN']);
     const { state } = readState(runId);
     dbPath = state.dbPath;
+    streetsPath = process.env['OTTAWA_STREETS_DB'] !== undefined ? findStreetsDb() : (state.streetsPath ?? findStreetsDb());
     evidenceDir = state.evidenceDir;
   } else {
-    dbPath = DEFAULT_DB;
+    dbPath = findGtfsDb() ?? DEFAULT_DB;
+    streetsPath = findStreetsDb();
   }
 
   const [{ Client }, { StdioClientTransport }] = await Promise.all([import(CLIENT_MOD), import(STDIO_MOD)]);
   const env = Object.fromEntries(
-    Object.entries({ ...process.env, OTTAWA_GTFS_DB: dbPath, OTTAWA_GTFS_AUTO_REFRESH: '0' }).filter(
-      ([, v]) => v !== undefined,
-    ),
+    Object.entries({
+      ...process.env,
+      OTTAWA_GTFS_DB: dbPath,
+      ...(streetsPath ? { OTTAWA_STREETS_DB: streetsPath } : {}),
+      OTTAWA_GTFS_AUTO_REFRESH: '0',
+    }).filter(([, v]) => v !== undefined),
   );
   const client = new Client({ name: 'verify-ottawamcp', version: '0.1.0' });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER_BIN], env, stderr: 'pipe' }));
