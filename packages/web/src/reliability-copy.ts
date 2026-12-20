@@ -58,6 +58,8 @@ export type ReliabilityCopy = {
   tableCancelled: string;
   tableTrips: string;
   tableDays: string;
+  howTitle: string;
+  howPoints: readonly string[];
 };
 
 export const RELIABILITY_COPY: Record<Language, ReliabilityCopy> = {
@@ -129,6 +131,16 @@ export const RELIABILITY_COPY: Record<Language, ReliabilityCopy> = {
     tableCancelled: 'Cancelled',
     tableTrips: 'Trips',
     tableDays: 'Days',
+    howTitle: 'How we measure reliability',
+    howPoints: [
+      'Every 30 seconds, the server checks the live OC Transpo and STO trip-update feeds and keeps each bus\'s latest predicted time for stops due within 10 minutes.',
+      'When a stop leaves the live feed, that last prediction is saved once and compared to the scheduled time (departure to departure, or arrival if only arrival is given).',
+      'On time means from 1 minute early to 5 minutes late, both included. Anything earlier is counted as early, and anything later is counted as late.',
+      'Stops that vanish while the bus is still more than 3 minutes away are dropped, along with stale predictions (over 15 minutes in the past) and delays over 3 hours. Before a trip\'s first departure, a bus counts as no earlier than on time.',
+      'Each day type and hour only shows a figure once it has at least 20 observations, 10 distinct trips, and 3 distinct days of that same day type (for example, 3 weekdays or 3 Saturdays).',
+      'After-midnight trips belong to the previous service day, and each date keeps the day type the timetable actually ran. Cancelled trips only count trips the live feed explicitly marks as cancelled or deleted.',
+      'The O-Train (no live predictions), trips missing from the timetable, and final stops with no feed prediction are left out. History is kept for 90 days, and nothing about riders or devices is recorded.',
+    ],
   },
   fr: {
     title: "Les autobus d'OC Transpo et de la STO sont-ils à l'heure?",
@@ -200,5 +212,15 @@ export const RELIABILITY_COPY: Record<Language, ReliabilityCopy> = {
     tableCancelled: 'Annulés',
     tableTrips: 'Trajets',
     tableDays: 'Jours',
+    howTitle: 'Comment nous mesurons la fiabilité',
+    howPoints: [
+      "Toutes les 30 secondes, le serveur consulte les flux en temps réel d'OC Transpo et de la STO et garde la dernière prévision pour chaque arrêt prévu dans les 10 prochaines minutes.",
+      "Lorsqu'un arrêt disparaît du flux, cette dernière prévision est enregistrée une seule fois et comparée à l'horaire prévu (départ par rapport au départ, ou arrivée si seule l'arrivée est fournie).",
+      "À l'heure veut dire de 1 minute d'avance à 5 minutes de retard, inclusivement. Plus tôt compte comme en avance; plus tard compte comme en retard.",
+      "Les arrêts qui disparaissent alors que l'autobus est encore à plus de 3 minutes sont écartés, tout comme les prévisions périmées (plus de 15 minutes passées) et les retards de plus de 3 heures. Avant le premier départ d'un trajet, un autobus n'est jamais compté en avance.",
+      "Chaque type de jour et chaque heure n'affiche un chiffre qu'après au moins 20 observations, 10 trajets distincts et 3 jours distincts du même type de jour (par exemple, 3 jours de semaine ou 3 samedis).",
+      "Les trajets après minuit comptent pour la journée de service précédente, et chaque date conserve le type de jour réellement utilisé à l'horaire. Les trajets annulés ne comptent que ceux explicitement marqués annulés ou supprimés dans le flux.",
+      "L'O-Train (sans prévisions en temps réel), les trajets absents de l'horaire et les derniers arrêts sans prévision sont exclus. L'historique est conservé pendant 90 jours, et aucune donnée sur les usagers ou leurs appareils n'est enregistrée.",
+    ],
   },
 };

@@ -91,11 +91,22 @@ export default async function Page({ params, searchParams }: Props) {
   const banner = recordingBannerState(routes.recording, routes.problem);
   const selected = selectInitialRoute(routes.routes, first(query.agency), first(query.route));
   const credit = routes.sto_updated !== null ? <p className="credits">{COPY[language].credits.sto(routes.sto_updated)}</p> : null;
+  const methodology = (
+    <details className="guide-drawer">
+      <summary>{copy.howTitle}</summary>
+      <ul className="limits-list">
+        {copy.howPoints.map((point) => (
+          <li key={point}>{point}</li>
+        ))}
+      </ul>
+    </details>
+  );
   if (banner.kind !== 'active' || selected === null) {
     return frame(
       <>
         <Banner banner={banner} language={language} />
         {banner.kind === 'active' && <p className="note">{copy.noRoutes}</p>}
+        {methodology}
         {credit}
       </>,
     );
@@ -107,6 +118,7 @@ export default async function Page({ params, searchParams }: Props) {
     return frame(
       <>
         <p className="reliability-banner" role="status">{copy.historyUnreadable}</p>
+        {methodology}
         {credit}
       </>,
     );
@@ -123,6 +135,7 @@ export default async function Page({ params, searchParams }: Props) {
         initialFailure={initial.failure}
         initialStopFailure={initial.stopFailure}
       />
+      {methodology}
       {credit}
     </>,
   );
