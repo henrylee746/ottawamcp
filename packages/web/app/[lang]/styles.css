@@ -1269,6 +1269,13 @@ td + td code {
   color: var(--ink);
 }
 
+.suggestion-clear {
+  inline-size: 100%;
+  padding-inline: 12px;
+  border-block-start: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
 /* Print: the planned trip on paper, without the map, the form or the page chrome. */
 
 .print-summary {

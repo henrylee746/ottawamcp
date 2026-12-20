@@ -6,15 +6,16 @@ import {
   type FoundStop,
   groupSuggestions,
   looksLikeAddress,
+  type Picked,
   shouldSearchPlaces,
-  type Suggestion,
 } from '../place-search.ts';
+import { browserStore, readRecent, recentKey, remember, writeRecent } from '../recent-places.ts';
 import { stopName } from '../stop-name.ts';
 import { useTool } from '../tools/client.ts';
 import { useCopy } from './locale.tsx';
 import { Problem } from './problem.tsx';
 
-export type PickedPlace = Suggestion;
+export type PickedPlace = Picked;
 export type { FoundPlace, FoundStop };
 
 const STOP_DEBOUNCE_MS = 180;
@@ -41,6 +42,9 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
   const [active, setActive] = useState(-1);
   /** Enter was pressed before the results for the typed text arrived. */
   const [pickFirst, setPickFirst] = useState(false);
+  /** The places chosen before, read when the field is focused so that the two fields agree. */
+  const [recent, setRecent] = useState<readonly Picked[]>([]);
+  const [focused, setFocused] = useState(false);
 
   const typed = draft?.trim() ?? '';
   const wantsPlaces = shouldSearchPlaces(typed);
@@ -72,15 +76,24 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
   const { groups, items } = useMemo(() => groupSuggestions(typed, stops, places), [typed, stops, places]);
   const indexByItem = useMemo(() => new Map(items.map((item, i) => [item, i])), [items]);
   const open = typed !== '';
+  const recentOpen = focused && !open && recent.length > 0;
+  const choices: readonly Picked[] = open ? items : recentOpen ? recent : [];
 
   function finish() {
     setDraft(null);
     setActive(-1);
     setPickFirst(false);
+    setFocused(false);
   }
   function pick(picked: PickedPlace) {
+    const store = browserStore();
+    writeRecent(store, remember(readRecent(store), picked));
     finish();
     onPick(picked);
+  }
+  function clearRecent() {
+    writeRecent(browserStore(), []);
+    setRecent([]);
   }
 
   const canAutoPick = looksLikeAddress(typed) ? allSettled : stops.length > 0 ? stopsSettled : allSettled;
@@ -93,22 +106,23 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
 
   useEffect(() => {
     // On a phone the list needs the room the map takes, so the open field moves to the top.
-    if (open && matchMedia('(max-width: 899px)').matches) field.current?.scrollIntoView({ block: 'start' });
-  }, [open]);
+    if ((open || recentOpen) && matchMedia('(max-width: 899px)').matches) field.current?.scrollIntoView({ block: 'start' });
+  }, [open, recentOpen]);
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing || !open) return;
+    if (event.nativeEvent.isComposing || !(open || recentOpen)) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (items.length === 0) return;
+      if (choices.length === 0) return;
       const step = event.key === 'ArrowDown' ? 1 : -1;
       // One extra position, before the first result, is the text itself.
-      setActive(((active + 1 + step + items.length + 1) % (items.length + 1)) - 1);
+      setActive(((active + 1 + step + choices.length + 1) % (choices.length + 1)) - 1);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const chosen = active >= 0 ? items[active] : canAutoPick ? items[0] : undefined;
+      // Recent places wait to be chosen. Only typed text is picked for the rider.
+      const chosen = active >= 0 ? choices[active] : open && canAutoPick ? items[0] : undefined;
       if (chosen) pick(chosen);
-      else setPickFirst(!canAutoPick);
+      else if (open) setPickFirst(!canAutoPick);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       finish();
@@ -135,7 +149,7 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
         id={id}
         type="text"
         role="combobox"
-        aria-expanded={open}
+        aria-expanded={open || recentOpen}
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? optionId(active) : undefined}
@@ -146,7 +160,11 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
         enterKeyHint="search"
         placeholder={copy.stopHint}
         value={draft ?? value}
-        onFocus={(event) => event.target.select()}
+        onFocus={(event) => {
+          event.target.select();
+          setRecent(readRecent(browserStore()));
+          setFocused(true);
+        }}
         onChange={(event) => {
           setDraft(event.target.value);
           setActive(-1);
@@ -155,7 +173,7 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
         onKeyDown={onKeyDown}
         onBlur={onBlur}
       />
-      <div className="suggestions" hidden={!open} onMouseDown={(event) => event.preventDefault()}>
+      <div className="suggestions" hidden={!open && !recentOpen} onMouseDown={(event) => event.preventDefault()}>
         <ul id={`${id}-list`} role="listbox" aria-label={label}>
           {open &&
             groups.flatMap((group) => [
@@ -198,7 +216,32 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
                 );
               }),
             ])}
+          {recentOpen && [
+            <li key="recent" role="presentation" className="suggestion-group">
+              {copy.recentPlaces}
+            </li>,
+            ...recent.map((item, index) => (
+              <li key={recentKey(item)} id={optionId(index)} role="option" aria-selected={index === active} onClick={() => pick(item)}>
+                {item.kind === 'stop' ? (
+                  <>
+                    <span className="suggestion-name">{stopName(item.stop.name, language)}</span>
+                    <span className="suggestion-code">{item.stop.stop_code}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="suggestion-name">{item.place.name}</span>
+                    {item.place.address && <span className="suggestion-address">{item.place.address}</span>}
+                  </>
+                )}
+              </li>
+            )),
+          ]}
         </ul>
+        {recentOpen && (
+          <button type="button" className="text-button suggestion-clear" onClick={clearRecent}>
+            {copy.clearRecent}
+          </button>
+        )}
         {open && !stopsSettled && items.length === 0 && <p>{copy.searching}</p>}
         {open && stopsSettled && wantsPlaces && !placesSettled && <p className="quiet">{copy.searchingPlaces}</p>}
         {open && allSettled && items.length === 0 && stopSearch.status !== 'failed' && <p>{copy.noStops}</p>}
@@ -210,7 +253,7 @@ export function StopField({ label, value, action, onPick, onClear }: Props) {
         )}
       </div>
       <p className="visually-hidden" role="status">
-        {open && allSettled ? (items.length === 0 ? copy.noStops : copy.resultsFound(items.length)) : ''}
+        {open && allSettled ? (items.length === 0 ? copy.noStops : copy.resultsFound(items.length)) : recentOpen ? copy.resultsFound(recent.length) : ''}
       </p>
     </div>
   );

@@ -45,3 +45,7 @@ export function groupSuggestions(
   const groups = ordered.filter((group) => group.items.length > 0);
   return { groups, items: groups.flatMap((group) => group.items) };
 }
+
+/** What choosing a suggestion hands on, and all that a remembered choice keeps. */
+export type PickedStop = Pick<FoundStop, 'stop_code' | 'name' | 'latitude' | 'longitude'>;
+export type Picked = { readonly kind: 'stop'; readonly stop: PickedStop } | { readonly kind: 'place'; readonly place: FoundPlace };
