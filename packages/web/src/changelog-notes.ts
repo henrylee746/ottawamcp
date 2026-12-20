@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#171': {
+    en: 'Tightened rate limiting across the website: rate-limit buckets are now shared on globalThis across routes, daily CSV exports have their own 10-per-minute limit, all 429 responses send Cache-Control: no-store, reliability route lists are cached for 5 minutes, and stop search, the departures board, and the status bar now show a rate-limit notice when limited.',
+    fr: 'Renforcement de la limite de requêtes sur le site : les compteurs sont maintenant partagés via globalThis entre les routes, les exports CSV quotidiens ont leur propre limite de 10 par minute, toutes les réponses 429 envoient Cache-Control: no-store, la liste des circuits de fiabilité est mise en cache pendant 5 minutes, et la recherche d’arrêt, le tableau des départs ainsi que la barre d’état affichent maintenant un avis lorsqu’une limite est atteinte.',
+  },
   '#170': {
     en: 'When a live OC Transpo or STO feed fails, the status page now names a safe cause such as HTTP 400 or a timeout, instead of only saying the feed did not answer.',
     fr: 'Lorsqu’un flux en direct d’OC Transpo ou de la STO échoue, la page d’état indique maintenant une cause sûre comme HTTP 400 ou un délai dépassé, au lieu de seulement dire que le flux n’a pas répondu.',

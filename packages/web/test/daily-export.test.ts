@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { handleDailyReliability } from '../src/tools/daily-export.ts';
-import { REQUESTS_PER_MINUTE } from '../src/tools/rate-limit.ts';
+import { DAILY_EXPORT_REQUESTS_PER_MINUTE } from '../src/tools/rate-limit.ts';
 
 const CSV = 'agency,route,hour,day_type,observations,trips,on_time_share,late_share,median_delay_seconds,p90_delay_seconds\noc-transpo,95,8,weekday,10,10,0.5,0.4,299,900\n';
 // 08:00 in Ottawa on 2027-03-09.
@@ -55,9 +55,10 @@ describe('the daily export route', () => {
     process.env['OTTAWA_CLIENT_IP_HEADER'] = 'x-test-ip';
     try {
       const headers = { 'x-test-ip': 'daily-export-visitor' };
-      for (let i = 0; i < REQUESTS_PER_MINUTE; i++) assert.equal(ask('?date=2027-03-01', undefined, headers).status, 200);
+      for (let i = 0; i < DAILY_EXPORT_REQUESTS_PER_MINUTE; i++) assert.equal(ask('?date=2027-03-01', undefined, headers).status, 200);
       const limited = ask('?date=2027-03-01', undefined, headers);
       assert.equal(limited.status, 429);
+      assert.equal(limited.headers.get('cache-control'), 'no-store');
       assert.ok(Number(limited.headers.get('retry-after')) > 0);
       assert.equal(await errorCode(limited), 'RATE_LIMITED');
     } finally {

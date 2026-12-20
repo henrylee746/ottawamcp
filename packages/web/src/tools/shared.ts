@@ -117,6 +117,7 @@ function startServer(): SharedServer {
   const createServer = createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts, usage, reliability: history });
   const tools = connectTools(createServer);
   const gridCache = createTtlCache<ReliabilityGridResult>();
+  const routesCache = createTtlCache<ReliabilityRoutes>(1);
   const uncachedReliabilityGrid = (input: GridInput) =>
     store.withSchedule((schedule) => reliabilityGrid({ schedule, history, now: Temporal.Now.instant() }, input));
   return {
@@ -134,7 +135,14 @@ function startServer(): SharedServer {
       return probe.ok ? null : probe.error;
     },
     status: () => readFeedStatus({ dbPath, live, liveAgencies: { ocTranspo, sto }, alerts, traffic, now: Temporal.Now.instant(), usage, reliability: reliability.health() }),
-    reliabilityRoutes: () => store.withSchedule((schedule) => reliabilityRoutes({ schedule, history, now: Temporal.Now.instant() })),
+    reliabilityRoutes: async () => {
+      const now = Date.now();
+      const cached = routesCache.get('routes', now);
+      if (cached !== undefined) return cached;
+      const result = await store.withSchedule((schedule) => reliabilityRoutes({ schedule, history, now: Temporal.Now.instant() }));
+      if (!result.problem) routesCache.set('routes', result, now);
+      return result;
+    },
     uncachedReliabilityGrid,
     reliabilityGrid: async (input) => {
       const key = gridCacheKey(input);
