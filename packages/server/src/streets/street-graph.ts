@@ -21,7 +21,9 @@ export const MAX_JOIN_METRES = 200;
 const NEVER_WALKABLE = new Set([
   'motorway', 'motorway_link', 'busway', 'bus_guideway', 'raceway', 'construction', 'proposed', 'abandoned', 'razed', 'rest_area', 'services',
 ]);
+const PEDESTRIAN_ONLY = new Set(['footway', 'steps', 'pedestrian', 'corridor']);
 const FORBIDDEN = new Set(['no', 'private', 'use_sidepath']);
+const BIKE_FORBIDDEN = new Set(['no', 'private', 'use_sidepath', 'dismount']);
 const WELCOME = new Set(['yes', 'designated', 'permissive', 'destination', 'official']);
 
 export function isWalkable(tags: Tags): boolean {
@@ -35,8 +37,27 @@ export function isWalkable(tags: Tags): boolean {
   return !FORBIDDEN.has(tags.get('access') ?? '') && tags.get('motorroad') !== 'yes';
 }
 
+export function isCyclable(tags: Tags): boolean {
+  const bicycle = tags.get('bicycle');
+  if (bicycle !== undefined && BIKE_FORBIDDEN.has(bicycle)) return false;
+  const highway = tags.get('highway');
+  if (highway === undefined) return false;
+  if (highway === 'construction' || highway === 'proposed') return false;
+  if (bicycle !== undefined && WELCOME.has(bicycle)) return true;
+  if (NEVER_WALKABLE.has(highway) || PEDESTRIAN_ONLY.has(highway)) return false;
+  return !FORBIDDEN.has(tags.get('access') ?? '') && tags.get('motorroad') !== 'yes';
+}
+
 export function readStreetGraph(osmFile: Uint8Array): StreetGraph {
-  const ways = [...readWays(osmFile, isWalkable)];
+  return readGraph(osmFile, isWalkable);
+}
+
+export function readBikeGraph(osmFile: Uint8Array): StreetGraph {
+  return readGraph(osmFile, isCyclable);
+}
+
+function readGraph(osmFile: Uint8Array, keep: (tags: Tags) => boolean): StreetGraph {
+  const ways = [...readWays(osmFile, keep)];
   const wanted = new Set(ways.flatMap((way) => way.nodes));
   const places = new Map<number, readonly [lat: number, lon: number]>();
   readNodes(osmFile, (id, lat, lon) => void (wanted.has(id) && places.set(id, [lat, lon])));

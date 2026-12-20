@@ -1,6 +1,10 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isWalkable, readStreetGraph } from '../src/streets/street-graph.ts';
+import { isCyclable, isWalkable, readBikeGraph, readStreetGraph } from '../src/streets/street-graph.ts';
+import { openBikeStreets, openStreets, writeStreetGraph } from '../src/streets/streets-file.ts';
 import { osmFile } from './osm-file.ts';
 
 test('keeps what people may walk on', () => {
@@ -78,4 +82,53 @@ test('keeps a far hairpin and leaves out a near one and a two-node footway', () 
 test('refuses a file that was cut short', () => {
   const file = osmFile([[1, 45.4, -75.7], [2, 45.401, -75.7]], [{ refs: [1, 2], tags: { highway: 'residential' } }]);
   assert.throws(() => readStreetGraph(file.subarray(0, file.length - 10)), /cut short/);
+});
+
+test('keeps what people may bike on and excludes footways, steps and dismount ways', () => {
+  const cyclable = (tags: Record<string, string>) => isCyclable(new Map(Object.entries(tags)));
+  for (const tags of [
+    { highway: 'residential' },
+    { highway: 'cycleway' },
+    { highway: 'path', bicycle: 'designated' },
+    { highway: 'footway', bicycle: 'yes' },
+    { highway: 'pedestrian', bicycle: 'permissive' },
+    { highway: 'service', access: 'private', bicycle: 'yes' },
+  ]) assert.equal(cyclable(tags), true, JSON.stringify(tags));
+  for (const tags of [
+    { building: 'yes' },
+    { highway: 'footway' },
+    { highway: 'steps' },
+    { highway: 'pedestrian' },
+    { railway: 'platform' },
+    { highway: 'motorway' },
+    { highway: 'busway' },
+    { highway: 'primary', bicycle: 'no' },
+    { highway: 'path', bicycle: 'dismount' },
+    { highway: 'construction', bicycle: 'yes' },
+  ]) assert.equal(cyclable(tags), false, JSON.stringify(tags));
+});
+
+test('stores an optional bike graph in streets.sqlite while keeping walk-only files readable', () => {
+  const file = osmFile(
+    [[1, 45.4, -75.7], [2, 45.401, -75.7], [3, 45.402, -75.7]],
+    [
+      { refs: [1, 2], tags: { highway: 'cycleway' } },
+      { refs: [2, 3], tags: { highway: 'steps' } },
+    ],
+  );
+  const walkGraph = readStreetGraph(file);
+  const bikeGraph = readBikeGraph(file);
+  assert.equal(walkGraph.lat.length, 3);
+  assert.equal(bikeGraph.lat.length, 2);
+
+  const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-bike-db-'));
+  const walkOnlyPath = join(dir, 'walk-only.sqlite');
+  writeStreetGraph(walkOnlyPath, walkGraph);
+  assert.ok(openStreets(walkOnlyPath));
+  assert.equal(openBikeStreets(walkOnlyPath), null);
+
+  const bothPath = join(dir, 'both.sqlite');
+  writeStreetGraph(bothPath, walkGraph, [], bikeGraph);
+  assert.ok(openStreets(bothPath));
+  assert.ok(openBikeStreets(bothPath));
 });
