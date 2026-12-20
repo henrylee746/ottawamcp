@@ -259,10 +259,12 @@ test('does not attach OC Transpo service alerts to STO legs', async () => {
     alerts: [
       {
         id: '999',
+        kind: 'service',
         header: 'OC Transpo Route 15 detour',
         description: 'Detour on OC Transpo route 15.',
         routes: ['15'],
         stops: [],
+        stations: [],
         published: unix('07:00'),
         url: 'https://www.octranspo.com/en/alerts/999',
       },
