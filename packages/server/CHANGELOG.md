@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.6.2...server-v0.7.0) (2026-12-20)
+
+
+### Features
+
+* record and show STO bus reliability ([#163](https://github.com/henrylee746/ottawamcp/issues/163)) ([de695cb](https://github.com/henrylee746/ottawamcp/commit/de695cb516baf1c046b3826c27a8ae7d86ebff52))
+
+
+### Bug Fixes
+
+* **server:** fix STO live matching, reliability recording, and feed edge cases ([#159](https://github.com/henrylee746/ottawamcp/issues/159)) ([7ba5bb9](https://github.com/henrylee746/ottawamcp/commit/7ba5bb937f5da260480edd24addbb7cd969da84c))
+* **server:** include safe live feed errors in status reasons ([#170](https://github.com/henrylee746/ottawamcp/issues/170)) ([41878e3](https://github.com/henrylee746/ottawamcp/commit/41878e33c955ae369085546cc46c38a168110d52))
+
 ## [0.6.2](https://github.com/henrylee746/ottawamcp/compare/server-v0.6.1...server-v0.6.2) (2026-12-20)
 
 
