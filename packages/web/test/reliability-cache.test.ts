@@ -135,4 +135,73 @@ describe('reliability endpoint caching', () => {
     assert.equal(cache.get('b', 40), undefined);
     assert.equal(cache.get('c', 40), 3);
   });
+
+  test('skips caching unreadable history responses while still caching healthy insufficient_data', async () => {
+    const reliabilityCache = createTtlCache<ToolAnswer<'reliability'>>();
+    let reliabilityCalls = 0;
+    const askReliability = (reason: string) =>
+      handleReliability(
+        new Request('http://localhost/api/reliability?route=7'),
+        async () => {
+          reliabilityCalls += 1;
+          return { ok: true as const, answer: { ...sampleAnswer('7'), reason }, ms: 1 };
+        },
+        { cache: reliabilityCache, slowMs: 100 },
+      );
+
+    const unreadable1 = await askReliability('The recorded history could not be read.');
+    assert.equal(unreadable1.headers.get('cache-control'), 'no-store');
+    const unreadable2 = await askReliability('The recorded history could not be read.');
+    assert.equal(unreadable2.headers.get('cache-control'), 'no-store');
+    assert.equal(reliabilityCalls, 2);
+
+    const healthy1 = await askReliability('Not enough history yet.');
+    assert.equal(healthy1.headers.get('cache-control'), 'public, max-age=300');
+    const healthy2 = await askReliability('Not enough history yet.');
+    assert.equal(healthy2.headers.get('cache-control'), 'public, max-age=300');
+    assert.equal(reliabilityCalls, 3);
+
+    const gridCache = createTtlCache<ReliabilityGridResult>();
+    let gridCalls = 0;
+    const askGrid = () =>
+      handleReliabilityGrid(
+        new Request('http://localhost/api/reliability/grid?route=7'),
+        async () => {
+          gridCalls += 1;
+          return { route: '7', problem: 'The recorded history could not be read.' } as ReliabilityGridResult;
+        },
+        { cache: gridCache, slowMs: 100 },
+      );
+
+    const badGrid1 = await askGrid();
+    assert.equal(badGrid1.headers.get('cache-control'), 'no-store');
+    const badGrid2 = await askGrid();
+    assert.equal(badGrid2.headers.get('cache-control'), 'no-store');
+    assert.equal(gridCalls, 2);
+  });
+
+  test('rejects whitespace hour and maps NO_DATABASE to 503 and INTERNAL to 500 on /api/reliability', async () => {
+    const cache = createTtlCache<ToolAnswer<'reliability'>>();
+    const whitespace = await handleReliability(
+      new Request('http://localhost/api/reliability?route=7&hour=%20'),
+      async () => ({ ok: true as const, answer: sampleAnswer('7'), ms: 1 }),
+      { cache },
+    );
+    assert.equal(whitespace.status, 400);
+    assert.equal(whitespace.headers.get('cache-control'), 'no-store');
+
+    const noDb = await handleReliability(
+      new Request('http://localhost/api/reliability?route=7'),
+      async () => ({ ok: false as const, error: { code: 'NO_DATABASE' as const, message: 'missing' }, ms: 1 }),
+      { cache },
+    );
+    assert.equal(noDb.status, 503);
+
+    const internal = await handleReliability(
+      new Request('http://localhost/api/reliability?route=7'),
+      async () => ({ ok: false as const, error: { code: 'INTERNAL' as const, message: 'boom' }, ms: 1 }),
+      { cache },
+    );
+    assert.equal(internal.status, 500);
+  });
 });

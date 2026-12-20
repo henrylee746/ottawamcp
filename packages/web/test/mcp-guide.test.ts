@@ -111,6 +111,13 @@ describe('resolveMcpEndpoint', () => {
         isLocalhost: true,
       },
     );
+
+    for (const crafted of ['a;id', 'a&id', 'a$(id).com', 'a`id`.com', 'a"b.com']) {
+      assert.deepEqual(resolveMcpEndpoint(headersFrom({ 'x-forwarded-host': crafted, host: 'localhost:3000' })), {
+        url: 'http://localhost:3000/mcp',
+        isLocalhost: true,
+      });
+    }
   });
 });
 

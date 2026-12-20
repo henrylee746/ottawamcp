@@ -91,7 +91,9 @@ export function ReliabilityExplorer({ language, routes, initialRoute, initialGri
     window.history.replaceState(null, '', `/${language}/reliability?${query}`);
     const reply = await fetchGrid(nextRoute, nextStop);
     if (request !== latest.current) return;
-    if (!reply.ok && nextStop !== null) return load(nextRoute, null, { stop: nextStop, code: reply.error.code });
+    if (!reply.ok && nextStop !== null && (reply.error.code === 'UNKNOWN_ROUTE' || reply.error.code === 'UNKNOWN_STOP' || reply.error.code === 'INVALID_INPUT')) {
+      return load(nextRoute, null, { stop: nextStop, code: reply.error.code });
+    }
     setLoading(false);
     if (reply.ok) {
       setGrid(reply.grid);
@@ -137,6 +139,8 @@ export function ReliabilityExplorer({ language, routes, initialRoute, initialGri
       )}
       {failure ? (
         <Problem error={failure} retry={() => void load(route, stop)} />
+      ) : grid?.problem ? (
+        <p className="reliability-banner" role="status">{copy.historyUnreadable}</p>
       ) : (
         grid && <GridView key={`${grid.route}:${grid.stop_code}`} headingId={`${routeId}-heading`} grid={grid} language={language} copy={copy} />
       )}

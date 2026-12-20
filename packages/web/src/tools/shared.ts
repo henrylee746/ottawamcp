@@ -142,7 +142,7 @@ function startServer(): SharedServer {
       const cached = gridCache.get(key, now);
       if (cached !== undefined) return cached;
       const result = await uncachedReliabilityGrid(input);
-      gridCache.set(key, result, now);
+      if (!result.problem) gridCache.set(key, result, now);
       return result;
     },
     dailyReliabilityCsv: (date) => dailyReliabilityCsv(history, date),
