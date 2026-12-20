@@ -454,6 +454,14 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
             <Options commute={commute} isNow={when.kind === 'now'} selected={selected} onSelect={(key) => go({ option: key }, 'replaceState')} />
             <p className="quiet">
               {commute.live_check.status === 'checked' ? copy.live(clock(commute.live_check.as_of, language)) : copy.scheduled}
+              {(() => {
+                const hasWalk = commute.options.some((item) => item.legs.some((leg) => leg.kind === 'walk'));
+                const hasBike = commute.options.some((item) => item.legs.some((leg) => leg.kind === 'bike'));
+                if (hasWalk && hasBike) return ` ${copy.walkAndBikeEstimate}`;
+                if (hasBike) return ` ${copy.bikeEstimate}`;
+                if (hasWalk) return ` ${copy.walkEstimate}`;
+                return null;
+              })()}
               {plan.status === 'ready' && plan.stale && ` ${copy.notRefreshed}`}
             </p>
             <button type="button" className="text-button print-trip" onClick={() => window.print()}>
