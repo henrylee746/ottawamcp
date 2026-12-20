@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#165': {
+    en: 'The eval page now shows a rerun on the 20 December 2026 OC Transpo timetable: 35 of 36 questions right with the tools in both runs, against 5 and 4 without them.',
+    fr: 'La page d’évaluation présente maintenant une nouvelle exécution sur l’horaire d’OC Transpo du 20 décembre 2026 : 35 questions sur 36 réussies avec les outils dans les deux exécutions, contre 5 et 4 sans eux.',
+  },
   '#164': {
     en: 'Moved the language toggle opposite the trip planner title, separated Use with AI into the footer away from Departures and Reliability, added icons to Use my location and Swap, added an Ottawa and Gatineau service-area notice for far-away coordinates, and redesigned the empty departures page with a centered search card and suggested major stops.',
     fr: 'Déplacement du lien de langue face au titre du planificateur, séparation de Utiliser avec l’IA dans le pied de page loin de Départs et Fiabilité, ajout d’icônes à Ma position et Inverser, ajout d’un avis de zone desservie Ottawa et Gatineau pour les coordonnées éloignées et refonte de la page des départs vide avec une carte de recherche centrée et des arrêts principaux suggérés.',
