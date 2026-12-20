@@ -25,5 +25,5 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 - [Hosted site and MCP over HTTP](./hosting.md) covers `/mcp` over Streamable HTTP, `GET /api/health`, the per-visitor request limit shared across `/api/tools`, `/mcp`, `/api/status`, and `/api/reliability*`, visitor error wording, and data credits.
 - [Tool playground and data freshness](./playground-and-status.md) covers `/en/playground`, `/fr/playground`, the freshness line, and `GET /api/status`.
 - [Public reliability page](./reliability-page.md) covers `/en/reliability` and `/fr/reliability`, empty history state, route picker, heatmap and table views, cell details, stop drill-down, `/api/reliability/daily` export, bilingual links, and mobile layout.
-- [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all eleven tools over stdio, `find_route` mode filtering, `next_departures` pagination, and `NO_DATABASE` vs missing-file behavior.
+- [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all twelve tools over stdio, `find_route` mode filtering, `next_departures` pagination, and `NO_DATABASE` vs missing-file behavior.
 - [Stop board](./stop-board.md) covers `/en/departures` and `/fr/departures`, stop-code suggestions, the street map, and the embedded departures board.
