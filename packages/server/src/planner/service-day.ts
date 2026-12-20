@@ -26,6 +26,8 @@ export type ServiceDay = {
 /** A trip on one day. `start` and `timing` are always the timetable's. `live` holds the expected times when they are known. */
 export type DayTrip = {
   readonly id: number;
+  /** Row id of the trip's route. */
+  readonly route: number;
   /** Service date, as `toGtfsDate` writes it. */
   readonly date: number;
   readonly mode: Mode;

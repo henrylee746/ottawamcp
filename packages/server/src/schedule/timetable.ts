@@ -26,6 +26,8 @@ export type Platform = {
 /** The whole timetable in the shape trip planning needs, read from the schedule database. */
 export type Timetable = {
   readonly network: Network;
+  /** Every route, by the row id a `DayTrip` gives. */
+  readonly routes: ReadonlyMap<number, Pick<TripInfo, 'agency' | 'route' | 'mode'>>;
   /** The trips of a date. With `live`, cancelled ones are left out and the others run at their predicted times. */
   serviceDay(date: Temporal.PlainDate, live: LiveTrips | null): ServiceDay;
   platform(stop: number): Platform;
@@ -47,6 +49,7 @@ export type TripInfo = {
 };
 
 type TripRow = Omit<TripInfo, 'wheelchair'> & { wheelchair: number };
+type RouteRow = Pick<TripInfo, 'agency' | 'route' | 'mode'> & { id: number };
 type PlatformRow = {
   id: number;
   gtfs_id: string;
@@ -95,20 +98,22 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
 
   const network = buildNetwork(platforms, readPatterns(db), createWalking(streets));
   const timings = readTimings(db);
+  const routeRows = db.prepare('SELECT id, agency, short_name AS route, mode FROM routes').all() as RouteRow[];
+  const routes = new Map(routeRows.map(({ id, ...route }) => [id, route]));
 
   const tripsOn = db.prepare(`
     WITH ${ACTIVE_SERVICES}
-    SELECT t.id, t.timing, t.start, r.mode FROM trips t JOIN routes r ON r.id = t.route WHERE t.service IN (SELECT service FROM active)
+    SELECT t.id, t.route, t.timing, t.start, r.mode FROM trips t JOIN routes r ON r.id = t.route WHERE t.service IN (SELECT service FROM active)
   `);
   tripsOn.setReturnArrays(true);
   function readServiceDay(date: Temporal.PlainDate): ScheduledDay {
     const origin = serviceDayOrigin(date, timeZone).epochMilliseconds / 1000;
     const trips: DayTrip[] = [];
-    for (const row of tripsOn.iterate(serviceDateParams(date)) as IterableIterator<[number, number, number, Mode]>) {
-      const [id, timingId, start, mode] = row;
+    for (const row of tripsOn.iterate(serviceDateParams(date)) as IterableIterator<[number, number, number, number, Mode]>) {
+      const [id, route, timingId, start, mode] = row;
       const timing = timings.get(timingId);
       if (!timing) throw new Error(`schedule database has no timing ${timingId}`);
-      trips.push({ id, date: toGtfsDate(date), mode, start: origin + start, timing, live: null });
+      trips.push({ id, route, date: toGtfsDate(date), mode, start: origin + start, timing, live: null });
     }
     return { trips, day: buildServiceDay(network, trips) };
   }
@@ -163,6 +168,7 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
 
   return {
     network,
+    routes,
     serviceDay(date, live) {
       const key = toGtfsDate(date);
       const scheduled = days.get(key) ?? readServiceDay(date);

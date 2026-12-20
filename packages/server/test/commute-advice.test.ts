@@ -104,7 +104,7 @@ describe('commute_advice trips', () => {
         ],
       },
     ]);
-    assert.deepEqual(result.request, { kind: 'depart_at', time: '2027-03-09T07:30:00-05:00', walk_limit_m: 800, change_walk_limit_m: 300 });
+    assert.deepEqual(result.request, { kind: 'depart_at', time: '2027-03-09T07:30:00-05:00', walk_limit_m: 800, change_walk_limit_m: 300, exclude: [] });
     assert.match(commuteAdviceText(result), /08:00 Route 7 to 7 headsign from A, off at B 08:10/);
   });
 
@@ -325,7 +325,7 @@ describe('commute_advice for riders who walk less or more', () => {
     assert.deepEqual((await advise(city, { from: further, to: city.stop('B') })).options, []);
     const longer = await advise(city, { from: further, to: city.stop('B'), walk_limit_m: 1200 });
     assert.deepEqual(itineraries(longer), ['walk 1300, A 08:00 - B 08:10']);
-    assert.deepEqual(longer.request, { kind: 'depart_at', time: '2027-03-09T07:30:00-05:00', walk_limit_m: 1200, change_walk_limit_m: 450 });
+    assert.deepEqual(longer.request, { kind: 'depart_at', time: '2027-03-09T07:30:00-05:00', walk_limit_m: 1200, change_walk_limit_m: 450, exclude: [] });
   });
 
   test('walks between vehicles scale with the walk limit', async () => {
@@ -346,6 +346,42 @@ describe('commute_advice for riders who walk less or more', () => {
     for (const walk_limit_m of [50, 5000, 300.5]) {
       assert.equal(commuteAdviceInput.safeParse({ from: {}, to: {}, walk_limit_m }).success, false);
     }
+  });
+});
+
+describe('commute_advice leaving out kinds of service', () => {
+  test('plans without the routes left out, and says what was left out', async () => {
+    const city = await tinyCity({
+      stops: { A: far(0), B: far(3) },
+      trips: [
+        { route: '612', calls: ['A 08:00', 'B 08:10'] },
+        { route: '7', calls: ['A 08:20', 'B 08:30'] },
+      ],
+    });
+    const ends = { from: city.stop('A'), to: city.stop('B') };
+    const all = await advise(city, ends);
+    assert.deepEqual(itineraries(all), ['A 08:00 - B 08:10', 'A 08:20 - B 08:30']);
+    assert.deepEqual(await advise(city, { ...ends, exclude: [] }), all);
+
+    const result = await advise(city, { ...ends, exclude: ['school'] });
+    assert.deepEqual(itineraries(result), ['A 08:20 - B 08:30']);
+    assert.deepEqual(result.request.exclude, ['school']);
+    assert.ok(!result.notes.some((note) => note.includes('excluded')));
+    assert.match(commuteAdviceText(result), /^A \(1001\) to B \(1002\), leaving from 2027-03-09 07:30, excluding school:/);
+  });
+
+  test('with no transit left, still offers the walk and says why', async () => {
+    const city = await tinyCity({
+      stops: { A: far(0), B: far(1) },
+      trips: [{ route: '612', calls: ['A 07:50', 'B 07:55'] }],
+    });
+    const result = await advise(city, { from: city.stop('A'), to: city.stop('B'), exclude: ['school'] });
+    assert.deepEqual(itineraries(result), ['walk 1300']);
+    assert.equal(result.notes[0], 'With school excluded, no transit trip was found. Excluding less may find one.');
+  });
+
+  test('refuses a kind of service it does not know', () => {
+    assert.equal(commuteAdviceInput.safeParse({ from: {}, to: {}, exclude: ['streetcar'] }).success, false);
   });
 });
 
@@ -489,6 +525,22 @@ describe('commute_advice Park & Ride', () => {
     ];
     const result = await advise(city, { from: HOME, to: city.stop('W'), park_and_ride: true }, cityWithLots(lots));
     assert.equal(result.options.find((option) => option.park_and_ride)?.park_and_ride?.name, 'At the destination');
+  });
+
+  test('rides from the lot without the routes left out', async () => {
+    const city = await tinyCity({
+      stops: { S: [5000, 100], W: far(12) },
+      trips: [
+        { route: '609', calls: ['S 08:00', 'W 08:20'] },
+        { route: '9', calls: ['S 08:30', 'W 08:50'] },
+      ],
+    });
+    const parked = async (exclude: string[]) =>
+      (await advise(city, { from: HOME, to: city.stop('W'), park_and_ride: true, exclude }, cityWithLots(LOTS))).options
+        .flatMap((option) => option.legs)
+        .flatMap((leg) => (leg.kind === 'ride' ? [`${leg.route} ${leg.depart.slice(11, 16)}`] : []));
+    assert.deepEqual(await parked([]), ['609 08:00']);
+    assert.deepEqual(await parked(['school']), ['9 08:30']);
   });
 
   test('does not use a lot past the destination', async () => {

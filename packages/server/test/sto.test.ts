@@ -79,6 +79,23 @@ test('plans a trip that changes from the O-Train to an STO bus a short walk away
   assert.match(advice.notes.join('\n'), /Société de transport de l'Outaouais \(STO\)/);
 });
 
+test('leaving out STO leaves out the STO ride', async () => {
+  const schedule = await scheduleOf([OC, STO]);
+  const traffic = createTrafficFeeds(async () => ({ events: [] }));
+  const now = Temporal.Instant.from('2027-03-09T07:30-05:00');
+  const rides = async (exclude: string[]) => {
+    const input = commuteAdviceInput.parse({ from: { stop_code: '3009' }, to: { latitude: 45.4292, longitude: -75.7185 }, exclude });
+    const { result } = await commuteAdvice({ schedule, live: createLiveFeed(undefined), alerts: NO_SERVICE_ALERTS, traffic, now }, input);
+    const advice = commuteAdviceOutput.parse(result);
+    return advice.options.flatMap((option) => option.legs.flatMap((leg) => (leg.kind === 'ride' ? [`${leg.agency} ${leg.route}`] : [])));
+  };
+  assert.ok((await rides([])).some((ride) => ride.startsWith('sto ')));
+  assert.deepEqual(
+    (await rides(['sto'])).filter((ride) => ride.startsWith('sto ')),
+    [],
+  );
+});
+
 test('route_schedule answers for an STO route only when asked for agency sto, with STO stops and credit', async () => {
   const schedule = await scheduleOf([OC, STO]);
   const now = Temporal.Instant.from('2027-03-09T07:30-05:00');

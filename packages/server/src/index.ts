@@ -9,6 +9,7 @@ export { ottawaLiveFeed, ottawaLiveFeeds } from './live/sources.ts';
 export { createStoLiveFeed, stoRequestUrl } from './live/sto-feed.ts';
 export { createServiceAlertFeed } from './live/service-alerts.ts';
 export { createLocalPlaceSearch, type GeocodedPlace, type PlaceSearch } from './places/place-index.ts';
+export { type Exclusion, ExclusionSchema } from './planner/exclusions.ts';
 export { gtfsDbPath } from './schedule/db-path.ts';
 export {
   type FeedUrl,
