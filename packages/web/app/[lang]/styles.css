@@ -168,12 +168,8 @@ h2:focus-visible {
 }
 
 @media (max-width: 899px) {
-  .app[data-filters='hidden'] {
+  .app[data-map-size='tall'] {
     --map-block: 70dvh;
-  }
-
-  .app[data-filters='hidden'] .trip-form {
-    display: none;
   }
 }
 

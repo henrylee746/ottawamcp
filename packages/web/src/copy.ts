@@ -27,7 +27,7 @@ const en = {
   backToPlanner: 'Trip planner',
   otherLanguage: 'Français',
   moreMap: 'More map',
-  showSearch: 'Show search',
+  lessMap: 'Less map',
   panelWidth: 'Trip panel width',
 
   from: 'From (stop or address)',
@@ -249,7 +249,7 @@ const fr: Copy = {
   backToPlanner: 'Planificateur',
   otherLanguage: 'English',
   moreMap: 'Plus de carte',
-  showSearch: 'Afficher la recherche',
+  lessMap: 'Moins de carte',
   panelWidth: 'Largeur du panneau',
 
   from: 'Départ (arrêt ou adresse)',

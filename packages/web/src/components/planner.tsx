@@ -70,7 +70,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   const [inspected, setInspected] = useState<Inspected | null>(null);
   const [layers, setLayers] = useState({ events: true, lots: false, ocBuses: false, stoBuses: false });
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
-  const [filtersHidden, setFiltersHidden] = useState(false);
+  const [moreMap, setMoreMap] = useState(false);
   const appRef = useRef<HTMLDivElement>(null);
   const tripRef = useRef(trip);
   tripRef.current = trip;
@@ -208,7 +208,7 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
   );
 
   return (
-    <div className="app" ref={appRef} style={panel.style} data-filters={filtersHidden ? 'hidden' : 'shown'}>
+    <div className="app" ref={appRef} style={panel.style} data-map-size={moreMap ? 'tall' : 'default'}>
       <main className="panel">
         <header className="planner-header">
           <div className="planner-title-row">
@@ -227,8 +227,8 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
           </nav>
         </header>
         <FeedStatusBar />
-        <button type="button" className="filters-toggle" aria-pressed={filtersHidden} onClick={() => setFiltersHidden((hidden) => !hidden)}>
-          {filtersHidden ? copy.showSearch : copy.moreMap}
+        <button type="button" className="filters-toggle" aria-pressed={moreMap} onClick={() => setMoreMap((tall) => !tall)}>
+          {moreMap ? copy.lessMap : copy.moreMap}
         </button>
         {databaseProblem && <Problem error={databaseProblem} />}
         <form className="trip-form" onSubmit={(event) => event.preventDefault()}>

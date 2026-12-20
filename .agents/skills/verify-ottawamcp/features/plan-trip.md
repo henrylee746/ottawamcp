@@ -14,7 +14,7 @@ Plan a transit trip lets a rider pick a start and destination stop or map point,
 - `plan-service-area` notes that the planner covers Ottawa and Gatineau only when a coordinate point falls far outside the region.
 - `plan-walk-and-park` sets the walk to a stop, shown as walking time, and asks for a Park & Ride option. The example button keeps both.
 - `plan-panel-width` changes the panel width on a window at least 900px wide. The width stays between 320px and half the window.
-- `plan-more-map` hides the search form on a phone and grows the map from 52dvh to 70dvh.
+- `plan-more-map` grows the map on a phone from 52dvh to 70dvh while keeping the search form visible.
 - `plan-responsive` keeps the page free of horizontal overflow at phone width (`390x844`).
 
 ## How to get to it (user POV)
@@ -27,7 +27,7 @@ Plan a transit trip lets a rider pick a start and destination stop or map point,
 - Click the map to set `Leave from here` or `Go here` at a coordinate point.
 - Click `Use my location` (crosshair icon) above the start field.
 - Under `Walk to a stop`, choose `5 min`, `10 min`, or `15 min` (400 m, 800 m and 1,200 m in the accessible name), and check `Also show Park & Ride: drive to a lot, then take transit`.
-- On a phone, click `More map`. Click `Show search` to bring the form back.
+- On a phone, click `More map` to make the map taller while keeping the search form below it. Click `Less map` to shrink it back.
 - On a wide window, focus `Trip panel width` and press Left or Right.
 - Open a shared URL directly with `?from=...&to=...`.
 
@@ -49,7 +49,7 @@ Preconditions:
 - **Pick a point on the map.** Run `browser goto /en --run <id>`, take `browser screenshot --path plan-trip/map.png --run <id>`, pick a spot at least 12 pixels from a road event, a Park & Ride marker, and a bus, and run `browser click --at <x>,<y> --run <id>`, `browser click --role button --name "Go here" --run <id>`, and `browser wait --url "to=45." --run <id>`. `To (stop or address)` reads `Point on the map (...)`. Lots and buses are off until their checkboxes are on.
 - **Change the panel width.** On a `1280x900` window, run `browser eval "localStorage.removeItem('ottawamcp-panel-width'); true" --run <id>` after `/en` has loaded, then `browser goto /en --run <id>`. `More map` is in the page and its display is `none`. Focus the handle with `browser eval "document.querySelector('.panel-resize').focus(); document.activeElement.className" --run <id>` (the class is `panel-resize`; a click does not drag). Run `browser press --key ArrowRight --run <id>`. `--panel-width` and `localStorage['ottawamcp-panel-width']` are the same pixel count, at least 320 and at most half the app width.
 - **Check mobile layout.** Switch to phone viewport (`390x844`), load a trip at that size, and check overflow. Run `browser viewport 390 844 --run <id>`, `browser goto "/en?from=3011&to=3009" --run <id>`, `browser wait --text "Trip in detail" --run <id>`, `browser eval "document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('.panel-resize').offsetParent === null" --run <id>`, `browser snapshot --aria --path plan-trip/mobile.aria.txt --run <id>`, and `browser screenshot --path plan-trip/mobile.png --run <id>`. `eval` returns `true`. The screenshot shows the stacked map above the form. The width handle is not shown.
-- **Hide the search.** Run `browser click --role button --name "More map" --run <id>` and `browser wait --role button --name "Show search" --run <id>`. The form is hidden and the map's block size is `70dvh`. `Trip in detail` stays. Widening back to desktop (`browser viewport 1280 900 --run <id>`) restores `.trip-form` (`getComputedStyle(document.querySelector('.trip-form')).display !== 'none'`) even while `More map` is active. On phone width, run `browser click --role button --name "Show search" --run <id>` and `browser wait --role button --name "More map" --run <id>`.
+- **Grow the map.** Run `browser click --role button --name "More map" --run <id>` and `browser wait --role button --name "Less map" --run <id>`. The map's block size is `70dvh`, and `.trip-form` stays visible (`getComputedStyle(document.querySelector('.trip-form')).display !== 'none'`). `Trip in detail` stays. On phone width, run `browser click --role button --name "Less map" --run <id>` and `browser wait --role button --name "More map" --run <id>`.
 - **Proof.** Restore desktop viewport `1280 900` and capture `plan-trip/desktop.aria.txt` and `plan-trip/desktop.png`.
 
 ## Gotchas
