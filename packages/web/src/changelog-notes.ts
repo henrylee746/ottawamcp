@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#175': {
+    en: 'Moved the Changelog link out of the Use with AI page into the trip planner footer, and updated the changelog back link to return to the trip planner.',
+    fr: 'Déplacement du lien Journal des modifications hors de la page Utiliser avec l’IA vers le pied de page du planificateur de trajets, avec un lien de retour vers le planificateur.',
+  },
   '#172': {
     en: 'On phones, More map now makes the map taller without hiding the search form, and toggles to Less map.',
     fr: 'Sur téléphone, Plus de carte agrandit maintenant la carte sans masquer le formulaire de recherche, et devient Moins de carte.',
