@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#174': {
+    en: 'Added a Travel by filter (All, O-Train, Bus) to both the trip planner and commute_advice, removed the Walk to a stop picker from the web form, and labeled returned options with Less walking or More walking when their walking distances differ.',
+    fr: 'Ajout d’un filtre Mode de transport (Tous, O-Train, Autobus) au planificateur et à commute_advice, retrait du sélecteur Marche jusqu’à un arrêt du formulaire Web, et ajout des mentions Moins de marche ou Plus de marche sur les options lorsque les distances à pied diffèrent.',
+  },
   '#173': {
     en: 'Added a pull request check, template section, and agent instructions requiring screenshots for UI changes under packages/web.',
     fr: 'Ajout d’une vérification de demande de fusion, d’une section de modèle et de consignes aux agents exigeant des captures d’écran pour les changements d’interface dans packages/web.',
