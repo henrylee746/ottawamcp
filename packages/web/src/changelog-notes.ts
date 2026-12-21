@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#203': {
+    en: 'Added a bilingual Report a bug page (/en/report and /fr/report) linked from every page footer so riders can report issues without a GitHub account when GITHUB_ISSUES_TOKEN is configured, with a pre-filled GitHub issue fallback, anti-spam rate limiting, honeypot protection, prompt-injection-safe issue formatting, and a matching GitHub issue template.',
+    fr: 'Ajout d’une page bilingue Signaler un bogue (/en/report et /fr/report) accessible depuis le pied de chaque page afin que les usagers puissent signaler un problème sans compte GitHub lorsque GITHUB_ISSUES_TOKEN est configuré, avec un lien de secours GitHub prérempli, une limite anti-pourriel, un champ piège, un formatage sécurisé des tickets et un modèle GitHub assorti.',
+  },
   '#202': {
     en: 'The trip planner now remembers resolved stop names when you swap endpoints or switch between English and French, so the fields no longer flash Stop #### while results reload.',
     fr: 'Le planificateur mémorise maintenant le nom des arrêts résolus lorsque vous inversez les points ou changez de langue, évitant l’affichage temporaire de Arrêt #### pendant le rechargement.',

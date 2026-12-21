@@ -1,0 +1,43 @@
+name: Bug report
+description: Report a problem with the Ottawa trip planner, live transit data, or MCP server.
+title: '[Bug] '
+labels:
+  - bug
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Stop numbers, route numbers, addresses, and screenshots help us reproduce it quickly.
+  - type: dropdown
+    id: category
+    attributes:
+      label: What kind of issue?
+      options:
+        - Wrong route or transfer
+        - Wrong times or live status
+        - Map display issue
+        - Search issue
+        - Page or layout bug
+        - MCP server / AI tool issue
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe what you tried, what you expected, and what happened instead.
+      placeholder: Route 14 suggested a transfer at Hurdman that does not exist...
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page URL or stop/route (optional)
+      placeholder: https://ottawatransportmcp.xyz/en?from=3011&to=3009
+  - type: input
+    id: environment
+    attributes:
+      label: Browser / device or MCP client (optional)
+      placeholder: Chrome on macOS, Safari on iOS, Claude Desktop...
