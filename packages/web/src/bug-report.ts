@@ -247,6 +247,10 @@ export async function submitBugReportToGitHub({
     if (response.status === 401 || response.status === 403) {
       const remaining = response.headers.get('x-ratelimit-remaining');
       if (remaining === '0') return { status: 'unavailable', reason: 'rate_limited' };
+      const detail = (await response.json().catch(() => ({}))) as { message?: unknown };
+      console.warn(
+        `bug-report GitHub API ${response.status} for ${repo}: ${typeof detail.message === 'string' ? detail.message : 'auth error'}`,
+      );
       return { status: 'unavailable', reason: 'auth' };
     }
     if (response.status === 429) return { status: 'unavailable', reason: 'rate_limited' };

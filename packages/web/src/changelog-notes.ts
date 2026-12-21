@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#204': {
+    en: 'Added a two-stage GitHub issue triage workflow that runs deterministic intake checks on newly opened bug and user-report issues and gates automated fix runs behind the maintainer-applied agent-fix label, plus non-secret HTTP status logging for bug-report GitHub API auth failures.',
+    fr: 'Ajout d’un flux GitHub de triage des tickets en deux étapes qui effectue un pré-triage déterministe à l’ouverture des signalements de bogues et réserve l’exécution automatisée à l’étiquette agent-fix appliquée par un mainteneur, ainsi qu’une journalisation sans secret du code HTTP en cas d’erreur d’authentification GitHub.',
+  },
   '#201': {
     en: 'The MCP server was released as version 0.8.1.',
     fr: 'Le serveur MCP a été publié en version 0.8.1.',
