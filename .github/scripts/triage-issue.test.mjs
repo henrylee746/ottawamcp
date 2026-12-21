@@ -32,6 +32,22 @@ test('extractSignals extracts category, language, page path, and 4-digit stop co
   assert.deepEqual(signals.stopCodes, ['3011', '3009']);
 });
 
+test('extractSignals ignores User-Agent, Viewport, and Submitted metadata rows for stop codes', () => {
+  const signals = extractSignals({
+    title: '[Bug] General bug: Smoke test',
+    body: [
+      '| Category | `other` (General bug) |',
+      '| Language | `en` |',
+      '| Submitted | `2026-12-21T02:16:39.051Z` |',
+      '| Page | ``` /en/report ``` |',
+      '| Viewport | `1280x900` |',
+      '| User-Agent | ``` Mozilla/5.0 WindowsPowerShell/5.1.22621.2506 ``` |',
+    ].join('\n'),
+  });
+  assert.deepEqual(signals.stopCodes, []);
+  assert.equal(signals.page, '/en/report');
+});
+
 test('findPossibleDuplicates ranks overlapping open issues and ignores self and PRs', () => {
   const issue = { number: 50, title: '[Bug] Route or transfer: Hurdman detour missing westbound stop' };
   const open = [
