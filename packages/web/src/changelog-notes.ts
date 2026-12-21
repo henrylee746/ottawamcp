@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#209': {
+    en: 'Stop pages and the stop inspector now include a Text 560560 link for 4-digit OC Transpo stops, and OC Transpo route pages now link directly to alert registration and current alerts.',
+    fr: 'Les pages d’arrêt et l’inspecteur d’arrêt affichent maintenant un lien Texter au 560560 pour les arrêts d’OC Transpo à 4 chiffres, et les pages de lignes d’OC Transpo mènent directement à l’inscription aux alertes et aux alertes actuelles.',
+  },
   '#208': {
     en: 'Clicking Show Tunney’s Pasture to Rideau on the home page now shows the full stop names immediately instead of flashing Stop 3011 and Stop 3009 while trips load.',
     fr: 'Cliquer sur Afficher Tunney’s Pasture à Rideau depuis l’accueil affiche maintenant tout de suite les noms complets des arrêts au lieu de Arrêt 3011 et Arrêt 3009 pendant le chargement.',
