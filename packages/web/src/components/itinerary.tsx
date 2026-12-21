@@ -62,7 +62,17 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
               </li>
             );
           }
-          return <RideLeg key={i} ride={leg} wait={wait} bus={buses.find((bus) => bus.trip_id === leg.trip_id)} onOpenStop={onOpenStop} onOpenBus={onOpenBus} />;
+          return (
+            <RideLeg
+              key={i}
+              ride={leg}
+              wait={wait}
+              liveChecked={commute.live_check.status === 'checked'}
+              bus={buses.find((bus) => bus.trip_id === leg.trip_id)}
+              onOpenStop={onOpenStop}
+              onOpenBus={onOpenBus}
+            />
+          );
         })}
         {(option.legs.at(-1)?.kind === 'walk' || option.legs.at(-1)?.kind === 'bike') && (
           <li className="leg leg-end">
@@ -93,7 +103,14 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
   }
 }
 
-function RideLeg({ ride, wait, bus, onOpenStop, onOpenBus }: { ride: Ride; wait: number; bus: Bus | undefined } & Pick<Props, 'onOpenStop' | 'onOpenBus'>) {
+function RideLeg({
+  ride,
+  wait,
+  liveChecked,
+  bus,
+  onOpenStop,
+  onOpenBus,
+}: { ride: Ride; wait: number; liveChecked: boolean; bus: Bus | undefined } & Pick<Props, 'onOpenStop' | 'onOpenBus'>) {
   const { language, copy } = useCopy();
   const stopLine = (verb: string, stop: Ride['from'], at: string) => {
     const name = stopName(stop.name, language);
@@ -121,7 +138,13 @@ function RideLeg({ ride, wait, bus, onOpenStop, onOpenBus }: { ride: Ride; wait:
         <p className="ride-line">
           <RouteBadge ride={ride} /> <span>{copy.toward(inLanguage(ride.headsign, language))}</span>
         </p>
-        <LiveStatus status={ride.status} scheduled={ride.scheduled_depart} expected={ride.depart} />
+        <LiveStatus
+          status={ride.status}
+          scheduled={ride.scheduled_depart}
+          expected={ride.depart}
+          mode={ride.mode}
+          liveChecked={liveChecked}
+        />
         <p className="quiet">{copy.vehicleAccess[ride.wheelchair_accessible]}</p>
         {bus && (
           <button type="button" className="stop-link" onClick={() => onOpenBus(bus)}>

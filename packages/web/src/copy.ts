@@ -87,6 +87,8 @@ const en = {
   onTime: 'Live, on time',
   late: (minutes: number) => `Live, ${minutes} min late`,
   early: (minutes: number) => `Live, ${minutes} min early`,
+  oTrainScheduled: 'Scheduled; check platform screen',
+  beyondLiveHorizon: 'Scheduled (live within 45 min)',
   cancelled: 'Cancelled',
   notRefreshed: 'These times could not be refreshed.',
   widenedAfter: 'Nothing leaves in the 90 minutes after that time. These are the next trips.',
@@ -164,7 +166,8 @@ const en = {
 
   departures: 'Departures',
   departuresFrom: (time: string) => `Scheduled from ${time}, not live.`,
-  departuresLive: (time: string, asOf: string) => `From ${time}. Times marked live are OC Transpo’s predictions from ${asOf}; the others are scheduled.`,
+  departuresLive: (time: string, asOf: string) =>
+    `From ${time}. Times marked live are OC Transpo’s predictions from ${asOf} (within 45 min); O-Train and later times stay scheduled.`,
   noDepartures: 'Nothing is scheduled to leave from here in the next 7 days.',
   loadingDepartures: 'Loading departures',
   upcomingView: 'Upcoming',
@@ -382,6 +385,8 @@ const fr: Copy = {
   onTime: 'En temps réel, à l’heure',
   late: (minutes) => `En temps réel, ${minutes} min de retard`,
   early: (minutes) => `En temps réel, ${minutes} min d’avance`,
+  oTrainScheduled: 'À l’horaire; vérifiez l’écran du quai',
+  beyondLiveHorizon: 'À l’horaire (en direct dans 45 min)',
   cancelled: 'Annulé',
   notRefreshed: 'Ces heures n’ont pas pu être actualisées.',
   widenedAfter: 'Aucun départ dans les 90 minutes qui suivent. Voici les prochains trajets.',
@@ -459,7 +464,8 @@ const fr: Copy = {
 
   departures: 'Départs',
   departuresFrom: (time) => `À l’horaire à partir de ${time}, pas en temps réel.`,
-  departuresLive: (time, asOf) => `À partir de ${time}. Les heures en temps réel sont les prévisions d’OC Transpo de ${asOf}; les autres sont à l’horaire.`,
+  departuresLive: (time, asOf) =>
+    `À partir de ${time}. Les heures en temps réel sont les prévisions d’OC Transpo de ${asOf} (dans les 45 min); l’O-Train et les départs plus tardifs restent à l’horaire.`,
   noDepartures: 'Aucun départ prévu d’ici dans les 7 prochains jours.',
   loadingDepartures: 'Chargement des départs',
   upcomingView: 'À venir',

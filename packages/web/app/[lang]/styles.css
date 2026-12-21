@@ -1141,6 +1141,12 @@ dd {
   font-weight: 600;
 }
 
+.live-note {
+  display: block;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
 .departures .cancelled time {
   text-decoration: line-through;
   color: var(--quiet);
