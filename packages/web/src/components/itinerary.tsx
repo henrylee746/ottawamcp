@@ -18,6 +18,14 @@ export type OpenStop = (stop: { code: string; name: string; at: string | null })
 
 const DAY_MS = 24 * 60 * 60_000;
 
+function coord(value: number): string {
+  return String(Number(value.toFixed(6)));
+}
+
+function transitDirectionsUrl(from: Commute['from'], to: Commute['to']): string {
+  return `transit://directions?from=${coord(from.latitude)},${coord(from.longitude)}&to=${coord(to.latitude)},${coord(to.longitude)}`;
+}
+
 type Props = {
   option: Option;
   commute: Commute;
@@ -85,6 +93,13 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
           </li>
         )}
       </ol>
+      {rides.length > 0 && (
+        <p className="quick-links">
+          <a className="quick-link" href={transitDirectionsUrl(commute.from, commute.to)}>
+            {copy.openInTransit}
+          </a>
+        </p>
+      )}
       {option.fare && (
         <p className="note fare-note">
           {copy.fareSummary(currencyCad(option.fare.amount, language), currencyCad(option.fare.cash_amount, language))} {option.fare.note}
