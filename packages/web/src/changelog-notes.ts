@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#218': {
+    en: 'On mobile, the More map / Less map button is replaced by a draggable bottom sheet over a full-screen map with three snap points (Map, Split, Details). Zooming in or out on the map from Split automatically switches down to Map view.',
+    fr: 'Sur mobile, le bouton Plus de carte / Moins de carte est remplacé par un panneau glissant en bas d’écran au-dessus de la carte pleine page avec trois positions (Carte, Partagée, Détails). Zoomer ou dézoomer sur la carte depuis la vue partagée passe automatiquement à la vue carte.',
+  },
   '#215': {
     en: 'The server now caches STO bus positions for 15 seconds instead of 30 seconds to match the STO feed cadence, staying at half of STO’s request cap while OC Transpo feeds and STO trip updates stay at 30 seconds.',
     fr: 'Le serveur met maintenant en cache la position des autobus de la STO pendant 15 secondes au lieu de 30 secondes afin de suivre la cadence de la STO, en restant à la moitié de sa limite de requêtes, tandis qu’OC Transpo et les prévisions de trajets de la STO restent à 30 secondes.',
