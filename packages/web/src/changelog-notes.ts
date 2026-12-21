@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#224': {
+    en: 'The French trip planner heading now stays on one row beside the theme toggle and English link at the default desktop panel width, and the verification skill now includes a dark mode toggle check.',
+    fr: 'Le titre français du planificateur reste maintenant sur une seule ligne à côté du bouton de thème et du lien English dans la largeur de panneau par défaut sur ordinateur, et la fiche de vérification inclut maintenant un contrôle du thème sombre.',
+  },
   '#223': {
     en: 'Updated the README with matching dark mode screenshots using theme-aware image tags and a note about the light/dark mode toggle.',
     fr: 'Mise à jour du README avec des captures d’écran en thème sombre assorties via des balises d’image adaptatives et une mention du bouton de thème clair/sombre.',
