@@ -8,6 +8,18 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'The trip detail panel now keeps its day-ahead road-event check updated automatically, shares one timer across its ride legs, and notes in the bus panel that STO positions typically run about a minute behind real time.',
     fr: 'Le panneau de détail du trajet met maintenant automatiquement à jour sa vérification des perturbations routières au-delà de 24 heures, partage une seule minuterie entre les tronçons, et précise dans le panneau d’autobus que les positions de la STO ont généralement environ 1 min de retard.',
   },
+  '#227': {
+    en: 'The Leave from here / Go here map popup now closes automatically when you click into the trip panel or anywhere outside the map.',
+    fr: 'La fenêtre Partir d’ici / Aller ici sur la carte se ferme maintenant automatiquement lorsque vous cliquez dans le panneau du trajet ou ailleurs hors de la carte.',
+  },
+  '#226': {
+    en: 'French count labels now use singular forms for 0 (such as 0 résultat trouvé, 0 arrêt, and 0 jour restant), and 0 detour/service notices now interpolate 0 instead of 1.',
+    fr: 'Les libellés français utilisent maintenant le singulier pour 0 (par exemple 0 résultat trouvé, 0 arrêt et 0 jour restant), et les compteurs d’avis de détour ou de service affichent 0 au lieu de 1.',
+  },
+  '#225': {
+    en: 'Added stop 3011 (Tunney’s Pasture) to the GTFS test fixture so fixture verification runs resolve the example trip stop name properly.',
+    fr: 'Ajout de l’arrêt 3011 (Tunney’s Pasture) aux données de test GTFS afin que les vérifications locales affichent le vrai nom de l’arrêt d’exemple.',
+  },
   '#224': {
     en: 'The French trip planner heading now stays on one row beside the theme toggle and English link at the default desktop panel width, and the verification skill now includes a dark mode toggle check.',
     fr: 'Le titre français du planificateur reste maintenant sur une seule ligne à côté du bouton de thème et du lien English dans la largeur de panneau par défaut sur ordinateur, et la fiche de vérification inclut maintenant un contrôle du thème sombre.',

@@ -233,6 +233,19 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     if (map) bringIntoView(map);
   }, [map, inspected]);
 
+  useEffect(() => {
+    if (!picked) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (container.current?.contains(target)) return;
+      if (picked.popup.getElement()?.contains(target)) return;
+      picked.popup.remove();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [picked]);
+
   const choose = (end: 'from' | 'to') => {
     if (!picked) return;
     picked.popup.remove();

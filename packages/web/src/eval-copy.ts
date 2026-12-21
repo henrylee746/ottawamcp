@@ -131,7 +131,7 @@ export const EVAL_COPY: Record<Language, EvalCopy> = {
       timetable: 'Heures et nombres de départs',
       'park-and-ride': 'Parcs-o-bus',
     },
-    questionCount: (count) => (count === 1 ? '1 question' : `${count} questions`),
+    questionCount: (count) => (count <= 1 ? `${count} question` : `${count} questions`),
     barLabel: (arm, category, percent) => `${arm}, ${category} : ${percent} de bonnes réponses`,
     strengthHeading: 'Question par question',
     strengthIntro: 'Un carré par question. Plus il est foncé, plus d’essais ont donné la bonne réponse.',

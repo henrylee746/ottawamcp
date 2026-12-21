@@ -117,7 +117,7 @@ describe('refreshGtfs', () => {
     assert.equal(meta.get('source_kind'), 'url');
     assert.equal(meta.get('imported_at'), new Date(t0).toISOString());
     assert.equal(lastCheckedAt(dbPath), t0);
-    assert.equal(openSchedule(dbPath)?.stops.length, 3);
+    assert.equal(openSchedule(dbPath)?.stops.length, 4);
   });
 
   test('sends conditional headers per feed and skips rebuilding when none changed, without touching gtfs.sqlite', async () => {
@@ -224,7 +224,7 @@ describe('refreshGtfs', () => {
 
     assert.equal(res.status, 'updated');
     assert.equal(seenHeaders[0]?.get('if-none-match'), null);
-    assert.equal(openSchedule(dbPath)?.stops.length, 3);
+    assert.equal(openSchedule(dbPath)?.stops.length, 4);
   });
 
   test('HTTP failure of either feed keeps the previous database, cleans temp files, and preserves lastCheckedAt', async () => {
@@ -251,7 +251,7 @@ describe('refreshGtfs', () => {
 
     assert.deepEqual(readdirSync(dir).sort(), ['gtfs.sqlite', 'gtfs.sqlite.checked']);
     assert.equal(lastCheckedAt(dbPath), t0);
-    assert.equal(openSchedule(dbPath)?.stops.length, 3);
+    assert.equal(openSchedule(dbPath)?.stops.length, 4);
   });
 
   test('concurrent in-process refreshes share one download of each feed', async () => {
