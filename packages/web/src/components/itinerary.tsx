@@ -38,10 +38,11 @@ type Props = {
 
 export function Itinerary({ option, commute, destination, buses, onOpenStop, onOpenBus }: Props) {
   const { language, copy } = useCopy();
+  const nowMs = useNow();
   const rides = option.legs.filter((leg) => leg.kind === 'ride');
   const hasEvents = rides.some((ride) => ride.road_events.length > 0);
   const hasAlerts = rides.some((ride) => ride.service_alerts.length > 0);
-  const daysAhead = Date.parse(commute.request.time) - Date.now() > DAY_MS;
+  const daysAhead = Date.parse(commute.request.time) - nowMs > DAY_MS;
   const accessUnknown = rides.some((ride) => ride.from.wheelchair_boarding === 'unknown' || ride.to.wheelchair_boarding === 'unknown');
   const lot = option.park_and_ride;
   return (
@@ -77,6 +78,7 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
               key={i}
               ride={leg}
               wait={wait}
+              nowMs={nowMs}
               liveChecked={commute.live_check.status === 'checked'}
               bus={buses.find((bus) => bus.trip_id === leg.trip_id)}
               onOpenStop={onOpenStop}
@@ -123,13 +125,13 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
 function RideLeg({
   ride,
   wait,
+  nowMs,
   liveChecked,
   bus,
   onOpenStop,
   onOpenBus,
-}: { ride: Ride; wait: number; liveChecked: boolean; bus: Bus | undefined } & Pick<Props, 'onOpenStop' | 'onOpenBus'>) {
+}: { ride: Ride; wait: number; nowMs: number; liveChecked: boolean; bus: Bus | undefined } & Pick<Props, 'onOpenStop' | 'onOpenBus'>) {
   const { language, copy } = useCopy();
-  const nowMs = useNow();
   const busAge = (seenAt: string) => ageText(secondsSince(seenAt, nowMs), language);
   const stopLine = (verb: string, stop: Ride['from'], at: string) => {
     const name = stopName(stop.name, language);
