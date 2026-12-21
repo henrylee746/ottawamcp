@@ -108,7 +108,13 @@ export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop:
                     <strong className="live live-off">{copy.cancelled}</strong>
                   ) : (
                     departure.scheduled_time !== null && (
-                      <LiveStatus status={departure.status} scheduled={departure.scheduled_time} expected={departure.departure_time} />
+                      <LiveStatus
+                        status={departure.status}
+                        scheduled={departure.scheduled_time}
+                        expected={departure.departure_time}
+                        mode={departure.mode}
+                        liveChecked={board.answer.live_check.status === 'checked'}
+                      />
                     )
                   )}
                 </span>

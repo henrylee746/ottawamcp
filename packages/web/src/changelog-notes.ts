@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#211': {
+    en: 'Scheduled O-Train rides now display a check-platform-screen caveat, and non-live bus rides more than 45 minutes out now note that live predictions appear within 45 minutes.',
+    fr: 'Les trajets d’O-Train à l’horaire indiquent maintenant de vérifier l’écran du quai, et les trajets d’autobus à plus de 45 minutes précisent que les prévisions en direct apparaissent dans les 45 minutes.',
+  },
   '#210': {
     en: 'Trip options now show a detour or service notice count alongside road events, and detour notices carry a Detour badge matching elevator notices.',
     fr: 'Les choix de trajet affichent maintenant le nombre d’avis de détour ou de service à côté des perturbations routières, et les avis de détour portent un badge Détour comme les avis d’ascenseur.',
