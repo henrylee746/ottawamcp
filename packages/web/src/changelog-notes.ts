@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#222': {
+    en: 'Added a dark mode and light mode toggle beside the language link on every page. It follows your device theme until you pick one, saves your choice, switches the map tiles and overlays, and updates the departures board live.',
+    fr: 'Ajout d’un bouton de thème sombre et clair à côté du lien de langue sur chaque page. Il suit le thème de votre appareil tant que vous n’en choisissez pas un, mémorise votre choix, adapte les cartes et les repères et met à jour le tableau des départs en direct.',
+  },
   '#218': {
     en: 'On mobile, the More map / Less map button is replaced by a draggable bottom sheet over a full-screen map with three snap points (Map, Split, Details). Zooming in or out on the map from Split automatically switches down to Map view.',
     fr: 'Sur mobile, le bouton Plus de carte / Moins de carte est remplacé par un panneau glissant en bas d’écran au-dessus de la carte pleine page avec trois positions (Carte, Partagée, Détails). Zoomer ou dézoomer sur la carte depuis la vue partagée passe automatiquement à la vue carte.',
