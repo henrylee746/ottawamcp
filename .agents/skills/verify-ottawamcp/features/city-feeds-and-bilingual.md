@@ -1,6 +1,6 @@
 # City road events, Park & Ride, and bilingual UI
 
-City road events, Park & Ride, and bilingual UI let a rider toggle map overlays, inspect active City events and Park & Ride lots (setting a trip end from a lot), inspect the MCP tool call table, and switch the full interface and City feed text between English and French.
+City road events, Park & Ride, theme switching, and bilingual UI let a rider toggle map overlays, inspect active City events and Park & Ride lots (setting a trip end from a lot), inspect the MCP tool call table, toggle light and dark mode, and switch the full interface and City feed text between English and French.
 
 ## Sub-features
 
@@ -10,6 +10,7 @@ City road events, Park & Ride, and bilingual UI let a rider toggle map overlays,
 - `city-lot-to-trip` starts or ends a trip at an inspected Park & Ride lot.
 - `city-tool-log` lists every MCP tool name, arguments, and latency under `How this was answered`.
 - `city-bilingual-fr` switches between `/en` and `/fr` while preserving the trip URL and switching City event text.
+- `city-theme-toggle` toggles between light and dark mode beside the language link, persists across reloads, switches map tiles, and syncs the departures board iframe.
 
 ## How to get to it (user POV)
 
@@ -17,6 +18,7 @@ City road events, Park & Ride, and bilingual UI let a rider toggle map overlays,
 - Choose `Bus near …` under a ride in the trip details, or check `OC Transpo buses` or `STO buses` over the map and click a bus.
 - Click a diamond or `P` marker on the map, or expand `Road events (N)` and `Park & Ride lots (N)` at the bottom of the left panel.
 - Click `Français` in the header of `/en` or `English` in the header of `/fr`.
+- Click the sun or moon button (`Switch to dark mode` / `Switch to light mode`, or `Passer au thème sombre` / `Passer au thème clair` on `/fr`) beside the language link on any page.
 
 ## Driving it with control-ottawamcp
 
@@ -34,6 +36,7 @@ Preconditions:
 - **Check tool log.** Open `How this was answered`. Run `browser click --role button --name "How this was answered" --run <id>` and `browser wait --text "road_events" --run <id>`. The table shows `commute_advice`, `road_events`, and `park_and_ride` with timing in `ms`, and `live_buses` when a ride has a live time.
 - **Click map markers.** Run `browser goto /en --run <id>`, take `browser screenshot --path city-feeds/markers.png --run <id>`, and click an orange diamond with `browser click --at <x>,<y> --run <id>`. The event panel opens. Close it, check `Park & Ride`, take a second screenshot, and click a `P` marker the same way. Its panel offers `Leave from here` and `Go here`; `Go here` sets `to=` to the lot's coordinates.
 - **Switch to French.** Click `Français`. Run `browser click --role link --name "Français" --run <id>`, `browser wait --url "/fr" --run <id>`, and `browser wait --text "Planifier un trajet à Ottawa" --run <id>`. Stop codes and coordinates remain in the URL, and headings, buttons and checkboxes (`Perturbations`, `Parc-O-Bus`, `Autobus OC Transpo`, `Autobus STO`) switch to French. The footer lists are collapsed again. Expand the road-event list with `browser click --role button --name "Perturbations routières" --run <id>`. The map checkbox is the shorter name `Perturbations`, and the lot list is `Parcs-O-Bus`.
+- **Toggle dark and light mode.** On `/en`, check `document.documentElement.dataset.theme` via `browser eval "document.documentElement.dataset.theme" --run <id>` (follows `prefers-color-scheme` when `localStorage.getItem('ottawamcp-theme')` is null). Click the toggle button by its active accessible name (`browser click --role button --name "Switch to light mode" --run <id>` or `"Switch to dark mode"`). Confirm `dataset.theme`, `localStorage.getItem('ottawamcp-theme')`, and `meta[name="theme-color"]` update, the map tiles switch between light and dark with a readable attribution pill, and reloading `/en` keeps the chosen theme. Open `/en/departures?stop=3009` and toggle again to verify the departures board iframe switches live. On `/fr`, verify the accessible name is `Passer au thème clair` or `Passer au thème sombre`.
 - **Proof.** Run `browser snapshot --aria --path city-feeds/french.aria.txt --run <id>` and `browser screenshot --path city-feeds/french.png --run <id>`.
 
 ## Gotchas
