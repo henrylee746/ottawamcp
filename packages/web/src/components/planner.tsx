@@ -89,6 +89,9 @@ export function Planner({
   }));
   const [inspected, setInspected] = useState<Inspected | null>(null);
   const [layers, setLayers] = useState({ events: true, lots: false, ocBuses: false, stoBuses: false });
+  const [layersOpen, setLayersOpen] = useState(false);
+  const layersRef = useRef<HTMLDetailsElement>(null);
+  const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.ocBuses) + Number(layers.stoBuses);
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [moreMap, setMoreMap] = useState(false);
   const appRef = useRef<HTMLDivElement>(null);
@@ -100,6 +103,18 @@ export function Planner({
     return () => {
       mountedRef.current = false;
     };
+  }, []);
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 900px)');
+    if (desktop.matches) setLayersOpen(true);
+    const onPointerDown = (event: PointerEvent) => {
+      if (desktop.matches) return;
+      if (layersRef.current?.open && !layersRef.current.contains(event.target as Node)) {
+        setLayersOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
   }, []);
   const panel = useResizablePanel(appRef, PANEL_WIDTH_KEY, '.panel');
 
@@ -357,37 +372,48 @@ export function Planner({
           onInspect={setInspected}
           onPick={(end, latitude, longitude) => setTrip({ [end]: chosenPoint(latitude, longitude) })}
         />
-        <div className="layers">
-          <label>
-            <input type="checkbox" checked={layers.events} onChange={() => setLayers({ ...layers, events: !layers.events })} />
-            <span className="diamond" aria-hidden="true" /> {copy.roadEventsShort}
-          </label>
-          <label>
-            <input type="checkbox" checked={layers.lots} onChange={() => setLayers({ ...layers, lots: !layers.lots })} />
-            <span className="lot-mark" aria-hidden="true">
-              P
-            </span>{' '}
-            {copy.parkAndRide}
-          </label>
-          <label>
-            <input type="checkbox" checked={layers.ocBuses} onChange={() => setLayers({ ...layers, ocBuses: !layers.ocBuses })} />
-            <span className="bus-mark" aria-hidden="true" /> {copy.ocTranspoBuses}
-          </label>
-          <label>
-            <input type="checkbox" checked={layers.stoBuses} onChange={() => setLayers({ ...layers, stoBuses: !layers.stoBuses })} />
-            <span className="bus-mark bus-mark-sto" aria-hidden="true" /> {copy.stoBuses}
-          </label>
-          <p className="bus-note" role="status">
-            {cityBuses.status === 'failed' && copy.errors[cityBuses.error.code]}
-            {cityBuses.status === 'ready' &&
-              (cityBuses.answer.live_check.status === 'checked' ? copy.busesSeen(clock(cityBuses.answer.live_check.as_of, language)) : copy.busesUnavailable)}
-          </p>
-          {layers.events && allEvents.some((event) => event.timing === 'not_in_effect') && (
-            <p>
-              <span className="diamond diamond-outlined" aria-hidden="true" /> {copy.outlined}
+        <details
+          className="layers"
+          ref={layersRef}
+          open={layersOpen}
+          onToggle={(event) => setLayersOpen(event.currentTarget.open)}
+        >
+          <summary className="layers-summary">
+            <span>{copy.mapLayers}</span>
+            {activeLayers > 0 && <span className="leave-out-count">{activeLayers}</span>}
+          </summary>
+          <div className="layers-body">
+            <label>
+              <input type="checkbox" checked={layers.events} onChange={() => setLayers({ ...layers, events: !layers.events })} />
+              <span className="diamond" aria-hidden="true" /> {copy.roadEventsShort}
+            </label>
+            <label>
+              <input type="checkbox" checked={layers.lots} onChange={() => setLayers({ ...layers, lots: !layers.lots })} />
+              <span className="lot-mark" aria-hidden="true">
+                P
+              </span>{' '}
+              {copy.parkAndRide}
+            </label>
+            <label>
+              <input type="checkbox" checked={layers.ocBuses} onChange={() => setLayers({ ...layers, ocBuses: !layers.ocBuses })} />
+              <span className="bus-mark" aria-hidden="true" /> {copy.ocTranspoBuses}
+            </label>
+            <label>
+              <input type="checkbox" checked={layers.stoBuses} onChange={() => setLayers({ ...layers, stoBuses: !layers.stoBuses })} />
+              <span className="bus-mark bus-mark-sto" aria-hidden="true" /> {copy.stoBuses}
+            </label>
+            <p className="bus-note" role="status">
+              {cityBuses.status === 'failed' && copy.errors[cityBuses.error.code]}
+              {cityBuses.status === 'ready' &&
+                (cityBuses.answer.live_check.status === 'checked' ? copy.busesSeen(clock(cityBuses.answer.live_check.as_of, language)) : copy.busesUnavailable)}
             </p>
-          )}
-        </div>
+            {layers.events && allEvents.some((event) => event.timing === 'not_in_effect') && (
+              <p>
+                <span className="diamond diamond-outlined" aria-hidden="true" /> {copy.outlined}
+              </p>
+            )}
+          </div>
+        </details>
       </section>
     </div>
   );
