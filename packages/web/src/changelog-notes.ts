@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#208': {
+    en: 'Clicking Show Tunney’s Pasture to Rideau on the home page now shows the full stop names immediately instead of flashing Stop 3011 and Stop 3009 while trips load.',
+    fr: 'Cliquer sur Afficher Tunney’s Pasture à Rideau depuis l’accueil affiche maintenant tout de suite les noms complets des arrêts au lieu de Arrêt 3011 et Arrêt 3009 pendant le chargement.',
+  },
   '#207': {
     en: 'The trip planner now resolves stop names on the server for links with stop codes, so first visits and page refreshes show the actual stop names immediately instead of Stop #### while trips load.',
     fr: 'Le planificateur résout maintenant le nom des arrêts côté serveur pour les liens contenant des codes d’arrêt, afin que la première visite et l’actualisation affichent tout de suite les vrais noms plutôt que Arrêt #### pendant le chargement.',
