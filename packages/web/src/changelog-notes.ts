@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#206': {
+    en: 'The issue triage intake script now ignores User-Agent, Viewport, and Submitted metadata rows when scanning for 4-digit stop codes so browser build numbers are no longer misread as stops.',
+    fr: 'Le script de pré-triage des tickets ignore maintenant les lignes User-Agent, Viewport et Submitted lors de la détection des codes d’arrêt à 4 chiffres afin d’éviter que les numéros de version du navigateur soient pris pour des arrêts.',
+  },
   '#204': {
     en: 'Added a two-stage GitHub issue triage workflow that runs deterministic intake checks on newly opened bug and user-report issues and gates automated fix runs behind the maintainer-applied agent-fix label, plus non-secret HTTP status logging for bug-report GitHub API auth failures.',
     fr: 'Ajout d’un flux GitHub de triage des tickets en deux étapes qui effectue un pré-triage déterministe à l’ouverture des signalements de bogues et réserve l’exécution automatisée à l’étiquette agent-fix appliquée par un mainteneur, ainsi qu’une journalisation sans secret du code HTTP en cas d’erreur d’authentification GitHub.',
