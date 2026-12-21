@@ -4,8 +4,10 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { clock, dateAndClock, sameDay } from '../ottawa-time.ts';
 import { inLanguage, stopName } from '../stop-name.ts';
 import type { ToolAnswer } from '../tools/caller.ts';
+import { ageText } from '../feed-status.ts';
 import { useTool } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
+import { secondsSince, useNow } from '../use-now.ts';
 import { LiveStatus } from './live-status.tsx';
 import { useCopy } from './locale.tsx';
 import { Problem } from './problem.tsx';
@@ -167,6 +169,7 @@ export function EventDetails({ event, ...shared }: Shared & { event: CityEvent }
 /** `bus` is as it was when chosen, and `now` is its latest position, if it still has one. */
 export function BusDetails({ bus, now, ...shared }: Shared & { bus: Bus; now: Bus | undefined }) {
   const { language, copy } = useCopy();
+  const nowMs = useNow();
   return (
     <Panel title={copy.bus(bus.route)} {...shared}>
       <p>{bus.headsign ? copy.toward(inLanguage(bus.headsign, language)) : copy.extraTrip}</p>
@@ -174,7 +177,7 @@ export function BusDetails({ bus, now, ...shared }: Shared & { bus: Bus; now: Bu
         {now ? (
           <>
             {now.near_stop && `${copy.busNearStop(stopName(now.near_stop, language))} `}
-            {copy.busSeen(clock(now.seen_at, language))}
+            {copy.busSeen(clock(now.seen_at, language), ageText(secondsSince(now.seen_at, nowMs), language))}
           </>
         ) : (
           copy.busGone

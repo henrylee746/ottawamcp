@@ -1,6 +1,8 @@
 'use client';
 
 import { clock, duration, minutesBetween } from '../ottawa-time.ts';
+import { ageText } from '../feed-status.ts';
+import { secondsSince, useNow } from '../use-now.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName, inLanguage } from '../stop-name.ts';
 import type { Bus } from './inspector.tsx';
@@ -112,6 +114,8 @@ function RideLeg({
   onOpenBus,
 }: { ride: Ride; wait: number; liveChecked: boolean; bus: Bus | undefined } & Pick<Props, 'onOpenStop' | 'onOpenBus'>) {
   const { language, copy } = useCopy();
+  const nowMs = useNow();
+  const busAge = (seenAt: string) => ageText(secondsSince(seenAt, nowMs), language);
   const stopLine = (verb: string, stop: Ride['from'], at: string) => {
     const name = stopName(stop.name, language);
     const { stop_code: code } = stop;
@@ -148,7 +152,7 @@ function RideLeg({
         <p className="quiet">{copy.vehicleAccess[ride.wheelchair_accessible]}</p>
         {bus && (
           <button type="button" className="stop-link" onClick={() => onOpenBus(bus)}>
-            {bus.near_stop ? copy.busNear(stopName(bus.near_stop, language), clock(bus.seen_at, language)) : copy.busOnMap(clock(bus.seen_at, language))}
+            {bus.near_stop ? copy.busNear(stopName(bus.near_stop, language), clock(bus.seen_at, language), busAge(bus.seen_at)) : copy.busOnMap(clock(bus.seen_at, language), busAge(bus.seen_at))}
           </button>
         )}
         {stopLine(copy.getOn, ride.from, ride.depart)}
