@@ -29,8 +29,8 @@ const en = {
   showStop: 'Show',
   backToPlanner: 'Trip planner',
   otherLanguage: 'Français',
-  moreMap: 'More map',
-  lessMap: 'Less map',
+  sheetHandle: 'Resize trip panel',
+  sheetStates: { map: 'Map view', split: 'Split view', details: 'Details view' },
   panelWidth: 'Trip panel width',
 
   from: 'From (stop or address)',
@@ -328,8 +328,8 @@ const fr: Copy = {
   showStop: 'Afficher',
   backToPlanner: 'Planificateur',
   otherLanguage: 'English',
-  moreMap: 'Plus de carte',
-  lessMap: 'Moins de carte',
+  sheetHandle: 'Redimensionner le panneau du trajet',
+  sheetStates: { map: 'Vue carte', split: 'Vue partagée', details: 'Vue détails' },
   panelWidth: 'Largeur du panneau',
 
   from: 'Départ (arrêt ou adresse)',

@@ -34,11 +34,13 @@ type Props = {
   inspected: Inspected | null;
   onInspect: (thing: Inspected) => void;
   onPick: (end: 'from' | 'to', latitude: number, longitude: number) => void;
+  /** Fires when the user physically zooms in or out (not on pan or programmatic fitBounds). */
+  onUserZoom?: () => void;
 };
 
 type Trouble = 'unsupported' | 'no-background' | null;
 
-export default function TripMap({ view, legs, from, to, events, onRoute, lots, ownBuses, otherBuses, inspected, onInspect, onPick }: Props) {
+export default function TripMap({ view, legs, from, to, events, onRoute, lots, ownBuses, otherBuses, inspected, onInspect, onPick, onUserZoom }: Props) {
   const { copy } = useCopy();
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
@@ -56,6 +58,8 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
           : [...ownBuses, ...otherBuses].find(({ trip_id }) => trip_id === inspected.bus.trip_id);
     return thing && thing.longitude !== null && thing.latitude !== null ? [thing.longitude, thing.latitude] : null;
   }, [inspected, events, lots, ownBuses, otherBuses]);
+
+  const onZoomByUser = useEffectEvent(() => onUserZoom?.());
 
   const onClick = useEffectEvent((clicked: MapLibre, x: number, y: number, longitude: number, latitude: number) => {
     const [hit] = clicked.queryRenderedFeatures([[x - CLICK_REACH, y - CLICK_REACH], [x + CLICK_REACH, y + CLICK_REACH]], { layers: CLICKABLE });
@@ -97,6 +101,9 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
       if (!styled || 'sourceId' in event) setTrouble('no-background');
     });
     created.on('click', ({ point: { x, y }, lngLat: { lng, lat } }) => onClick(created, x, y, lng, lat));
+    created.on('zoomstart', (event) => {
+      if ('originalEvent' in event && event.originalEvent) onZoomByUser();
+    });
     for (const layer of CLICKABLE) {
       created.on('mouseenter', layer, () => (created.getCanvas().style.cursor = 'pointer'));
       created.on('mouseleave', layer, () => (created.getCanvas().style.cursor = ''));
@@ -181,7 +188,11 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     const positions = [...also, ...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];
     if (positions.length === 0) return;
     const bounds = positions.reduce((all, position) => all.extend(position), new LngLatBounds());
-    const padding = shown.getContainer().clientWidth < 900 ? { top: 122, right: 64, bottom: 64, left: 32 } : { top: 152, right: 72, bottom: 64, left: 64 };
+    const containerEl = shown.getContainer();
+    const mobile = containerEl.clientWidth < 900;
+    const padding = mobile
+      ? { top: 76, right: 64, bottom: Math.round(containerEl.clientHeight * 0.54), left: 32 }
+      : { top: 152, right: 72, bottom: 64, left: 64 };
     shown.fitBounds(bounds, { padding, maxZoom: 15 });
   });
   useEffect(() => {
