@@ -6,6 +6,7 @@ import { useCopy } from './locale.tsx';
 type ServiceAlert = ToolAnswer<'next_departures'>['service_alerts'][number];
 
 const REDUNDANT_ELEVATOR_PREFIX = /^(?:elevators?|ascenseurs?)\s*:\s*/i;
+const REDUNDANT_DETOUR_PREFIX = /^(?:detours?|d[eé]tours?|d[eé]viations?)\s*:\s*/i;
 const DETOUR_PATTERN = /\b(?:detours?|d[eé]tours?|d[eé]viations?)\b/i;
 
 export function isDetourAlert(alert: { readonly header: string }): boolean {
@@ -13,8 +14,13 @@ export function isDetourAlert(alert: { readonly header: string }): boolean {
 }
 
 function alertTitle(alert: ServiceAlert): string {
-  if (alert.kind !== 'elevator') return alert.header;
-  return alert.header.replace(REDUNDANT_ELEVATOR_PREFIX, '').trim() || alert.header;
+  if (alert.kind === 'elevator') {
+    return alert.header.replace(REDUNDANT_ELEVATOR_PREFIX, '').trim() || alert.header;
+  }
+  if (isDetourAlert(alert)) {
+    return alert.header.replace(REDUNDANT_DETOUR_PREFIX, '').trim() || alert.header;
+  }
+  return alert.header;
 }
 
 /** OC Transpo's own notices, in the words the tools return them. */
