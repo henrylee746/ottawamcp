@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#213': {
+    en: 'The bus panel and the Bus near buttons now show how long ago a bus position was reported, such as 1 min ago, and the wording now says OC Transpo sends new positions about once a minute and the STO about every 40 seconds.',
+    fr: 'Le panneau de l\u2019autobus et les boutons Autobus pr\u00e8s de affichent maintenant depuis combien de temps la position a \u00e9t\u00e9 signal\u00e9e, par exemple il y a 1 min, et le texte indique qu\u2019OC Transpo envoie de nouvelles positions environ une fois par minute et la STO environ toutes les 40 secondes.',
+  },
   '#211': {
     en: 'Scheduled O-Train rides now display a check-platform-screen caveat, and non-live bus rides more than 45 minutes out now note that live predictions appear within 45 minutes.',
     fr: 'Les trajets d’O-Train à l’horaire indiquent maintenant de vérifier l’écran du quai, et les trajets d’autobus à plus de 45 minutes précisent que les prévisions en direct apparaissent dans les 45 minutes.',
