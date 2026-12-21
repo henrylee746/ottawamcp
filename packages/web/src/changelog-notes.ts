@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#210': {
+    en: 'Trip options now show a detour or service notice count alongside road events, and detour notices carry a Detour badge matching elevator notices.',
+    fr: 'Les choix de trajet affichent maintenant le nombre d’avis de détour ou de service à côté des perturbations routières, et les avis de détour portent un badge Détour comme les avis d’ascenseur.',
+  },
   '#209': {
     en: 'Stop pages and the stop inspector now include a Text 560560 link for 4-digit OC Transpo stops, and OC Transpo route pages now link directly to alert registration and current alerts.',
     fr: 'Les pages d’arrêt et l’inspecteur d’arrêt affichent maintenant un lien Texter au 560560 pour les arrêts d’OC Transpo à 4 chiffres, et les pages de lignes d’OC Transpo mènent directement à l’inscription aux alertes et aux alertes actuelles.',
