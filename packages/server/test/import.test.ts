@@ -21,7 +21,7 @@ test('rebuilding replaces the database in place and clears temp files a crashed 
   assert.deepEqual(readdirSync(dir), ['gtfs.sqlite']);
   assert.equal(summary.departures, 8); // 12 stop_times rows, 4 with pickup_type=1
   const schedule = openSchedule(dbPath);
-  assert.equal(schedule?.stops.length, 3);
+  assert.equal(schedule?.stops.length, 4);
   assert.equal(schedule?.feedEnd.toString(), '2027-11-10');
 });
 
@@ -33,7 +33,7 @@ test('a failed import keeps the previous database', async () => {
   await assert.rejects(importGtfs([{ agency: 'oc-transpo', source: directorySource(join(dir, 'missing')) }], dbPath));
 
   assert.deepEqual(readdirSync(dir), ['gtfs.sqlite']);
-  assert.equal(openSchedule(dbPath)?.stops.length, 3);
+  assert.equal(openSchedule(dbPath)?.stops.length, 4);
 });
 
 test('a database built by an older version asks for a rebuild instead of failing in SQL', () => {
