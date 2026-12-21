@@ -317,3 +317,35 @@ test('STO extra trips do not leak into OC Transpo next_departures and extraDesti
   assert.equal(departures.departures.some((d) => d.trip_id.includes('sto:')), false);
   schedule.close();
 });
+
+test('STO caches bus positions for 15 seconds while trip updates stay cached for 30 seconds', async () => {
+  let nowMs = unix('07:30') * 1000;
+  const calls: string[] = [];
+  const tripsBytes = liveFeedBytes('07:30', []);
+  const busBytes = vehicleFeedBytes('07:30', []);
+  const sto = createStoLiveFeed(
+    undefined,
+    async (file) => {
+      calls.push(file);
+      return file === 'trip' ? tripsBytes : busBytes;
+    },
+    () => nowMs,
+  );
+
+  await Promise.all([sto.trips(), sto.buses()]);
+  assert.deepEqual(calls.sort(), ['trip', 'vehicule']);
+
+  nowMs += 14_999;
+  calls.length = 0;
+  await Promise.all([sto.trips(), sto.buses()]);
+  assert.deepEqual(calls, []);
+
+  nowMs += 1;
+  await Promise.all([sto.trips(), sto.buses()]);
+  assert.deepEqual(calls, ['vehicule']);
+
+  nowMs += 15_000;
+  calls.length = 0;
+  await Promise.all([sto.trips(), sto.buses()]);
+  assert.deepEqual(calls.sort(), ['trip', 'vehicule']);
+});
