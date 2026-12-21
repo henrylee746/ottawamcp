@@ -159,27 +159,20 @@ h2:focus-visible {
   block-size: 1em;
 }
 
-/* Layout: the map above the panel on a phone, beside it on a wide screen. */
+/* Layout: draggable bottom sheet over a full-screen map on a phone, side by side on a wide screen. */
 
 .app {
-  --map-block: 52dvh;
+  position: relative;
   display: flex;
   flex-direction: column;
-}
-
-@media (max-width: 899px) {
-  .app[data-map-size='tall'] {
-    --map-block: 70dvh;
-  }
+  block-size: 100dvh;
+  overflow: hidden;
 }
 
 .map-area {
-  position: sticky;
-  inset-block-start: 0;
+  position: absolute;
+  inset: 0;
   z-index: 1;
-  order: -1;
-  block-size: var(--map-block);
-  border-block-end: 1px solid var(--edge);
 }
 
 .map {
@@ -188,28 +181,94 @@ h2:focus-visible {
 }
 
 .panel {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  block-size: var(--sheet-height, 50dvh);
+  padding: 0;
+  overflow: hidden;
+  background: var(--ground);
+  border-block-start: 1px solid var(--edge);
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -4px 16px rgb(0 0 0 / 12%);
+  transition: block-size 0.22s ease;
+}
+
+.app[data-dragging='true'] .panel {
+  transition: none;
+}
+
+.sheet-handle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 28px;
+  padding: 10px 0 8px;
+  border: 0;
+  border-block-end: 1px solid var(--line);
+  border-radius: 14px 14px 0 0;
+  background: var(--paper);
+  cursor: grab;
+  touch-action: none;
+}
+
+.sheet-handle:active {
+  cursor: grabbing;
+}
+
+.sheet-handle:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: -3px;
+}
+
+.sheet-grab-bar {
+  inline-size: 40px;
+  block-size: 4px;
+  border-radius: 999px;
+  background: var(--quiet);
+  opacity: 0.55;
+}
+
+.panel-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
   padding: 12px var(--gutter) 40px;
-}
-
-.panel :is(button, a, input, summary, h2) {
-  scroll-margin-block: calc(var(--map-block) + 16px) 16px;
-}
-
-.filters-toggle {
-  margin-block: 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .panel-resize {
   display: none;
 }
 
-/* An open list of stops needs the whole screen of a phone. */
-.app:has([role='combobox'][aria-expanded='true']) .map-area {
-  position: static;
-}
+/* An open list of stops needs almost the full screen of a phone. */
+@media (max-width: 899px) {
+  .app:has([role='combobox'][aria-expanded='true']) .panel {
+    block-size: 92dvh;
+  }
 
-.app:has([role='combobox'][aria-expanded='true']) .panel {
-  min-block-size: 150dvh;
+  .map-area .maplibregl-ctrl-bottom-left,
+  .map-area .maplibregl-ctrl-bottom-right {
+    inset-block-end: var(--sheet-height, 50dvh);
+    transition: inset-block-end 0.22s ease, opacity 0.15s ease;
+  }
+
+  .app[data-dragging='true'] .map-area .maplibregl-ctrl-bottom-left,
+  .app[data-dragging='true'] .map-area .maplibregl-ctrl-bottom-right {
+    transition: none;
+  }
+
+  .app[data-sheet='details'] .map-area .maplibregl-ctrl-bottom-left,
+  .app[data-sheet='details'] .map-area .maplibregl-ctrl-bottom-right,
+  .app:has([role='combobox'][aria-expanded='true']) .map-area .maplibregl-ctrl-bottom-left,
+  .app:has([role='combobox'][aria-expanded='true']) .map-area .maplibregl-ctrl-bottom-right {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 @media (min-width: 900px) {
@@ -220,16 +279,31 @@ h2:focus-visible {
     block-size: 100dvh;
   }
 
-  .filters-toggle {
+  .sheet-handle {
     display: none;
   }
 
   .panel {
+    position: static;
+    display: block;
+    block-size: auto;
     grid-column: 1;
     grid-row: 1;
+    padding: 12px var(--gutter) 40px;
+    overflow-y: auto;
+    border-block-start: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transition: none;
+  }
+
+  .panel-body {
+    display: contents;
   }
 
   .map-area {
+    position: relative;
+    inset: auto;
     grid-column: 2;
     grid-row: 1;
   }
@@ -1474,7 +1548,7 @@ td + td code {
 
   .map-area,
   .panel-resize,
-  .filters-toggle,
+  .sheet-handle,
   .trip-form,
   .header-links,
   .planner-title-row .language,

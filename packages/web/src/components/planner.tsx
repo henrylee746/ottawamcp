@@ -4,8 +4,9 @@ import { decodePolyline } from '@ottawamcp/server/polyline';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { filterOtherBuses } from '../bus-layers.ts';
+import { clampSheetPercent, nextSnap, SHEET_HEIGHTS, type SheetSnap, snapAfterDrag, snapOnUserZoom, stepSnap } from '../sheet-snap.ts';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
 import { formatPlaceLabel } from '../place-search.ts';
 import { routeColour } from '../route-colour.ts';
@@ -93,7 +94,9 @@ export function Planner({
   const layersRef = useRef<HTMLDetailsElement>(null);
   const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.ocBuses) + Number(layers.stoBuses);
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
-  const [moreMap, setMoreMap] = useState(false);
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>('split');
+  const [sheetDragPct, setSheetDragPct] = useState<number | null>(null);
+  const dragRef = useRef<{ startY: number; startHeight: number; startSnap: SheetSnap; moved: boolean } | null>(null);
   const appRef = useRef<HTMLDivElement>(null);
   const tripRef = useRef(trip);
   tripRef.current = trip;
@@ -284,9 +287,70 @@ export function Planner({
     />
   );
 
+  function onSheetPointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
+    const appHeight = appRef.current?.clientHeight ?? window.innerHeight;
+    const startHeight = (SHEET_HEIGHTS[sheetSnap] / 100) * appHeight;
+    dragRef.current = { startY: event.clientY, startHeight, startSnap: sheetSnap, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onSheetPointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const deltaY = drag.startY - event.clientY;
+    if (Math.abs(deltaY) > 6) drag.moved = true;
+    const appHeight = appRef.current?.clientHeight || window.innerHeight;
+    setSheetDragPct(clampSheetPercent(((drag.startHeight + deltaY) / appHeight) * 100));
+  }
+
+  function onSheetPointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    if (!drag.moved) {
+      setSheetDragPct(null);
+      setSheetSnap((current) => nextSnap(current));
+      return;
+    }
+    const deltaY = drag.startY - event.clientY;
+    const appHeight = appRef.current?.clientHeight || window.innerHeight;
+    const currentPct = clampSheetPercent(((drag.startHeight + deltaY) / appHeight) * 100);
+    setSheetDragPct(null);
+    setSheetSnap(snapAfterDrag(drag.startSnap, currentPct, deltaY));
+  }
+
+  function onSheetKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setSheetSnap((current) => stepSnap(current, 1));
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setSheetSnap((current) => stepSnap(current, -1));
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      setSheetSnap((current) => nextSnap(current));
+    }
+  }
+
+  const sheetHeight = sheetDragPct ?? SHEET_HEIGHTS[sheetSnap];
+  const appStyle = { ...panel.style, '--sheet-height': `${sheetHeight}dvh` } as CSSProperties;
+
   return (
-    <div className="app" ref={appRef} style={panel.style} data-map-size={moreMap ? 'tall' : 'default'}>
+    <div className="app" ref={appRef} style={appStyle} data-sheet={sheetSnap} data-dragging={sheetDragPct !== null ? 'true' : undefined}>
       <main className="panel">
+        <button
+          type="button"
+          className="sheet-handle"
+          aria-label={`${copy.sheetHandle} (${copy.sheetStates[sheetSnap]})`}
+          onPointerDown={onSheetPointerDown}
+          onPointerMove={onSheetPointerMove}
+          onPointerUp={onSheetPointerUp}
+          onPointerCancel={onSheetPointerUp}
+          onKeyDown={onSheetKeyDown}
+        >
+          <span className="sheet-grab-bar" aria-hidden="true" />
+        </button>
+        <div className="panel-body">
         <header className="planner-header">
           <div className="planner-title-row">
             <h1>{copy.title}</h1>
@@ -307,9 +371,6 @@ export function Planner({
           </nav>
         </header>
         <FeedStatusBar />
-        <button type="button" className="filters-toggle" aria-pressed={moreMap} onClick={() => setMoreMap((tall) => !tall)}>
-          {moreMap ? copy.lessMap : copy.moreMap}
-        </button>
         {databaseProblem && <Problem error={databaseProblem} />}
         <form className="trip-form" onSubmit={(event) => event.preventDefault()}>
           {field(
@@ -355,6 +416,7 @@ export function Planner({
           <ReportBugLink className="language" />
         </p>
         <ToolLog />
+        </div>
       </main>
       <button type="button" className="panel-resize" aria-label={copy.panelWidth} {...panel.sliderProps} />
       <section className="map-area" aria-label={copy.map}>
@@ -371,6 +433,7 @@ export function Planner({
           inspected={inspected}
           onInspect={setInspected}
           onPick={(end, latitude, longitude) => setTrip({ [end]: chosenPoint(latitude, longitude) })}
+          onUserZoom={() => setSheetSnap(snapOnUserZoom)}
         />
         <details
           className="layers"
