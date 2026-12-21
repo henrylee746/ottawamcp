@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#223': {
+    en: 'Updated the README with matching dark mode screenshots using theme-aware image tags and a note about the light/dark mode toggle.',
+    fr: 'Mise à jour du README avec des captures d’écran en thème sombre assorties via des balises d’image adaptatives et une mention du bouton de thème clair/sombre.',
+  },
   '#222': {
     en: 'Added a dark mode and light mode toggle beside the language link on every page. It follows your device theme until you pick one, saves your choice, switches the map tiles and overlays, and updates the departures board live.',
     fr: 'Ajout d’un bouton de thème sombre et clair à côté du lien de langue sur chaque page. Il suit le thème de votre appareil tant que vous n’en choisissez pas un, mémorise votre choix, adapte les cartes et les repères et met à jour le tableau des départs en direct.',
