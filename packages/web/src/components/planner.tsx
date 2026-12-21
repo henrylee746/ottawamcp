@@ -70,14 +70,23 @@ function PrintIcon() {
   );
 }
 
-export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | null }) {
+export function Planner({
+  databaseProblem,
+  initialStops = {},
+}: {
+  databaseProblem: ToolFailure | null;
+  initialStops?: Readonly<Record<string, KnownStop>>;
+}) {
   const { language, copy } = useCopy();
   const pathname = usePathname();
   const params = useSearchParams();
   const trip = useMemo(() => readTrip(params), [params]);
   const { from, to, when } = trip;
 
-  const [known, setKnown] = useState<Readonly<Record<string, KnownStop>>>(() => Object.fromEntries(rememberedStops));
+  const [known, setKnown] = useState<Readonly<Record<string, KnownStop>>>(() => ({
+    ...Object.fromEntries(rememberedStops),
+    ...initialStops,
+  }));
   const [inspected, setInspected] = useState<Inspected | null>(null);
   const [layers, setLayers] = useState({ events: true, lots: false, ocBuses: false, stoBuses: false });
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
@@ -146,6 +155,11 @@ export function Planner({ databaseProblem }: { databaseProblem: ToolFailure | nu
       return next ?? last;
     });
   }
+
+  useEffect(() => {
+    const entries = Object.entries(initialStops);
+    if (entries.length > 0) rememberStops(entries);
+  }, [initialStops]);
 
   useEffect(() => {
     if (!commute) return;

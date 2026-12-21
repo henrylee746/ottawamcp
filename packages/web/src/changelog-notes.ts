@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#207': {
+    en: 'The trip planner now resolves stop names on the server for links with stop codes, so first visits and page refreshes show the actual stop names immediately instead of Stop #### while trips load.',
+    fr: 'Le planificateur résout maintenant le nom des arrêts côté serveur pour les liens contenant des codes d’arrêt, afin que la première visite et l’actualisation affichent tout de suite les vrais noms plutôt que Arrêt #### pendant le chargement.',
+  },
   '#206': {
     en: 'The issue triage intake script now ignores User-Agent, Viewport, and Submitted metadata rows when scanning for 4-digit stop codes so browser build numbers are no longer misread as stops.',
     fr: 'Le script de pré-triage des tickets ignore maintenant les lignes User-Agent, Viewport et Submitted lors de la détection des codes d’arrêt à 4 chiffres afin d’éviter que les numéros de version du navigateur soient pris pour des arrêts.',

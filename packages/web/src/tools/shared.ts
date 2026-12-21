@@ -29,11 +29,13 @@ import { createTtlCache, type TtlCache } from './ttl-cache.ts';
 type McpHandler = ReturnType<typeof createMcpHandler>;
 type ReliabilityRoutes = z.output<typeof reliabilityRoutesOutput>;
 type GridInput = z.output<typeof reliabilityGridInput>;
+type KnownStop = { readonly name: string; readonly latitude: number; readonly longitude: number };
 type SharedServer = {
   readonly tools: Promise<ToolCaller>;
   readonly mcp: McpHandler;
   readonly gridCache: TtlCache<ReliabilityGridResult>;
   databaseProblem(): Promise<ToolFailure | null>;
+  knownStops(codes: readonly string[]): Promise<Readonly<Record<string, KnownStop>>>;
   status(): Promise<FeedStatus>;
   reliabilityRoutes(): Promise<ReliabilityRoutes>;
   reliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
@@ -73,6 +75,12 @@ export function sharedMcp(): McpHandler {
 
 export function sharedDatabaseProblem(): Promise<ToolFailure | null> {
   return (globalThis.ottawaServer ??= startServer()).databaseProblem();
+}
+
+/** Resolves 4-digit stop codes from the loaded timetable for SSR, returning `{}` when missing or unreadable. */
+export function sharedKnownStops(codes: readonly string[]): Promise<Readonly<Record<string, KnownStop>>> {
+  if (codes.length === 0) return Promise.resolve({});
+  return (globalThis.ottawaServer ??= startServer()).knownStops(codes);
 }
 
 /** How fresh the data behind the tools is. It reads the same cached feeds the tools do. */
@@ -133,6 +141,24 @@ function startServer(): SharedServer {
       }
       const probe = await (await tools)({ tool: 'find_stop', arguments: { query: '3000', limit: 1 } });
       return probe.ok ? null : probe.error;
+    },
+    async knownStops(codes) {
+      const wanted = new Set(codes);
+      if (wanted.size === 0) return {};
+      try {
+        return await store.withSchedule((schedule) => {
+          if (!schedule) return {};
+          const found: Record<string, KnownStop> = {};
+          for (const stop of schedule.stops) {
+            if (!wanted.has(stop.code) || found[stop.code]) continue;
+            found[stop.code] = { name: stop.name, latitude: stop.location.lat, longitude: stop.location.lon };
+            if (Object.keys(found).length === wanted.size) break;
+          }
+          return found;
+        });
+      } catch {
+        return {};
+      }
     },
     status: () => readFeedStatus({ dbPath, live, liveAgencies: { ocTranspo, sto }, alerts, traffic, now: Temporal.Now.instant(), usage, reliability: reliability.health() }),
     reliabilityRoutes: async () => {
