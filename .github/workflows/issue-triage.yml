@@ -1,0 +1,54 @@
+name: Issue triage
+
+# Two-stage issue workflow:
+# 1. `intake` runs on newly opened `bug` or `user-report` issues with zero LLM calls:
+#    ensures `needs-triage`, extracts stop codes/page metadata, checks for similar open issues,
+#    and leaves a concise intake comment reminding maintainers about the `agent-fix` gate.
+# 2. `agent-fix` runs ONLY when a maintainer with write/maintain/admin permission explicitly
+#    applies the `agent-fix` label — never automatically on anonymous submissions.
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  intake:
+    if: github.event.action == 'opened'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Run triage tests
+        run: node --test .github/scripts/triage-issue.test.mjs
+
+      - name: Run deterministic intake triage
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/triage-issue.mjs intake
+
+  agent-fix:
+    if: github.event.action == 'labeled' && github.event.label.name == 'agent-fix'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Verify maintainer permission and post gate status
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/triage-issue.mjs agent-gate
