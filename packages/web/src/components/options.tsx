@@ -10,6 +10,7 @@ import type { ToolAnswer } from '../tools/caller.ts';
 import { optionKey } from '../trip-url.ts';
 import { walkLabelFor } from '../walk-labels.ts';
 import { useCopy } from './locale.tsx';
+import { isDetourAlert } from './service-alerts.tsx';
 
 export type Commute = ToolAnswer<'commute_advice'>;
 export type Option = Commute['options'][number];
@@ -111,6 +112,9 @@ function Strip({ option, axis }: { option: Option; axis: Axis }) {
 function OptionFacts({ option, all, copy, language }: { option: Option; all: readonly Option[]; copy: Copy; language: Language }) {
   const rides = option.legs.filter((leg) => leg.kind === 'ride');
   const events = new Set(rides.flatMap((ride) => ride.road_events.map((event) => event.id))).size;
+  const uniqueAlerts = [...new Map(rides.flatMap((ride) => ride.service_alerts.map((alert) => [alert.id, alert]))).values()];
+  const detours = uniqueAlerts.filter(isDetourAlert).length;
+  const alerts = uniqueAlerts.length;
   const bikeOnly = rides.length === 0 && option.legs.some((leg) => leg.kind === 'bike');
   const bikeMetres = option.bike_metres ?? 0;
   const formatDist = (distance: number) => (distance >= 1000 ? kilometres(distance, language) : metres(distance));
@@ -142,6 +146,23 @@ function OptionFacts({ option, all, copy, language }: { option: Option; all: rea
         <span className="has-events">
           <span className="diamond" aria-hidden="true" /> {copy.eventsOnRoute(events)}
         </span>
+      )}
+      {detours > 0 ? (
+        <span className="has-alerts">
+          <span className="alert-mark" aria-hidden="true">
+            !
+          </span>{' '}
+          {copy.detoursOnRoute(detours)}
+        </span>
+      ) : (
+        alerts > 0 && (
+          <span className="has-alerts">
+            <span className="alert-mark" aria-hidden="true">
+              !
+            </span>{' '}
+            {copy.alertsOnRoute(alerts)}
+          </span>
+        )
       )}
     </span>
   );
