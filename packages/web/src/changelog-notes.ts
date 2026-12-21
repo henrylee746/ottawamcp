@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#225': {
+    en: 'Added stop 3011 (Tunney’s Pasture) to the GTFS test fixture so fixture verification runs resolve the example trip stop name properly.',
+    fr: 'Ajout de l’arrêt 3011 (Tunney’s Pasture) aux données de test GTFS afin que les vérifications locales affichent le vrai nom de l’arrêt d’exemple.',
+  },
   '#224': {
     en: 'The French trip planner heading now stays on one row beside the theme toggle and English link at the default desktop panel width, and the verification skill now includes a dark mode toggle check.',
     fr: 'Le titre français du planificateur reste maintenant sur une seule ligne à côté du bouton de thème et du lien English dans la largeur de panneau par défaut sur ordinateur, et la fiche de vérification inclut maintenant un contrôle du thème sombre.',
