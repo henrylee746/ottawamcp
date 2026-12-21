@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#226': {
+    en: 'French count labels now use singular forms for 0 (such as 0 résultat trouvé, 0 arrêt, and 0 jour restant), and 0 detour/service notices now interpolate 0 instead of 1.',
+    fr: 'Les libellés français utilisent maintenant le singulier pour 0 (par exemple 0 résultat trouvé, 0 arrêt et 0 jour restant), et les compteurs d’avis de détour ou de service affichent 0 au lieu de 1.',
+  },
   '#225': {
     en: 'Added stop 3011 (Tunney’s Pasture) to the GTFS test fixture so fixture verification runs resolve the example trip stop name properly.',
     fr: 'Ajout de l’arrêt 3011 (Tunney’s Pasture) aux données de test GTFS afin que les vérifications locales affichent le vrai nom de l’arrêt d’exemple.',
