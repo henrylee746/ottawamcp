@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/henrylee746/ottawamcp/compare/server-v0.8.0...server-v0.8.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **server:** switch hosted URL to ottawatransportmcp.xyz ([#200](https://github.com/henrylee746/ottawamcp/issues/200)) ([91b0bad](https://github.com/henrylee746/ottawamcp/commit/91b0bad98d939b3fb7fbf37eb983c77c494229fb))
+
 ## [0.8.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.7.0...server-v0.8.0) (2026-12-20)
 
 
