@@ -1133,6 +1133,14 @@ dd {
   text-underline-offset: 2px;
 }
 
+.has-alerts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--off);
+  font-weight: 600;
+}
+
 .departures .cancelled time {
   text-decoration: line-through;
   color: var(--quiet);

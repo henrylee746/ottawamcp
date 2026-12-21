@@ -6,6 +6,11 @@ import { useCopy } from './locale.tsx';
 type ServiceAlert = ToolAnswer<'next_departures'>['service_alerts'][number];
 
 const REDUNDANT_ELEVATOR_PREFIX = /^(?:elevators?|ascenseurs?)\s*:\s*/i;
+const DETOUR_PATTERN = /\b(?:detours?|d[eé]tours?|d[eé]viations?)\b/i;
+
+export function isDetourAlert(alert: { readonly header: string }): boolean {
+  return DETOUR_PATTERN.test(alert.header);
+}
 
 function alertTitle(alert: ServiceAlert): string {
   if (alert.kind !== 'elevator') return alert.header;
@@ -25,7 +30,11 @@ export function ServiceAlerts({ alerts }: { alerts: readonly ServiceAlert[] }) {
               <span className="alert-mark" aria-hidden="true">
                 !
               </span>{' '}
-              {alert.kind === 'elevator' && <span className="alert-kind-badge">{copy.elevatorAlertBadge}</span>}
+              {alert.kind === 'elevator' ? (
+                <span className="alert-kind-badge">{copy.elevatorAlertBadge}</span>
+              ) : (
+                isDetourAlert(alert) && <span className="alert-kind-badge alert-kind-detour">{copy.detourAlertBadge}</span>
+              )}
               {alertTitle(alert)}
             </summary>
             <p>{alert.description}</p>
