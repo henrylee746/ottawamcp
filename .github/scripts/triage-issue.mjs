@@ -15,7 +15,12 @@ const STOP_WORDS = new Set([
 
 export function extractSignals({ title = '', body = '' }) {
   const combined = `${title}\n${body}`;
-  const stopCodes = [...new Set([...combined.matchAll(/\b([1-9]\d{3})\b/g)].map((m) => m[1]))]
+  // Exclude noisy metadata rows (browser versions, screen sizes, timestamps) when scanning for 4-digit stop codes.
+  const withoutNoiseRows = combined
+    .split(/\r?\n/)
+    .filter((line) => !/^\|\s*(?:User-Agent|Viewport|Submitted)\s*\|/i.test(line))
+    .join('\n');
+  const stopCodes = [...new Set([...withoutNoiseRows.matchAll(/\b([1-9]\d{3})\b/g)].map((m) => m[1]))]
     .filter((code) => !code.startsWith('202'))
     .slice(0, 6);
   const pageMatch = combined.match(/\|\s*Page\s*\|\s*`+\s*([^`\n]+?)\s*`+\s*\|/i);
