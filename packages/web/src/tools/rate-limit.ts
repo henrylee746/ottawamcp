@@ -2,6 +2,8 @@
 export const REQUESTS_PER_MINUTE = 120;
 /** Tighter limit for uncached daily CSV exports. */
 export const DAILY_EXPORT_REQUESTS_PER_MINUTE = 10;
+/** Strict limit for anonymous bug reports to curb spam. */
+export const BUG_REPORT_REQUESTS_PER_MINUTE = 3;
 const MAX_VISITORS = 10_000;
 const MAX_KEY_LENGTH = 128;
 
@@ -70,3 +72,8 @@ export const waitSeconds = createRateLimiter('default', REQUESTS_PER_MINUTE);
  * Seconds `request` must wait on the tighter daily CSV export bucket, or 0.
  */
 export const waitSecondsForDailyExport = createRateLimiter('daily-export', DAILY_EXPORT_REQUESTS_PER_MINUTE);
+
+/**
+ * Seconds `request` must wait on the strict bug-report bucket, or 0.
+ */
+export const waitSecondsForBugReport = createRateLimiter('bug-report', BUG_REPORT_REQUESTS_PER_MINUTE);

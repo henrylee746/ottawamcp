@@ -717,6 +717,12 @@ progress {
   color: var(--quiet);
 }
 
+.credit-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
 .command {
   padding: 8px 12px;
   border-radius: 4px;
