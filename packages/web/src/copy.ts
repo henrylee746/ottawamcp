@@ -155,6 +155,7 @@ const en = {
   text560560: (stop: string) => `Text 560560 (${stop})`,
   myAlertsLink: 'Get OC Transpo alerts',
   ocTranspoAlertsLink: 'Current OC Transpo alerts',
+  openInTransit: 'Open in Transit app',
   fareSummary: (card: string, cash: string) => `Estimated adult fare: ${card} (cash ${cash}).`,
   eventsPublishedNow: 'This trip is more than a day away. Only events the City has published so far are checked.',
   timingOfRide: {
@@ -454,6 +455,7 @@ const fr: Copy = {
   text560560: (stop) => `Texter au 560560 (${stop})`,
   myAlertsLink: 'S’abonner aux alertes d’OC Transpo',
   ocTranspoAlertsLink: 'Alertes actuelles d’OC Transpo',
+  openInTransit: 'Ouvrir dans l’appli Transit',
   fareSummary: (card, cash) => `Tarif adulte estimé : ${card} (comptant ${cash}).`,
   eventsPublishedNow: 'Ce trajet a lieu dans plus d’une journée. Seules les perturbations déjà publiées par la Ville sont vérifiées.',
   timingOfRide: {
