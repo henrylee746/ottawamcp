@@ -5,7 +5,9 @@ import { BoardMap, type BoardBus, type BoardPlace } from './board-map.tsx';
 import { boardInput, isBoardTool, toBoardResult } from '../departures-board.ts';
 import type { Language } from '../language.ts';
 import { COPY } from '../copy.ts';
+import { parseTheme } from '../theme.ts';
 import type { ToolReply } from '../tools/caller.ts';
+import { useTheme } from './theme.tsx';
 import { useResizablePanel } from './use-resizable-panel.ts';
 
 const PANEL_WIDTH_KEY = 'ottawamcp-board-panel-width';
@@ -54,6 +56,9 @@ function record(name: string, result: ReturnType<typeof toBoardResult>, stop: st
 
 /** Hosts the departures-board HTML and draws its buses on a street map. */
 export function StopBoard({ language, stop }: { language: Language; stop: string }) {
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const iframe = useRef<HTMLIFrameElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<BoardPlace | null>(null);
@@ -65,6 +70,13 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
     setPlace(null);
     setBuses([]);
   }, [stop]);
+
+  useEffect(() => {
+    iframe.current?.contentWindow?.postMessage(
+      { jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { theme } },
+      '*',
+    );
+  }, [theme]);
 
   useEffect(() => {
     const frame = iframe.current;
@@ -88,8 +100,9 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
       }
       if (message.method === 'ui/initialize') {
         const input = boardInput(stop, language);
+        const currentTheme = parseTheme(document.documentElement.dataset.theme) ?? themeRef.current;
         frame.contentWindow.postMessage(
-          { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2026-01-26', hostCapabilities: { serverTools: {} }, hostContext: { theme: 'light' } } },
+          { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2026-01-26', hostCapabilities: { serverTools: {} }, hostContext: { theme: currentTheme } } },
           '*',
         );
         frame.contentWindow.postMessage({ jsonrpc: '2.0', method: 'ottawamcp/host-map' }, '*');

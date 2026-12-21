@@ -7,11 +7,11 @@ import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName } from '../stop-name.ts';
+import { mapStyleUrl, parseTheme } from '../theme.ts';
 import { addOverlay, type Feature, point, type Position, setFeatures } from './map-overlay.ts';
+import { useTheme } from './theme.tsx';
 
 setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
-
-const STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
 export type RouteMapStop = {
   readonly name: string;
@@ -42,9 +42,15 @@ export function RouteMap({
   onSelect: (index: number) => void;
 }) {
   const copy = COPY[language];
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const appliedThemeRef = useRef(theme);
+  const fittedKeyRef = useRef<string | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const popupRef = useRef<Popup | null>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
+  const [styleVersion, setStyleVersion] = useState(0);
   const [unsupported, setUnsupported] = useState(false);
 
   const active = directions[selected] ?? directions[0];
@@ -56,11 +62,14 @@ export function RouteMap({
   useEffect(() => {
     const node = container.current;
     if (!node) return;
+    const initialTheme = parseTheme(document.documentElement.dataset.theme) ?? themeRef.current;
+    themeRef.current = initialTheme;
+    appliedThemeRef.current = initialTheme;
     let created: MapLibre;
     try {
       created = new MapLibre({
         container: node,
-        style: STYLE,
+        style: mapStyleUrl(initialTheme),
         center: [-75.697, 45.421],
         zoom: 12,
         locale: copy.mapControls,
@@ -75,8 +84,9 @@ export function RouteMap({
     created.touchZoomRotate.disableRotation();
     created.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     created.on('style.load', () => {
-      addOverlay(created);
+      addOverlay(created, themeRef.current);
       setMap(created);
+      setStyleVersion((version) => version + 1);
     });
 
     const showStop = (coordinates: Position, props: { name?: unknown; code?: unknown }) => {
@@ -127,9 +137,16 @@ export function RouteMap({
   }, []);
 
   useEffect(() => {
+    if (!map || appliedThemeRef.current === theme) return;
+    appliedThemeRef.current = theme;
+    map.setStyle(mapStyleUrl(theme), { diff: false });
+  }, [map, theme]);
+
+  useEffect(() => {
     if (!map) return;
-    popupRef.current?.remove();
     if (!active || active.stops.length === 0) {
+      fittedKeyRef.current = null;
+      popupRef.current?.remove();
       setFeatures(map, 'legs', []);
       setFeatures(map, 'stops', []);
       setFeatures(map, 'ends', []);
@@ -163,11 +180,16 @@ export function RouteMap({
     setFeatures(map, 'stops', stopFeatures);
     setFeatures(map, 'ends', endFeatures);
 
-    const bounds = new LngLatBounds([first.longitude, first.latitude], [first.longitude, first.latitude]);
-    for (const stop of active.stops) bounds.extend([stop.longitude, stop.latitude]);
-    for (const pos of active.path) bounds.extend(pos);
-    map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
-  }, [map, active, mode, route]);
+    const fitKey = `${mode}:${route}:${selected}`;
+    if (fittedKeyRef.current !== fitKey) {
+      fittedKeyRef.current = fitKey;
+      popupRef.current?.remove();
+      const bounds = new LngLatBounds([first.longitude, first.latitude], [first.longitude, first.latitude]);
+      for (const stop of active.stops) bounds.extend([stop.longitude, stop.latitude]);
+      for (const pos of active.path) bounds.extend(pos);
+      map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
+    }
+  }, [map, active, mode, route, selected, styleVersion]);
 
   if (!active) return null;
 

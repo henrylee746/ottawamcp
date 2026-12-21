@@ -1,17 +1,17 @@
 'use client';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationControl, Popup, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
+import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { blankMapStyle, mapStyleUrl, parseTheme } from '../theme.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
 import { addOverlay, badgeImage, busBody, busImage, type Feature, middleOf, point, type Position, setFeatures } from './map-overlay.ts';
+import { useTheme } from './theme.tsx';
 
 setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
 
-const STYLE = 'https://tiles.openfreemap.org/styles/positron';
-const BLANK: StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#E4EAEF' } }] };
 const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 /** How far from a symbol a click still counts as on it. */
 const CLICK_REACH = 12;
@@ -42,8 +42,15 @@ type Trouble = 'unsupported' | 'no-background' | null;
 
 export default function TripMap({ view, legs, from, to, events, onRoute, lots, ownBuses, otherBuses, inspected, onInspect, onPick, onUserZoom }: Props) {
   const { copy } = useCopy();
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const appliedThemeRef = useRef(theme);
+  const styledRef = useRef(false);
+  const fallbackRef = useRef(false);
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
+  const [styleVersion, setStyleVersion] = useState(0);
   const [trouble, setTrouble] = useState<Trouble>(null);
   const [picked, setPicked] = useState<{ popup: Popup; content: HTMLElement; latitude: number; longitude: number } | null>(null);
 
@@ -80,9 +87,14 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
   });
 
   useEffect(() => {
+    const initialTheme = parseTheme(document.documentElement.dataset.theme) ?? themeRef.current;
+    themeRef.current = initialTheme;
+    appliedThemeRef.current = initialTheme;
+    styledRef.current = false;
+    fallbackRef.current = false;
     let created: MapLibre;
     try {
-      created = new MapLibre({ container: container.current!, style: STYLE, ...OTTAWA, locale: copy.mapControls, dragRotate: false, pitchWithRotate: false });
+      created = new MapLibre({ container: container.current!, style: mapStyleUrl(initialTheme), ...OTTAWA, locale: copy.mapControls, dragRotate: false, pitchWithRotate: false });
     } catch (error) {
       if (!(error instanceof GPUInitializationError)) throw error;
       setTrouble('unsupported');
@@ -90,15 +102,18 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     }
     created.touchZoomRotate.disableRotation();
     created.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-    let styled = false;
     created.on('style.load', () => {
-      styled = true;
-      addOverlay(created);
+      styledRef.current = true;
+      addOverlay(created, themeRef.current);
       setMap(created);
+      setStyleVersion((version) => version + 1);
     });
     created.on('error', (event) => {
-      if (!styled) created.setStyle(BLANK, { diff: false });
-      if (!styled || 'sourceId' in event) setTrouble('no-background');
+      if (!styledRef.current && !fallbackRef.current) {
+        fallbackRef.current = true;
+        created.setStyle(blankMapStyle(themeRef.current), { diff: false });
+      }
+      if (!styledRef.current || 'sourceId' in event) setTrouble('no-background');
     });
     created.on('click', ({ point: { x, y }, lngLat: { lng, lat } }) => onClick(created, x, y, lng, lat));
     created.on('zoomstart', (event) => {
@@ -115,6 +130,14 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
   }, [copy]);
 
   useEffect(() => {
+    if (!map || appliedThemeRef.current === theme) return;
+    appliedThemeRef.current = theme;
+    styledRef.current = false;
+    fallbackRef.current = false;
+    map.setStyle(mapStyleUrl(theme), { diff: false });
+  }, [map, theme]);
+
+  useEffect(() => {
     if (!map) return;
     const { fontFamily } = getComputedStyle(map.getContainer());
     let current = true;
@@ -123,7 +146,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
       setFeatures(
         map,
         'badges',
-        legs.filter((leg) => leg.kind === 'ride' && leg.path.length > 0).map((leg) => point(middleOf(leg.path), { icon: badgeImage(map, leg.route, leg.colour, fontFamily) })),
+        legs.filter((leg) => leg.kind === 'ride' && leg.path.length > 0).map((leg) => point(middleOf(leg.path), { icon: badgeImage(map, leg.route, leg.colour, fontFamily, theme) })),
       );
     });
     setFeatures(map, 'legs', legs.map(({ kind, colour, path }): Feature => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: [...path] }, properties: { kind, colour } })));
@@ -135,12 +158,12 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     return () => {
       current = false;
     };
-  }, [map, legs]);
+  }, [map, legs, styleVersion, theme]);
 
   useEffect(() => {
     if (!map) return;
     setFeatures(map, 'ends', [...(from ? [point(from, { icon: 'start' })] : []), ...(to ? [point(to, { icon: 'end' })] : [])]);
-  }, [map, from, to]);
+  }, [map, from, to, styleVersion]);
 
   useEffect(() => {
     if (!map) return;
@@ -151,7 +174,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
       return [point([event.longitude, event.latitude], { id: event.id, icon, size, rank: icon === 'event-on-route' ? 2 : icon === 'event' ? 1 : 0 })];
     });
     setFeatures(map, 'events', placed);
-  }, [map, events, onRoute, hasTrip]);
+  }, [map, events, onRoute, hasTrip, styleVersion]);
 
   useEffect(() => {
     if (!map) return;
@@ -160,7 +183,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
       point([bus.longitude, bus.latitude], {
         id: bus.trip_id,
         body: busBody(bus.trip_id),
-        icon: busImage(map, bus.route, own, fontFamily),
+        icon: busImage(map, bus.route, own, fontFamily, theme),
         scale: own ? 1.1 : 0.85,
         ...(bus.bearing !== null && { bearing: bus.bearing }),
       });
@@ -173,16 +196,16 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     return () => {
       current = false;
     };
-  }, [map, ownBuses, otherBuses]);
+  }, [map, ownBuses, otherBuses, styleVersion, theme]);
 
   useEffect(() => {
     if (map) setFeatures(map, 'lots', lots.map((lot) => point([lot.longitude, lot.latitude], { id: lot.id })));
-  }, [map, lots]);
+  }, [map, lots, styleVersion]);
 
   useEffect(() => {
     if (!map) return;
     setFeatures(map, 'inspected', inspectedAt ? [point(inspectedAt)] : []);
-  }, [map, inspectedAt]);
+  }, [map, inspectedAt, styleVersion]);
 
   const show = useEffectEvent((shown: MapLibre, also: readonly Position[] = []) => {
     const positions = [...also, ...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];

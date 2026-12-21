@@ -5,6 +5,7 @@ import { StopBoard } from '../../../src/components/stop-board.tsx';
 import { SiteNote } from '../../../src/components/site-note.tsx';
 import { StopDay } from '../../../src/components/stop-day.tsx';
 import { StopSearch } from '../../../src/components/stop-search.tsx';
+import { ThemeToggle } from '../../../src/components/theme-toggle.tsx';
 import { COPY } from '../../../src/copy.ts';
 import { SUGGESTED_STOPS } from '../../../src/departures-board.ts';
 import { isLanguage, type Language } from '../../../src/language.ts';
@@ -51,9 +52,12 @@ export default async function Page({ params, searchParams }: Props) {
           <span>{copy.backToPlanner}</span>
         </Link>
         {stop && <StopSearch language={language} stop={stop} />}
-        <Link className="language" href={`/${other}/departures${query}`} hrefLang={other} lang={other}>
-          {copy.otherLanguage}
-        </Link>
+        <div className="header-controls">
+          <ThemeToggle />
+          <Link className="language" href={`/${other}/departures${query}`} hrefLang={other} lang={other}>
+            {copy.otherLanguage}
+          </Link>
+        </div>
       </header>
       {stop ? (
         <>

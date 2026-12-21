@@ -1,10 +1,16 @@
 import type { GeoJSONSource, Map as MapLibre } from 'maplibre-gl';
 import { BUS_BLUE } from '../route-colour.ts';
+import type { Theme } from '../theme.ts';
 
 /** The layers drawn over the base map. Everything that changes goes through `setFeatures`. */
 
 const INK = '#14263A';
 const ORANGE = '#F26B1D';
+
+export const OVERLAY_PALETTE: Record<Theme, { ink: string; surface: string; casing: string; bike: string }> = {
+  light: { ink: '#14263A', surface: '#fff', casing: '#fff', bike: '#0E7C66' },
+  dark: { ink: '#E8EEF4', surface: '#17212C', casing: '#0F161E', bike: '#38B89B' },
+};
 const BUS_RED = '#E31C23';
 const BUS_WHITE = '#F4F6F8';
 const BUS_GREY = '#5B6673';
@@ -40,22 +46,23 @@ export function setFeatures(map: MapLibre, source: SourceName, features: Feature
   map.getSource<GeoJSONSource>(source)?.setData({ type: 'FeatureCollection', features });
 }
 
-export function addOverlay(map: MapLibre) {
-  addImage(map, 'event', 22, (draw, size) => diamond(draw, size, ORANGE, '#fff', 1.5));
-  addImage(map, 'event-outlined', 22, (draw, size) => diamond(draw, size, '#fff', ORANGE, 2.5));
-  addImage(map, 'event-on-route', 32, (draw, size) => diamond(draw, size, ORANGE, INK, 2.5));
+export function addOverlay(map: MapLibre, theme: Theme = 'light') {
+  const palette = OVERLAY_PALETTE[theme];
+  addImage(map, 'event', 22, (draw, size) => diamond(draw, size, ORANGE, palette.surface, 1.5));
+  addImage(map, 'event-outlined', 22, (draw, size) => diamond(draw, size, palette.surface, ORANGE, 2.5));
+  addImage(map, 'event-on-route', 32, (draw, size) => diamond(draw, size, ORANGE, palette.ink, 2.5));
   addImage(map, 'lot', 20, (draw, size) => {
-    draw.fillStyle = INK;
-    draw.strokeStyle = '#fff';
+    draw.fillStyle = palette.ink;
+    draw.strokeStyle = palette.surface;
     draw.lineWidth = 1.5;
     draw.beginPath();
     draw.roundRect(1, 1, size - 2, size - 2, 3);
     draw.fill();
     draw.stroke();
-    letter(draw, size, 'P', '700 13px sans-serif');
+    letter(draw, size, 'P', '700 13px sans-serif', palette.surface);
   });
-  addImage(map, 'start', 22, (draw, size) => disc(draw, size, '#fff', INK, 5));
-  addImage(map, 'end', 22, (draw, size) => disc(draw, size, INK, '#fff', 2.5));
+  addImage(map, 'start', 22, (draw, size) => disc(draw, size, palette.surface, palette.ink, 5));
+  addImage(map, 'end', 22, (draw, size) => disc(draw, size, palette.ink, palette.surface, 2.5));
   addImage(
     map,
     'bus-body',
@@ -78,8 +85,8 @@ export function addOverlay(map: MapLibre) {
   );
 
   // The arrow sits at the top of an image that is as tall again as the bus, and the bus is at its centre. Both turn about that centre, so the arrow stays ahead of the nose.
-  addImage(map, 'bus-arrow', 32, (draw) => arrowHead(draw, 16, 1, 15, 8), 96);
-  addImage(map, 'dot-arrow', 20, (draw) => arrowHead(draw, 10, 3, 14, 6), 44);
+  addImage(map, 'bus-arrow', 32, (draw) => arrowHead(draw, 16, 1, 15, 8, palette.ink, palette.casing), 96);
+  addImage(map, 'dot-arrow', 20, (draw) => arrowHead(draw, 10, 3, 14, 6, palette.ink, palette.casing), 44);
 
   for (const source of SOURCES) map.addSource(source, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
@@ -90,7 +97,7 @@ export function addOverlay(map: MapLibre) {
     source: 'legs',
     filter: ['==', ['get', 'kind'], 'ride'],
     layout: round,
-    paint: { 'line-color': '#fff', 'line-width': 10 },
+    paint: { 'line-color': palette.casing, 'line-width': 10 },
   });
   map.addLayer({
     id: 'rides',
@@ -106,7 +113,7 @@ export function addOverlay(map: MapLibre) {
     source: 'legs',
     filter: ['==', ['get', 'kind'], 'drive'],
     layout: round,
-    paint: { 'line-color': INK, 'line-width': 3, 'line-opacity': 0.6, 'line-dasharray': [2, 2] },
+    paint: { 'line-color': palette.ink, 'line-width': 3, 'line-opacity': 0.6, 'line-dasharray': [2, 2] },
   });
   map.addLayer({
     id: 'walks',
@@ -114,7 +121,7 @@ export function addOverlay(map: MapLibre) {
     source: 'legs',
     filter: ['==', ['get', 'kind'], 'walk'],
     layout: round,
-    paint: { 'line-color': INK, 'line-width': 5, 'line-dasharray': [0.01, 1.8] },
+    paint: { 'line-color': palette.ink, 'line-width': 5, 'line-dasharray': [0.01, 1.8] },
   });
   map.addLayer({
     id: 'bikes',
@@ -122,13 +129,13 @@ export function addOverlay(map: MapLibre) {
     source: 'legs',
     filter: ['==', ['get', 'kind'], 'bike'],
     layout: round,
-    paint: { 'line-color': '#0E7C66', 'line-width': 5, 'line-dasharray': [2.5, 1.5] },
+    paint: { 'line-color': palette.bike, 'line-width': 5, 'line-dasharray': [2.5, 1.5] },
   });
   map.addLayer({
     id: 'stops',
     type: 'circle',
     source: 'stops',
-    paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-color': INK, 'circle-stroke-width': 2.5 },
+    paint: { 'circle-radius': 5, 'circle-color': palette.surface, 'circle-stroke-color': palette.ink, 'circle-stroke-width': 2.5 },
   });
   map.addLayer({
     id: 'events',
@@ -144,7 +151,7 @@ export function addOverlay(map: MapLibre) {
     paint: {
       'circle-radius': 4,
       'circle-color': ['case', ['==', ['get', 'body'], 'sto-bus-body'], STO_BLUE, BUS_BLUE],
-      'circle-stroke-color': ['case', ['==', ['get', 'body'], 'sto-bus-body'], STO_GREEN, '#fff'],
+      'circle-stroke-color': ['case', ['==', ['get', 'body'], 'sto-bus-body'], STO_GREEN, palette.casing],
       'circle-stroke-width': ['case', ['==', ['get', 'body'], 'sto-bus-body'], 1.5, 1],
     },
   });
@@ -161,7 +168,7 @@ export function addOverlay(map: MapLibre) {
     id: 'inspected',
     type: 'circle',
     source: 'inspected',
-    paint: { 'circle-radius': 20, 'circle-opacity': 0, 'circle-stroke-color': INK, 'circle-stroke-width': 3 },
+    paint: { 'circle-radius': 20, 'circle-opacity': 0, 'circle-stroke-color': palette.ink, 'circle-stroke-width': 3 },
   });
   map.addLayer({ id: 'ends', type: 'symbol', source: 'ends', layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true } });
   map.addLayer({ id: 'badges', type: 'symbol', source: 'badges', layout: { 'icon-image': ['get', 'icon'] } });
@@ -203,37 +210,39 @@ function addBuses(map: MapLibre, source: 'buses' | 'own-buses', minzoom = 0) {
 }
 
 /** Draws a bus's route number on a small pill, and returns the image's name. The bus picture itself is a separate layer, so it can turn. */
-export function busImage(map: MapLibre, route: string, own: boolean, fontFamily: string): string {
-  const name = `${own ? 'own ' : ''}bus ${route}`;
+export function busImage(map: MapLibre, route: string, own: boolean, fontFamily: string, theme: Theme = 'light'): string {
+  const palette = OVERLAY_PALETTE[theme];
+  const name = `${own ? 'own ' : ''}${theme} bus ${route}`;
   const width = Math.max(22, route.length * 8 + 10);
   addImage(map, name, width, (draw) => {
     draw.fillStyle = BUS_BLUE;
-    draw.strokeStyle = own ? INK : '#fff';
+    draw.strokeStyle = own ? palette.ink : palette.casing;
     draw.lineWidth = own ? 2 : 1.5;
     draw.beginPath();
     draw.roundRect(1, 1, width - 2, 16, 4);
     draw.fill();
     draw.stroke();
     draw.translate(width / 2 - 9, 0);
-    letter(draw, 18, route, `700 11px ${fontFamily}`);
+    letter(draw, 18, route, `700 11px ${fontFamily}`, '#fff');
   }, 18);
   return name;
 }
 
 /** Draws a route number the way the time ruler shows it, and returns the image's name. */
-export function badgeImage(map: MapLibre, route: string, colour: string, fontFamily: string): string {
-  const name = `badge ${colour} ${route}`;
+export function badgeImage(map: MapLibre, route: string, colour: string, fontFamily: string, theme: Theme = 'light'): string {
+  const palette = OVERLAY_PALETTE[theme];
+  const name = `${theme} badge ${colour} ${route}`;
   const width = Math.max(24, route.length * 9 + 12);
   addImage(map, name, width, (draw) => {
     draw.fillStyle = colour;
-    draw.strokeStyle = '#fff';
+    draw.strokeStyle = palette.casing;
     draw.lineWidth = 2;
     draw.beginPath();
     draw.roundRect(1, 1, width - 2, 20, 3);
     draw.fill();
     draw.stroke();
     draw.translate(width / 2 - 11, 0);
-    letter(draw, 22, route, `700 14px ${fontFamily}`);
+    letter(draw, 22, route, `700 14px ${fontFamily}`, '#fff');
   }, 22);
   return name;
 }
@@ -420,16 +429,16 @@ function stoBus(draw: CanvasRenderingContext2D) {
 }
 
 /** A triangle with its tip at (x, tipY) and its base at baseY, pointing up. */
-function arrowHead(draw: CanvasRenderingContext2D, x: number, tipY: number, baseY: number, halfWidth: number) {
+function arrowHead(draw: CanvasRenderingContext2D, x: number, tipY: number, baseY: number, halfWidth: number, fill = INK, stroke = '#fff') {
   draw.beginPath();
   draw.moveTo(x, tipY);
   draw.lineTo(x + halfWidth, baseY);
   draw.lineTo(x, baseY - 2.5);
   draw.lineTo(x - halfWidth, baseY);
   draw.closePath();
-  draw.fillStyle = INK;
+  draw.fillStyle = fill;
   draw.fill();
-  draw.strokeStyle = '#fff';
+  draw.strokeStyle = stroke;
   draw.lineWidth = 1.5;
   draw.lineJoin = 'round';
   draw.stroke();
@@ -445,8 +454,8 @@ function disc(draw: CanvasRenderingContext2D, size: number, fill: string, stroke
   draw.stroke();
 }
 
-function letter(draw: CanvasRenderingContext2D, size: number, text: string, font: string) {
-  draw.fillStyle = '#fff';
+function letter(draw: CanvasRenderingContext2D, size: number, text: string, font: string, fill = '#fff') {
+  draw.fillStyle = fill;
   draw.font = font;
   draw.textAlign = 'center';
   draw.textBaseline = 'alphabetic';

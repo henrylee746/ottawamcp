@@ -26,6 +26,7 @@ import { useCopy } from './locale.tsx';
 import { type Commute, Options } from './options.tsx';
 import { Problem } from './problem.tsx';
 import { StopField } from './stop-field.tsx';
+import { ThemeToggle } from './theme-toggle.tsx';
 import { ToolLog } from './tool-log.tsx';
 import type { MapLeg } from './trip-map.tsx';
 import { useResizablePanel } from './use-resizable-panel.ts';
@@ -354,9 +355,12 @@ export function Planner({
         <header className="planner-header">
           <div className="planner-title-row">
             <h1>{copy.title}</h1>
-            <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
-              {copy.otherLanguage}
-            </Link>
+            <div className="header-controls">
+              <ThemeToggle />
+              <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
+                {copy.otherLanguage}
+              </Link>
+            </div>
           </div>
           <nav className="header-links" aria-label={copy.headerNav}>
             <Link className="language" href={`/${language}/departures`}>

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { RouteDay } from '../../../src/components/route-day.tsx';
 import { RouteSearch } from '../../../src/components/route-search.tsx';
 import { SiteNote } from '../../../src/components/site-note.tsx';
+import { ThemeToggle } from '../../../src/components/theme-toggle.tsx';
 import { COPY } from '../../../src/copy.ts';
 import { isLanguage, type Language } from '../../../src/language.ts';
 import { readServiceDate } from '../../../src/schedule-date.ts';
@@ -54,9 +55,12 @@ export default async function Page({ params, searchParams }: Props) {
           <span>{copy.backToPlanner}</span>
         </Link>
         {route && <RouteSearch language={language} route={route} agency={agency} date={date} />}
-        <Link className="language" href={`/${other}/routes${search}`} hrefLang={other} lang={other}>
-          {copy.otherLanguage}
-        </Link>
+        <div className="header-controls">
+          <ThemeToggle />
+          <Link className="language" href={`/${other}/routes${search}`} hrefLang={other} lang={other}>
+            {copy.otherLanguage}
+          </Link>
+        </div>
       </header>
       {route ? (
         <RouteDay language={language} route={route} agency={agency} date={date} />

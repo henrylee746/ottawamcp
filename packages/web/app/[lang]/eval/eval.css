@@ -1,6 +1,6 @@
 .eval {
-  --arm-without: #6b7d8f;
-  --arm-with: #0057b8;
+  --arm-without: var(--edge);
+  --arm-with: var(--blue);
 }
 
 .eval [data-arm='without'] {
