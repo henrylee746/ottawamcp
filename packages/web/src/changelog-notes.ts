@@ -8,6 +8,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Planned transit trips now include an Open in Transit app link, and the 45-minute live prediction label now updates automatically while the page stays open.',
     fr: 'Les trajets en transport en commun planifiés incluent maintenant un lien Ouvrir dans l’appli Transit, et l’étiquette de prévision en direct dans les 45 minutes se met maintenant à jour automatiquement tant que la page reste ouverte.',
   },
+  '#215': {
+    en: 'The server now caches STO bus positions for 15 seconds instead of 30 seconds to match the STO feed cadence, staying at half of STO’s request cap while OC Transpo feeds and STO trip updates stay at 30 seconds.',
+    fr: 'Le serveur met maintenant en cache la position des autobus de la STO pendant 15 secondes au lieu de 30 secondes afin de suivre la cadence de la STO, en restant à la moitié de sa limite de requêtes, tandis qu’OC Transpo et les prévisions de trajets de la STO restent à 30 secondes.',
+  },
   '#214': {
     en: 'The map layer toggles (Road events, Park & Ride, OC Transpo buses, STO buses) are now inside a collapsible Layers drawer with an active count badge. It starts collapsed on mobile so it no longer covers the map, and stays expanded by default on desktop.',
     fr: 'Les couches de la carte (Perturbations, Parc-O-Bus, Autobus OC Transpo, Autobus STO) sont maintenant dans un panneau repliable Couches avec un badge indiquant le nombre de couches actives. Il est replié par défaut sur mobile pour dégager la carte, et ouvert par défaut sur ordinateur.',

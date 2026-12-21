@@ -7,6 +7,11 @@ import { type LiveBuses, readVehicles } from './vehicles.ts';
 
 const HOST = 'https://gtfs.sto.ca/download.php';
 const FILES = { trips: 'trip', buses: 'vehicule' } as const;
+/**
+ * STO publishes vehicle positions about every 32 seconds, so caching buses for 15 seconds avoids missing cycles.
+ * Trips stay at 30 seconds, keeping worst-case usage at 60 requests per 10 minutes (half of STO's 120 cap).
+ */
+const BUS_TTL_MS = 15_000;
 /** The timetable stores STO trip ids with this prefix so they cannot collide with OC Transpo's. */
 const TRIP_PREFIX = 'sto:';
 
@@ -62,7 +67,7 @@ function prefixDescriptor(trip: TripDescriptor): TripDescriptor {
 }
 
 /**
- * One copy of each STO feed, shared by every request and fetched at most twice a minute, the same way as OC Transpo.
+ * One copy of each STO feed, shared by every request: trips are cached for 30 seconds and buses for 15 seconds.
  * Pass `fetchFeed` in tests. Without keys and without it, every read is unavailable.
  */
 export function createStoLiveFeed(keys: StoKeys | undefined, fetchFeed?: StoFetch, clock: () => number = Date.now): LiveFeed {
@@ -70,6 +75,6 @@ export function createStoLiveFeed(keys: StoKeys | undefined, fetchFeed?: StoFetc
   const absent = keys || fetchFeed ? null : 'No STO API key is set up on this server.';
   return {
     trips: cachedLiveReading('STO', absent, () => load(FILES.trips).then((bytes) => readTripUpdates(bytes, { allowUndated: true, defaultDate: gtfsDateAt })).then(prefixTrips), clock),
-    buses: cachedLiveReading('STO', absent, () => load(FILES.buses).then(readVehicles).then(prefixBuses), clock),
+    buses: cachedLiveReading('STO', absent, () => load(FILES.buses).then(readVehicles).then(prefixBuses), clock, BUS_TTL_MS),
   };
 }

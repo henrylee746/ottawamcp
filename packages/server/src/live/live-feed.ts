@@ -35,17 +35,18 @@ export const fetchLive: FetchLive = async (kind, apiKey) => {
 };
 
 /**
- * One copy of each feed, shared by every request and fetched at most twice a minute. A resolved failure is kept for
- * that long, so an outage slows few requests. A thrown load is not kept.
+ * One copy of each feed, shared by every request and cached for `ttlMs` (30 seconds by default). A resolved failure is
+ * kept for that long, so an outage slows few requests. A thrown load is not kept.
  */
 export function cachedLiveReading<T extends { readonly at: number }>(
   label: string,
   absent: string | null,
   load: () => Promise<T>,
   clock: () => number,
+  ttlMs = TTL_MS,
 ): () => Promise<LiveReading<T>> {
   if (absent !== null) return async () => ({ status: 'unavailable', reason: absent });
-  return cached(TTL_MS, clock, async (): Promise<LiveReading<T>> => {
+  return cached(ttlMs, clock, async (): Promise<LiveReading<T>> => {
     try {
       const feed = await load();
       if (clock() / 1000 - feed.at > MAX_AGE_SECONDS) {
