@@ -216,6 +216,7 @@ const en = {
   close: 'Close',
 
   map: 'Map of Ottawa',
+  mapLayers: 'Layers',
   roadEvents: 'Road events',
   roadEventsShort: 'Road events',
   ocTranspoBuses: 'OC Transpo buses',
@@ -514,6 +515,7 @@ const fr: Copy = {
   close: 'Fermer',
 
   map: 'Carte d’Ottawa',
+  mapLayers: 'Couches',
   roadEvents: 'Perturbations routières',
   roadEventsShort: 'Perturbations',
   ocTranspoBuses: 'Autobus OC Transpo',
