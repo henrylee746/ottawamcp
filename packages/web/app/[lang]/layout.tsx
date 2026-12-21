@@ -3,8 +3,10 @@ import { Overpass } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { LanguageProvider } from '../../src/components/locale.tsx';
+import { ThemeProvider } from '../../src/components/theme.tsx';
 import { COPY } from '../../src/copy.ts';
 import { isLanguage } from '../../src/language.ts';
+import { THEME_COLORS, themeInitScript } from '../../src/theme.ts';
 import 'react-day-picker/style.css';
 import './styles.css';
 
@@ -12,7 +14,13 @@ const overpass = Overpass({ subsets: ['latin'], variable: '--overpass' });
 
 type Props = { params: Promise<{ lang: string }> };
 
-export const viewport: Viewport = { themeColor: '#E9EEF3', colorScheme: 'light' };
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: THEME_COLORS.light },
+    { media: '(prefers-color-scheme: dark)', color: THEME_COLORS.dark },
+  ],
+  colorScheme: 'light dark',
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await params;
@@ -24,9 +32,14 @@ export default async function Layout({ params, children }: Props & { children: R
   const { lang } = await params;
   if (!isLanguage(lang)) notFound();
   return (
-    <html lang={`${lang}-CA`} className={overpass.variable}>
+    <html lang={`${lang}-CA`} className={overpass.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript() }} />
+      </head>
       <body>
-        <LanguageProvider language={lang}>{children}</LanguageProvider>
+        <LanguageProvider language={lang}>
+          <ThemeProvider>{children}</ThemeProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

@@ -89,6 +89,14 @@
   background: var(--paper);
 }
 
+.board-bar button.theme-toggle {
+  padding: 0;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+
 .board-empty {
   flex: 1;
   display: grid;
@@ -176,7 +184,7 @@
   margin-top: 4px;
   border: 1px solid var(--ink);
   border-radius: 6px;
-  box-shadow: 0 8px 24px rgb(20 38 58 / 0.12);
+  box-shadow: 0 8px 24px var(--shadow-card);
 }
 
 .board-empty .stop-search li button {

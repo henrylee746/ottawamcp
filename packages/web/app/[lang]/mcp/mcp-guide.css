@@ -79,9 +79,10 @@
   flex: 1 1 220px;
   min-inline-size: 0;
   padding: 10px 12px;
+  border: 1px solid var(--line);
   border-radius: 4px;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--code-bg);
+  color: var(--code-ink);
 }
 
 .endpoint-value code {
@@ -286,9 +287,10 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   padding: 12px 14px;
+  border: 1px solid var(--line);
   border-radius: 4px;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--code-bg);
+  color: var(--code-ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.875rem;
   line-height: 1.5;

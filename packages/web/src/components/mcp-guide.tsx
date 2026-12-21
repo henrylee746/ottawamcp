@@ -10,6 +10,7 @@ import {
 } from '../mcp-guide.ts';
 import { useCopy } from './locale.tsx';
 import { SiteNote } from './site-note.tsx';
+import { ThemeToggle } from './theme-toggle.tsx';
 
 type CopyState = { readonly key: string; readonly status: 'copied' | 'failed' } | null;
 
@@ -179,9 +180,12 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
           <Link className="language" href={`/${language}/eval`}>
             {guide.evalLink}
           </Link>
-          <Link className="language" href={`/${other}/mcp`} lang={other} replace prefetch={false}>
-            {guide.otherLanguage}
-          </Link>
+          <div className="header-controls">
+            <ThemeToggle />
+            <Link className="language" href={`/${other}/mcp`} lang={other} replace prefetch={false}>
+              {guide.otherLanguage}
+            </Link>
+          </div>
         </nav>
       </header>
 

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Language } from '../language.ts';
 import { SiteNote } from './site-note.tsx';
+import { ThemeToggle } from './theme-toggle.tsx';
 
 type GuidePageProps = {
   className?: string;
@@ -23,7 +24,10 @@ export function GuidePage({ className, navLabel, backHref, backLabel, languageSw
             <span aria-hidden="true">←</span>
             <span>{backLabel}</span>
           </Link>
-          {languageSwitch}
+          <div className="header-controls">
+            <ThemeToggle />
+            {languageSwitch}
+          </div>
         </nav>
       </header>
       <div className="guide-hero">
