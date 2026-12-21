@@ -1119,6 +1119,20 @@ dd {
   color: var(--off);
 }
 
+.quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.quick-link {
+  color: var(--blue);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .departures .cancelled time {
   text-decoration: line-through;
   color: var(--quiet);

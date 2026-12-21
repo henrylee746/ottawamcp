@@ -35,6 +35,13 @@ export function StopDay({ language, stop, date }: { language: Language; stop: st
             {stop} {stopName(schedule.answer.stop_name, language)}
           </h1>
           <p className="quiet">{copy.timetableNote}</p>
+          {/^\d{4}$/.test(stop) && (
+            <p className="quick-links">
+              <a className="quick-link" href={`sms:560560?body=${encodeURIComponent(stop)}`}>
+                {copy.text560560(stop)}
+              </a>
+            </p>
+          )}
           {schedule.answer.groups.length === 0 ? (
             <p className="note">{copy.stopDayEmpty}</p>
           ) : (

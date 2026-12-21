@@ -66,6 +66,13 @@ export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop:
           </button>
         )}
       </div>
+      {/^\d{4}$/.test(stop.code) && (
+        <p className="quick-links">
+          <a className="quick-link" href={`sms:560560?body=${encodeURIComponent(stop.code)}`}>
+            {copy.text560560(stop.code)}
+          </a>
+        </p>
+      )}
       <h3>{copy.departures}</h3>
       {board.status === 'loading' && <Loading label={copy.loadingDepartures} />}
       {board.status === 'failed' && <Problem error={board.error} retry={board.retry} />}

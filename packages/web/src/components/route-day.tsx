@@ -69,6 +69,17 @@ export function RouteDay({
     stop.stop_code ? `${stopName(stop.name, language)} (${stop.stop_code})` : stopName(stop.name, language);
 
   const hasMap = schedule.status === 'ready' && mapDirections.length > 0;
+  const ocTranspoAlertsUrl = language === 'fr' ? 'https://www.octranspo.com/fr/alertes/' : 'https://www.octranspo.com/en/alerts/';
+  const alertLinks = agency === 'oc-transpo' && (
+    <p className="quick-links">
+      <a className="quick-link" href="https://www.octranspo.com/alert-registration/" target="_blank" rel="noreferrer">
+        {copy.myAlertsLink}
+      </a>
+      <a className="quick-link" href={ocTranspoAlertsUrl} target="_blank" rel="noreferrer">
+        {copy.ocTranspoAlertsLink}
+      </a>
+    </p>
+  );
 
   if (hasMap) {
     return (
@@ -81,6 +92,7 @@ export function RouteDay({
             <RouteBadge ride={schedule.answer} /> {schedule.answer.name}
           </h1>
           <p className="quiet">{copy.timetableNote}</p>
+          {alertLinks}
           {schedule.answer.directions.length === 0 ? (
             <p className="note">{copy.routeDayEmpty}</p>
           ) : (
@@ -126,6 +138,7 @@ export function RouteDay({
             <RouteBadge ride={schedule.answer} /> {schedule.answer.name}
           </h1>
           <p className="quiet">{copy.timetableNote}</p>
+          {alertLinks}
           {schedule.answer.directions.length === 0 ? (
             <p className="note">{copy.routeDayEmpty}</p>
           ) : (
