@@ -717,7 +717,7 @@ input::placeholder {
   --rdp-accent-color: var(--ink);
   --rdp-accent-background-color: var(--ground);
   --rdp-today-color: var(--accent);
-  --rdp-day_button-border-radius: 4px;
+  --rdp-day_button-border-radius: 6px;
   --rdp-day_button-height: 44px;
   --rdp-day_button-width: 44px;
   --rdp-day-height: 44px;
@@ -1638,7 +1638,7 @@ td + td code {
 
 .map-area .maplibregl-popup-content {
   padding: 10px;
-  border-radius: 4px;
+  border-radius: 8px;
   font-size: 1rem;
 }
 

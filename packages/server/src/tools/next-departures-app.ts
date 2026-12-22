@@ -24,34 +24,38 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
 <style>
   :root {
     color-scheme: light dark;
-    --paper: light-dark(#ffffff, #14202c);
-    --ink: light-dark(#14263a, #e9eef3);
-    --quiet: light-dark(#46596c, #a9b8c6);
-    --line: light-dark(#c3ced8, #33475a);
-    --live: light-dark(#1d6b2f, #7fd492);
-    --off: light-dark(#a3320b, #ff9d7a);
-    --focus: light-dark(#0057b8, #7db8ff);
-    font: 1rem/1.4 system-ui, sans-serif;
+    --paper: light-dark(#ffffff, #161616);
+    --ink: light-dark(#0d0d0d, #f5f5f5);
+    --quiet: light-dark(#5d5d5d, #a1a1a1);
+    --line: light-dark(#e5e5e5, #2a2a2a);
+    --edge: light-dark(#8f8f8f, #595959);
+    --live: light-dark(#1a7f37, #4ac26b);
+    --off: light-dark(#c53030, #ff6b6b);
+    --focus: light-dark(#0d0d0d, #f5f5f5);
+    font: 1rem/1.4 system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     color: var(--ink);
     background: var(--paper);
   }
   body { margin: 0; padding: 16px; }
   [hidden] { display: none !important; }
-  h1 { margin: 0; font-size: 1.25rem; line-height: 1.25; }
-  h2 { margin: 16px 0 8px; font-size: 1.05rem; }
+  h1 { margin: 0; font-size: 1.25rem; line-height: 1.25; letter-spacing: -0.02em; }
+  h2 { margin: 16px 0 8px; font-size: 1.05rem; letter-spacing: -0.015em; }
   p { margin: 0; }
   .quiet { color: var(--quiet); font-size: 0.875rem; }
   #message { white-space: pre-line; overflow-wrap: anywhere; }
   #message.error { border-inline-start: 4px solid var(--off); padding-inline-start: 12px; }
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block-start: 8px; }
-  button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; }
+  button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--edge); border-radius: 8px; padding: 4px 12px; cursor: pointer; }
+  button:hover { border-color: var(--ink); }
   button[aria-busy='true'] { opacity: 0.65; }
   table { inline-size: 100%; margin-block: 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { padding: 10px 12px 10px 0; text-align: start; vertical-align: top; border-block-end: 1px solid var(--line); }
   th:last-child, td:last-child { padding-inline-end: 0; }
   thead th { padding-block: 4px; color: var(--quiet); font-size: 0.8125rem; font-weight: 600; }
   tbody tr { cursor: pointer; }
-  tr[aria-current='true'] { background: light-dark(#e5f0fb, #1b3348); }
+  tr[aria-current='true'] { background: light-dark(#f4f4f5, #262626); }
   .route { display: inline-block; min-inline-size: 2.25em; padding: 1px 6px; border-radius: 4px; color: #ffffff; background: #0057b8; font-weight: 700; text-align: center; box-sizing: border-box; white-space: nowrap; }
   .route.line-1 { background: #d30f1d; }
   .route.line-2 { background: #508128; }
@@ -66,9 +70,9 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   details { border-block-end: 1px solid var(--line); padding-block: 8px; }
   details p { margin-block-start: 6px; }
   summary { cursor: pointer; font-weight: 600; }
-  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   #empty, #notes { margin-block-start: 12px; }
-  #map { display: block; inline-size: 100%; block-size: 220px; margin-block-start: 8px; background: light-dark(#eef3f7, #0d1722); border: 1px solid var(--line); border-radius: 8px; }
+  #map { display: block; inline-size: 100%; block-size: 220px; margin-block-start: 8px; background: light-dark(#f7f7f8, #0a0a0a); border: 1px solid var(--line); border-radius: 10px; }
   #map .stop { fill: var(--focus); }
   #map .bus { fill: var(--live); }
   #map .bus.selected { fill: var(--off); }

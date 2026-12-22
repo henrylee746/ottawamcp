@@ -216,7 +216,7 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
 
       <section className="guide-section" aria-labelledby={`${baseId}-clients`}>
         <h2 id={`${baseId}-clients`}>{guide.clientsHeading}</h2>
-        <div className="segment-tabs" role="tablist" aria-label={guide.clientsTablistLabel}>
+        <div className="segment-tabs client-tabs" role="tablist" aria-label={guide.clientsTablistLabel}>
           {guide.clients.map((client, index) => {
             const selected = client.id === activeId;
             return (
