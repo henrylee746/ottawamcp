@@ -155,6 +155,7 @@ export function readTimetable(db: DatabaseSync, timeZone: string, streets: Stree
       };
       running.push(update ? { ...trip, live: predict(calls(), update, update.feedAt ?? live.at) } : trip);
     }
+    if (running.length === trips.length && running.every((trip, i) => trip === trips[i])) return day;
     return buildServiceDay(network, running);
   }
   const liveDays = new WeakMap<LiveTrips, Map<number, ServiceDay>>();

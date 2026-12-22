@@ -17,6 +17,20 @@ const OPPOSITE: Readonly<Record<TravelDirection, TravelDirection>> = {
   south: 'north',
 };
 
+/** More than `ON_PATH_METRES` in either direction as far as 60° north. */
+const NEAR_DEGREES = 0.001;
+
+function boxOf(points: readonly LatLon[]) {
+  const box = { south: Infinity, north: -Infinity, west: Infinity, east: -Infinity };
+  for (const { lat, lon } of points) {
+    box.south = Math.min(box.south, lat);
+    box.north = Math.max(box.north, lat);
+    box.west = Math.min(box.west, lon);
+    box.east = Math.max(box.east, lon);
+  }
+  return box;
+}
+
 function distanceToParts(parts: readonly (readonly LatLon[])[], path: readonly LatLon[]): number {
   let best = Number.POSITIVE_INFINITY;
   for (const part of parts) {
@@ -53,12 +67,18 @@ export function eventsAlongPath(
   from: Temporal.Instant,
   to: Temporal.Instant,
 ): EventOnPath[] {
+  const { south, north, west, east } = boxOf(path);
+  const mayTouch = (part: readonly LatLon[]) => {
+    const box = boxOf(part);
+    return box.south <= north + NEAR_DEGREES && box.north >= south - NEAR_DEGREES && box.west <= east + NEAR_DEGREES && box.east >= west - NEAR_DEGREES;
+  };
   return events
     .flatMap((event): EventOnPath[] => {
       if (event.status !== 'ACTIVE') return [];
       const timing = timingDuring(event, from, to);
       if (timing === 'not_in_effect') return [];
       const parts = event.parts.length > 0 ? event.parts : event.points.length > 0 ? [event.points] : [];
+      if (!parts.some(mayTouch)) return [];
       const distance = distanceToParts(parts, path);
       if (distance > ON_PATH_METRES) return [];
       const way = event.direction === null ? null : pathDirection(parts, path);

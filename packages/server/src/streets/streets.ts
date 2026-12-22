@@ -28,11 +28,45 @@ export type Streets = {
 };
 
 const CELL_DEGREES = 0.003;
+const NO_NODE = -1;
 
 export function createStreets(graph: StreetGraph): Streets {
   const { lat, lon, edgesFrom, target, metres } = graph;
   const cells = indexEdges(graph);
   const placeOf = (node: number): LatLon => ({ lat: lat[node]!, lon: lon[node]! });
+
+  // One search at a time lives in these arrays, by node. `holder` is the `Reach` whose search it is.
+  const reached = new Float64Array(lat.length).fill(Number.POSITIVE_INFINITY);
+  const previous = new Int32Array(lat.length);
+  const startOf = new Int32Array(lat.length);
+  const touched: number[] = [];
+  const queue = new MinQueue();
+  let holder: Reach | null = null;
+
+  function search(from: readonly Joint[], limitMetres: number): void {
+    for (const node of touched) reached[node] = Number.POSITIVE_INFINITY;
+    touched.length = 0;
+    const offer = (node: number, distance: number, before: number, start: number) => {
+      const known = reached[node]!;
+      if (distance > limitMetres || distance >= known) return;
+      if (known === Number.POSITIVE_INFINITY) touched.push(node);
+      reached[node] = distance;
+      previous[node] = before;
+      startOf[node] = start;
+      queue.push(distance, node);
+    };
+    for (const [i, start] of from.entries()) {
+      if (start.twoWay) offer(start.a, start.offset + start.toA, NO_NODE, i);
+      offer(start.b, start.offset + start.toB, NO_NODE, i);
+    }
+    while (queue.size > 0) {
+      const at = queue.topKey();
+      const node = queue.pop();
+      if (at > reached[node]!) continue;
+      const start = startOf[node]!;
+      for (let edge = edgesFrom[node]!, end = edgesFrom[node + 1]!; edge < end; edge++) offer(target[edge]!, at + metres[edge]!, node, start);
+    }
+  }
 
   return {
     join(place) {
@@ -52,52 +86,39 @@ export function createStreets(graph: StreetGraph): Streets {
     },
 
     walksFrom(from, limitMetres) {
-      const reached = new Map<number, { metres: number; previous: number | null; start: Joint }>();
-      const queue = new MinQueue();
-      const offer = (node: number, distance: number, previous: number | null, start: Joint) => {
-        if (distance > limitMetres || distance >= (reached.get(node)?.metres ?? Number.POSITIVE_INFINITY)) return;
-        reached.set(node, { metres: distance, previous, start });
-        queue.push(distance, node);
-      };
-      for (const start of from) {
-        if (start.twoWay) offer(start.a, start.offset + start.toA, null, start);
-        offer(start.b, start.offset + start.toB, null, start);
-      }
-      for (let next = queue.pop(); next; next = queue.pop()) {
-        const at = reached.get(next.node)!;
-        if (next.key > at.metres) continue;
-        for (let edge = edgesFrom[next.node]!; edge < edgesFrom[next.node + 1]!; edge++) {
-          offer(target[edge]!, at.metres + metres[edge]!, next.node, at.start);
-        }
-      }
-
-      type End = { readonly metres: number; readonly start: Joint; readonly via: number | null };
+      type End = { readonly metres: number; readonly start: Joint; readonly via: number };
+      /** Every answer goes through here, so none is read from another search. */
       function endAt(to: Joint): End | null {
+        if (holder !== reach) {
+          search(from, limitMetres);
+          holder = reach;
+        }
         const ends: End[] = [];
         const candidates: readonly (readonly [number, number])[] = to.twoWay ? [[to.a, to.toA], [to.b, to.toB]] : [[to.a, to.toA]];
         for (const [node, rest] of candidates) {
-          const at = reached.get(node);
-          if (at) ends.push({ metres: at.metres + rest + to.offset, start: at.start, via: node });
+          const at = reached[node]!;
+          if (at < Number.POSITIVE_INFINITY) ends.push({ metres: at + rest + to.offset, start: from[startOf[node]!]!, via: node });
         }
         for (const start of from) {
           const along = alongSameEdge(start, to);
-          if (along !== null) ends.push({ metres: start.offset + along + to.offset, start, via: null });
+          if (along !== null) ends.push({ metres: start.offset + along + to.offset, start, via: NO_NODE });
         }
         if (ends.length === 0) return null;
         const end = ends.reduce((best, next) => (next.metres < best.metres ? next : best));
         return end.metres <= limitMetres ? end : null;
       }
 
-      return {
+      const reach: Reach = {
         metresTo: (to) => endAt(to)?.metres ?? null,
         pathTo(to) {
           const end = endAt(to);
           if (!end) throw new Error('asked for the way to a place that was not reached');
           const nodes: LatLon[] = [];
-          for (let node = end.via; node !== null; node = reached.get(node)!.previous) nodes.push(placeOf(node));
+          for (let node = end.via; node !== NO_NODE; node = previous[node]!) nodes.push(placeOf(node));
           return [end.start.place, end.start.point, ...nodes.reverse(), to.point, to.place];
         },
       };
+      return reach;
     },
   };
 }
@@ -153,35 +174,47 @@ function indexEdges(graph: StreetGraph) {
 
 /** A binary heap of nodes by distance. */
 class MinQueue {
-  private readonly items: { key: number; node: number }[] = [];
+  private readonly keys: number[] = [];
+  private readonly nodes: number[] = [];
+  size = 0;
 
   push(key: number, node: number): void {
-    const { items } = this;
-    let at = items.length;
+    const { keys, nodes } = this;
+    let at = this.size++;
     while (at > 0) {
       const parent = (at - 1) >> 1;
-      if (items[parent]!.key <= key) break;
-      items[at] = items[parent]!;
+      if (keys[parent]! <= key) break;
+      keys[at] = keys[parent]!;
+      nodes[at] = nodes[parent]!;
       at = parent;
     }
-    items[at] = { key, node };
+    keys[at] = key;
+    nodes[at] = node;
   }
 
-  pop(): { key: number; node: number } | undefined {
-    const { items } = this;
-    const top = items[0];
-    const last = items.pop();
-    if (!last || items.length === 0) return top;
+  topKey(): number {
+    return this.keys[0]!;
+  }
+
+  /** Removes the nearest node. Only for a queue that is not empty. */
+  pop(): number {
+    const { keys, nodes } = this;
+    const top = nodes[0]!;
+    const size = --this.size;
+    const key = keys[size]!;
+    const node = nodes[size]!;
     let at = 0;
     for (;;) {
       let child = 2 * at + 1;
-      if (child >= items.length) break;
-      if (child + 1 < items.length && items[child + 1]!.key < items[child]!.key) child++;
-      if (items[child]!.key >= last.key) break;
-      items[at] = items[child]!;
+      if (child >= size) break;
+      if (child + 1 < size && keys[child + 1]! < keys[child]!) child++;
+      if (keys[child]! >= key) break;
+      keys[at] = keys[child]!;
+      nodes[at] = nodes[child]!;
       at = child;
     }
-    items[at] = last;
+    keys[at] = key;
+    nodes[at] = node;
     return top;
   }
 }

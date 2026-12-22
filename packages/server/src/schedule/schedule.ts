@@ -275,7 +275,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     wheelchair: wheelchairOf(wheelchair),
   }));
   const byCode = new Map(stops.map((stop) => [stop.code, stop]));
-  const routes = readRoutes(db);
+  let routes: readonly RouteSummary[] | null = null;
   const departuresQuery = db.prepare(DEPARTURES_SQL);
   const routeTripsQuery = db.prepare(ROUTE_TRIPS_SQL);
   const callsQuery = db.prepare(`
@@ -394,6 +394,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   const timezone = metaValue('timezone');
   let timetable: Timetable | null = null;
   const dayTypeCache = new Map<string, DayType | null>();
+  const headsignCache = new Map<string, string | null>();
   const stopNameCache = new Map<string, string | null>();
   const activeKeyCache = new Map<number, string>();
   const scheduledCountCache = new Map<string, number>();
@@ -414,7 +415,9 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     feedStart: fromGtfsDate(metaValue('feed_start')),
     feedEnd: fromGtfsDate(metaValue('feed_end')),
     stops,
-    routes,
+    get routes() {
+      return (routes ??= readRoutes(db));
+    },
     stop: (code) => byCode.get(code),
     departures({ code, serviceDate, fromSecs, toSecs = Number.MAX_SAFE_INTEGER, limit, route }) {
       const rows = departuresQuery.all({
@@ -543,8 +546,13 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       return new Map((platformsQuery.all(code) as PlatformRow[]).map(({ gtfs_id: gtfsId, platform }) => [gtfsId, platform] as const));
     },
     headsign(gtfsId) {
-      const row = headsignQuery.get(gtfsId) as { headsign: string } | undefined;
-      return row ? row.headsign : null;
+      let headsign = headsignCache.get(gtfsId);
+      if (headsign === undefined) {
+        const row = headsignQuery.get(gtfsId) as { headsign: string } | undefined;
+        headsign = row ? row.headsign : null;
+        headsignCache.set(gtfsId, headsign);
+      }
+      return headsign;
     },
     stopName(gtfsId, agency) {
       const cacheKey = `${agency ?? ''}\0${gtfsId}`;

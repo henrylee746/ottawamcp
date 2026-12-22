@@ -18,22 +18,27 @@ export type DelaySummary = {
   readonly p90: number;
 };
 
-/** The value at rank ceil(p * n) of the sorted values, so a percentile is always a delay that was observed. */
-const nearestRank = (sorted: ArrayLike<number>, p: number) => sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)]!;
-
 /** Null for no delays. Callers decide whether n is enough to report. */
 export function summariseDelays(delays: readonly number[]): DelaySummary | null {
   if (delays.length === 0) return null;
-  const sorted = Float64Array.from(delays).sort();
+  const counts = new Map<number, number>();
+  for (const delay of delays) counts.set(delay, (counts.get(delay) ?? 0) + 1);
+  const sorted = [...counts].sort(([a], [b]) => a - b);
   const share = (count: number) => count / delays.length;
-  const early = delays.filter((delay) => delay < ON_TIME_EARLIEST).length;
-  const late = delays.filter((delay) => delay > ON_TIME_LATEST).length;
+  const countOf = (matches: (delay: number) => boolean) => sorted.reduce((sum, [delay, count]) => (matches(delay) ? sum + count : sum), 0);
+  const early = countOf((delay) => delay < ON_TIME_EARLIEST);
+  const late = countOf((delay) => delay > ON_TIME_LATEST);
+  /** The value at rank ceil(p * n) of all delays in order, so a percentile is always a delay that was observed. */
+  const nearestRank = (p: number) => {
+    let left = Math.ceil(p * delays.length);
+    return sorted.find(([, count]) => (left -= count) <= 0)![0];
+  };
   return {
     n: delays.length,
     onTime: share(delays.length - early - late),
     early: share(early),
     late: share(late),
-    median: nearestRank(sorted, 0.5),
-    p90: nearestRank(sorted, 0.9),
+    median: nearestRank(0.5),
+    p90: nearestRank(0.9),
   };
 }

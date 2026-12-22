@@ -98,3 +98,18 @@ describe('usage in the status', () => {
     });
   });
 });
+
+describe('createServerFactory with usage', () => {
+  test('an unmetered server leaves its calls out of the counts', async () => {
+    const usage = createUsageMeter(START);
+    const createServer = createServerFactory({ dbPath: 'no-such-file.sqlite', traffic: fixtureTraffic().traffic, usage });
+    for (const metered of [false, true]) {
+      const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: 'test', version: '0.0.0' });
+      await Promise.all([(metered ? createServer() : createServer.unmetered()).connect(serverEnd), client.connect(clientEnd)]);
+      await client.callTool({ name: 'find_stop', arguments: { query: '3000' } });
+      await client.close();
+      assert.deepEqual(usage.snapshot().tools, metered ? { find_stop: { calls: 1, errors: 1 } } : {});
+    }
+  });
+});
