@@ -23,6 +23,7 @@ import { CityLists } from './city-lists.tsx';
 import { FeedStatusBar } from './feed-status-bar.tsx';
 import { LICENCE_URL, NccCredit, ReportBugLink } from './site-note.tsx';
 import { StoCredit } from './sto-credit.tsx';
+import { useOpenWhilePrinting } from './use-open-while-printing.ts';
 import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails, type NamedSpot } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
 import { useCopy } from './locale.tsx';
@@ -121,25 +122,7 @@ export function Planner({
   const cameraRef = useRef(restored?.camera ?? null);
   const layersRef = useRef<HTMLDetailsElement>(null);
   const creditsRef = useRef<HTMLDetailsElement>(null);
-  // The data licences need their credit on paper, and a closed drawer does not print.
-  useEffect(() => {
-    let wasOpen = false;
-    const open = () => {
-      const drawer = creditsRef.current;
-      if (!drawer) return;
-      wasOpen = drawer.open;
-      drawer.open = true;
-    };
-    const restore = () => {
-      if (creditsRef.current) creditsRef.current.open = wasOpen;
-    };
-    window.addEventListener('beforeprint', open);
-    window.addEventListener('afterprint', restore);
-    return () => {
-      window.removeEventListener('beforeprint', open);
-      window.removeEventListener('afterprint', restore);
-    };
-  }, []);
+  useOpenWhilePrinting(creditsRef);
   const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.parkAndCycle) + Number(layers.ocBuses) + Number(layers.stoBuses);
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>(restored?.sheetSnap ?? 'split');
