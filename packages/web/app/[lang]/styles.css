@@ -1575,6 +1575,10 @@ td + td code {
   margin: 0;
 }
 
+.layers-body .layers-experiment {
+  border-block-start: 1px solid var(--line);
+}
+
 .layers-body p:not(:empty) {
   padding-block: 2px 8px;
 }

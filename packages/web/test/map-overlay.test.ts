@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { busBody, nearestHit } from '../src/components/map-overlay.ts';
+import { busBody, nearestHit, showFarBuses } from '../src/components/map-overlay.ts';
 
 test('picks the STO bus body for STO trip IDs and the OC Transpo body otherwise', () => {
   assert.equal(busBody('20261219:sto:63064298'), 'sto-bus-body');
@@ -15,4 +15,13 @@ test('a click takes the closest symbol, and the one on top when two are as close
   assert.equal(take(at('neighbour on top', 11), at('clicked', 1)), 'clicked');
   assert.equal(take(at('top', 3), at('under', -3)), 'top');
   assert.equal(take(), undefined);
+});
+
+test('the dot layers are left alone while a new style has not loaded', () => {
+  const unloaded = {
+    getLayer: () => undefined,
+    setLayoutProperty: () => assert.fail('Style is not done loading.'),
+    setLayerZoomRange: () => assert.fail('Style is not done loading.'),
+  };
+  showFarBuses(unloaded as unknown as Parameters<typeof showFarBuses>[0], false);
 });
