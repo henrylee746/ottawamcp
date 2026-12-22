@@ -13,7 +13,7 @@
     "start": "bun run --filter @ottawamcp/web start",
     "build:gtfs": "bun run --filter @ottawamcp/server build:gtfs",
     "build:streets": "bun run --filter @ottawamcp/server build:streets",
-    "test": "bun run --filter @ottawamcp/server build && bun run --workspaces test",
+    "test": "bun run --filter @ottawamcp/server build && bun run --workspaces test && node --test .github/scripts/no-timers.test.mjs",
     "typecheck": "bun run --filter @ottawamcp/server build && bun run --workspaces typecheck"
   }
 }

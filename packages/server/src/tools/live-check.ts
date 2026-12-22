@@ -39,7 +39,7 @@ export const busNoticeOutput = z
   .discriminatedUnion('state', [
     z.object({ state: z.literal('waiting_to_start') }),
     z.object({ state: z.literal('no_bus_yet') }),
-    z.object({ state: z.literal('stuck'), stopped_minutes: z.number().int().describe('How long the bus has reported the same spot.') }),
+    z.object({ state: z.literal('stuck'), stopped_minutes: z.number().int().describe('How long the bus has reported the same spot, counted from the trip’s start time at the earliest.') }),
   ])
   .nullable()
   .describe(

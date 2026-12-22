@@ -1127,6 +1127,36 @@ progress {
   line-height: 1;
 }
 
+.cycle-mark {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  vertical-align: middle;
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cycle-mark circle {
+  fill: var(--bike);
+  stroke: var(--bike);
+  stroke-width: 2;
+}
+
+.cycle-mark-outlined {
+  stroke: var(--bike);
+}
+
+.cycle-mark-outlined circle {
+  fill: var(--paper);
+}
+
+.things .cycle-mark {
+  align-self: center;
+}
+
 .badge {
   display: inline-block;
   min-inline-size: 1.75rem;
@@ -1458,6 +1488,8 @@ td + td code {
   position: absolute;
   inset-block-start: 10px;
   inset-inline-start: 10px;
+  /* Above the map credits, which an open box of layers reaches on a short screen. */
+  z-index: 3;
   border: 1px solid var(--edge);
   border-radius: 6px;
   background: var(--paper);
@@ -1632,6 +1664,8 @@ td + td code {
 @media (max-width: 899px) {
   .layers {
     max-inline-size: calc(100% - 72px);
+    max-block-size: max(46px, calc(100dvh - var(--sheet-height, 50dvh) - 20px));
+    overflow-y: auto;
   }
 }
 

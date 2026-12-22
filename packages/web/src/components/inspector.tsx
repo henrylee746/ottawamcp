@@ -24,11 +24,12 @@ export type Inspected =
   | { readonly kind: 'stop'; readonly code: string; readonly name: string; readonly at: string | null }
   | { readonly kind: 'event'; readonly id: number }
   | { readonly kind: 'lot'; readonly id: number }
+  | { readonly kind: 'park-and-cycle'; readonly id: number }
   | { readonly kind: 'bus'; readonly bus: Bus };
 
 type Place = { readonly latitude: number; readonly longitude: number };
 
-function Panel({ title, backLabel, onClose, children }: { title: string; backLabel: string; onClose: (() => void) | null; children: ReactNode }) {
+export function Panel({ title, backLabel, onClose, children }: { title: string; backLabel: string; onClose: (() => void) | null; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const opened = onClose !== null;
   useEffect(() => {
@@ -50,6 +51,7 @@ function Panel({ title, backLabel, onClose, children }: { title: string; backLab
 }
 
 type Shared = { backLabel: string; onClose: (() => void) | null };
+export type { Shared as PanelProps };
 
 export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop: Extract<Inspected, { kind: 'stop' }>; onStart: (() => void) | null; onEnd: (() => void) | null }) {
   const { language, copy } = useCopy();

@@ -11,7 +11,7 @@ export type LiveBus = {
   readonly bearing: number | null;
   /** When the bus was there, in Unix seconds. */
   readonly seenAt: number;
-  /** When the bus first reported its current spot, in Unix seconds, as far as this server has watched. Set by `stillBuses`. */
+  /** When the bus first reported its current spot, in Unix seconds, as far as this server has watched. */
   readonly stillSince?: number;
   /** When the originating agency feed was made, in Unix seconds, when merged from multiple feeds. */
   readonly feedAt?: number;

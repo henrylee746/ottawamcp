@@ -111,7 +111,7 @@ export type Schedule = {
   calls(trip: ScheduledTrip): Calls;
   /** A trip by its id in live data, or null when the timetable does not have it. */
   tripTimes(gtfsId: string): TripTimes | null;
-  /** A trip's first and last call by its id in live data, or null when the timetable does not have it. Cached. */
+  /** A trip's first and last call by its id in live data, or null when the timetable does not have it. */
   tripEnds(gtfsId: string): TripEnds | null;
   /** The trip's shape and stop distances along it, or null when the timetable has no shape for it. */
   tripShape(gtfsId: string): TripShape | null;

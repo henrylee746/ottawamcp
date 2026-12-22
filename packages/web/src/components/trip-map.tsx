@@ -6,9 +6,10 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { type Drawn, play, trackOf, type Tracks } from '../bus-track.ts';
 import { blankMapStyle, mapStyleUrl, parseTheme } from '../theme.ts';
+import type { LotWithStatus } from '../use-park-and-cycle.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
-import { addOverlay, badgeImage, busBody, busImage, type Feature, middleOf, point, type Position, setFeatures } from './map-overlay.ts';
+import { addOverlay, badgeImage, busBody, busImage, type Feature, middleOf, nearestHit, point, type Position, setFeatures } from './map-overlay.ts';
 import { useTheme } from './theme.tsx';
 
 setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
@@ -18,7 +19,7 @@ const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 const CLICK_REACH = 12;
 /** How often a bus with an estimated position moves on the map. */
 const MOVE_MS = 250;
-const CLICKABLE = ['events', 'lots', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
+const CLICKABLE = ['events', 'lots', 'park-and-cycle', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
 
 export type Camera = { readonly center: Position; readonly zoom: number };
 
@@ -33,6 +34,7 @@ type Props = {
   events: readonly CityEvent[];
   onRoute: ReadonlySet<number>;
   lots: readonly Lot[];
+  parkAndCycle: readonly LotWithStatus[];
   /** The ones the shown trip rides and the one the rider is looking at, drawn larger. */
   ownBuses: readonly Bus[];
   /** The estimated movement of `ownBuses`. One without a track stays at its report. */
@@ -54,7 +56,7 @@ type Trouble = 'unsupported' | 'no-background' | null;
 
 const busKey = (bus: Bus) => `${bus.trip_id} ${bus.bus_number}`;
 
-export default function TripMap({ view, legs, from, to, events, onRoute, lots, ownBuses, tracks, otherBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, settled }: Props) {
+export default function TripMap({ view, legs, from, to, events, onRoute, lots, parkAndCycle, ownBuses, tracks, otherBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, settled }: Props) {
   const { copy } = useCopy();
   const { theme } = useTheme();
   const themeRef = useRef(theme);
@@ -86,7 +88,12 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
       const bus = [...ownBuses, ...otherBuses].find(({ trip_id }) => trip_id === inspected.bus.trip_id);
       return bus ? drawnBus(bus).position : null;
     }
-    const thing = inspected.kind === 'event' ? events.find(({ id }) => id === inspected.id) : lots.find(({ id }) => id === inspected.id);
+    const thing =
+      inspected.kind === 'event'
+        ? events.find(({ id }) => id === inspected.id)
+        : inspected.kind === 'lot'
+          ? lots.find(({ id }) => id === inspected.id)
+          : parkAndCycle.find(({ id }) => id === inspected.id);
     return thing && thing.longitude !== null && thing.latitude !== null ? [thing.longitude, thing.latitude] : null;
   }
 
@@ -100,11 +107,13 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
   const restoredInspected = useRef(initialCamera === null ? null : inspected);
 
   const onClick = useEffectEvent((clicked: MapLibre, x: number, y: number, longitude: number, latitude: number) => {
-    const [hit] = clicked.queryRenderedFeatures([[x - CLICK_REACH, y - CLICK_REACH], [x + CLICK_REACH, y + CLICK_REACH]], { layers: CLICKABLE });
+    const near = clicked.queryRenderedFeatures([[x - CLICK_REACH, y - CLICK_REACH], [x + CLICK_REACH, y + CLICK_REACH]], { layers: CLICKABLE });
+    const hit = nearestHit(near, { x, y }, (position) => clicked.project(position));
     if (hit) {
       const { id } = hit.properties;
       if (hit.source === 'events') onInspect({ kind: 'event', id: Number(id) });
       else if (hit.source === 'lots') onInspect({ kind: 'lot', id: Number(id) });
+      else if (hit.source === 'park-and-cycle') onInspect({ kind: 'park-and-cycle', id: Number(id) });
       else {
         const bus = [...ownBuses, ...otherBuses].find(({ trip_id }) => trip_id === id);
         if (bus) onInspect({ kind: 'bus', bus });
@@ -270,8 +279,14 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
 
   useEffect(() => {
     if (!map) return;
+    const placed = parkAndCycle.map(({ id, longitude, latitude, status }) => point([longitude, latitude], { id, icon: status === 'summer-closed' ? 'park-and-cycle-outlined' : 'park-and-cycle' }));
+    setFeatures(map, 'park-and-cycle', placed);
+  }, [map, parkAndCycle, styleVersion]);
+
+  useEffect(() => {
+    if (!map) return;
     drawRing(map);
-  }, [map, inspected, events, lots, ownBuses, tracks, otherBuses, styleVersion]);
+  }, [map, inspected, events, lots, parkAndCycle, ownBuses, tracks, otherBuses, styleVersion]);
 
   const show = useEffectEvent((shown: MapLibre, also: readonly Position[] = []) => {
     const positions = [...also, ...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];
