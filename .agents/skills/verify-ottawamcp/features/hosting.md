@@ -2,14 +2,6 @@
 
 When one server runs the site for everyone, MCP clients such as Claude connect to `/mcp` with nothing installed, each visitor gets 120 tool requests a minute, error messages stop naming commands, and the page credits its data sources.
 
-## Sub-features
-
-- `hosting-mcp-http` lists all twelve tools and answers `find_stop` and `commute_advice` over Streamable HTTP at `/mcp`.
-- `hosting-health` answers `GET /api/health` with `200` `{"ok":true}` without rate limiting.
-- `hosting-limit` answers request 121 within a minute from one visitor with `429` and `Retry-After` across `/api/tools`, `/mcp`, `GET /api/status`, `GET /api/reliability`, `/api/reliability/grid` and `/api/park-and-cycle`, while another visitor still gets `200`. `/api/reliability/daily` has its own limit of 10 a minute, and `/api/bug-report` one of 3.
-- `hosting-errors` shows visitor wording without the `bun run build:gtfs` command when the site was built with `OTTAWA_HOSTED=1`.
-- `hosting-credits` shows the City of Ottawa licence line, the OpenStreetMap and NCC credits, and, once the timetable date is known, the STO open-data sentence under the side panel, in both languages.
-
 ## How to get to it (user POV)
 
 - Add `https://<site>/mcp` as a custom connector in Claude, or as an HTTP server in another MCP client.

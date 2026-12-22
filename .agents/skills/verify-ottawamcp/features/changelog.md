@@ -2,13 +2,6 @@
 
 `/en/changelog` and `/fr/changelog` list the public changes that built the site, newest day first. Each entry is a plain-language line with a chevron. Opening it shows the commit message and a link to its pull request or commit on GitHub. Docs, tests, CI, and other developer-only commits stay off the page. The trip planner links here from its footer, and this page links back to the trip planner.
 
-## Sub-features
-
-- `changelog-entry` opens the page from the trip planner footer and directly.
-- `changelog-list` shows each day and the public changes on it when `packages/web/changelog.txt` was written before the build.
-- `changelog-drawer` opens one line, marked by a chevron, to reveal the commit message and pull request.
-- `changelog-bilingual` switches the page chrome and the plain-language notes. Commit messages stay in English.
-
 ## How to get to it (user POV)
 
 - On `/en`, click `Changelog` in the footer (`Journal des modifications` on `/fr`).

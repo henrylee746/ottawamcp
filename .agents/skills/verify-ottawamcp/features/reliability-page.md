@@ -2,16 +2,6 @@
 
 `/en/reliability` and `/fr/reliability` show how often OC Transpo and STO bus routes ran on time by day type and hour, from delays recorded by the server.
 
-## Sub-features
-
-- `reliability-entry` opens the page from the planner header (`Reliability` / `Fiabilité`) and directly.
-- `reliability-empty` explains that recording has just started when no history exists, and shows no blank chart.
-- `reliability-heatmap` displays a 24-hour by 3-day-type heatmap with non-colour tier marks, uncoloured "Not enough data" cells, and a live detail panel on click or keyboard activation.
-- `reliability-stop` drills down to a stop on the chosen route via stop search, and returns to the whole route.
-- `reliability-table` switches between the heatmap and a plain table.
-- `reliability-daily-export` serves daily summary CSVs from `GET /api/reliability/daily?date=YYYY-MM-DD` (400 on bad date, 404 when no rows exist for that day).
-- `reliability-bilingual` keeps `?route=` and `?stop=` across English and French, and fits a `390x844` phone without horizontal overflow.
-
 ## How to get to it (user POV)
 
 - On `/en`, click `Reliability` (`Fiabilité` on `/fr`).

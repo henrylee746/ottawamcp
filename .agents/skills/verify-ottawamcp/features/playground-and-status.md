@@ -2,15 +2,6 @@
 
 `/en/playground` and `/fr/playground` let a visitor call each `ottawamcp` tool with their own arguments and read the answer. A freshness line under the planner title, and under `Is the data fresh?` on the playground, gives the live-predictions age and when the timetable ends. Both read `GET /api/status`. Road events and Park & Ride say `answering` and have no age.
 
-## Sub-features
-
-- `playground-tools` lists all twelve tools as radio buttons and pre-fills each tool's form with a working example.
-- `playground-run` posts to `/api/tools`, then shows the arguments sent, the latency and the JSON answer, or the error code and message.
-- `playground-validation` names an empty required field, a non-number and invalid JSON before anything is sent.
-- `status-line` shows `Live data <n> s old · Timetable to <date>` when the predictions are under a minute old and the timetable is current, appending `(<agency> unavailable)` when an agency's trip or bus feed is down. With no working trip feed it reads `Live data unavailable`. The age rolls to minutes, hours, and days. The line has a mark and a hidden health phrase, and expands to one row per feed (separate rows for OC Transpo and STO when `liveAgencies` is present).
-- `status-route` returns `timetable`, `liveTrips`, `liveBuses`, `liveAgencies` (separate `ocTranspo` and `sto` entries for `trips` and `buses`), `alerts`, `roadEvents`, `parkAndRide`, `usage`, `reliability`, and `disk`.
-- `playground-bilingual` and `playground-responsive` cover `/fr/playground` and a `390x844` phone with no horizontal overflow.
-
 ## How to get to it (user POV)
 
 - Click `Try the tools` at the top of `/en/mcp`.

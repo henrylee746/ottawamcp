@@ -2,15 +2,6 @@
 
 Street address and place search lets a rider type an Ottawa or Gatineau street address, landmark, or neighbourhood into `From (stop or address)` or `To (stop or address)`, pick a resolved place, plan a trip to or from it, and share or reload the named URL.
 
-## Sub-features
-
-- `address-candidates` displays grouped `Addresses & places` and `Stops & stations` suggestions after typing.
-- `address-ordering` puts `Addresses & places` first when typing a street number, and `Stops & stations` first for place names or stop names.
-- `address-trip` plans transit options between two geocoded places, naming the destination in walking instructions.
-- `address-url` persists the coordinates plus `from_name` and `to_name`. A French name is also stored as `from_name_fr` or `to_name_fr`. A place with only one language writes `from_lang` or `to_lang` and omits the other name.
-- `address-tool-log` records `find_place` and `commute_advice` calls in `How this was answered`.
-- `address-mcp-fr` resolves French place queries over stdio `find_place`.
-
 ## How to get to it (user POV)
 
 - Type a street address (such as `110 Laurier Ave W`) or landmark (`Carleton University`) in `From (stop or address)` or `To (stop or address)`.

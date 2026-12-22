@@ -2,14 +2,6 @@
 
 `/en/eval` and `/fr/eval` show how AI models (Claude Sonnet 5.5 and gpt-5.6-luna) scored on 36 Ottawa questions with the server's tools and without them. The numbers come from committed result files, so the page is the same on every run.
 
-## Sub-features
-
-- `eval-comparison` shows the `Models side by side` table with anchor links (`#model-...`) to each model's section.
-- `eval-scores` shows `Without the server` and `With the server` per model, each with a percent and how many of the 36 questions were right.
-- `eval-breakdown` lists accuracy by kind of question, a square per question with a table of every question, the cost of a question, and the unofficial notice.
-- `eval-links` returns to the setup guide and switches language.
-- `eval-responsive` fits a `390x844` phone with no horizontal overflow; on narrow screens the comparison and questions tables stack into cards with labels instead of scrolling sideways.
-
 ## How to get to it (user POV)
 
 - On `/en/mcp`, click `How well does it work?` (`Est-ce que ça marche?` on `/fr/mcp`).
