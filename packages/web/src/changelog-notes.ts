@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#230': {
+    en: 'The Open in Transit link now uses Transit’s web trip planner URL so it works on both desktop browsers and mobile apps, the bus panel now shows OC Transpo or STO update wording only for the selected bus’s agency, and the status bar now reuses the shared visibility-aware timer.',
+    fr: 'Le lien Ouvrir dans Transit utilise maintenant l’adresse du planificateur Web de Transit afin de fonctionner sur ordinateur comme dans l’application mobile, le panneau d’autobus affiche uniquement la cadence et le délai de l’agence de l’autobus sélectionné, et la barre d’état réutilise maintenant la minuterie partagée.',
+  },
   '#229': {
     en: 'Switching between English and French on the trip planner now keeps your map layers, map position, open stop or event panel, and panel height on phones. The home page example now shows Carleton to Parliament, which offers both O-Train and bus options.',
     fr: 'Passer de l’anglais au français dans le planificateur conserve maintenant les couches de la carte, la position de la carte, le panneau d’arrêt ou de perturbation ouvert et la hauteur du panneau sur mobile. L’exemple de la page d’accueil montre maintenant Carleton à Parlement, qui offre des trajets en O-Train et en autobus.',

@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { clock, dateAndClock, sameDay } from '../ottawa-time.ts';
 import { inLanguage, stopName } from '../stop-name.ts';
 import type { ToolAnswer } from '../tools/caller.ts';
+import { isStoBus } from '../bus-layers.ts';
 import { ageText } from '../feed-status.ts';
 import { useTool } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
@@ -177,7 +178,7 @@ export function BusDetails({ bus, now, ...shared }: Shared & { bus: Bus; now: Bu
         {now ? (
           <>
             {now.near_stop && `${copy.busNearStop(stopName(now.near_stop, language))} `}
-            {copy.busSeen(clock(now.seen_at, language), ageText(secondsSince(now.seen_at, nowMs), language))}
+            {copy.busSeen(clock(now.seen_at, language), ageText(secondsSince(now.seen_at, nowMs), language), isStoBus(now.trip_id) ? 'sto' : 'oc-transpo')}
           </>
         ) : (
           copy.busGone

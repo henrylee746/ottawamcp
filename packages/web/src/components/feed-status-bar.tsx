@@ -3,6 +3,7 @@
 import type { FeedStatus } from '@ottawamcp/server';
 import { useEffect, useState } from 'react';
 import { describeStatus, type Health } from '../feed-status.ts';
+import { useNow } from '../use-now.ts';
 import { useCopy } from './locale.tsx';
 
 const REFRESH_MS = 60_000;
@@ -15,7 +16,7 @@ export function FeedStatusBar({ open = false }: { open?: boolean }) {
   const [status, setStatus] = useState<FeedStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [rateLimited, setRateLimited] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const now = useNow(TICK_MS);
 
   useEffect(() => {
     let alive = true;
@@ -35,7 +36,6 @@ export function FeedStatusBar({ open = false }: { open?: boolean }) {
           setStatus(next);
           setFailed(false);
           setRateLimited(false);
-          setNow(Date.now());
         }
       } catch {
         if (alive) {
@@ -46,11 +46,9 @@ export function FeedStatusBar({ open = false }: { open?: boolean }) {
     };
     void read();
     const reader = setInterval(read, REFRESH_MS);
-    const ticker = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => {
       alive = false;
       clearInterval(reader);
-      clearInterval(ticker);
     };
   }, []);
 
