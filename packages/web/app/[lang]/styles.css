@@ -1796,10 +1796,21 @@ td + td code {
     block-size: auto;
   }
 
-  .panel {
+  /* Portrait paper is phone-width, where the panel is a fixed-height sheet taken out of the flow. */
+  .app .panel {
+    position: static;
+    display: block;
+    block-size: auto;
     padding: 0;
     overflow: visible;
     border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .panel-body {
+    padding: 0;
+    overflow: visible;
   }
 
   .map-area,
