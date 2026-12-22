@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#269': {
+    en: 'When you set where you are going, the planner now scrolls down to the trip options for you.',
+    fr: 'Quand vous choisissez votre trajet, le planificateur défile maintenant de lui-même jusqu’aux options.',
+  },
   '#268': {
     en: 'The theme and language buttons are now together in the top-right corner, in the same spot on every page.',
     fr: 'Les boutons de thème et de langue sont maintenant réunis dans le coin supérieur droit, au même endroit sur chaque page.',

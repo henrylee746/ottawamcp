@@ -1034,6 +1034,7 @@ input::placeholder {
   display: grid;
   gap: 12px;
   margin-block-start: 24px;
+  scroll-margin-block-start: 16px;
 }
 
 .invitation {
