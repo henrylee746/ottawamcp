@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#261': {
+    en: 'The departures board now matches the minimalist black-and-white theme instead of the old navy colours, the OC Transpo/STO and Heatmap/Table toggles on the reliability page stay side by side on every screen size, and rounded corners and input backgrounds match across pages.',
+    fr: 'Le tableau des départs reprend maintenant le thème minimaliste noir et blanc au lieu des anciennes couleurs bleu marine, les boutons OC Transpo/STO et Carte thermique/Tableau de la page de fiabilité restent côte à côte sur toutes les tailles d’écran, et les coins arrondis et fonds de champs sont harmonisés sur tout le site.',
+  },
   '#259': {
     en: 'The website now has a minimalist black-and-white look with new fonts (Inter for text and Geist Mono for code) in both light and dark modes, while keeping the transit line and vehicle colours.',
     fr: 'Le site adopte maintenant un style minimaliste noir et blanc avec de nouvelles polices (Inter pour le texte et Geist Mono pour le code) en modes clair et sombre, tout en gardant les couleurs des lignes et des véhicules.',
