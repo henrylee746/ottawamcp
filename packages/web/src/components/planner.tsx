@@ -15,7 +15,7 @@ import { stopName } from '../stop-name.ts';
 import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
 import { type ToolState, useTool } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
-import { assignLanguage, chosenPoint, devicePoint, namedPoint, optionKey, pointLabel, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
+import { assignLanguage, chosenPoint, devicePoint, EXAMPLE_TRIP, namedPoint, optionKey, pointLabel, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
 import { FeedStatusBar } from './feed-status-bar.tsx';
 import { LICENCE_URL, ReportBugLink } from './site-note.tsx';
@@ -28,14 +28,13 @@ import { Problem } from './problem.tsx';
 import { StopField } from './stop-field.tsx';
 import { ThemeToggle } from './theme-toggle.tsx';
 import { ToolLog } from './tool-log.tsx';
-import type { MapLeg } from './trip-map.tsx';
+import type { Camera, MapLeg } from './trip-map.tsx';
 import { useResizablePanel } from './use-resizable-panel.ts';
 import { WalkField } from './walk-field.tsx';
 import { WhenField } from './when-field.tsx';
 
 const TripMap = dynamic(() => import('./trip-map.tsx'), { ssr: false });
 
-const EXAMPLE: Pick<Trip, 'from' | 'to'> = { from: { kind: 'stop', code: '3011' }, to: { kind: 'stop', code: '3009' } };
 const PANEL_WIDTH_KEY = 'ottawamcp-panel-width';
 
 type KnownStop = { readonly name: string; readonly latitude: number; readonly longitude: number };
@@ -43,6 +42,20 @@ type End = 'from' | 'to';
 
 // Persists resolved stop names across client-side language switches (/en <-> /fr) and swaps.
 const rememberedStops = new Map<string, KnownStop>();
+
+type Layers = { readonly events: boolean; readonly lots: boolean; readonly ocBuses: boolean; readonly stoBuses: boolean };
+type Carried = {
+  readonly layers: Layers;
+  readonly layersOpen: boolean;
+  readonly inspected: Inspected | null;
+  readonly sheetSnap: SheetSnap;
+  readonly camera: Camera | null;
+};
+
+const DEFAULT_LAYERS: Layers = { events: true, lots: false, ocBuses: false, stoBuses: false };
+
+// Switching language remounts the whole page. The language link leaves what the rider was looking at here for the next one.
+let carried: Carried | null = null;
 
 const toolPlace = (place: Place) => (place.kind === 'stop' ? { stop_code: place.code } : { latitude: place.latitude, longitude: place.longitude });
 
@@ -89,13 +102,18 @@ export function Planner({
     ...Object.fromEntries(rememberedStops),
     ...initialStops,
   }));
-  const [inspected, setInspected] = useState<Inspected | null>(null);
-  const [layers, setLayers] = useState({ events: true, lots: false, ocBuses: false, stoBuses: false });
-  const [layersOpen, setLayersOpen] = useState(false);
+  const [restored] = useState(() => carried);
+  useEffect(() => {
+    carried = null;
+  }, []);
+  const [inspected, setInspected] = useState<Inspected | null>(restored?.inspected ?? null);
+  const [layers, setLayers] = useState(restored?.layers ?? DEFAULT_LAYERS);
+  const [layersOpen, setLayersOpen] = useState(restored?.layersOpen ?? false);
+  const cameraRef = useRef(restored?.camera ?? null);
   const layersRef = useRef<HTMLDetailsElement>(null);
   const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.ocBuses) + Number(layers.stoBuses);
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
-  const [sheetSnap, setSheetSnap] = useState<SheetSnap>('split');
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>(restored?.sheetSnap ?? 'split');
   const [sheetDragPct, setSheetDragPct] = useState<number | null>(null);
   const dragRef = useRef<{ startY: number; startHeight: number; startSnap: SheetSnap; moved: boolean } | null>(null);
   const appRef = useRef<HTMLDivElement>(null);
@@ -110,7 +128,7 @@ export function Planner({
   }, []);
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 900px)');
-    if (desktop.matches) setLayersOpen(true);
+    if (desktop.matches && !restored) setLayersOpen(true);
     const onPointerDown = (event: PointerEvent) => {
       if (desktop.matches) return;
       if (layersRef.current?.open && !layersRef.current.contains(event.target as Node)) {
@@ -357,7 +375,7 @@ export function Planner({
             <h1>{copy.title}</h1>
             <div className="header-controls">
               <ThemeToggle />
-              <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false}>
+              <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false} onNavigate={() => (carried = { layers, layersOpen, inspected, sheetSnap, camera: cameraRef.current })}>
                 {copy.otherLanguage}
               </Link>
             </div>
@@ -438,6 +456,9 @@ export function Planner({
           onInspect={setInspected}
           onPick={(end, latitude, longitude) => setTrip({ [end]: chosenPoint(latitude, longitude) })}
           onUserZoom={() => setSheetSnap(snapOnUserZoom)}
+          initialCamera={restored?.camera ?? null}
+          onCamera={(camera) => (cameraRef.current = camera)}
+          settled={plan.status !== 'loading'}
         />
         <details
           className="layers"
@@ -509,7 +530,7 @@ export function Planner({
           <div className="invitation">
             <p>{from ? copy.chooseEnd : to ? copy.chooseStart : copy.invitation}</p>
             {!alone && (
-              <button type="button" onClick={() => setTrip(EXAMPLE)}>
+              <button type="button" onClick={() => setTrip(EXAMPLE_TRIP)}>
                 {copy.example}
               </button>
             )}
