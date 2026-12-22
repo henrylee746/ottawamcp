@@ -182,6 +182,8 @@ export function Planner({
   const formRef = useRef<HTMLFormElement>(null);
   const ends = request ? JSON.stringify([request.from, request.to]) : null;
   const shownEnds = useRef(ends);
+  // A new trip, or the box unticked, goes back to drawing the selected option.
+  useEffect(() => setCycleShown(false), [ends, trip.driveThenBike]);
   useEffect(() => {
     if (ends === shownEnds.current || (ends !== null && plan.status !== 'ready')) return;
     shownEnds.current = ends;
@@ -267,7 +269,7 @@ export function Planner({
     trip.driveThenBike && request
       ? { from: request.from, to: request.to, language, ...(when.kind !== 'now' && { [when.kind]: when.at }) }
       : null;
-  const cycle = useDriveThenBike(cycleAsk, parkAndCycle.status === 'ready' ? parkAndCycle.lots : null, spot(fromPosition), spot(toPosition), minutes);
+  const cycle = useDriveThenBike(cycleAsk, parkAndCycle, spot(fromPosition), spot(toPosition), minutes);
   const [cycleShown, setCycleShown] = useState(false);
   const onMapCycle = cycleShown && cycle.status === 'ready' ? cycle : null;
   const transitLegs = useMemo(() => (commute ? mapLegs(commute, selected) : []), [commute, selected]);
@@ -275,7 +277,7 @@ export function Planner({
     (): MapLeg[] =>
       onMapCycle
         ? [
-            { kind: 'drive', route: '', colour: '', path: onMapCycle.drive },
+            { kind: 'drive', route: '', colour: '', path: onMapCycle.driveStraightLine },
             { kind: 'bike', route: '', colour: '', path: onMapCycle.ride },
           ]
         : transitLegs,

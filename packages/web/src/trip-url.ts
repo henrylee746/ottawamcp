@@ -37,7 +37,6 @@ export type Trip = {
   readonly bike: boolean;
   /** Whether to add an option that drives to a Park & Ride lot first. */
   readonly parkAndRide: boolean;
-  /** Whether to add a drive to an NCC Park and Cycle lot and a bike ride from it. */
   readonly driveThenBike: boolean;
   /** An `optionKey`. It names the option by its vehicles, so it still fits after the list is refreshed. */
   readonly option: string | null;

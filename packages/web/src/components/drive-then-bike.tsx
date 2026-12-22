@@ -2,12 +2,12 @@
 
 import { decodePolyline } from '@ottawamcp/server/polyline';
 import { useMemo } from 'react';
-import { chooseLot, metresBetween } from '../drive-then-bike.ts';
+import { chooseLots, metresBetween, rideIndex } from '../drive-then-bike.ts';
 import { clock, ottawaNow } from '../ottawa-time.ts';
 import { seasonStatus } from '../park-and-cycle.ts';
 import type { ToolArguments } from '../tools/caller.ts';
-import { useTool } from '../tools/client.ts';
-import type { LotWithStatus } from '../use-park-and-cycle.ts';
+import { type ToolState, useTool } from '../tools/client.ts';
+import type { LotWithStatus, ParkAndCycleState } from '../use-park-and-cycle.ts';
 import { useCopy } from './locale.tsx';
 import { kilometres } from './options.tsx';
 
@@ -15,7 +15,7 @@ type Spot = { readonly latitude: number; readonly longitude: number };
 type Ask = Pick<ToolArguments<'commute_advice'>, 'from' | 'to' | 'depart_at' | 'arrive_by' | 'language'>;
 
 export type DriveThenBike =
-  | { readonly status: 'off' | 'loading' | 'none' | 'unavailable' }
+  | { readonly status: 'off' | 'loading' | 'none' | 'lots-unavailable' | 'ride-unavailable' }
   | {
       readonly status: 'ready';
       readonly lot: LotWithStatus;
@@ -24,28 +24,33 @@ export type DriveThenBike =
       readonly minutes: number;
       readonly leave: string;
       readonly arrive: string;
-      /** The straight line of the drive, then the streets of the ride. */
-      readonly drive: [number, number][];
+      readonly driveStraightLine: [number, number][];
       readonly ride: [number, number][];
     };
 
-/**
- * The drive to an NCC lot and the ride from it. The server plans the ride as a bike-only trip, and the drive is
- * the straight line, neither routed nor timed, as for Park & Ride.
- */
-export function useDriveThenBike(ask: Ask | null, lots: readonly LotWithStatus[] | null, start: Spot | null, end: Spot | null, refresh: number): DriveThenBike {
+export function useDriveThenBike(ask: Ask | null, lots: ParkAndCycleState, start: Spot | null, end: Spot | null, refresh: number): DriveThenBike {
   const date = (ask?.depart_at ?? ask?.arrive_by ?? ottawaNow()).slice(0, 10);
-  const lot = ask && lots && start && end ? chooseLot(lots, start, end, date) : null;
-  const plan = useTool('commute_advice', ask && lot ? { ...ask, from: { latitude: lot.latitude, longitude: lot.longitude }, bike: true, limit: 1 } : null, refresh);
-  const answer = plan.status === 'ready' ? plan.answer : null;
+  const candidates = ask && lots.status === 'ready' && start && end ? chooseLots(lots.lots, start, end, date) : [];
+  const rideFrom = (lot: LotWithStatus | undefined) => (ask && lot ? { ...ask, from: { latitude: lot.latitude, longitude: lot.longitude }, bike: true, limit: 1 } : null);
+  // The next lot is asked about only when the one before it has no ride short enough.
+  const rejected = (plan: ToolState<'commute_advice'>) => plan.status === 'ready' && rideIndex(plan.answer.options) < 0;
+  const first = useTool('commute_advice', rideFrom(candidates[0]), refresh);
+  const second = useTool('commute_advice', rideFrom(rejected(first) ? candidates[1] : undefined), refresh);
+  const third = useTool('commute_advice', rideFrom(rejected(first) && rejected(second) ? candidates[2] : undefined), refresh);
+  const plans = [first, second, third];
+  const tried = plans.findIndex((plan) => !rejected(plan));
+  const lot = candidates[tried];
+  const plan = plans[tried];
+  const answer = plan?.status === 'ready' ? plan.answer : null;
 
   return useMemo((): DriveThenBike => {
     if (!ask) return { status: 'off' };
-    if (!lots || !start || !end) return { status: 'loading' };
-    if (!lot) return { status: 'none' };
-    if (plan.status === 'failed') return { status: 'unavailable' };
+    if (lots.status === 'failed') return { status: 'lots-unavailable' };
+    if (lots.status === 'loading' || !start || !end) return { status: 'loading' };
+    if (!lot || !plan) return { status: 'none' };
+    if (plan.status === 'failed') return { status: 'ride-unavailable' };
     if (!answer) return { status: 'loading' };
-    const index = answer.options.findIndex((option) => option.legs.every((leg) => leg.kind === 'bike'));
+    const index = rideIndex(answer.options);
     const option = answer.options[index];
     const path = answer.paths[index]?.[0];
     if (!option || path === undefined) return { status: 'none' };
@@ -57,13 +62,13 @@ export function useDriveThenBike(ask: Ask | null, lots: readonly LotWithStatus[]
       minutes: option.duration_minutes,
       leave: option.leave_at,
       arrive: option.arrive_at,
-      drive: [
+      driveStraightLine: [
         [start.longitude, start.latitude],
         [lot.longitude, lot.latitude],
       ],
       ride: decodePolyline(path).map(({ lat, lon }): [number, number] => [lon, lat]),
     };
-  }, [ask === null, lots, lot?.id, start?.latitude, start?.longitude, end === null, plan.status, answer, date]);
+  }, [ask === null, lots.status, lot?.id, start?.latitude, start?.longitude, end === null, plan?.status, answer, date]);
 }
 
 export function DriveThenBikeCard({ trip, shown, onShow }: { trip: DriveThenBike; shown: boolean; onShow: () => void }) {
@@ -76,7 +81,8 @@ export function DriveThenBikeCard({ trip, shown, onShow }: { trip: DriveThenBike
       <h3>{text.title}</h3>
       {trip.status === 'loading' && <p role="status">{text.loading}</p>}
       {trip.status === 'none' && <p className="note">{text.none}</p>}
-      {trip.status === 'unavailable' && <p className="note">{lots.unavailable}</p>}
+      {trip.status === 'lots-unavailable' && <p className="note">{lots.unavailable}</p>}
+      {trip.status === 'ride-unavailable' && <p className="note">{text.rideFailed}</p>}
       {trip.status === 'ready' && (
         <>
           <p>

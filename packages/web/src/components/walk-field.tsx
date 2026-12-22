@@ -4,7 +4,6 @@ import { useId, useState } from 'react';
 import { EXCLUDE_CHOICES, MODE_CHOICES, type ExcludeChoice, type ModeChoice } from '../trip-url.ts';
 import { useCopy } from './locale.tsx';
 
-/** How the rider travels: transit mode, kinds of service to leave out, biking, and whether to drive to a lot first. */
 export function WalkField({
   mode,
   exclude,
