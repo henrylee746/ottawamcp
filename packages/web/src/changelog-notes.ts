@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#245': {
+    en: 'The map now shows city buses once you zoom in, and moves them along their routes between position reports. Clicking a bus no longer makes it jump.',
+    fr: 'La carte affiche maintenant les autobus de la ville une fois que vous zoomez, et les déplace le long de leur circuit entre deux signalements. Cliquer sur un autobus ne le fait plus sauter.',
+  },
   '#241': {
     en: 'On a phone, the map now keeps your trip and the lot you picked above the bottom panel. Lot details scroll into view, map layers stay as you left them, parking space counts follow the NCC winter page, and “Go here” keeps the lot’s name.',
     fr: 'Sur un téléphone, la carte garde maintenant votre trajet et le stationnement choisi au-dessus du panneau du bas. La fiche d’un stationnement défile à l’écran, les couches de la carte restent comme vous les avez laissées, le nombre de places suit la page d’hiver de la CCN, et « Aller ici » conserve le nom du stationnement.',
