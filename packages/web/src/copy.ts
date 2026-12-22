@@ -601,7 +601,7 @@ const fr: Copy = {
     lots: 'Parcs-o-vélo (CCN)',
     loading: 'Chargement des parcs-o-vélo',
     unavailable: 'Les données de stationnement de la CCN n’ont pas pu être chargées.',
-    outlined: 'Contour seul : stationnement d’été, probablement fermé en ce moment',
+    outlined: 'Contour seul : lot d’été, sans doute fermé',
     status: {
       'year-round': 'Ouvert toute l’année, selon les données de la CCN.',
       'summer-open': 'Stationnement d’été. La CCN ferme ces stationnements de la mi-novembre jusqu’au printemps.',
