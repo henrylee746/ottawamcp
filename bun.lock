@@ -7,7 +7,7 @@
     },
     "packages/eval": {
       "name": "@ottawamcp/eval",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "bin": {
         "mcp-eval": "dist/cli.js",
       },
@@ -23,7 +23,7 @@
     },
     "packages/server": {
       "name": "@ottawamcp/server",
-      "version": "0.6.0",
+      "version": "0.9.0",
       "bin": {
         "ottawamcp": "dist/bin.js",
       },

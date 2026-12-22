@@ -85,7 +85,7 @@ Save all proof under `/tmp/ottawamcp-evidence/<id>/` on macOS/Linux or `%TEMP%\o
 - Save an ARIA snapshot (`browser snapshot --aria --path <name>.aria.txt`) and a PNG screenshot (`browser screenshot --path <name>.png`) for UI proof, and inspect screenshots visually.
 - Save the JSON transcript (`mcp call ... --out <name>.json`) for stdio MCP checks.
 - Exercise real UI controls and real compiled binaries. Do not call `/api/tools` directly as a substitute for driving the web UI.
-- Real runs call external services over the internet: `traffic.ottawa.ca` (`road_events`, `park_and_ride`, `commute_advice`), and OpenFreeMap (map background tiles). If one external feed fails, record the real error state rather than mocking it away.
+- Real runs call external services over the internet: `traffic.ottawa.ca` (`road_events`, `park_and_ride`, `commute_advice`), the NCC lot data on `services2.arcgis.com` and `ncc-ccn.gc.ca` (`commute_advice` with `drive_then_bike`), and OpenFreeMap (map background tiles). If one external feed fails, record the real error state rather than mocking it away.
 
 ## Cleanup
 

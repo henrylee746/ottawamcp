@@ -38,6 +38,10 @@
     "./polyline": {
       "types": "./dist/polyline.d.ts",
       "default": "./dist/polyline.js"
+    },
+    "./park-and-cycle": {
+      "types": "./dist/park-and-cycle.d.ts",
+      "default": "./dist/park-and-cycle.js"
     }
   },
   "scripts": {
