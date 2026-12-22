@@ -9,7 +9,7 @@ import { ageText } from '../feed-status.ts';
 import { useTool } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
 import { secondsSince, useNow } from '../use-now.ts';
-import { LiveStatus } from './live-status.tsx';
+import { busNoticeText, LiveStatus } from './live-status.tsx';
 import { useCopy } from './locale.tsx';
 import { Problem } from './problem.tsx';
 import { RouteBadge } from './route-badge.tsx';
@@ -117,6 +117,7 @@ export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop:
                         expected={departure.departure_time}
                         mode={departure.mode}
                         liveChecked={board.answer.live_check.status === 'checked'}
+                        notice={departure.bus_notice}
                       />
                     )
                   )}
@@ -179,6 +180,7 @@ export function BusDetails({ bus, now, ...shared }: Shared & { bus: Bus; now: Bu
           <>
             {now.near_stop && `${copy.busNearStop(stopName(now.near_stop, language))} `}
             {copy.busSeen(clock(now.seen_at, language), ageText(secondsSince(now.seen_at, nowMs), language), isStoBus(now.trip_id) ? 'sto' : 'oc-transpo')}
+            {now.bus_notice && <strong className="live live-off">{busNoticeText(now.bus_notice, copy)}</strong>}
           </>
         ) : (
           copy.busGone
