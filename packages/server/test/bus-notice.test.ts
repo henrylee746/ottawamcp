@@ -162,16 +162,18 @@ describe('a bus that may be stuck', () => {
 describe('a bus that has not started its trip', () => {
   const atFirstStop = (clock: string) => [bus(clock, [100, 0])];
 
-  test('waits at the first stop from 10 minutes before the start to halfway through the trip', async () => {
+  test('waits at the first stop from after the start time to halfway through the trip', async () => {
     const city = await line();
-    assert.equal(await departureNotice(city, '07:54:59', atFirstStop('07:54')), null);
-    assert.deepEqual(await departureNotice(city, '07:55', atFirstStop('07:55')), { state: 'waiting_to_start' });
+    assert.equal(await departureNotice(city, '07:59', atFirstStop('07:59')), null);
+    assert.equal(await departureNotice(city, '08:05', atFirstStop('08:05')), null);
+    assert.equal(await departureNotice(city, '08:06', atFirstStop('08:05')), null);
+    assert.deepEqual(await departureNotice(city, '08:05:01', atFirstStop('08:05:01')), { state: 'waiting_to_start' });
     assert.deepEqual(await departureNotice(city, '08:15', atFirstStop('08:15')), { state: 'waiting_to_start' });
     assert.equal(await departureNotice(city, '08:15:01', atFirstStop('08:15')), null);
   });
 
   test('a bus more than 250 m from the first stop is not waiting there', async () => {
-    assert.equal(await departureNotice(await line(), '08:06', [bus('08:06', [300, 0])]), null);
+    assert.equal(await departureNotice(await line(), '08:07', [bus('08:07', [300, 0])]), null);
   });
 
   test('no bus reports the trip from 2 minutes after its start until it ends or 30 minutes pass', async () => {

@@ -43,7 +43,7 @@ export const busNoticeOutput = z
   ])
   .nullable()
   .describe(
-    'What the live times do not say about the bus. waiting_to_start: its bus is at the first stop and has not left, so the time can slip. ' +
+    'What the live times do not say about the bus. waiting_to_start: the trip should have started and its bus is still at the first stop, so the time can slip. ' +
       'no_bus_yet: the trip should have started and no bus reports running it. stuck: the bus has not moved for stopped_minutes away from ' +
       'the ends of its trip, maybe in traffic, while its prediction may not show it. null when there is nothing to say, the bus feed is down, ' +
       'or the trip is not a timetable bus trip.',

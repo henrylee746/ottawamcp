@@ -17,8 +17,6 @@ export type BusNotice =
 
 /** A bus this close to the first or last stop is at the end of a trip, where standing is normal. Buses waiting to start stand at a median 44 m, 95% within 181 m. */
 const AT_END_METRES = 250;
-/** Buses report their next trip a median 4 minutes before it starts. */
-const WAITING_FROM_SECONDS = 10 * 60;
 /** 92% of trips have a bus reporting 2 to 5 minutes after they start, and all of them by 10 minutes. */
 const NO_BUS_FROM_SECONDS = 2 * 60;
 const NO_BUS_UNTIL_SECONDS = 30 * 60;
@@ -78,7 +76,8 @@ export function busNotices(schedule: NoticeSchedule, live: LiveReading<LiveBuses
 
 function withBus(trip: Run, bus: LiveBus, at: number): BusNotice | null {
   const fromFirst = distanceMeters(bus.location, trip.first);
-  if (fromFirst <= AT_END_METRES && at >= trip.start - WAITING_FROM_SECONDS && at <= (trip.start + trip.end) / 2) {
+  // The position must be from after the start, so a bus that was only early at the stop is not waiting.
+  if (fromFirst <= AT_END_METRES && bus.seenAt > trip.start && at <= (trip.start + trip.end) / 2) {
     return { state: 'waiting_to_start' };
   }
   const stopped = bus.seenAt - (bus.stillSince ?? bus.seenAt);

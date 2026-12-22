@@ -19,7 +19,7 @@ Back to the [README](../README.md).
 
 `bus_notice` says what a live time does not, as `{ "state": ... }` or null:
 
-- `waiting_to_start`: the bus that will run the trip is within 250 m of its first stop, from 10 minutes before the trip starts until halfway through it. Its countdown can hold still and then slip.
+- `waiting_to_start`: the bus that will run the trip still reports a position within 250 m of its first stop after the start time, until halfway through the trip. Its countdown can hold still and then slip.
 - `no_bus_yet`: no bus reports running the trip 2 to 30 minutes after it should have started, while that agency's feed reports other buses.
 - `stuck` with `stopped_minutes`: the bus has reported the same spot (within 50 m) for 5 minutes or more, more than 250 m from both ends of its trip, while it should be on it. It may be in traffic, and its prediction may not show it.
 
