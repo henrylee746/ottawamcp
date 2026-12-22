@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const map = new URL('../../.agents/skills/verify-ottawamcp/features/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, map), 'utf8').replace(/\r\n/g, '\n');
 const features = readdirSync(map).filter((name) => name.endsWith('.md') && name !== 'README.md').sort();
-const sections = ['Sub-features', 'How to get to it (user POV)', 'Driving it with control-ottawamcp', 'Gotchas'];
+const sections = ['How to get to it (user POV)', 'Driving it with control-ottawamcp', 'Gotchas'];
 
 test('the feature index links every feature file once and nothing else', () => {
   const linked = [...read('README.md').matchAll(/^- \[[^\]]+\]\(\.\/([^)]+)\)/gm)].map((match) => match[1]).sort();

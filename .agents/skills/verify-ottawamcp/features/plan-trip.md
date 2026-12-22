@@ -2,24 +2,6 @@
 
 Plan a transit trip lets a rider pick a start and destination stop or map point, compare OC Transpo options on a shared time ruler, switch between leave-now, leave-at, and arrive-by modes, inspect leg details, and reload shared trip URLs.
 
-## Sub-features
-
-- `plan-example` loads the built-in Carleton to Parliament trip.
-- `plan-stops` searches and selects start and destination stops by name or 4-digit code.
-- `plan-recent` remembers the last 6 picked stops and addresses in `localStorage` under a `Recent` group when focusing either field before typing, with a `Clear recent places` button.
-- `plan-time-modes` switches between `Leave now`, `Leave at`, and `Arrive by` in Ottawa local time.
-- `plan-compare-options` switches between returned transit options on the shared time ruler.
-- `plan-swap-and-url` swaps endpoints (with an inline swap icon on the button) and preserves the trip across a page reload.
-- `plan-map-pick` sets either end by clicking the map.
-- `plan-location` sets the start from the device location (with an inline location icon on the button).
-- `plan-service-area` notes that the planner covers Ottawa and Gatineau only when a coordinate point falls far outside the region.
-- `plan-walk-and-park` sets the travel mode (`All`, `O-Train`, or `Bus`), asks to `Bike to and from stops` (`?bike=1`), and asks for a Park & Ride option. The example button keeps them. Options note `Less walking` and `More walking` when walk distances differ.
-- `plan-leave-out` leaves out `STO buses`, `School routes` or `Special event routes`. The URL writes `exclude=sto`, `exclude=school` or `exclude=special_event`, and the options skip those routes.
-- `plan-print` prints the planned trip. `Print this trip` calls the browser's print dialog. In print media the map, form, feed status, footer lists and tool log are hidden, and the trip shows `From … to …` above the options and the itinerary.
-- `plan-panel-width` changes the panel width on a window at least 900px wide. The width stays between 320px and half the window.
-- `plan-sheet` puts the form in a bottom sheet over a full-screen map on a phone, with `Map view`, `Split view` and `Details view` heights.
-- `plan-responsive` keeps the page free of horizontal overflow at phone width (`390x844`).
-
 ## How to get to it (user POV)
 
 - Click `Show Carleton to Parliament` on the empty `/en` home view.

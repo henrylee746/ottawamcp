@@ -2,16 +2,6 @@
 
 City road events, Park & Ride, theme switching, and bilingual UI let a rider toggle map overlays, inspect active City events and Park & Ride lots (setting a trip end from a lot), inspect the MCP tool call table, toggle light and dark mode, and switch the full interface and City feed text between English and French.
 
-## Sub-features
-
-- `city-layers` toggles `Road events`, `Park & Ride` and `Park and Cycle (NCC)` in the `Layers` drawer on the map.
-- `city-buses` shows OC Transpo and STO buses independently with `OC Transpo buses` and `STO buses` once the map is zoomed in, and the bus of the planned trip without either checked.
-- `city-lists-inspect` expands `Road events (N)`, `Park & Ride lots (N)` and `Park and Cycle lots (NCC) (N)` in the footer and opens an item's detail panel.
-- `city-lot-to-trip` starts or ends a trip at an inspected Park & Ride or NCC lot.
-- `city-tool-log` lists the tools this page called, with arguments and latency, under `How this was answered`.
-- `city-bilingual-fr` switches between `/en` and `/fr` while preserving the trip URL and switching City event text.
-- `city-theme-toggle` toggles between light and dark mode beside the language link, persists across reloads, switches map tiles, and syncs the departures board iframe.
-
 ## How to get to it (user POV)
 
 - Toggle `Road events`, `Park & Ride`, `Park and Cycle (NCC)`, `OC Transpo buses`, or `STO buses` in `Layers` over the map. The drawer starts closed on a phone, so click `Layers` first there.

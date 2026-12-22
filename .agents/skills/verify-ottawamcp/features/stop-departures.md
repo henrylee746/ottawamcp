@@ -2,14 +2,6 @@
 
 Stop departures inspector lets a rider view upcoming departures, live where OC Transpo predicts them, across all platforms of a 4-digit stop code and replace the trip's start or destination from that stop view.
 
-## Sub-features
-
-- `departures-from-itinerary` opens a stop's departure board by clicking a boarding or alighting stop button inside a trip leg.
-- `departures-single-stop` displays a stop's departure board directly when only one end of the trip is filled.
-- `departures-set-end` sets `Leave from here` or `Go here` from the inspector and updates the trip.
-- `departures-back` returns from the inspector to the planned trip options without clearing the trip.
-- `departures-language` keeps the open inspector across `Français` / `English`.
-
 ## How to get to it (user POV)
 
 - Click a stop button (such as `Tunney's Pasture` or `Rideau`) inside `Trip in detail`. The verb `Get on at` or `Get off at` stays outside the button.

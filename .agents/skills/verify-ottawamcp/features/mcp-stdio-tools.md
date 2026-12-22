@@ -2,15 +2,6 @@
 
 Stdio MCP tools expose all twelve `ottawamcp` tools (`commute_advice`, `find_place`, `find_route`, `find_stop`, `live_buses`, `next_departures`, `park_and_ride`, `reliability`, `road_events`, `route_schedule`, `service_status`, and `stop_schedule`) from the compiled server binary over standard input and output.
 
-## Sub-features
-
-- `mcp-list-tools` registers all twelve tools with titles.
-- `mcp-transit-tools` answers `find_stop`, `find_route` (including `mode` filter), `next_departures` (including `next_at` pagination up to `limit` 50), `stop_schedule`, `route_schedule`, `commute_advice` (including bus leg reliability when recorded), `service_status`, and `reliability` from the loaded SQLite schedule.
-- `mcp-departures-board` serves the HTML page that MCP Apps clients show for `next_departures`. The page contains no URL. It has a Refresh button and a map titled Where the buses are.
-- `mcp-live-buses` answers where a bus is from the `trip_id` of a departure or ride.
-- `mcp-point-tools` answers `find_place`, `road_events`, and `park_and_ride` without needing a schedule database.
-- `mcp-no-database` returns structured `NO_DATABASE` errors for transit tools (including `service_status` and `reliability`) when `gtfs.sqlite` does not exist while keeping point-based `find_place`, `road_events`, and `park_and_ride` working.
-
 ## How to get to it (user POV)
 
 - Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs mcp list` or `mcp call <tool> '<json>'`.

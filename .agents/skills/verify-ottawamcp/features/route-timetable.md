@@ -2,14 +2,6 @@
 
 `/en/routes` and `/fr/routes` show every trip of one OC Transpo or STO route on one service day, grouped by direction, with the time each trip leaves its first stop. Times are the timetable's, not live. Without `?route=`, the page redirects to route `7`.
 
-## Sub-features
-
-- `route-timetable-entry` opens the page from the planner header and directly.
-- `route-timetable-search` finds a route by number or name in the header field.
-- `route-timetable-day` shows each direction in a collapsible drawer whose summary highlights first/last times, typical (median) frequency, and trip count. Expanding a drawer reveals departure times grouped by hour, and a `Date` field changes the day.
-- `route-timetable-map` draws the route on a `Route map` with a stop count, `Direction shown on map` buttons, and stop popups with `View departures`.
-- `route-timetable-bilingual` keeps the route when the language link is used.
-
 ## How to get to it (user POV)
 
 - On `/en`, click `Routes` (`Lignes` on `/fr`).

@@ -2,15 +2,6 @@
 
 `/en/departures` and `/fr/departures` show the same departures board that MCP Apps clients draw for `next_departures`. A 4-digit stop code in `?stop=` loads that stop. With none, or one that is not four digits, the page redirects to stop `3009`. `Upcoming` and `Whole day` links switch between the live board and the day's timetable. The page forwards the board's tool calls to `/api/tools` and draws the stop and any live buses on a street map.
 
-## Sub-features
-
-- `stop-board-entry` opens the page from the planner header and directly.
-- `stop-board-search` uses the header field. It lists matches as you type a code or name, and `Show` opens a four-digit code or the first match.
-- `stop-board-stop` shows the board for a stop code, including its name, Refresh, and the street map.
-- `stop-board-split` drags the departures list and the map on a wide window. The map stays at least half the width.
-- `stop-board-bilingual` keeps the stop code when the language link is used.
-- `stop-board-day` opens `Whole day` for a stop and shows each route and destination in a collapsible drawer whose summary highlights first/last times, typical (median) frequency, and departure count. Expanding a drawer reveals times grouped by hour and a `View full route timetable` link, with a `Date` field to change the day.
-
 ## How to get to it (user POV)
 
 - On `/en`, click `Departures` (`Départs` on `/fr`).
