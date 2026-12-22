@@ -16,6 +16,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'The instructions that agents use to check the site before a change ships were updated to match it. Nothing changes for riders.',
     fr: 'Les instructions que les agents suivent pour vérifier le site avant un changement ont été mises à jour. Rien ne change pour les usagers.',
   },
+  '#243': {
+    en: 'A lot you pick now shows on the map even with its layer off, raising the phone panel brings it back into view, layer choices survive a reload, and on a computer new trip results scroll into view.',
+    fr: 'Un stationnement choisi s’affiche maintenant sur la carte même si sa couche est désactivée, remonter le panneau du téléphone le ramène à l’écran, les couches choisies survivent à un rechargement et, sur ordinateur, les nouveaux trajets défilent à l’écran.',
+  },
   '#241': {
     en: 'On a phone, the map now keeps your trip and the lot you picked above the bottom panel. Lot details scroll into view, map layers stay as you left them, parking space counts follow the NCC winter page, and “Go here” keeps the lot’s name.',
     fr: 'Sur un téléphone, la carte garde maintenant votre trajet et le stationnement choisi au-dessus du panneau du bas. La fiche d’un stationnement défile à l’écran, les couches de la carte restent comme vous les avez laissées, le nombre de places suit la page d’hiver de la CCN, et « Aller ici » conserve le nom du stationnement.',

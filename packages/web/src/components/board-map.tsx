@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationControl, setWorkerUrl } from 'maplibre-gl';
 import type { BusNotice } from '@ottawamcp/server';
 import { useEffect, useRef, useState } from 'react';
+import { translateAttribution } from '../map-attribution.ts';
 import { mapStyleUrl, parseTheme } from '../theme.ts';
 import { addOverlay, busBody, busImage, point, setFeatures } from './map-overlay.ts';
 import { useTheme } from './theme.tsx';
@@ -60,12 +61,14 @@ export function BoardMap({
     }
     created.touchZoomRotate.disableRotation();
     created.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    const stopTranslating = translateAttribution(node);
     created.on('style.load', () => {
       addOverlay(created, themeRef.current);
       setMap(created);
       setStyleVersion((version) => version + 1);
     });
     return () => {
+      stopTranslating();
       created.remove();
       setMap(null);
     };

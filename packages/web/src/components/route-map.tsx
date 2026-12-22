@@ -7,6 +7,7 @@ import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName } from '../stop-name.ts';
+import { translateAttribution } from '../map-attribution.ts';
 import { mapStyleUrl, parseTheme } from '../theme.ts';
 import { addOverlay, type Feature, point, type Position, setFeatures } from './map-overlay.ts';
 import { useTheme } from './theme.tsx';
@@ -83,6 +84,7 @@ export function RouteMap({
     }
     created.touchZoomRotate.disableRotation();
     created.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    const stopTranslating = translateAttribution(node);
     created.on('style.load', () => {
       addOverlay(created, themeRef.current);
       setMap(created);
@@ -131,6 +133,7 @@ export function RouteMap({
     return () => {
       popupRef.current?.remove();
       popupRef.current = null;
+      stopTranslating();
       created.remove();
       setMap(null);
     };
