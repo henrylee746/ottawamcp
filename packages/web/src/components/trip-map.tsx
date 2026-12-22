@@ -2,8 +2,9 @@
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { type Drawn, play, trackOf, type Tracks } from '../bus-track.ts';
 import { blankMapStyle, mapStyleUrl, parseTheme } from '../theme.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
@@ -15,6 +16,8 @@ setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url)
 const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 /** How far from a symbol a click still counts as on it. */
 const CLICK_REACH = 12;
+/** How often a bus with an estimated position moves on the map. */
+const MOVE_MS = 250;
 const CLICKABLE = ['events', 'lots', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
 
 export type Camera = { readonly center: Position; readonly zoom: number };
@@ -32,6 +35,8 @@ type Props = {
   lots: readonly Lot[];
   /** The ones the shown trip rides and the one the rider is looking at, drawn larger. */
   ownBuses: readonly Bus[];
+  /** The estimated movement of `ownBuses`. One without a track stays at its report. */
+  tracks: Tracks;
   otherBuses: readonly Bus[];
   inspected: Inspected | null;
   onInspect: (thing: Inspected) => void;
@@ -47,7 +52,9 @@ type Props = {
 
 type Trouble = 'unsupported' | 'no-background' | null;
 
-export default function TripMap({ view, legs, from, to, events, onRoute, lots, ownBuses, otherBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, settled }: Props) {
+const busKey = (bus: Bus) => `${bus.trip_id} ${bus.bus_number}`;
+
+export default function TripMap({ view, legs, from, to, events, onRoute, lots, ownBuses, tracks, otherBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, settled }: Props) {
   const { copy } = useCopy();
   const { theme } = useTheme();
   const themeRef = useRef(theme);
@@ -62,16 +69,26 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
   const [picked, setPicked] = useState<{ popup: Popup; content: HTMLElement; latitude: number; longitude: number } | null>(null);
 
   const hasTrip = legs.length > 0;
-  const inspectedAt = useMemo((): Position | null => {
+  const drawnRef = useRef(new Map<string, Drawn>());
+  /** Where `bus` is drawn now, remembered so that it never moves back. */
+  function drawnBus(bus: Bus): { position: Position; bearing: number | null } {
+    const track = trackOf(tracks, bus);
+    if (!track) return { position: [bus.longitude, bus.latitude], bearing: bus.bearing };
+    const key = busKey(bus);
+    const drawn = play(track, Date.now() / 1000, drawnRef.current.get(key));
+    drawnRef.current.set(key, drawn);
+    return { position: drawn.position, bearing: drawn.bearing ?? bus.bearing };
+  }
+
+  function inspectedAt(): Position | null {
     if (!inspected || inspected.kind === 'stop') return null;
-    const thing =
-      inspected.kind === 'event'
-        ? events.find(({ id }) => id === inspected.id)
-        : inspected.kind === 'lot'
-          ? lots.find(({ id }) => id === inspected.id)
-          : [...ownBuses, ...otherBuses].find(({ trip_id }) => trip_id === inspected.bus.trip_id);
+    if (inspected.kind === 'bus') {
+      const bus = [...ownBuses, ...otherBuses].find(({ trip_id }) => trip_id === inspected.bus.trip_id);
+      return bus ? drawnBus(bus).position : null;
+    }
+    const thing = inspected.kind === 'event' ? events.find(({ id }) => id === inspected.id) : lots.find(({ id }) => id === inspected.id);
     return thing && thing.longitude !== null && thing.latitude !== null ? [thing.longitude, thing.latitude] : null;
-  }, [inspected, events, lots, ownBuses, otherBuses]);
+  }
 
   const onZoomByUser = useEffectEvent(() => onUserZoom?.());
   const onMoved = useEffectEvent((moved: MapLibre) => {
@@ -191,28 +208,61 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     setFeatures(map, 'events', placed);
   }, [map, events, onRoute, hasTrip, styleVersion]);
 
+  const busFeature = (shown: MapLibre, bus: Bus, own: boolean, fontFamily: string) => {
+    const { position, bearing } = own ? drawnBus(bus) : { position: [bus.longitude, bus.latitude] satisfies Position, bearing: bus.bearing };
+    return point(position, {
+      id: bus.trip_id,
+      body: busBody(bus.trip_id),
+      icon: busImage(shown, bus.route, own, fontFamily, theme),
+      scale: own ? 1.1 : 0.85,
+      ...(bearing !== null && { bearing }),
+      ...(bus.bus_notice?.state === 'stuck' && { stuck: true }),
+    });
+  };
+  const drawOtherBuses = useEffectEvent((shown: MapLibre, fontFamily: string) => {
+    setFeatures(shown, 'buses', otherBuses.map((bus) => busFeature(shown, bus, false, fontFamily)));
+  });
+  const drawOwnBuses = useEffectEvent((shown: MapLibre, fontFamily: string) => {
+    setFeatures(shown, 'own-buses', ownBuses.map((bus) => busFeature(shown, bus, true, fontFamily)));
+  });
+  const drawRing = useEffectEvent((shown: MapLibre) => {
+    const at = inspectedAt();
+    setFeatures(shown, 'inspected', at ? [point(at)] : []);
+  });
+
   useEffect(() => {
     if (!map) return;
     const { fontFamily } = getComputedStyle(map.getContainer());
-    const draw = (bus: Bus, own: boolean) =>
-      point([bus.longitude, bus.latitude], {
-        id: bus.trip_id,
-        body: busBody(bus.trip_id),
-        icon: busImage(map, bus.route, own, fontFamily, theme),
-        scale: own ? 1.1 : 0.85,
-        ...(bus.bearing !== null && { bearing: bus.bearing }),
-        ...(bus.bus_notice?.state === 'stuck' && { stuck: true }),
-      });
     let current = true;
     void document.fonts.load(`700 14px ${fontFamily}`).then(() => {
-      if (!current) return;
-      setFeatures(map, 'buses', otherBuses.map((bus) => draw(bus, false)));
-      setFeatures(map, 'own-buses', ownBuses.map((bus) => draw(bus, true)));
+      if (current) drawOtherBuses(map, fontFamily);
     });
     return () => {
       current = false;
     };
-  }, [map, ownBuses, otherBuses, styleVersion, theme]);
+  }, [map, otherBuses, styleVersion, theme]);
+
+  useEffect(() => {
+    const tracked = new Set(ownBuses.filter((bus) => trackOf(tracks, bus)).map(busKey));
+    for (const key of drawnRef.current.keys()) if (!tracked.has(key)) drawnRef.current.delete(key);
+    if (!map) return;
+    const { fontFamily } = getComputedStyle(map.getContainer());
+    let current = true;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    void document.fonts.load(`700 14px ${fontFamily}`).then(() => {
+      if (!current) return;
+      drawOwnBuses(map, fontFamily);
+      if (tracked.size === 0) return;
+      timer = setInterval(() => {
+        drawOwnBuses(map, fontFamily);
+        if (inspected?.kind === 'bus') drawRing(map);
+      }, MOVE_MS);
+    });
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [map, ownBuses, tracks, inspected, styleVersion, theme]);
 
   useEffect(() => {
     if (map) setFeatures(map, 'lots', lots.map((lot) => point([lot.longitude, lot.latitude], { id: lot.id })));
@@ -220,8 +270,8 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
 
   useEffect(() => {
     if (!map) return;
-    setFeatures(map, 'inspected', inspectedAt ? [point(inspectedAt)] : []);
-  }, [map, inspectedAt, styleVersion]);
+    drawRing(map);
+  }, [map, inspected, events, lots, ownBuses, tracks, otherBuses, styleVersion]);
 
   const show = useEffectEvent((shown: MapLibre, also: readonly Position[] = []) => {
     const positions = [...also, ...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];
@@ -248,10 +298,11 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
 
   // Not when the thing itself moves, so a bus does not pull the map back after the rider has looked elsewhere.
   const bringIntoView = useEffectEvent((shown: MapLibre) => {
-    if (!inspectedAt || shown.getBounds().contains(inspectedAt)) return;
+    const at = inspectedAt();
+    if (!at || shown.getBounds().contains(at)) return;
     // How far the bus is from the trip is what the rider wants to see.
-    if (inspected?.kind === 'bus') show(shown, [inspectedAt]);
-    else shown.easeTo({ center: inspectedAt });
+    if (inspected?.kind === 'bus') show(shown, [at]);
+    else shown.easeTo({ center: at });
   });
   useEffect(() => {
     if (map && (inspected === null || inspected !== restoredInspected.current)) bringIntoView(map);
