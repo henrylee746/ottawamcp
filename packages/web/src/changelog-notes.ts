@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#245': {
+    en: 'The map now shows city buses once you zoom in, and moves them along their routes between position reports. Clicking a bus no longer makes it jump.',
+    fr: 'La carte affiche maintenant les autobus de la ville une fois que vous zoomez, et les déplace le long de leur circuit entre deux signalements. Cliquer sur un autobus ne le fait plus sauter.',
+  },
   '#244': {
     en: 'The instructions that agents use to check the site before a change ships were updated to match it. Nothing changes for riders.',
     fr: 'Les instructions que les agents suivent pour vérifier le site avant un changement ont été mises à jour. Rien ne change pour les usagers.',

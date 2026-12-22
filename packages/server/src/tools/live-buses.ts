@@ -18,7 +18,7 @@ export const liveBusesInput = z.object({
   trip_ids: z
     .array(z.string())
     .min(1)
-    .max(50)
+    .max(500)
     .optional()
     .describe('Only the buses running these trips. Use the trip_id of a departure from next_departures or a ride from commute_advice.'),
   route: z.string().trim().min(1).optional().describe('Only this route, e.g. "95". Covers both directions.'),
