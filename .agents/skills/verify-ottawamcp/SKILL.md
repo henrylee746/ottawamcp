@@ -112,7 +112,7 @@ All verification runs go through the executable Node 26 script [control-ottawamc
 Additional scripts in `./scripts/`:
 
 - `node .agents/skills/verify-ottawamcp/scripts/check-hosting.mjs <run url>`: verifies Streamable HTTP `/mcp` and the per-visitor rate limit.
-- `node .agents/skills/verify-ottawamcp/scripts/check-ci.mjs`: launches an isolated `--fixture` run, runs `doctor`, checks SSR HTML on `/en`, `/fr`, `/en/eval`, `/fr/eval`, `/en/mcp`, `/en/playground`, `/en/reliability`, and `/en/departures`, checks `/api/health`, `/api/status`, and `/api/reliability/daily?date=bad`, runs `check-hosting.mjs`, and cleans up. Also run in CI.
+- `node .agents/skills/verify-ottawamcp/scripts/check-ci.mjs`: launches an isolated `--fixture` run, runs `doctor`, checks SSR HTML on `/en`, `/fr`, `/en/eval`, `/fr/eval`, `/en/mcp`, `/en/playground`, `/en/reliability`, `/en/departures`, `/en/routes?route=1`, `/en/report`, and `/fr/report`, checks `/api/health`, `/api/status`, and `/api/reliability/daily?date=bad`, runs `check-hosting.mjs`, and cleans up. Also run in CI.
 
 Environment overrides:
 

@@ -26,5 +26,5 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 - [Tool playground and data freshness](./playground-and-status.md) covers `/en/playground`, `/fr/playground`, the freshness line, and `GET /api/status`.
 - [Public reliability page](./reliability-page.md) covers `/en/reliability` and `/fr/reliability`, empty history state, route picker, heatmap and table views, cell details, stop drill-down, `/api/reliability/daily` export, bilingual links, and mobile layout.
 - [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all twelve tools over stdio, `find_route` mode filtering, `next_departures` pagination, and `NO_DATABASE` vs missing-file behavior.
-- [Stop board](./stop-board.md) covers `/en/departures` and `/fr/departures`, stop-code suggestions, the street map, the embedded departures board, and a stop's whole day.
-- [Route timetable](./route-timetable.md) covers `/en/routes` and `/fr/routes`, route search, suggested routes, a day's trips by direction, and the date field.
+- [Stop board](./stop-board.md) covers `/en/departures` and `/fr/departures`, the default stop, stop search, the street map, the embedded departures board, and a stop's whole day.
+- [Route timetable](./route-timetable.md) covers `/en/routes` and `/fr/routes`, the default route, route search, a day's trips by direction, and the date field.

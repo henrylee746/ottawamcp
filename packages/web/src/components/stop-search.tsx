@@ -22,13 +22,12 @@ type Props = {
   onSelect?: (stopCode: string | null) => void;
   label?: string;
   hint?: string;
-  placeholder?: string;
   /** Shown as a button that calls `onSelect(null)` while a stop is chosen. */
   clearLabel?: string;
   noRouteMatchText?: string;
 };
 
-export function StopSearch({ language, stop, route = null, onSelect, label, hint, placeholder, clearLabel, noRouteMatchText }: Props) {
+export function StopSearch({ language, stop, route = null, onSelect, label, hint, clearLabel, noRouteMatchText }: Props) {
   const copy = COPY[language];
   const router = useRouter();
   const listId = useId();
@@ -122,14 +121,12 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
     <div className="stop-search">
       <form
         action={`/${language}/departures`}
-        onSubmit={
-          onSelect &&
-          ((event) => {
-            event.preventDefault();
-            const code = value.trim();
-            if (/^\d{4}$/.test(code)) choose(code);
-          })
-        }
+        onSubmit={(event) => {
+          event.preventDefault();
+          const query = value.trim();
+          const code = /^\d{4}$/.test(query) ? query : onSelect ? undefined : matches[0]?.stop_code;
+          if (code) choose(code);
+        }}
       >
         <label htmlFor={`${listId}-input`}>{label ?? copy.stopCode}</label>
         <input
@@ -141,7 +138,6 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
           aria-describedby={`${listId}-hint`}
           inputMode="text"
           autoComplete="off"
-          placeholder={placeholder}
           value={value}
           onChange={(event) => {
             setValue(event.target.value);
