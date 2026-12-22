@@ -52,7 +52,8 @@ export function createTrafficFeeds(fetchUrl: FetchJson, clock: () => number = Da
     fr: cached(EVENTS_TTL_MS, clock, () => load(`${BASE}/events?accept-language=fr`, parseRoadEvents)),
   };
   const lots = cached(LOTS_TTL_MS, clock, () => load(`${BASE}/park_and_ride`, parseParkAndRides));
-  const cycleLots = cached(LOTS_TTL_MS, clock, () => {
+  let lastCycleLots: readonly ParkAndCycleLot[] | null = null;
+  const loadCycleLots = () => {
     const winterPage = fetchPage(WINTER_PAGE_URL)
       .then(parseWinterPage)
       .catch((error: unknown) => {
@@ -68,6 +69,15 @@ export function createTrafficFeeds(fetchUrl: FetchJson, clock: () => number = Da
       },
       'NCC parking data service',
     );
+  };
+  const cycleLots = cached(LOTS_TTL_MS, clock, async () => {
+    try {
+      return (lastCycleLots = await loadCycleLots());
+    } catch (error) {
+      if (lastCycleLots === null) throw error;
+      console.error('ottawamcp NCC lots could not be refreshed, so the last ones read are kept:', error);
+      return lastCycleLots;
+    }
   });
   return {
     roadEvents: (language) => events[language](),

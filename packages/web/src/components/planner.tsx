@@ -269,7 +269,7 @@ export function Planner({
     trip.driveThenBike && request
       ? { from: request.from, to: request.to, language, ...(when.kind !== 'now' && { [when.kind]: when.at }) }
       : null;
-  const cycle = useDriveThenBike(cycleAsk, minutes);
+  const cycle = useDriveThenBike(cycleAsk, minutes + parkAndCycle.attempt);
   const [cycleShown, setCycleShown] = useState(false);
   const onMapCycle = cycleShown && cycle.status === 'ready' ? cycle : null;
   const transitLegs = useMemo(() => (commute ? mapLegs(commute, selected) : []), [commute, selected]);

@@ -118,6 +118,17 @@ test('the date does not change lots that are not summer lots', () => {
   }
 });
 
+test('lots already read stay when a later refresh fails', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let clock = 0;
+  let body: unknown = feed(row());
+  const traffic = createTrafficFeeds(async () => body, () => clock, async () => winterHtml);
+  const [before] = await traffic.parkAndCycle();
+  body = { error: { code: 500 } };
+  clock = 60 * 60_000;
+  assert.deepEqual(await traffic.parkAndCycle(), [before]);
+});
+
 test('the lots are kept for an hour, failures never, and a broken winter page leaves the feed alone', async (t) => {
   t.mock.method(console, 'error', () => {});
   let clock = 0;
