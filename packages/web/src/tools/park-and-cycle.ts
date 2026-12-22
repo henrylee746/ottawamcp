@@ -1,6 +1,7 @@
 import * as z from 'zod/v4';
 import type { ParkAndCycleLot, ParkAndCycleReply, Season } from '../park-and-cycle.ts';
 import type { ToolFailure } from './caller.ts';
+import { parseWinterPage, WINTER_PAGE_URL, type WinterPage, winterPageSeason } from './ncc-winter-page.ts';
 import { waitSeconds } from './rate-limit.ts';
 import { createTtlCache, type TtlCache } from './ttl-cache.ts';
 
@@ -30,8 +31,11 @@ const row = z.object({
   }),
 });
 
-/** Throws when the body is not a feature list, such as the error ArcGIS sends with HTTP 200. */
-export function parseParkAndCycle(body: unknown): ParkAndCycleLot[] {
+/**
+ * Throws when the body is not a feature list, such as the error ArcGIS sends with HTTP 200.
+ * Where the NCC winter parking page and the feed's season disagree, the page wins.
+ */
+export function parseParkAndCycle(body: unknown, winterPage: WinterPage | null = null): ParkAndCycleLot[] {
   const { features } = z.object({ features: z.array(z.unknown()) }).parse(body);
   return features.flatMap((feature): ParkAndCycleLot[] => {
     const parsed = row.safeParse(feature);
@@ -45,6 +49,7 @@ export function parseParkAndCycle(body: unknown): ParkAndCycleLot[] {
     // Some names, such as "Visitor Centre", only make sense inside the park.
     const inGatineauPark = properties.PORTFOLIO === 'GATINEAU PARK';
     const [longitude, latitude] = geometry.coordinates;
+    const pageSeason = winterPage && winterPageSeason(winterPage, { name: en, number: properties.NUMBER_, portfolio: properties.PORTFOLIO });
     return [
       {
         id: properties.OBJECTID,
@@ -55,7 +60,7 @@ export function parseParkAndCycle(body: unknown): ParkAndCycleLot[] {
         latitude,
         longitude,
         capacity: properties.CAPACITY && properties.CAPACITY > 0 ? properties.CAPACITY : null,
-        season: SEASONS[properties.SEASON] ?? 'unknown',
+        season: pageSeason ?? SEASONS[properties.SEASON] ?? 'unknown',
         paid: FEES[properties.FEE] ?? null,
       },
     ];
@@ -70,6 +75,7 @@ const fail = (status: number, error: ToolFailure, headers: Record<string, string
 export async function handleParkAndCycle(
   request: Request,
   fetchJson: (url: string) => Promise<unknown>,
+  fetchText: (url: string) => Promise<string>,
   { cache = defaultCache, now = Date.now }: { readonly cache?: TtlCache<readonly ParkAndCycleLot[]>; readonly now?: () => number } = {},
 ): Promise<Response> {
   const wait = waitSeconds(request);
@@ -77,7 +83,13 @@ export async function handleParkAndCycle(
   let lots = cache.get('lots', now());
   if (!lots) {
     try {
-      lots = parseParkAndCycle(await fetchJson(FEED_URL));
+      const winterPage = fetchText(WINTER_PAGE_URL)
+        .then(parseWinterPage)
+        .catch((error: unknown) => {
+          console.error('NCC winter parking page failed, so the feed alone sets the season', error);
+          return null;
+        });
+      lots = parseParkAndCycle(await fetchJson(FEED_URL), await winterPage);
       if (lots.length === 0) throw new Error('no usable lots');
     } catch (error) {
       console.error('NCC Park and Cycle lots failed', error);
