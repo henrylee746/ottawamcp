@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#259': {
+    en: 'The website now has a minimalist black-and-white look with new fonts (Inter for text and Geist Mono for code) in both light and dark modes, while keeping the transit line and vehicle colours.',
+    fr: 'Le site adopte maintenant un style minimaliste noir et blanc avec de nouvelles polices (Inter pour le texte et Geist Mono pour le code) en modes clair et sombre, tout en gardant les couleurs des lignes et des véhicules.',
+  },
   '#258': {
     en: 'Asking for a short answer from the trip planning tool on the “Try the tools” page now works instead of showing an error.',
     fr: 'Demander une réponse courte à l’outil de planification de trajet, à la page « Essayer les outils », fonctionne maintenant au lieu d’afficher une erreur.',
