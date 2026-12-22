@@ -367,7 +367,7 @@ describe('startGtfsRefresh', () => {
     assert.equal(fetches, 0);
   });
 
-  test('runs immediately when stale and backs off to retryMs after an error', async (t) => {
+  test('runs immediately when stale and backs off to retryMs after an error', { timeout: 10_000 }, async (t) => {
     const { dbPath } = makeTempDbPath();
     const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
     await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], dbPath, {
@@ -415,7 +415,7 @@ describe('startGtfsRefresh', () => {
     assert.deepEqual(events, ['error', 'not_modified']);
   });
 
-  test('stop cancels the check that is already scheduled', async (t) => {
+  test('stop cancels the check that is already scheduled', { timeout: 10_000 }, async (t) => {
     const { dbPath } = makeTempDbPath();
     const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
     await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], dbPath, {
