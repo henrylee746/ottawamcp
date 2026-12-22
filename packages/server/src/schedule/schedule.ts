@@ -322,8 +322,8 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     FROM trips t
     JOIN routes r ON r.id = t.route`;
   // CROSS JOIN makes SQLite start from the route, because its planner otherwise scans every timing to count a route's trips.
-  // A file built before trips_by_route keeps the plain join, since without the index CROSS JOIN is slower and can crash SQLite.
-  const countFrom = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'trips_by_route'").get()
+  const hasTripsByRouteIndex = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'trips_by_route'").get() !== undefined;
+  const countFrom = hasTripsByRouteIndex
     ? 'FROM routes r CROSS JOIN trips t ON t.route = r.id'
     : tripsJoinRoutes;
   const scheduledCalls = (from: string) => `
