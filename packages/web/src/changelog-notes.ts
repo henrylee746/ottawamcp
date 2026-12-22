@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#260': {
+    en: 'The changelog page now uses a cleaner timeline layout with a sticky month list, filters for All, Web, and Server updates, and changes grouped under New, Improved, and Fixed. Click any update to see its commit message and pull request.',
+    fr: 'La page du journal des modifications adopte maintenant une chronologie plus épurée avec une liste des mois fixe, des filtres pour les mises à jour Tous, Web et Serveur, et des changements regroupés sous Nouveau, Amélioré et Corrigé. Cliquez sur une mise à jour pour voir son message de commit et sa demande de fusion.',
+  },
   '#259': {
     en: 'The website now has a minimalist black-and-white look with new fonts (Inter for text and Geist Mono for code) in both light and dark modes, while keeping the transit line and vehicle colours.',
     fr: 'Le site adopte maintenant un style minimaliste noir et blanc avec de nouvelles polices (Inter pour le texte et Geist Mono pour le code) en modes clair et sombre, tout en gardant les couleurs des lignes et des véhicules.',

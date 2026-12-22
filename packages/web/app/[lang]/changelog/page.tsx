@@ -1,13 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CHANGELOG_COPY } from '../../../src/changelog-copy.ts';
-import { GuidePage, LanguageLink } from '../../../src/components/guide-page.tsx';
 import { noteFor } from '../../../src/changelog-notes.ts';
 import { parseChangelog, publicChangelog } from '../../../src/changelog.ts';
-import { isLanguage, LANGUAGES } from '../../../src/language.ts';
-import '../mcp/mcp-guide.css';
+import { ChangelogView, type ChangelogViewDay } from '../../../src/components/changelog-view.tsx';
+import { LanguageLink } from '../../../src/components/guide-page.tsx';
+import { SiteNote } from '../../../src/components/site-note.tsx';
+import { ThemeToggle } from '../../../src/components/theme-toggle.tsx';
+import { isLanguage, LANGUAGES, type Language } from '../../../src/language.ts';
 import './changelog.css';
 
 // The commit list is written before the site is built, so the page is built once with it.
@@ -32,47 +35,93 @@ function loadChangelog() {
   return existsSync(path) ? publicChangelog(parseChangelog(readFileSync(path, 'utf8'))) : [];
 }
 
+function toViewDays(days: ReturnType<typeof loadChangelog>, lang: Language): ChangelogViewDay[] {
+  return days.map(({ date, commits }) => ({
+    date,
+    commits: commits.map((commit) => {
+      const note = noteFor(commit);
+      const refLabel = commit.pullRequest ? `#${commit.pullRequest}` : commit.hash.slice(0, 7);
+      const href = commit.pullRequest
+        ? `${REPOSITORY}/pull/${commit.pullRequest}`
+        : `${REPOSITORY}/commit/${commit.hash}`;
+      const badge = commit.scope ? `${commit.scope} · ${refLabel}` : refLabel;
+      return {
+        hash: commit.hash,
+        type: commit.type,
+        scope: commit.scope,
+        message: commit.message,
+        note: note ? note[lang] : commit.subject,
+        href,
+        refLabel,
+        badge,
+      };
+    }),
+  }));
+}
+
 export default async function Page({ params }: Props) {
   const { lang } = await params;
   if (!isLanguage(lang)) notFound();
   const copy = CHANGELOG_COPY[lang];
-  const days = loadChangelog();
-  const longDate = (date: string) => new Date(date).toLocaleDateString(`${lang}-CA`, { dateStyle: 'long', timeZone: 'UTC' });
+  const days = toViewDays(loadChangelog(), lang);
+  const latestDate = days[0]?.date ?? null;
+  const updatedDate = (date: string) =>
+    new Date(`${date}T00:00:00Z`).toLocaleDateString(`${lang}-CA`, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
 
   return (
-    <GuidePage
-      navLabel={copy.navLabel}
-      backHref={`/${lang}`}
-      backLabel={copy.backToPlanner}
-      languageSwitch={<LanguageLink language={lang} path="/changelog" label={copy.otherLanguage} />}
-      title={copy.title}
-      intro={days.length > 0 ? copy.intro : copy.empty}
-    >
-      {days.map(({ date, commits }) => (
-        <section key={date} className="guide-section" aria-labelledby={`day-${date}`}>
-          <h2 id={`day-${date}`}>
-            <time dateTime={date}>{longDate(date)}</time>
-          </h2>
-          <ul className="changes">
-            {commits.map((commit) => {
-              const note = noteFor(commit);
-              return (
-                <li key={commit.hash}>
-                  <details className="change">
-                    <summary>{note ? note[lang] : commit.subject}</summary>
-                    <p className="change-dev" lang="en">
-                      {commit.message}{' '}
-                      <a href={commit.pullRequest ? `${REPOSITORY}/pull/${commit.pullRequest}` : `${REPOSITORY}/commit/${commit.hash}`}>
-                        {commit.pullRequest ? `#${commit.pullRequest}` : commit.hash.slice(0, 7)}
-                      </a>
-                    </p>
-                  </details>
-                </li>
-              );
-            })}
-          </ul>
+    <div className="cl-page">
+      <header className="cl-topbar">
+        <nav className="cl-topbar-inner" aria-label={copy.navLabel}>
+          <Link className="cl-back" href={`/${lang}`}>
+            <span aria-hidden="true">←</span>
+            <span>{copy.backToPlanner}</span>
+          </Link>
+          <div className="cl-topbar-controls">
+            <ThemeToggle />
+            <LanguageLink language={lang} path="/changelog" label={copy.otherLanguage} />
+          </div>
+        </nav>
+      </header>
+
+      <main className="cl-main">
+        <section className="cl-hero">
+          <div className="cl-eyebrow">
+            <span className="cl-eyebrow-brand">OTTAWAMCP</span>
+            <span className="cl-divider" aria-hidden="true" />
+            <span className="cl-eyebrow-label">{copy.eyebrow}</span>
+          </div>
+          <div className="cl-hero-grid">
+            <h1 className="cl-title">
+              {copy.heroLine1}
+              <br />
+              {copy.heroLine2}
+            </h1>
+            <p className="cl-lead">
+              {latestDate ? (
+                <>
+                  <span className="cl-lead-updated">
+                    {copy.updatedPrefix} {updatedDate(latestDate)}.
+                  </span>{' '}
+                  {copy.intro}
+                </>
+              ) : (
+                copy.empty
+              )}
+            </p>
+          </div>
         </section>
-      ))}
-    </GuidePage>
+
+        {days.length > 0 && <ChangelogView lang={lang} days={days} latestDate={latestDate} />}
+      </main>
+
+      <footer className="cl-footer">
+        <SiteNote />
+      </footer>
+    </div>
   );
 }
