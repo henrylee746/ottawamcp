@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#235': {
+    en: 'A test for the bus position watcher no longer depends on the speed of the machine running it. Nothing changes for riders.',
+    fr: 'Un test de la surveillance de la position des bus ne dépend plus de la vitesse de la machine qui l’exécute. Rien ne change pour les usagers.',
+  },
   '#234': {
     en: 'The trip planner map has a new layer for NCC Park and Cycle lots, where you can leave the car and bike the rest of the way. Summer-only lots are marked as likely closed in winter. Clicking where map symbols overlap now opens the one closest to your click.',
     fr: 'La carte du planificateur offre une nouvelle couche pour les parcs-o-vélo de la CCN, où vous pouvez laisser votre voiture et continuer à vélo. L’hiver, les stationnements d’été sont indiqués comme probablement fermés. Un clic là où des symboles se chevauchent ouvre maintenant le plus proche.',
