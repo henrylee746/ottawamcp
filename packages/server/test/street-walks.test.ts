@@ -65,6 +65,15 @@ describe('walks along streets', () => {
     near(result.options[0]!.walk_metres, 350);
   });
 
+  test('follow the walk limit of each request, not of the one before', async () => {
+    const city = await tinyCity({ stops: STOPS, trips: BUS, streets: [NORTH_BANK] });
+    const from = place([-550, 0]);
+    for (const [walk_limit_m, options] of [[600, 1], [300, 0], [300, 0], [600, 1]] as const) {
+      const { result } = await advise(city, { from, to: city.stop('B'), walk_limit_m });
+      assert.equal(result.options.length, options, `${walk_limit_m} m`);
+    }
+  });
+
   test('are estimated, and say so, for a place off the map', async () => {
     const city = await tinyCity({ stops: STOPS, trips: BUS, streets: [NORTH_BANK] });
     const { result } = await advise(city, { from: place([0, -500]), to: city.stop('B') });
