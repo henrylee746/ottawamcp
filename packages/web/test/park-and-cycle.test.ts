@@ -20,7 +20,7 @@ const only = (properties: Record<string, unknown>): ParkAndCycleLot => {
 
 const item = (text: string) => `<li data-id="a"><a href="https://example.test/?q=1&amp;r=2">${text}</a></li>`;
 const winterHtml = `<main><p>The following parking lots are open and maintained in winter. The other parking lots close for the season.</p>
-<h2>Ontario</h2><ul>${item('Sir George-Étienne Cartier Parkway P4')} <li><a>Champlain</a> (60 spaces)</li></ul>
+<h2>Ontario</h2><ul>${item('Sir George-Étienne Cartier Parkway P4 (40 spaces)')} <li><a>Champlain</a> (60 spaces)</li></ul>
 <p><strong>Greenbelt</strong></p><p>All Greenbelt parking lots remain open during the winter, with the exception of P24 (Carlsbad Springs).&nbsp;</p>
 <h2>Quebec</h2><ul><li>Jacques-Cartier Park South (135 spaces, $)</li></ul></main>`;
 
@@ -36,6 +36,16 @@ test('the NCC winter page overrides the season in the data, both ways', () => {
   assert.equal(season({ PORTFOLIO: 'GREENBELT', NUMBER_: '24', SEASON: 'ALL' }), 'summer');
   assert.equal(season({ PORTFOLIO: 'GREENBELT', NUMBER_: '18', SEASON: 'SUM' }), 'year-round');
   assert.equal(season({ PORTFOLIO: 'GATINEAU PARK', SEASON: 'SUM' }), 'summer');
+});
+
+test('the NCC winter page overrides the number of spaces, and marks paid lots', () => {
+  const page = parseWinterPage(winterHtml);
+  const lot = (properties: Record<string, unknown>) => parseParkAndCycle(feed(row(properties)), page)[0]!;
+  const spaces = (properties: Record<string, unknown>) => lot(properties).capacity;
+  assert.equal(spaces({ NAME_EN: 'Champlain (Ontario)', NUMBER_: '', CAPACITY: 55 }), 60);
+  assert.equal(spaces({ NAME_EN: 'Sir George-Étienne Cartier Parkway', NUMBER_: '4', CAPACITY: 35 }), 40);
+  assert.equal(lot({ NAME_EN: 'Jacques-Cartier Park South', NUMBER_: '', FEE: 'NO' }).paid, true);
+  assert.equal(lot({ NAME_EN: 'Champlain (Ontario)', NUMBER_: '', FEE: 'NO' }).paid, false);
 });
 
 test('a winter page that changed shape is rejected, not read as every lot closing', () => {
