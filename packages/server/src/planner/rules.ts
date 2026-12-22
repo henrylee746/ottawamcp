@@ -23,6 +23,10 @@ export const RULES = {
   bikeOnlyRadius: 8000,
   /** Extra seconds added when locking or racking a bike at a stop. Not charged on bike-only trips. */
   bikeLockSeconds: 60,
+  lotTries: 3,
+  parkAndCycleMinRide: 1000,
+  parkAndCycleMaxRide: 6500,
+  parkAndCycleMaxStreetRide: 8000,
   windowSeconds: 90 * 60,
   /** How far the window may move away from the asked time when it holds no journey. */
   maxSearchSeconds: 24 * 3600,

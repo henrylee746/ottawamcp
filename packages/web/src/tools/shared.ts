@@ -22,6 +22,7 @@ import {
   streetsDbPath,
   watchBuses,
 } from '@ottawamcp/server';
+import type { ParkAndCycleLot } from '@ottawamcp/server/park-and-cycle';
 import type * as z from 'zod/v4';
 import { connectTools, type ToolCaller, type ToolFailure } from './caller.ts';
 import { gridCacheKey, toolFailure } from './reliability-grid.ts';
@@ -38,6 +39,7 @@ type SharedServer = {
   databaseProblem(): Promise<ToolFailure | null>;
   knownStops(codes: readonly string[]): Promise<Readonly<Record<string, KnownStop>>>;
   status(): Promise<FeedStatus>;
+  parkAndCycle(): Promise<readonly ParkAndCycleLot[]>;
   reliabilityRoutes(): Promise<ReliabilityRoutes>;
   reliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
   uncachedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
@@ -87,6 +89,10 @@ export function sharedKnownStops(codes: readonly string[]): Promise<Readonly<Rec
 /** How fresh the data behind the tools is. It reads the same cached feeds the tools do. */
 export function sharedStatus(): Promise<FeedStatus> {
   return (globalThis.ottawaServer ??= startServer()).status();
+}
+
+export function sharedParkAndCycle(): Promise<readonly ParkAndCycleLot[]> {
+  return (globalThis.ottawaServer ??= startServer()).parkAndCycle();
 }
 
 /** The OC Transpo bus routes with recorded history, for the reliability page. Throws a ToolError when the timetable is missing. */
@@ -163,6 +169,7 @@ function startServer(): SharedServer {
       }
     },
     status: () => readFeedStatus({ dbPath, live, liveAgencies: { ocTranspo, sto }, alerts, traffic, now: Temporal.Now.instant(), usage, reliability: reliability.health() }),
+    parkAndCycle: traffic.parkAndCycle,
     reliabilityRoutes: async () => {
       const now = Date.now();
       const cached = routesCache.get('routes', now);

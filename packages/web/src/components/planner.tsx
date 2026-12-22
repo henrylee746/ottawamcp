@@ -265,12 +265,11 @@ export function Planner({
 
   const selected = commute ? Math.max(0, commute.options.findIndex((option) => optionKey(option) === trip.option)) : 0;
   const option = commute?.options[selected];
-  const spot = (position: [number, number] | null) => position && { longitude: position[0], latitude: position[1] };
   const cycleAsk =
     trip.driveThenBike && request
       ? { from: request.from, to: request.to, language, ...(when.kind !== 'now' && { [when.kind]: when.at }) }
       : null;
-  const cycle = useDriveThenBike(cycleAsk, parkAndCycle, spot(fromPosition), spot(toPosition), minutes);
+  const cycle = useDriveThenBike(cycleAsk, minutes + parkAndCycle.attempt);
   const [cycleShown, setCycleShown] = useState(false);
   const onMapCycle = cycleShown && cycle.status === 'ready' ? cycle : null;
   const transitLegs = useMemo(() => (commute ? mapLegs(commute, selected) : []), [commute, selected]);
@@ -294,7 +293,7 @@ export function Planner({
   // Events on the route stay visible when the others are turned off.
   const openEvent = inspected?.kind === 'event' ? inspected.id : null;
   const openLot = inspected?.kind === 'lot' ? inspected.id : null;
-  const openCycleLot = inspected?.kind === 'park-and-cycle' ? inspected.id : (onMapCycle?.lot.id ?? null);
+  const openCycleLot = inspected?.kind === 'park-and-cycle' ? inspected.id : (onMapCycle?.lot.lot_id ?? null);
   const shownEvents = useMemo(() => (layers.events ? allEvents : allEvents.filter((event) => onRoute.has(event.id) || event.id === openEvent)), [layers.events, allEvents, onRoute, openEvent]);
   const shownLots = useMemo(() => (layers.lots ? allLots : allLots.filter((lot) => lot.id === openLot)), [layers.lots, allLots, openLot]);
   const shownCycleLots = useMemo(() => (layers.parkAndCycle ? allParkAndCycle : allParkAndCycle.filter((lot) => lot.id === openCycleLot)), [layers.parkAndCycle, allParkAndCycle, openCycleLot]);
@@ -504,7 +503,7 @@ export function Planner({
       <button type="button" className="panel-resize" aria-label={copy.panelWidth} {...panel.sliderProps} />
       <section className="map-area" aria-label={copy.map}>
         <TripMap
-          view={`${fromPosition} ${toPosition} ${onMapCycle ? `cycle${onMapCycle.lot.id}` : option ? optionKey(option) : ''}`}
+          view={`${fromPosition} ${toPosition} ${onMapCycle ? `cycle${onMapCycle.lot.lot_id}` : option ? optionKey(option) : ''}`}
           legs={legs}
           from={legs[0]?.path[0] ?? fromPosition}
           to={legs.at(-1)?.path.at(-1) ?? toPosition}
