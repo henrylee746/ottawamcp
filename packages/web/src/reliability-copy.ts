@@ -4,7 +4,6 @@ import type { ReliabilityAgency } from './reliability-view.ts';
 const en = {
   title: 'How often OC Transpo and STO buses run late',
   description: 'How often each OC Transpo and STO bus route ran on time, by day and hour, from live predictions this site has recorded.',
-  navLabel: 'Page navigation',
   intro: 'Pick an agency, a route, and an OC Transpo stop if you like, to see how often its buses ran on time at each hour of the week. On time means from 1 minute early to 5 minutes late.',
   bannerEmpty:
     'Recording has only just started on this server, so there are no figures to show yet. Each hour needs enough trips over several days before it gets a figure. Come back in a few days.',
@@ -86,7 +85,6 @@ export type ReliabilityCopy = typeof en;
 const fr: ReliabilityCopy = {
   title: "Les autobus d'OC Transpo et de la STO sont-ils à l'heure?",
   description: "La ponctualité de chaque circuit d'autobus d'OC Transpo et de la STO, par jour et par heure, d'après les prévisions en temps réel enregistrées par ce site.",
-  navLabel: 'Navigation de la page',
   intro: "Choisissez un organisme, un circuit et un arrêt d'OC Transpo si vous voulez, pour voir à quelle fréquence ses autobus ont été à l'heure à chaque heure de la semaine. À l'heure veut dire de 1 minute d'avance à 5 minutes de retard.",
   bannerEmpty:
     "L'enregistrement vient de commencer sur ce serveur, il n'y a donc encore aucun chiffre à afficher. Chaque heure a besoin d'assez de trajets sur plusieurs jours avant d'avoir un chiffre. Revenez dans quelques jours.",

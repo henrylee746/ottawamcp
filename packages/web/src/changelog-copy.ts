@@ -4,7 +4,6 @@ import type { Language } from './language.ts';
 export type ChangelogCopy = {
   title: string;
   description: string;
-  navLabel: string;
   otherLanguage: string;
   eyebrow: string;
   heroLine1: string;
@@ -25,7 +24,6 @@ export const CHANGELOG_COPY: Record<Language, ChangelogCopy> = {
   en: {
     title: 'Changelog',
     description: 'Every change to the Ottawa trip planner and the ottawamcp server, newest first.',
-    navLabel: 'Page navigation',
     otherLanguage: 'Français',
     eyebrow: 'Release notes',
     heroLine1: 'What’s new',
@@ -44,7 +42,6 @@ export const CHANGELOG_COPY: Record<Language, ChangelogCopy> = {
   fr: {
     title: 'Journal des modifications',
     description: 'Toutes les modifications du planificateur de trajets d’Ottawa et du serveur ottawamcp, les plus récentes d’abord.',
-    navLabel: 'Navigation de la page',
     otherLanguage: 'English',
     eyebrow: 'Notes de version',
     heroLine1: 'Quoi de neuf',

@@ -10,7 +10,7 @@ import {
 } from '../mcp-guide.ts';
 import { useCopy } from './locale.tsx';
 import { SiteNote } from './site-note.tsx';
-import { ThemeToggle } from './theme-toggle.tsx';
+import { TopBar } from './page-controls.tsx';
 
 type CopyState = { readonly key: string; readonly status: 'copied' | 'failed' } | null;
 
@@ -167,199 +167,200 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
   }
 
   return (
-    <main className="guide">
-      <header className="guide-head">
-        <nav className="guide-nav" aria-label={guide.navLabel}>
-          <Link className="language" href={`/${language}/playground`}>
-            {guide.playgroundLink}
-          </Link>
-          <Link className="language" href={`/${language}/eval`}>
-            {guide.evalLink}
-          </Link>
-          <div className="header-controls">
-            <ThemeToggle />
-            <Link className="language" href={`/${other}/mcp`} lang={other} replace prefetch={false}>
-              {guide.otherLanguage}
+    <>
+      <TopBar>
+        <Link className="language" href={`/${other}/mcp`} lang={other} replace prefetch={false}>
+          {guide.otherLanguage}
+        </Link>
+      </TopBar>
+      <main className="guide">
+        <header className="guide-head">
+          <nav className="guide-nav" aria-label={guide.navLabel}>
+            <Link className="language" href={`/${language}/playground`}>
+              {guide.playgroundLink}
             </Link>
-          </div>
-        </nav>
-      </header>
+            <Link className="language" href={`/${language}/eval`}>
+              {guide.evalLink}
+            </Link>
+          </nav>
+        </header>
 
-      <div className="guide-hero">
-        <h1>{guide.title}</h1>
-        <p className="guide-intro">{guide.intro}</p>
-      </div>
-
-      <section className="guide-section" aria-labelledby={`${baseId}-endpoint`}>
-        <h2 id={`${baseId}-endpoint`}>{guide.endpointHeading}</h2>
-        <p className="guide-lead">{guide.endpointIntro}</p>
-        <div className="endpoint-box">
-          <div className="endpoint-value">
-            <span className="visually-hidden">{guide.endpointLabel}: </span>
-            <code>{endpoint.url}</code>
-          </div>
-          <button
-            type="button"
-            className="copy-button"
-            onClick={() => handleCopy('endpoint', endpoint.url, guide.endpointLabel)}
-          >
-            {copyButtonLabel('endpoint')}
-            <span className="visually-hidden"> {guide.endpointLabel}</span>
-          </button>
-        </div>
-        {guide.endpointLocalNote && <p className="note">{guide.endpointLocalNote}</p>}
-      </section>
-
-      <section className="guide-section" aria-labelledby={`${baseId}-clients`}>
-        <h2 id={`${baseId}-clients`}>{guide.clientsHeading}</h2>
-        <div className="segment-tabs client-tabs" role="tablist" aria-label={guide.clientsTablistLabel}>
-          {guide.clients.map((client, index) => {
-            const selected = client.id === activeId;
-            return (
-              <button
-                key={client.id}
-                ref={(el) => {
-                  tabRefs.current[index] = el;
-                }}
-                type="button"
-                role="tab"
-                id={`${baseId}-tab-${client.id}`}
-                className="segment"
-                aria-selected={selected}
-                aria-controls={`${baseId}-panel-${client.id}`}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => setActiveId(client.id)}
-                onKeyDown={(event) => handleTabKeyDown(index, event.key, () => event.preventDefault())}
-              >
-                <ClientIcon id={client.id} />
-                {client.label}
-              </button>
-            );
-          })}
+        <div className="guide-hero">
+          <h1>{guide.title}</h1>
+          <p className="guide-intro">{guide.intro}</p>
         </div>
 
-        {guide.clients.map((client) => {
-          const selected = client.id === activeId;
-          const prompt = renderSnippet(`client-${client.id}-prompt`, client.connectPrompt);
-          const steps = (
-            <>
-              <ol className="step-list">
-                {client.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              {client.snippets.map((snippet, index) => renderSnippet(`client-${client.id}-${index}`, snippet))}
-            </>
-          );
-          return (
-            <div
-              key={client.id}
-              role="tabpanel"
-              id={`${baseId}-panel-${client.id}`}
-              aria-labelledby={`${baseId}-tab-${client.id}`}
-              hidden={!selected}
-              className="guide-card client-panel"
-            >
-              <h3 className="client-head">
-                <ClientIcon id={client.id} />
-                {client.label}
-              </h3>
-              <p className="quiet">{client.summary}</p>
-              {client.installAction && (
-                <div className="install-row">
-                  <span className="code-label">{guide.oneClickNote}</span>
-                  <a
-                    className="install-button"
-                    href={client.installAction.href}
-                    {...(client.installAction.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                  >
-                    <ClientIcon id={client.id} />
-                    <span>{client.installAction.label}</span>
-                  </a>
-                </div>
-              )}
-              {!(client.collapseDetails && client.id === 'claude') && prompt}
-              {!client.collapseDetails ? (
-                steps
-              ) : (
-                <details className="client-details">
-                  <summary>{client.stepsHeading}</summary>
-                  <div className="client-details-body">
-                    {client.id === 'claude' && prompt}
-                    {steps}
-                  </div>
-                </details>
-              )}
+        <section className="guide-section" aria-labelledby={`${baseId}-endpoint`}>
+          <h2 id={`${baseId}-endpoint`}>{guide.endpointHeading}</h2>
+          <p className="guide-lead">{guide.endpointIntro}</p>
+          <div className="endpoint-box">
+            <div className="endpoint-value">
+              <span className="visually-hidden">{guide.endpointLabel}: </span>
+              <code>{endpoint.url}</code>
             </div>
-          );
-        })}
-      </section>
+            <button
+              type="button"
+              className="copy-button"
+              onClick={() => handleCopy('endpoint', endpoint.url, guide.endpointLabel)}
+            >
+              {copyButtonLabel('endpoint')}
+              <span className="visually-hidden"> {guide.endpointLabel}</span>
+            </button>
+          </div>
+          {guide.endpointLocalNote && <p className="note">{guide.endpointLocalNote}</p>}
+        </section>
 
-      <section className="guide-section" aria-labelledby={`${baseId}-prompts`}>
-        <h2 id={`${baseId}-prompts`}>{guide.promptsHeading}</h2>
-        <p className="guide-lead">{guide.promptsIntro}</p>
-        <div className="prompt-grid">
-          {guide.prompts.map((item) => {
-            const key = `prompt-${item.id}`;
-            return (
-              <article key={item.id} className="guide-card prompt-card">
-                <div className="prompt-head">
-                  <h3>{item.title}</h3>
-                  <button
-                    type="button"
-                    className="copy-button"
-                    onClick={() => handleCopy(key, item.prompt, item.title)}
-                  >
-                    {copyButtonLabel(key)}
-                    <span className="visually-hidden"> {item.title}</span>
-                  </button>
-                </div>
-                <p className="prompt-text">{item.prompt}</p>
-                <ul className="tool-chips" aria-label={guide.promptToolsLabel}>
-                  {item.tools.map((tool) => (
-                    <li key={tool}>
-                      <code>{tool}</code>
-                    </li>
+        <section className="guide-section" aria-labelledby={`${baseId}-clients`}>
+          <h2 id={`${baseId}-clients`}>{guide.clientsHeading}</h2>
+          <div className="segment-tabs client-tabs" role="tablist" aria-label={guide.clientsTablistLabel}>
+            {guide.clients.map((client, index) => {
+              const selected = client.id === activeId;
+              return (
+                <button
+                  key={client.id}
+                  ref={(el) => {
+                    tabRefs.current[index] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`${baseId}-tab-${client.id}`}
+                  className="segment"
+                  aria-selected={selected}
+                  aria-controls={`${baseId}-panel-${client.id}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setActiveId(client.id)}
+                  onKeyDown={(event) => handleTabKeyDown(index, event.key, () => event.preventDefault())}
+                >
+                  <ClientIcon id={client.id} />
+                  {client.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {guide.clients.map((client) => {
+            const selected = client.id === activeId;
+            const prompt = renderSnippet(`client-${client.id}-prompt`, client.connectPrompt);
+            const steps = (
+              <>
+                <ol className="step-list">
+                  {client.steps.map((step) => (
+                    <li key={step}>{step}</li>
                   ))}
-                </ul>
-              </article>
+                </ol>
+                {client.snippets.map((snippet, index) => renderSnippet(`client-${client.id}-${index}`, snippet))}
+              </>
+            );
+            return (
+              <div
+                key={client.id}
+                role="tabpanel"
+                id={`${baseId}-panel-${client.id}`}
+                aria-labelledby={`${baseId}-tab-${client.id}`}
+                hidden={!selected}
+                className="guide-card client-panel"
+              >
+                <h3 className="client-head">
+                  <ClientIcon id={client.id} />
+                  {client.label}
+                </h3>
+                <p className="quiet">{client.summary}</p>
+                {client.installAction && (
+                  <div className="install-row">
+                    <span className="code-label">{guide.oneClickNote}</span>
+                    <a
+                      className="install-button"
+                      href={client.installAction.href}
+                      {...(client.installAction.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    >
+                      <ClientIcon id={client.id} />
+                      <span>{client.installAction.label}</span>
+                    </a>
+                  </div>
+                )}
+                {!(client.collapseDetails && client.id === 'claude') && prompt}
+                {!client.collapseDetails ? (
+                  steps
+                ) : (
+                  <details className="client-details">
+                    <summary>{client.stepsHeading}</summary>
+                    <div className="client-details-body">
+                      {client.id === 'claude' && prompt}
+                      {steps}
+                    </div>
+                  </details>
+                )}
+              </div>
             );
           })}
-        </div>
-      </section>
+        </section>
 
-      <section className="guide-section guide-drawers" aria-label={`${guide.toolsHeading} / ${guide.limitsHeading}`}>
-        <details className="guide-drawer">
-          <summary id={`${baseId}-tools`}>
-            {guide.toolsHeading} ({guide.tools.length})
-          </summary>
-          <dl className="tool-dl">
-            {guide.tools.map((tool) => (
-              <div key={tool.name} className="tool-dl-row">
-                <dt>
-                  <code>{tool.name}</code>
-                </dt>
-                <dd>{tool.summary}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
+        <section className="guide-section" aria-labelledby={`${baseId}-prompts`}>
+          <h2 id={`${baseId}-prompts`}>{guide.promptsHeading}</h2>
+          <p className="guide-lead">{guide.promptsIntro}</p>
+          <div className="prompt-grid">
+            {guide.prompts.map((item) => {
+              const key = `prompt-${item.id}`;
+              return (
+                <article key={item.id} className="guide-card prompt-card">
+                  <div className="prompt-head">
+                    <h3>{item.title}</h3>
+                    <button
+                      type="button"
+                      className="copy-button"
+                      onClick={() => handleCopy(key, item.prompt, item.title)}
+                    >
+                      {copyButtonLabel(key)}
+                      <span className="visually-hidden"> {item.title}</span>
+                    </button>
+                  </div>
+                  <p className="prompt-text">{item.prompt}</p>
+                  <ul className="tool-chips" aria-label={guide.promptToolsLabel}>
+                    {item.tools.map((tool) => (
+                      <li key={tool}>
+                        <code>{tool}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              );
+            })}
+          </div>
+        </section>
 
-        <details className="guide-drawer">
-          <summary id={`${baseId}-limits`}>{guide.limitsHeading}</summary>
-          <ul className="limits-list">
-            {guide.limits.map((limit) => (
-              <li key={limit}>{limit}</li>
-            ))}
-          </ul>
-        </details>
-      </section>
+        <section className="guide-section guide-drawers" aria-label={`${guide.toolsHeading} / ${guide.limitsHeading}`}>
+          <details className="guide-drawer">
+            <summary id={`${baseId}-tools`}>
+              {guide.toolsHeading} ({guide.tools.length})
+            </summary>
+            <dl className="tool-dl">
+              {guide.tools.map((tool) => (
+                <div key={tool.name} className="tool-dl-row">
+                  <dt>
+                    <code>{tool.name}</code>
+                  </dt>
+                  <dd>{tool.summary}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
 
-      <SiteNote />
+          <details className="guide-drawer">
+            <summary id={`${baseId}-limits`}>{guide.limitsHeading}</summary>
+            <ul className="limits-list">
+              {guide.limits.map((limit) => (
+                <li key={limit}>{limit}</li>
+              ))}
+            </ul>
+          </details>
+        </section>
 
-      <p className="visually-hidden" role="status" aria-live="polite">
-        {announcement}
-      </p>
-    </main>
+        <SiteNote />
+
+        <p className="visually-hidden" role="status" aria-live="polite">
+          {announcement}
+        </p>
+      </main>
+    </>
   );
 }

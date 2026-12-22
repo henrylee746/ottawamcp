@@ -32,7 +32,6 @@ export default async function Page({ params, searchParams }: Props) {
   return (
     <GuidePage
       className="report-page"
-      navLabel={copy.navLabel}
       languageSwitch={<LanguageLink language={lang} path={`/report${query}`} label={copy.otherLanguage} />}
       title={copy.title}
       intro={copy.intro}

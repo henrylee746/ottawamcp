@@ -7,8 +7,8 @@ City road events, Park & Ride, theme switching, and bilingual UI let a rider tog
 - Toggle `Road events`, `Park & Ride`, `Park and Cycle (NCC)`, `OC Transpo buses`, or `STO buses` in `Layers` over the map. The drawer starts closed on a phone, so click `Layers` first there.
 - Choose `Bus near …` under a ride in the trip details, or check `OC Transpo buses` or `STO buses` over the map and click a bus.
 - Click a diamond or `P` marker on the map, or expand `Road events (N)` and `Park & Ride lots (N)` at the bottom of the left panel.
-- Click `Français` in the header of `/en` or `English` in the header of `/fr`.
-- Click the sun or moon button (`Switch to dark mode` / `Switch to light mode`, or `Passer au thème sombre` / `Passer au thème clair` on `/fr`) beside the language link on any page.
+- Click `Français` (or `English` on `/fr`) in the pill in the top-right corner of any page.
+- Click the sun or moon button (`Switch to dark mode` / `Switch to light mode`, or `Passer au thème sombre` / `Passer au thème clair` on `/fr`) beside the language link in that pill. The pill sits 10px from the top and right on every page. On the planner it floats over the map: the sheet slides over it, and below 900px it is hidden while `Layers` is open.
 
 ## Driving it with control-ottawamcp
 
