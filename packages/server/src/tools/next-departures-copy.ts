@@ -167,14 +167,12 @@ export function fill(template: string, values: Readonly<Record<string, string | 
   return template.replace(/\{(\w+)\}/g, (marker, name: string) => (name in values ? String(values[name]) : marker));
 }
 
-/** "waiting for bus to start", "no bus reporting yet" or "may be stuck, not moved in 7 min". */
 export function busNoticeText(notice: BusNotice, copy: DeparturesTextCopy = TEXT_COPY.en): string {
   if (notice.state === 'waiting_to_start') return copy.busWaiting;
   if (notice.state === 'no_bus_yet') return copy.busNone;
   return fill(copy.busStuck, { minutes: notice.stopped_minutes });
 }
 
-/** A status label such as "live, 4 min late" with the bus notice: one about a bus that has not started replaces it, a stuck one follows it. */
 export function withBusNotice(label: string, notice: BusNotice | null | undefined, copy: DeparturesTextCopy = TEXT_COPY.en): string {
   if (!notice) return label;
   return notice.state === 'stuck' ? `${label} - ${busNoticeText(notice, copy)}` : busNoticeText(notice, copy);

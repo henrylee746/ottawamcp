@@ -151,7 +151,6 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     return Math.floor(minutes / 1440) + ' ' + (minutes < 2880 ? t('oneDay') : t('manyDays'));
   }
 
-  // A bus that has not started its trip makes the live time unsure, so its state replaces the label and the countdown.
   function unstarted(departure) {
     var notice = departure.bus_notice;
     return !!notice && (notice.state === 'waiting_to_start' || notice.state === 'no_bus_yet');

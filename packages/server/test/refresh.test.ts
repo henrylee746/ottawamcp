@@ -263,7 +263,6 @@ describe('refreshGtfs', () => {
         feeds: FEEDS,
         fetchFn: async (url) => {
           fetchCount++;
-          await new Promise((resolve) => setTimeout(resolve, 25));
           return zipResponse(url, { etag: '"shared"' });
         },
       }),
@@ -332,7 +331,7 @@ describe('refreshGtfs', () => {
 });
 
 describe('startGtfsRefresh', () => {
-  test('skips missing databases and manual --zip imports', async () => {
+  test('skips missing databases and manual --zip imports', async (t) => {
     const { dbPath: missingDb } = makeTempDbPath();
     const { dbPath: zipDb } = makeTempDbPath();
     await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], zipDb, {
@@ -340,6 +339,7 @@ describe('startGtfsRefresh', () => {
       source_kind: 'zip',
     });
 
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     let fetches = 0;
     const h1 = startGtfsRefresh({
       dbPath: missingDb,
@@ -358,7 +358,10 @@ describe('startGtfsRefresh', () => {
       },
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 75));
+    for (let check = 0; check < 3; check++) {
+      t.mock.timers.tick(25);
+      await new Promise(setImmediate);
+    }
     h1.stop();
     h2.stop();
     assert.equal(fetches, 0);
@@ -406,7 +409,7 @@ describe('startGtfsRefresh', () => {
     assert.ok(attemptTimes[1]! - attemptTimes[0]! >= 30, 'expected retryMs backoff before retry');
   });
 
-  test('stop cancels the check that is already scheduled', async () => {
+  test('stop cancels the check that is already scheduled', async (t) => {
     const { dbPath } = makeTempDbPath();
     const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
     await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], dbPath, {
@@ -420,6 +423,7 @@ describe('startGtfsRefresh', () => {
       firstEvent = resolve;
     });
     const intervalMs = 50;
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const handle = startGtfsRefresh({
       dbPath,
       feeds: [FEEDS[0]],
@@ -432,12 +436,12 @@ describe('startGtfsRefresh', () => {
       onEvent: () => firstEvent(),
     });
 
-    // The next check is scheduled before onEvent returns, so stopping here cancels a real timer.
+    t.mock.timers.tick(1);
     await first;
     handle.stop();
     const fetchesAtStop = fetches;
-    // Waiting out several intervals is the behavior under test: a timer that survived stop() would fire in them.
-    await new Promise((resolve) => setTimeout(resolve, intervalMs * 4));
+    t.mock.timers.tick(intervalMs * 4);
+    await new Promise(setImmediate);
 
     assert.equal(fetches, fetchesAtStop);
   });

@@ -10,17 +10,12 @@ const LIVE_HORIZON_MS = 45 * 60_000;
 
 type Ride = { status: string; scheduled: string; expected: string; mode?: string; liveChecked?: boolean };
 
-/** "Waiting for bus to start", "No bus reporting yet" or "May be stuck, not moved in 7 min". */
 export function busNoticeText(notice: BusNotice, copy: Copy): string {
   if (notice.state === 'waiting_to_start') return copy.busWaiting;
   if (notice.state === 'no_bus_yet') return copy.busNone;
   return copy.busStuck(notice.stopped_minutes);
 }
 
-/**
- * "Live, 4 min late" beside a predicted time, or a scheduled caveat for O-Train / beyond the 45-min live window.
- * A bus that has not started its trip says so instead, and a stuck bus says so below it.
- */
 export function LiveStatus({ notice, ...ride }: Ride & { notice?: BusNotice | null | undefined }) {
   const { copy } = useCopy();
   const flag = notice && <span className="live live-off">{busNoticeText(notice, copy)}</span>;

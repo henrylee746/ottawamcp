@@ -24,7 +24,6 @@ type Reading = Awaited<ReturnType<LiveFeed['buses']>>;
 const OFF = { status: 'unavailable', reason: 'off' } as const;
 const instant = (clock: string) => Temporal.Instant.fromEpochMilliseconds(unix(clock) * 1000);
 
-/** trip0 runs A 08:05 to C 08:25. trip1 runs A 08:00 to C 09:00. */
 const line = () =>
   tinyCity({
     stops: { A: [0, 0], B: [3000, 0], C: [6000, 0] },
@@ -37,7 +36,6 @@ const line = () =>
 const MID_ROUTE: Spot = [1500, 0];
 const bus = (seen: string, spot: Spot = MID_ROUTE, trip = 'trip0'): Bus => ({ trip, route: '7', number: '4601', ...place(spot), seen });
 
-/** OC Transpo's feed as it reads at each clock time. Reads are at least 30 seconds apart, so each one fetches. */
 function feedOverTime() {
   let now = { clock: '08:00', buses: [] as Bus[] };
   const feed = createLiveFeed(
@@ -53,7 +51,6 @@ function feedOverTime() {
   };
 }
 
-/** The notice of trip0's bus after the feed is read at each `[clock, buses]` in turn, as live_buses gives it. */
 async function watched(city: TinyCity, polls: readonly (readonly [string, readonly Bus[]])[], trip = 'trip0') {
   const feed = feedOverTime();
   const notices = [];
@@ -65,14 +62,12 @@ async function watched(city: TinyCity, polls: readonly (readonly [string, readon
   return notices;
 }
 
-/** One poll a minute from `from` for `count` minutes, the bus reporting each minute where `spot` puts it. */
 const everyMinute = (from: string, count: number, spot: (i: number) => Spot = () => MID_ROUTE) =>
   Array.from({ length: count }, (_, i) => {
     const clock = Temporal.PlainTime.from(from).add({ minutes: i }).toString().slice(0, 5);
     return [clock, [bus(clock, spot(i))]] as const;
   });
 
-/** The notice next_departures gives a trip at stop C, with the feed read once at `clock`. */
 async function departureNotice(city: TinyCity, clock: string, buses: readonly Bus[], trip = 'trip0') {
   const live = await feedOverTime().read(clock, buses);
   const result = nextDepartures(
@@ -124,6 +119,11 @@ describe('a bus that may be stuck', () => {
     assert.deepEqual((await watched(city, everyMinute('08:00', 6))).at(-1), null);
     assert.deepEqual((await watched(city, everyMinute('08:35', 6))).at(-1), STUCK_5);
     assert.deepEqual((await watched(city, everyMinute('08:36', 6))).at(-1), null);
+  });
+
+  test('time spent standing before the trip starts does not count', async () => {
+    const notices = await watched(await line(), everyMinute('07:55', 16));
+    assert.deepEqual(notices.slice(-2), [null, STUCK_5]);
   });
 
   test('a bus on a trip the timetable does not have is never flagged', async () => {
@@ -203,7 +203,6 @@ describe('a bus that has not started its trip', () => {
 });
 
 describe('commute_advice', () => {
-  // OC Transpo route 1 to Bank / Somerset, then STO route 15, which leaves there at 08:20 and is due at 08:26.
   async function ride(stoBuses: () => Promise<Uint8Array>, brief = false) {
     const path = join(mkdtempSync(join(tmpdir(), 'ottawamcp-notice-')), 'gtfs.sqlite');
     await importGtfs(
