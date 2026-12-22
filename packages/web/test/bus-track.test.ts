@@ -97,3 +97,12 @@ test('jumps, facing no old direction, when the road it was on stops short of the
   const jumped = play(parked, 1060.25, drawn);
   assert.deepEqual([jumped.metres, jumped.position, jumped.bearing], [3300, [-75.68, 45.41], null]);
 });
+
+test('does not keep the heading from further on when it goes back to wait', () => {
+  const drawn = play(track, 1160, undefined);
+  const waiting: Track = [
+    [1160, 800, -75.7, 45.403],
+    [1340, 800, -75.7, 45.403],
+  ];
+  assert.equal(play(waiting, 1160.25, drawn).bearing, null);
+});

@@ -55,7 +55,9 @@ export function play(track: Track, now: number, drawn: Drawn | undefined): Drawn
 
   const behind = last?.road.filter(([, point], i, road) => point < track[0]![1] && (road[i + 1]?.[1] ?? Infinity) >= last.metres) ?? [];
   const road = behind.length > 0 ? [...behind, ...track] : track;
-  return { metres, position: positionAt(road, metres), bearing: bearingAt(road, metres) ?? last?.bearing ?? null, at: now, road };
+  // A bus moved back to where its road goes nowhere takes the reported heading, not the one from further on.
+  const kept = last && metres >= last.metres ? last.bearing : null;
+  return { metres, position: positionAt(road, metres), bearing: bearingAt(road, metres) ?? kept, at: now, road };
 }
 
 function positionAt(road: Track, metres: number): Drawn['position'] {
