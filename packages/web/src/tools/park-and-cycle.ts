@@ -7,7 +7,7 @@ import { createTtlCache, type TtlCache } from './ttl-cache.ts';
 const TTL_MS = 60 * 60_000;
 const FEED_URL = `https://services2.arcgis.com/WLyMuW006nKOfa5Z/arcgis/rest/services/NCC_Parking_Open_Portal/FeatureServer/0/query?${new URLSearchParams({
   where: "PARK_CYCLE='Y'",
-  outFields: 'OBJECTID,NUMBER_,NAME_EN,NAME_FR,CAPACITY,SEASON,FEE',
+  outFields: 'OBJECTID,NUMBER_,NAME_EN,NAME_FR,CAPACITY,SEASON,FEE,PORTFOLIO',
   outSR: '4326',
   f: 'geojson',
 })}`;
@@ -26,6 +26,7 @@ const row = z.object({
     CAPACITY: z.number().nullish(),
     SEASON: text,
     FEE: text,
+    PORTFOLIO: text,
   }),
 });
 
@@ -41,11 +42,16 @@ export function parseParkAndCycle(body: unknown): ParkAndCycleLot[] {
     if (!en) return [];
     // Several lots share one name, and only the lot number tells them apart.
     const suffix = properties.NUMBER_ ? ` (P${properties.NUMBER_})` : '';
+    // Some names, such as "Visitor Centre", only make sense inside the park.
+    const inGatineauPark = properties.PORTFOLIO === 'GATINEAU PARK';
     const [longitude, latitude] = geometry.coordinates;
     return [
       {
         id: properties.OBJECTID,
-        name: { en: en + suffix, fr: fr + suffix },
+        name: {
+          en: en + suffix + (inGatineauPark && !en.includes('Gatineau') ? ' (Gatineau Park)' : ''),
+          fr: fr + suffix + (inGatineauPark && !fr.includes('Gatineau') ? ' (parc de la Gatineau)' : ''),
+        },
         latitude,
         longitude,
         capacity: properties.CAPACITY && properties.CAPACITY > 0 ? properties.CAPACITY : null,

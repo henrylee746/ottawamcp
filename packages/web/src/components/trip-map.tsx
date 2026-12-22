@@ -8,7 +8,7 @@ import { blankMapStyle, mapStyleUrl, parseTheme } from '../theme.ts';
 import type { LotWithStatus } from '../use-park-and-cycle.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
-import { addOverlay, badgeImage, busBody, busImage, type Feature, middleOf, point, type Position, setFeatures } from './map-overlay.ts';
+import { addOverlay, badgeImage, busBody, busImage, type Feature, middleOf, nearestHit, point, type Position, setFeatures } from './map-overlay.ts';
 import { useTheme } from './theme.tsx';
 
 setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
@@ -87,7 +87,8 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
   const restoredInspected = useRef(initialCamera === null ? null : inspected);
 
   const onClick = useEffectEvent((clicked: MapLibre, x: number, y: number, longitude: number, latitude: number) => {
-    const [hit] = clicked.queryRenderedFeatures([[x - CLICK_REACH, y - CLICK_REACH], [x + CLICK_REACH, y + CLICK_REACH]], { layers: CLICKABLE });
+    const near = clicked.queryRenderedFeatures([[x - CLICK_REACH, y - CLICK_REACH], [x + CLICK_REACH, y + CLICK_REACH]], { layers: CLICKABLE });
+    const hit = nearestHit(near, { x, y }, (position) => clicked.project(position));
     if (hit) {
       const { id } = hit.properties;
       if (hit.source === 'events') onInspect({ kind: 'event', id: Number(id) });

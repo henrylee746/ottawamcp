@@ -483,6 +483,15 @@ function letter(draw: CanvasRenderingContext2D, size: number, text: string, font
   draw.fillText(text, size / 2, (size + ascent - descent) / 2);
 }
 
+/** The symbol whose centre is closest to a click, so that a neighbour drawn on top does not take it. A tie goes to the earlier one, which is drawn on top. */
+export function nearestHit<T extends { readonly geometry: { readonly type: string } }>(hits: readonly T[], click: { x: number; y: number }, project: (position: Position) => { x: number; y: number }): T | undefined {
+  const distance = ({ geometry }: T) => {
+    const at = project((geometry as unknown as { coordinates: Position }).coordinates);
+    return Math.hypot(at.x - click.x, at.y - click.y);
+  };
+  return hits.toSorted((a, b) => distance(a) - distance(b))[0];
+}
+
 /** The point halfway along a line. */
 export function middleOf(line: readonly Position[]): Position {
   const lengths = line.map((position, i) => (i === 0 ? 0 : Math.hypot(position[0] - line[i - 1]![0], position[1] - line[i - 1]![1])));

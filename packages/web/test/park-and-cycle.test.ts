@@ -33,6 +33,11 @@ describe('NCC Park and Cycle rows', () => {
     assert.deepEqual(only({ NAME_FR: ' ', NUMBER_: null }).name, { en: 'Parkway', fr: 'Parkway' });
   });
 
+  test('says when a lot is in Gatineau Park, unless its name already does', () => {
+    assert.deepEqual(only({ PORTFOLIO: 'GATINEAU PARK', NUMBER_: '', NAME_EN: 'Visitor Centre', NAME_FR: 'Centre des visiteurs' }).name, { en: 'Visitor Centre (Gatineau Park)', fr: 'Centre des visiteurs (parc de la Gatineau)' });
+    assert.equal(only({ PORTFOLIO: 'GATINEAU PARK', NAME_EN: 'Gatineau Park Gate' }).name.en, 'Gatineau Park Gate (P5)');
+  });
+
   test('treats a capacity of 0 or none as unknown', () => {
     assert.equal(only({ CAPACITY: 0 }).capacity, null);
     assert.equal(only({ CAPACITY: null }).capacity, null);
