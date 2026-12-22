@@ -1664,7 +1664,6 @@ td + td code {
 @media (max-width: 899px) {
   .layers {
     max-inline-size: calc(100% - 72px);
-    /* Ends where the sheet begins and scrolls, so a short screen can still reach every row. */
     max-block-size: max(46px, calc(100dvh - var(--sheet-height, 50dvh) - 20px));
     overflow-y: auto;
   }
