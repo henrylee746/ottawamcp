@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { estimates, summarize } from '../scripts/position-estimate.ts';
-import { metresAt, timeline } from '../src/live/position-estimate.ts';
+import { metresAt, timeline, timelineShift } from '../src/live/position-estimate.ts';
 import type { LiveCall } from '../src/live/trip-updates.ts';
 
 // Four stops 500 m apart, due a minute apart from 1000.
@@ -31,26 +30,11 @@ describe('position estimate', () => {
 
   test('anchors on the report and uses the predicted speed from there', () => {
     // At 1180 the timeline says 500 m, but the bus reported 250 m. It runs 500 m a minute.
-    const shown = estimates(late, { seenAt: 1180, metres: 250 }, 1210);
-    assert.deepEqual(shown, { dot: 250, predicted: 750, anchored: 500 });
-  });
-
-  test('never draws a bus behind its report', () => {
-    assert.deepEqual(estimates(late, { seenAt: 1180, metres: 900 }, 1190), { dot: 900, predicted: 900, anchored: 983.3333333333333 });
+    assert.equal(metresAt(late, 1210 + timelineShift('anchored', late, { seenAt: 1180, metres: 250 })), 500);
+    assert.equal(timelineShift('predicted', late, { seenAt: 1180, metres: 250 }), 0);
   });
 
   test('keeps a bus at the first stop until it is due to leave', () => {
-    assert.equal(estimates(late, { seenAt: 1000, metres: 0 }, 1100).anchored, 0);
-  });
-
-  test('summarizes errors and stops crossed', () => {
-    const summary = summarize([
-      { truth: 450, shown: { dot: 250, predicted: 750, anchored: 500 }, stops: [0, 500, 1000], age: 60 },
-    ]);
-    assert.ok(summary.dot && summary.predicted && summary.anchored);
-    assert.equal(summary.cases, 1);
-    assert.deepEqual([summary.dot.medianSignedMetres, summary.dot.wrongSideOfAStop], [-200, 0]);
-    assert.deepEqual([summary.predicted.medianOffMetres, summary.predicted.wrongSideOfAStop], [300, 1]);
-    assert.deepEqual([summary.anchored.within150m, summary.anchored.wrongSideOfAStop], [1, 0]);
+    assert.equal(timelineShift('anchored', late, { seenAt: 1000, metres: 0 }), 0);
   });
 });

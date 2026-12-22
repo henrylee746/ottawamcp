@@ -97,16 +97,11 @@ function timeAt(points: readonly TimelinePoint[], metres: number): number {
  */
 export type EstimateMethod = 'predicted' | 'anchored';
 
-/** The method that `scripts/measure-position-estimate.ts` found closer to the truth for each agency. */
+/** The method that came closer to the reported positions of each agency when both were measured. */
 export const ESTIMATE_METHODS: Readonly<Record<Agency, EstimateMethod>> = { 'oc-transpo': 'predicted', sto: 'anchored' };
 
 /** Seconds to add to a time before looking it up in the timeline. */
 export function timelineShift(method: EstimateMethod, points: readonly TimelinePoint[], fix: Fix): number {
   if (method === 'predicted' || fix.metres <= points[0]!.metres) return 0;
   return timeAt(points, fix.metres) - fix.seenAt;
-}
-
-/** Where to draw the bus at `time`, given its latest report. Never behind that report. */
-export function estimate(method: EstimateMethod, points: readonly TimelinePoint[], fix: Fix, time: number): number {
-  return Math.max(fix.metres, metresAt(points, time + timelineShift(method, points, fix)));
 }
