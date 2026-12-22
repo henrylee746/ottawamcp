@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#264': {
+    en: 'Pages load less code, the first trip after a restart is much quicker, and dragging the panel on a phone is smoother.',
+    fr: 'Les pages chargent moins de code, le premier trajet après un redémarrage est beaucoup plus rapide et le panneau glisse mieux sur un téléphone.',
+  },
   '#262': {
     en: 'Planning a trip is about twice as fast, with the same answers.',
     fr: 'La planification d’un trajet est environ deux fois plus rapide, avec les mêmes réponses.',
