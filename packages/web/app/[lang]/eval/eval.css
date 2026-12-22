@@ -1,6 +1,6 @@
 .eval {
   --arm-without: var(--edge);
-  --arm-with: var(--blue);
+  --arm-with: var(--accent);
 }
 
 .eval [data-arm='without'] {

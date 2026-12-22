@@ -3,8 +3,8 @@ export type Theme = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'ottawamcp-theme';
 
 export const THEME_COLORS: Record<Theme, string> = {
-  light: '#E9EEF3',
-  dark: '#0F161E',
+  light: '#F7F7F8',
+  dark: '#0A0A0A',
 };
 
 export const MAP_STYLES: Record<Theme, string> = {
@@ -36,7 +36,7 @@ export function blankMapStyle(theme: Theme) {
       {
         id: 'ground',
         type: 'background' as const,
-        paint: { 'background-color': theme === 'dark' ? '#0F161E' : '#E4EAEF' },
+        paint: { 'background-color': theme === 'dark' ? '#0A0A0A' : '#F2F2F2' },
       },
     ],
   };

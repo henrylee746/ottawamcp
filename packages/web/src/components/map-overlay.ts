@@ -5,12 +5,12 @@ import type { Theme } from '../theme.ts';
 
 /** The layers drawn over the base map. Everything that changes goes through `setFeatures`. */
 
-const INK = '#14263A';
-const ORANGE = '#F26B1D';
+const INK = '#0D0D0D';
+const ORANGE = '#D95F18';
 
 export const OVERLAY_PALETTE: Record<Theme, { ink: string; surface: string; casing: string; bike: string }> = {
-  light: { ink: '#14263A', surface: '#fff', casing: '#fff', bike: '#0E7C66' },
-  dark: { ink: '#E8EEF4', surface: '#17212C', casing: '#0F161E', bike: '#38B89B' },
+  light: { ink: '#0D0D0D', surface: '#FFFFFF', casing: '#FFFFFF', bike: '#0F766E' },
+  dark: { ink: '#F5F5F5', surface: '#161616', casing: '#0A0A0A', bike: '#2DD4BF' },
 };
 const BUS_RED = '#E31C23';
 const BUS_WHITE = '#F4F6F8';

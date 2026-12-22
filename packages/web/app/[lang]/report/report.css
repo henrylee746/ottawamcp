@@ -52,7 +52,7 @@
 .report-field input:focus-visible,
 .report-field select:focus-visible,
 .report-field textarea:focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -145,7 +145,7 @@
 }
 
 .report-issue-link {
-  color: var(--blue);
+  color: var(--accent);
   font-weight: 600;
 }
 

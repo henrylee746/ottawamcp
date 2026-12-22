@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Overpass } from 'next/font/google';
+import { Geist_Mono, Inter } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { LanguageProvider } from '../../src/components/locale.tsx';
@@ -10,7 +10,8 @@ import { THEME_COLORS, themeInitScript } from '../../src/theme.ts';
 import 'react-day-picker/style.css';
 import './styles.css';
 
-const overpass = Overpass({ subsets: ['latin'], variable: '--overpass' });
+const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
+const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-mono' });
 
 type Props = { params: Promise<{ lang: string }> };
 
@@ -32,7 +33,7 @@ export default async function Layout({ params, children }: Props & { children: R
   const { lang } = await params;
   if (!isLanguage(lang)) notFound();
   return (
-    <html lang={`${lang}-CA`} className={overpass.variable} suppressHydrationWarning>
+    <html lang={`${lang}-CA`} className={`${inter.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript() }} />
       </head>
