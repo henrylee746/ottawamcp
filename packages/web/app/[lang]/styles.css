@@ -1699,6 +1699,13 @@ td + td code {
   }
 }
 
+.drive-then-bike {
+  margin-block: 16px;
+  padding: 0 12px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+
 /* Data freshness */
 
 .feed-status {

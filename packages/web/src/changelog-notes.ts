@@ -8,6 +8,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Buses on the map no longer twitch as they turn, slide forward instead of jumping when their estimate moves ahead, and should appear sooner after you zoom in.',
     fr: 'Les autobus sur la carte ne tressautent plus dans les virages, glissent au lieu de sauter quand leur position estimée avance et devraient apparaître plus vite après un zoom.',
   },
+  '#253': {
+    en: 'One of the automatic tests no longer fails on a computer that happens to have a certain folder. Nothing changes on the site itself.',
+    fr: 'Un des tests automatiques n’échoue plus sur un ordinateur qui contient par hasard un certain dossier. Rien ne change sur le site lui-même.',
+  },
   '#246': {
     en: 'The written instructions for the agents that work on the site are shorter, and some of them are now automatic checks. Nothing changes on the site itself.',
     fr: 'Les instructions écrites pour les agents qui travaillent sur le site sont plus courtes, et certaines sont maintenant des vérifications automatiques. Rien ne change sur le site lui-même.',
@@ -19,6 +23,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
   '#244': {
     en: 'The instructions that agents use to check the site before a change ships were updated to match it. Nothing changes for riders.',
     fr: 'Les instructions que les agents suivent pour vérifier le site avant un changement ont été mises à jour. Rien ne change pour les usagers.',
+  },
+  '#242': {
+    en: 'New option: drive to an NCC Park and Cycle lot, then bike to your destination. The planner picks a lot on your way and shows the bike ride. The drive is not timed.',
+    fr: 'Nouvelle option : aller en voiture à un parc-o-vélo de la CCN, puis continuer à vélo jusqu’à destination. Le planificateur choisit un stationnement sur votre chemin et montre le trajet à vélo. Le temps en voiture n’est pas calculé.',
   },
   '#243': {
     en: 'A lot you pick now shows on the map even with its layer off, raising the phone panel brings it back into view, layer choices survive a reload, and on a computer new trip results scroll into view.',

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { createLiveFeed, mergeLiveFeeds } from '../src/live/live-feed.ts';
 import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
@@ -126,7 +129,7 @@ describe('readFeedStatus', () => {
 
   test('a missing timetable file is reported, not thrown', async () => {
     const status = await readFeedStatus({
-      dbPath: '/nonexistent/gtfs.sqlite',
+      dbPath: join(mkdtempSync(join(tmpdir(), 'ottawamcp-status-')), 'missing', 'gtfs.sqlite'),
       live: createLiveFeed(undefined),
       alerts: NO_SERVICE_ALERTS,
       traffic: down,
