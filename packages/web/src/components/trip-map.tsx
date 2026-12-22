@@ -72,7 +72,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
 
   const hasTrip = legs.length > 0;
   const drawnRef = useRef(new Map<string, Drawn>());
-  /** Where `bus` is drawn now, remembered so that it never moves back. */
+  /** Where `bus` is drawn now, remembered so that it can wait there for its track to catch up. */
   function drawnBus(bus: Bus): { position: Position; bearing: number | null } {
     const track = trackOf(tracks, bus);
     if (!track) return { position: [bus.longitude, bus.latitude], bearing: bus.bearing };

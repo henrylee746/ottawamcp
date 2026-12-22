@@ -16,14 +16,14 @@ export type Drawn = {
   readonly bearing: number | null;
 };
 
-/** Where to draw a bus at `now`, in Unix seconds. It never goes back from `last`: it waits there until the track catches up. */
+/** Where to draw a bus at `now`, in Unix seconds. It waits at `last` while the track will catch up to it, and otherwise goes back to the track. */
 export function play(track: Track, now: number, last: Drawn | undefined): Drawn {
   const next = track.findIndex(([at]) => at > now);
   const [from, to] = next === -1 ? [track.at(-1)!, track.at(-1)!] : [track[Math.max(0, next - 1)]!, track[next]!];
   const share = to[0] > from[0] ? Math.min(1, Math.max(0, (now - from[0]) / (to[0] - from[0]))) : 1;
   const between = (part: 1 | 2 | 3) => from[part] + share * (to[part] - from[part]);
   const metres = between(1);
-  if (last && last.metres >= metres) return last;
+  if (last && last.metres >= metres && last.metres <= track.at(-1)![1]) return last;
   return { metres, position: [between(2), between(3)], bearing: bearingAt(track, metres) };
 }
 
