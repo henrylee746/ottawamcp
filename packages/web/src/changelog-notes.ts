@@ -8,6 +8,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Smooth bus movement is now an experimental setting under Layers, off by default. Without it, buses stay at their last GPS report and show at every zoom.',
     fr: 'Le mouvement fluide des autobus est maintenant un réglage expérimental sous Couches, désactivé par défaut. Sans lui, les autobus restent à leur dernier signalement GPS et s’affichent à tous les niveaux de zoom.',
   },
+  '#251': {
+    en: 'On the trip planner, the data credits and the unofficial notice now sit in a Disclaimers section that you can open.',
+    fr: 'Dans le planificateur, les mentions des données et l’avis de non-affiliation sont maintenant dans une section Avertissements que vous pouvez ouvrir.',
+  },
   '#250': {
     en: 'AI assistants connected to the server can now plan a drive to an NCC Park and Cycle lot and a bike ride from it. The website uses the same planning. The drive is not timed.',
     fr: 'Les assistants IA branchés au serveur peuvent maintenant planifier un trajet en voiture jusqu’à un parc-o-vélo de la CCN, puis à vélo. Le site utilise la même planification. Le trajet en voiture n’est pas chronométré.',

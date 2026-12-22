@@ -23,6 +23,7 @@ import { CityLists } from './city-lists.tsx';
 import { FeedStatusBar } from './feed-status-bar.tsx';
 import { LICENCE_URL, NccCredit, ReportBugLink } from './site-note.tsx';
 import { StoCredit } from './sto-credit.tsx';
+import { useOpenWhilePrinting } from './use-open-while-printing.ts';
 import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails, type NamedSpot } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
 import { useCopy } from './locale.tsx';
@@ -126,6 +127,8 @@ export function Planner({
   const [busView, setBusView] = useState<BusView>(null);
   const cameraRef = useRef(restored?.camera ?? null);
   const layersRef = useRef<HTMLDetailsElement>(null);
+  const creditsRef = useRef<HTMLDetailsElement>(null);
+  useOpenWhilePrinting(creditsRef);
   const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.parkAndCycle) + Number(layers.ocBuses) + Number(layers.stoBuses);
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>(restored?.sheetSnap ?? 'split');
@@ -495,17 +498,20 @@ export function Planner({
           </Link>
           <p className="quiet">{copy.useWithAiSummary}</p>
         </aside>
-        <p className="credits">
-          {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. <NccCredit /> {copy.credits.disclaimer}
-        </p>
-        <StoCredit />
+        <ToolLog />
+        <details className="more more-quiet print-credits" ref={creditsRef}>
+          <summary>{copy.disclaimers}</summary>
+          <p className="credits">
+            {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. <NccCredit /> {copy.credits.disclaimer}
+          </p>
+          <StoCredit />
+        </details>
         <p className="credits credit-links">
           <Link className="language" href={`/${language}/changelog`}>
             {copy.changelogLink}
           </Link>
           <ReportBugLink className="language" />
         </p>
-        <ToolLog />
         </div>
       </main>
       <button type="button" className="panel-resize" aria-label={copy.panelWidth} {...panel.sliderProps} />
