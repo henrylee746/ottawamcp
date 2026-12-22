@@ -56,3 +56,33 @@ test('goes back when the new track ends before where the bus was drawn', () => {
   assert.ok(Math.abs(back.position[1] - 45.406) < 1e-9);
   assert.equal(play(behind, 1290, back).metres, 1500);
 });
+
+test('slides forward to a track that is ahead of it, along the road it was on', () => {
+  const drawn = play(track, 1060, undefined);
+  // The next report says the bus is already 200 m east of the corner, 700 m ahead of where it was drawn.
+  const ahead: Track = [
+    [1060, 1700, -75.6974, 45.41],
+    [1160, 2700, -75.6874, 45.41],
+  ];
+  const first = play(ahead, 1060.25, drawn);
+  assert.ok(first.metres > 1000 && first.metres < 1200);
+  // Still on the northbound street, not cutting across the corner.
+  assert.equal(first.position[0], -75.7);
+  let last = first;
+  for (let now = 1060.5; now <= 1075; now += 0.25) last = play(ahead, now, last);
+  assert.equal(last.metres, play(ahead, 1075, undefined).metres);
+});
+
+test('keeps pointing along the road past a kink in its line', () => {
+  // North, with a 3 m step to the west half way.
+  const kinked: Track = [
+    [1000, 0, -75.7, 45.4],
+    [1010, 100, -75.7, 45.4009],
+    [1010.3, 103, -75.70004, 45.4009],
+    [1020, 203, -75.70004, 45.4018],
+  ];
+  for (let now = 1009; now <= 1012; now += 0.25) {
+    const { bearing } = play(kinked, now, undefined);
+    assert.ok(Math.min(bearing!, 360 - bearing!) < 10, `${now}: ${bearing}`);
+  }
+});
