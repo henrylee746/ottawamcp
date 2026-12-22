@@ -146,16 +146,20 @@ describe('a bus that may be stuck', () => {
     assert.match(liveBusesText(where), /bus 4601: not near a stop .* at 08:15:00, may be stuck, not moved in 5 min/);
   });
 
-  test('the server reads the bus feed every minute so the count spans visitors, and stops when asked', async () => {
-    let reads = 0;
-    const feed = { trips: async () => OFF, buses: async () => (reads++, OFF) };
-    const watcher = watchBuses([feed, feed], 10);
-    await new Promise((resolve) => setTimeout(resolve, 45));
+  test('the server reads the bus feed every minute so the count spans visitors, and stops when asked', (t) => {
+    t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    const reads = { ocTranspo: 0, sto: 0 };
+    const feed = (agency: keyof typeof reads) => ({ trips: async () => OFF, buses: async () => (reads[agency]++, OFF) });
+    const watcher = watchBuses([feed('ocTranspo'), feed('sto')]);
+    t.mock.timers.tick(59_999);
+    assert.deepEqual(reads, { ocTranspo: 0, sto: 0 });
+    t.mock.timers.tick(1);
+    assert.deepEqual(reads, { ocTranspo: 1, sto: 1 });
+    t.mock.timers.tick(60_000);
+    assert.deepEqual(reads, { ocTranspo: 2, sto: 2 });
     watcher.stop();
-    const seen = reads;
-    assert.ok(seen >= 4, `read ${seen} times`);
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    assert.equal(reads, seen);
+    t.mock.timers.tick(60_000);
+    assert.deepEqual(reads, { ocTranspo: 2, sto: 2 });
   });
 });
 
