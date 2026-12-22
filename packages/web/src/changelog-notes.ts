@@ -8,9 +8,25 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'AI assistants connected to the server can now plan a drive to an NCC Park and Cycle lot and a bike ride from it. The website uses the same planning. The drive is not timed.',
     fr: 'Les assistants IA branchés au serveur peuvent maintenant planifier un trajet en voiture jusqu’à un parc-o-vélo de la CCN, puis à vélo. Le site utilise la même planification. Le trajet en voiture n’est pas chronométré.',
   },
+  '#254': {
+    en: 'A new check keeps the list of installed software versions in step with the rest of the project. Nothing changes for riders.',
+    fr: 'Une nouvelle vérification garde la liste des versions des logiciels installés à jour avec le reste du projet. Rien ne change pour les usagers.',
+  },
+  '#249': {
+    en: 'Buses on the map no longer twitch as they turn, slide forward instead of jumping when their estimate moves ahead, and should appear sooner after you zoom in.',
+    fr: 'Les autobus sur la carte ne tressautent plus dans les virages, glissent au lieu de sauter quand leur position estimée avance et devraient apparaître plus vite après un zoom.',
+  },
+  '#253': {
+    en: 'One of the automatic tests no longer fails on a computer that happens to have a certain folder. Nothing changes on the site itself.',
+    fr: 'Un des tests automatiques n’échoue plus sur un ordinateur qui contient par hasard un certain dossier. Rien ne change sur le site lui-même.',
+  },
   '#246': {
     en: 'The written instructions for the agents that work on the site are shorter, and some of them are now automatic checks. Nothing changes on the site itself.',
     fr: 'Les instructions écrites pour les agents qui travaillent sur le site sont plus courtes, et certaines sont maintenant des vérifications automatiques. Rien ne change sur le site lui-même.',
+  },
+  '#252': {
+    en: 'The page showing how often buses run late loads faster.',
+    fr: 'La page sur la fréquence des retards d’autobus se charge plus vite.',
   },
   '#245': {
     en: 'The map now shows city buses once you zoom in, and moves them along their routes between position reports. Clicking a bus no longer makes it jump.',
