@@ -54,7 +54,6 @@ export function Panel({ title, backLabel, onClose, picked, children }: Shared & 
   );
 }
 
-/** `picked` changes each time the rider picks something, even the thing already open. */
 type Shared = { backLabel: string; onClose: (() => void) | null; picked?: unknown };
 export type { Shared as PanelProps };
 

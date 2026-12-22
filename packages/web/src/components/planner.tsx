@@ -178,14 +178,14 @@ export function Planner({
   const lots = useTool('park_and_ride', { language, limit: 25 });
   const parkAndCycle = useParkAndCycle();
 
-  // On a wide screen the form and the links above it push a new trip's results below the fold.
   const formRef = useRef<HTMLFormElement>(null);
   const ends = request ? JSON.stringify([request.from, request.to]) : null;
   const shownEnds = useRef(ends);
   useEffect(() => {
     if (ends === shownEnds.current || (ends !== null && plan.status !== 'ready')) return;
     shownEnds.current = ends;
-    if (ends !== null && window.matchMedia('(min-width: 900px)').matches) formRef.current?.scrollIntoView({ block: 'start' });
+    // Details opened while the trip was loading stay where they are.
+    if (ends !== null && !inspected && window.matchMedia('(min-width: 900px)').matches) formRef.current?.scrollIntoView({ block: 'start' });
   }, [ends, plan.status]);
 
   function rememberStops(entries: readonly (readonly [string, KnownStop])[]) {

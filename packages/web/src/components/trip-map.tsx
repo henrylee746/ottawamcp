@@ -346,7 +346,6 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     if (map && (inspected === null || inspected !== restoredInspected.current)) bringIntoView(map);
   }, [map, inspected]);
 
-  // A raised sheet can cover what the rider is looking at. A lowered one cannot, and a zoom lowers it.
   const lastShare = useRef(sheetShare);
   useEffect(() => {
     const raised = sheetShare > lastShare.current;
