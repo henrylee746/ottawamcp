@@ -6,7 +6,7 @@ import { ESTIMATE_METHODS, metresAt, scheduledCalls, timeline, type TimelinePoin
 import type { LiveTrips } from './trip-updates.ts';
 import type { LiveBus } from './vehicles.ts';
 
-/** Where a bus is at `at`, in Unix seconds. `metres` are along its trip's shape. */
+/** Where a vehicle is at `at`, in Unix seconds. `metres` are along its trip's shape. */
 export type TrackPoint = [at: number, metres: number, lon: number, lat: number];
 /** The estimated movement of a vehicle. It moves steadily from each point to the next. */
 export type BusTrack = readonly TrackPoint[];

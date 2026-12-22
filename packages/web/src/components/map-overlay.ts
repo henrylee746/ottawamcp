@@ -228,7 +228,7 @@ export function busImage(map: MapLibre, route: string, own: boolean, fontFamily:
   return name;
 }
 
-/** Draws a route number the way the time ruler shows it, or with rounder corners for a train, and returns the image's name. */
+/** Draws a route number the way the time ruler shows it and returns the image's name. */
 export function badgeImage(map: MapLibre, route: string, colour: string, fontFamily: string, theme: Theme = 'light', corner = 3): string {
   const palette = OVERLAY_PALETTE[theme];
   const name = `${theme} badge ${corner} ${colour} ${route}`;

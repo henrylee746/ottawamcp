@@ -8,7 +8,7 @@ export function trackOf(tracks: Tracks, bus: { readonly trip_id: string; readonl
   return tracks[bus.trip_id]?.[bus.bus_number];
 }
 
-/** Where a bus was drawn. `metres` are along its route. */
+/** Where a vehicle was drawn. `metres` are along its route. */
 export type Drawn = {
   readonly metres: number;
   readonly position: [longitude: number, latitude: number];
@@ -16,7 +16,7 @@ export type Drawn = {
   readonly bearing: number | null;
 };
 
-/** Where to draw a bus at `now`, in Unix seconds. It waits at `last` while the track will catch up to it, and otherwise goes back to the track. */
+/** Where to draw a vehicle at `now`, in Unix seconds. It waits at `last` while the track will catch up to it, and otherwise goes back to the track. */
 export function play(track: Track, now: number, last: Drawn | undefined): Drawn {
   const next = track.findIndex(([at]) => at > now);
   const [from, to] = next === -1 ? [track.at(-1)!, track.at(-1)!] : [track[Math.max(0, next - 1)]!, track[next]!];

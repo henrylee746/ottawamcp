@@ -3,7 +3,6 @@ import { describe, test } from 'node:test';
 import { scheduledTrains } from '../src/live/scheduled-trains.ts';
 import { place, tinyCity } from './tiny-city.ts';
 
-/** 3 km east at 10 m/s, two minutes at B, then 3 km north. The R1 bus drives the same way at the same times. */
 const { schedule } = await tinyCity({
   stops: { A: [0, 0], B: [3000, 0], C: [3000, 3000] },
   trips: [

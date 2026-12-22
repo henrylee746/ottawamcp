@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ScheduledTrain } from '@ottawamcp/server';
-import type { TrainsReply } from './trains.ts';
+import { onDeviceClock, type TrainsReply } from './trains.ts';
 import { useMinutes } from './use-minutes.ts';
 
 const REFRESH_MS = 30_000;
@@ -19,6 +19,8 @@ export function useTrains(shown: boolean): { readonly trains: readonly Scheduled
   const [trains, setTrains] = useState(NO_TRAINS);
   const [failed, setFailed] = useState(false);
   const refresh = useMinutes(shown, REFRESH_MS);
+  // A failure is not carried over to the next time the layer is shown.
+  if (!shown && failed) setFailed(false);
 
   useEffect(() => {
     if (!shown) return;
@@ -26,7 +28,7 @@ export function useTrains(shown: boolean): { readonly trains: readonly Scheduled
     void load(controller.signal).then((reply) => {
       if (controller.signal.aborted) return;
       setFailed(!reply.ok);
-      if (reply.ok) setTrains(reply.trains);
+      if (reply.ok) setTrains(onDeviceClock(reply.trains, reply.now, Date.now() / 1000));
     });
     return () => controller.abort();
   }, [shown, refresh]);

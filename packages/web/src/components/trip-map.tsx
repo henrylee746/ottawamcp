@@ -46,7 +46,6 @@ type Props = {
   /** The estimated movement of `ownBuses` and `otherBuses`. One without a track stays at its report. */
   tracks: Tracks;
   otherBuses: readonly Bus[];
-  /** Placed by the timetable, not by a report. */
   trains: readonly ScheduledTrain[];
   inspected: Inspected | null;
   onInspect: (thing: Inspected) => void;

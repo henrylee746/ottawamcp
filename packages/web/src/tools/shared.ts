@@ -116,7 +116,7 @@ export function sharedDailyReliabilityCsv(date: number): string | null {
   return (globalThis.ottawaServer ??= startServer()).dailyReliabilityCsv(date);
 }
 
-/** The O-Train trips running now by the timetable, or null when there is no timetable. */
+/** The O-Train trips the timetable has running now or about to leave, or null when there is no timetable. */
 export function sharedScheduledTrains(): Promise<readonly ScheduledTrain[] | null> {
   return (globalThis.ottawaServer ??= startServer()).scheduledTrains();
 }
