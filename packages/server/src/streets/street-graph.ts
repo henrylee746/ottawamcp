@@ -1,4 +1,5 @@
 import { distanceMeters } from '../geo.ts';
+import { getOrSet } from '../get-or-set.ts';
 import { type OsmWay, readNodes, readWays } from './osm-pbf.ts';
 
 /**
@@ -92,11 +93,7 @@ export function buildStreetGraph(
 ): StreetGraph {
   const neighbours = new Map<number, Set<number>>();
   const undirected = new Map<number, Set<number>>();
-  const add = (map: Map<number, Set<number>>, from: number, to: number) => {
-    let known = map.get(from);
-    if (!known) map.set(from, (known = new Set()));
-    known.add(to);
-  };
+  const add = (map: Map<number, Set<number>>, from: number, to: number) => getOrSet(map, from, () => new Set()).add(to);
   for (const { nodes, tags } of ways) {
     const dir = tags ? direction(tags) : 0;
     for (let i = 1; i < nodes.length; i++) {
@@ -143,16 +140,12 @@ function keptNodes(
   const mainBox = boxOf(main, places);
   const kept = [...main];
   for (const part of parts) {
-    if (part === main || oneSegment(part)) continue;
+    if (part === main || part.length === 2) continue;
     // A place can snap to any street within MAX_JOIN_METRES, so a nearer component would steal that snap.
     if (gapMetres(mainBox, boxOf(part, places)) <= MAX_JOIN_METRES * 2) continue;
     kept.push(...part);
   }
   return kept;
-}
-
-function oneSegment(part: readonly number[]): boolean {
-  return part.length === 2;
 }
 
 function connectedComponents(neighbours: ReadonlyMap<number, ReadonlySet<number>>): number[][] {

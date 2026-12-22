@@ -3,11 +3,12 @@ import { DatabaseSync } from 'node:sqlite';
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import { type LatLon, slicePath } from '../geo.ts';
+import { getOrSet } from '../get-or-set.ts';
 import type { Calls } from '../live/predict.ts';
 import type { Agency } from './agency.ts';
 import { type Mode, ModeSchema } from './mode.ts';
 import { SCHEMA_VERSION } from './schema.ts';
-import { ACTIVE_SERVICES, serviceDateParams, toGtfsDate } from './service-day.ts';
+import { ACTIVE_SERVICES, fromGtfsDate, serviceDateParams, toGtfsDate } from './service-day.ts';
 import type { DayType } from '../reliability/history.ts';
 import { decodeShape } from './shape.ts';
 import type { StopCode } from './stop-code.ts';
@@ -211,11 +212,6 @@ FROM day JOIN ends ON ends.pattern = day.pattern
 ORDER BY day.secs
 `;
 
-function fromGtfsDate(value: string): Temporal.PlainDate {
-  const n = Number(value);
-  return Temporal.PlainDate.from({ year: Math.floor(n / 10_000), month: Math.floor(n / 100) % 100, day: n % 100 });
-}
-
 /** Orders route numbers as riders count them, so 7 comes before 61. */
 export const numberOrder = new Intl.Collator('en', { numeric: true });
 
@@ -283,19 +279,17 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     JOIN timings tm ON tm.id = ts.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
     WHERE ts.timing = ? ORDER BY ts.seq
   `);
-  const tripTimesQuery = db.prepare(`
-    SELECT r.short_name AS route, r.agency, r.mode, ps.sequence, s.code, s.gtfs_id AS stop_id, t.start + ts.arrive AS arrive, t.start + ts.depart AS depart
-    FROM trips t JOIN routes r ON r.id = t.route JOIN timing_stops ts ON ts.timing = t.timing
+  const callsOfTrip = `FROM trips t JOIN routes r ON r.id = t.route JOIN timing_stops ts ON ts.timing = t.timing
     JOIN timings tm ON tm.id = t.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
     JOIN stops s ON s.id = ps.stop
-    WHERE t.gtfs_id = ? ORDER BY ts.seq
+    WHERE t.gtfs_id = ?`;
+  const tripTimesQuery = db.prepare(`
+    SELECT r.short_name AS route, r.agency, r.mode, ps.sequence, s.code, s.gtfs_id AS stop_id, t.start + ts.arrive AS arrive, t.start + ts.depart AS depart
+    ${callsOfTrip} ORDER BY ts.seq
   `);
   const tripEndsQuery = db.prepare(`
     SELECT r.agency, r.mode, t.start + ts.arrive AS arrive, t.start + ts.depart AS depart, s.lat, s.lon
-    FROM trips t JOIN routes r ON r.id = t.route JOIN timing_stops ts ON ts.timing = t.timing
-    JOIN timings tm ON tm.id = t.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
-    JOIN stops s ON s.id = ps.stop
-    WHERE t.gtfs_id = ? AND ts.seq IN ((SELECT min(seq) FROM timing_stops WHERE timing = t.timing), (SELECT max(seq) FROM timing_stops WHERE timing = t.timing))
+    ${callsOfTrip} AND ts.seq IN ((SELECT min(seq) FROM timing_stops WHERE timing = t.timing), (SELECT max(seq) FROM timing_stops WHERE timing = t.timing))
     ORDER BY ts.seq
   `);
   const tripEndsCache = new Map<string, TripEnds | null>();
@@ -400,20 +394,13 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   const scheduledCountCache = new Map<string, number>();
   const scheduledByHourCache = new Map<string, ReadonlyMap<number, number>>();
   const activeKeyFor = (serviceDate: Temporal.PlainDate): string => {
-    const key = toGtfsDate(serviceDate);
-    let activeKey = activeKeyCache.get(key);
-    if (activeKey === undefined) {
-      const rows = activeServicesQuery.all(serviceDateParams(serviceDate)) as { service: string }[];
-      activeKey = rows.map((row) => row.service).join('\0');
-      activeKeyCache.set(key, activeKey);
-    }
-    return activeKey;
+    return getOrSet(activeKeyCache, toGtfsDate(serviceDate), () => activeServicesQuery.all(serviceDateParams(serviceDate)).map((row) => row['service']).join('\0'));
   };
 
   return {
     timezone,
-    feedStart: fromGtfsDate(metaValue('feed_start')),
-    feedEnd: fromGtfsDate(metaValue('feed_end')),
+    feedStart: fromGtfsDate(Number(metaValue('feed_start'))),
+    feedEnd: fromGtfsDate(Number(metaValue('feed_end'))),
     stops,
     get routes() {
       return (routes ??= readRoutes(db));
@@ -460,17 +447,14 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       return { route: first.route, agency: first.agency, mode: first.mode, calls, start: first.depart };
     },
     tripEnds(gtfsId) {
-      let ends = tripEndsCache.get(gtfsId);
-      if (ends === undefined) {
+      return getOrSet(tripEndsCache, gtfsId, () => {
         const rows = tripEndsQuery.all(gtfsId) as TripEndRow[];
         const first = rows[0];
         const last = rows.at(-1);
-        ends = first && last
+        return first && last
           ? { agency: first.agency, mode: first.mode, start: first.depart, end: last.arrive, first: { lat: first.lat, lon: first.lon }, last: { lat: last.lat, lon: last.lon } }
           : null;
-        tripEndsCache.set(gtfsId, ends);
-      }
-      return ends;
+      });
     },
     tripShape(gtfsId) {
       const rows = tripShapeQuery.all(gtfsId) as TripShapeRow[];
@@ -493,36 +477,23 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     },
     scheduledTrips({ route, agency = 'oc-transpo', stop, serviceDate, hour }) {
       const key = `${activeKeyFor(serviceDate)}\0${agency}\0${route}\0${stop ?? ''}\0${hour ?? ''}`;
-      let count = scheduledCountCache.get(key);
-      if (count === undefined) {
-        const row = scheduledTripsQuery.get({ ...serviceDateParams(serviceDate), agency, route, code: stop, hour }) as { n: number };
-        count = row.n;
-        scheduledCountCache.set(key, count);
-      }
-      return count;
+      return getOrSet(scheduledCountCache, key, () => (scheduledTripsQuery.get({ ...serviceDateParams(serviceDate), agency, route, code: stop, hour }) as { n: number }).n);
     },
     scheduledTripsByHour({ route, agency = 'oc-transpo', stop, serviceDate }) {
       const key = `${activeKeyFor(serviceDate)}\0${agency}\0${route}\0${stop ?? ''}`;
-      let byHour = scheduledByHourCache.get(key);
-      if (byHour === undefined) {
+      return getOrSet(scheduledByHourCache, key, () => {
         const rows = scheduledTripsByHourQuery.all({ ...serviceDateParams(serviceDate), agency, route, code: stop }) as HourCountRow[];
-        byHour = new Map(rows.map(({ hour, n }) => [hour, n] as const));
-        scheduledByHourCache.set(key, byHour);
-      }
-      return byHour;
+        return new Map(rows.map(({ hour, n }) => [hour, n] as const));
+      });
     },
     dayType(serviceDate, agency = 'oc-transpo') {
-      const key = `${agency}\0${toGtfsDate(serviceDate)}`;
-      if (dayTypeCache.has(key)) return dayTypeCache.get(key)!;
-      const params = { ...serviceDateParams(serviceDate), agency };
-      const rows = dayTypeTripsQuery.all(params) as DayTypeRow[];
-      let result: DayType | null = null;
-      if (rows.length > 0) {
+      return getOrSet(dayTypeCache, `${agency}\0${toGtfsDate(serviceDate)}`, () => {
+        const params = { ...serviceDateParams(serviceDate), agency };
         let weekday = 0;
         let saturday = 0;
         let sunday = 0;
         let exceptionOnly = 0;
-        for (const { days, trips } of rows) {
+        for (const { days, trips } of dayTypeTripsQuery.all(params) as DayTypeRow[]) {
           if (days === null || days === 0) {
             exceptionOnly += trips;
             continue;
@@ -532,41 +503,24 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
           if ((days & 0b1000000) !== 0) sunday += trips;
         }
         if (weekday + saturday + sunday > 0) {
-          if (sunday > saturday && sunday > weekday) result = 'sunday';
-          else if (saturday > weekday && saturday > sunday) result = 'saturday';
-          else if (weekday > saturday && weekday > sunday) result = 'weekday';
-        } else if (exceptionOnly > 0 && serviceDate.dayOfWeek <= 5 && cancelledRegularDayQuery.get(params) !== undefined) {
-          result = 'sunday';
+          if (sunday > saturday && sunday > weekday) return 'sunday';
+          if (saturday > weekday && saturday > sunday) return 'saturday';
+          return weekday > saturday && weekday > sunday ? 'weekday' : null;
         }
-      }
-      dayTypeCache.set(key, result);
-      return result;
+        return exceptionOnly > 0 && serviceDate.dayOfWeek <= 5 && cancelledRegularDayQuery.get(params) !== undefined ? 'sunday' : null;
+      });
     },
     platforms(code) {
       return new Map((platformsQuery.all(code) as PlatformRow[]).map(({ gtfs_id: gtfsId, platform }) => [gtfsId, platform] as const));
     },
     headsign(gtfsId) {
-      let headsign = headsignCache.get(gtfsId);
-      if (headsign === undefined) {
-        const row = headsignQuery.get(gtfsId) as { headsign: string } | undefined;
-        headsign = row ? row.headsign : null;
-        headsignCache.set(gtfsId, headsign);
-      }
-      return headsign;
+      return getOrSet(headsignCache, gtfsId, () => (headsignQuery.get(gtfsId) as { headsign: string } | undefined)?.headsign ?? null);
     },
     stopName(gtfsId, agency) {
-      const cacheKey = `${agency ?? ''}\0${gtfsId}`;
-      let name = stopNameCache.get(cacheKey);
-      if (name === undefined) {
-        const row = (
-          agency
-            ? (stopNameByAgencyQuery.get(gtfsId, agency) ?? stopNameByCodePresence[agency].get(gtfsId) ?? stopNameQuery.get(gtfsId))
-            : stopNameQuery.get(gtfsId)
-        ) as { name: string } | undefined;
-        name = row ? row.name : null;
-        stopNameCache.set(cacheKey, name);
-      }
-      return name;
+      return getOrSet(stopNameCache, `${agency ?? ''}\0${gtfsId}`, () => {
+        const known = agency && (stopNameByAgencyQuery.get(gtfsId, agency) ?? stopNameByCodePresence[agency].get(gtfsId));
+        return ((known || stopNameQuery.get(gtfsId)) as { name: string } | undefined)?.name ?? null;
+      });
     },
     importedOn() {
       const value = meta.get('imported_at');

@@ -28,7 +28,6 @@ export function summariseDelays(delays: readonly number[]): DelaySummary | null 
   const countOf = (matches: (delay: number) => boolean) => sorted.reduce((sum, [delay, count]) => (matches(delay) ? sum + count : sum), 0);
   const early = countOf((delay) => delay < ON_TIME_EARLIEST);
   const late = countOf((delay) => delay > ON_TIME_LATEST);
-  /** The value at rank ceil(p * n) of all delays in order, so a percentile is always a delay that was observed. */
   const nearestRank = (p: number) => {
     let left = Math.ceil(p * delays.length);
     return sorted.find(([, count]) => (left -= count) <= 0)![0];

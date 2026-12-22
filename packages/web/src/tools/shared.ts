@@ -34,6 +34,7 @@ type GridInput = z.output<typeof reliabilityGridInput>;
 type KnownStop = { readonly name: string; readonly latitude: number; readonly longitude: number };
 type SharedServer = {
   readonly tools: Promise<ToolCaller>;
+  unmeteredTools(): Promise<ToolCaller>;
   readonly mcp: McpHandler;
   readonly gridCache: TtlCache<ReliabilityGridResult>;
   databaseProblem(): Promise<ToolFailure | null>;
@@ -67,56 +68,8 @@ function logRefresh(event: RefreshEvent): void {
   }
 }
 
-export function sharedTools(): Promise<ToolCaller> {
-  return (globalThis.ottawaServer ??= startServer()).tools;
-}
-
-/** The same tools for MCP clients over HTTP. */
-export function sharedMcp(): McpHandler {
-  return (globalThis.ottawaServer ??= startServer()).mcp;
-}
-
-export function sharedDatabaseProblem(): Promise<ToolFailure | null> {
-  return (globalThis.ottawaServer ??= startServer()).databaseProblem();
-}
-
-/** Resolves 4-digit stop codes from the loaded timetable for SSR, returning `{}` when missing or unreadable. */
-export function sharedKnownStops(codes: readonly string[]): Promise<Readonly<Record<string, KnownStop>>> {
-  if (codes.length === 0) return Promise.resolve({});
-  return (globalThis.ottawaServer ??= startServer()).knownStops(codes);
-}
-
-/** How fresh the data behind the tools is. It reads the same cached feeds the tools do. */
-export function sharedStatus(): Promise<FeedStatus> {
-  return (globalThis.ottawaServer ??= startServer()).status();
-}
-
-export function sharedParkAndCycle(): Promise<readonly ParkAndCycleLot[]> {
-  return (globalThis.ottawaServer ??= startServer()).parkAndCycle();
-}
-
-/** The OC Transpo bus routes with recorded history, for the reliability page. Throws a ToolError when the timetable is missing. */
-export function sharedReliabilityRoutes(): Promise<ReliabilityRoutes> {
-  return (globalThis.ottawaServer ??= startServer()).reliabilityRoutes();
-}
-
-/** Every day type and hour of a route, or one stop of it. Throws a ToolError for a route or stop with no history. */
-export function sharedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult> {
-  return (globalThis.ottawaServer ??= startServer()).reliabilityGrid(input);
-}
-
-export function uncachedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult> {
-  return (globalThis.ottawaServer ??= startServer()).uncachedReliabilityGrid(input);
-}
-
-/** Shared in-memory cache for `/api/reliability/grid` and SSR reliability pages. */
-export function sharedReliabilityGridCache(): TtlCache<ReliabilityGridResult> {
-  return (globalThis.ottawaServer ??= startServer()).gridCache;
-}
-
-/** The route-by-hour summary CSV of one service date, as YYYYMMDD, or null when nothing was recorded. Throws when the history cannot be read. */
-export function sharedDailyReliabilityCsv(date: number): string | null {
-  return (globalThis.ottawaServer ??= startServer()).dailyReliabilityCsv(date);
+export function shared(): SharedServer {
+  return (globalThis.ottawaServer ??= startServer());
 }
 
 function startServer(): SharedServer {
@@ -138,6 +91,7 @@ function startServer(): SharedServer {
     store.withSchedule((schedule) => reliabilityGrid({ schedule, history, now: Temporal.Now.instant() }, input));
   return {
     tools,
+    unmeteredTools: () => connectTools(() => createServer.unmetered()),
     mcp: createMcpHandler(createServer),
     gridCache,
     async databaseProblem() {

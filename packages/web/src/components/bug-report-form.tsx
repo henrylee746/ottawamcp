@@ -66,18 +66,14 @@ export function BugReportForm({ language, initialPage, directEnabled }: Props) {
     setState({ kind: 'idle' });
   }
 
+  const fail = (message: string, fallbackUrl?: string) => setState({ kind: 'error', message, fallbackUrl });
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedSummary = summary.trim();
     const trimmedDetails = details.trim();
-    if (trimmedSummary.length < 5) {
-      setState({ kind: 'error', message: copy.validation.summaryShort });
-      return;
-    }
-    if (trimmedDetails.length < 10) {
-      setState({ kind: 'error', message: copy.validation.detailsShort });
-      return;
-    }
+    if (trimmedSummary.length < 5) return fail(copy.validation.summaryShort);
+    if (trimmedDetails.length < 10) return fail(copy.validation.detailsShort);
 
     if (!directEnabled) {
       window.open(githubUrl, '_blank', 'noopener,noreferrer');
@@ -116,20 +112,13 @@ export function BugReportForm({ language, initialPage, directEnabled }: Props) {
       }
       if (response.status === 429) {
         const seconds = typeof data.retryAfter === 'number' && data.retryAfter > 0 ? data.retryAfter : 60;
-        setState({ kind: 'error', message: copy.errors.rateLimited(seconds), fallbackUrl: githubUrl });
-        return;
+        return fail(copy.errors.rateLimited(seconds), githubUrl);
       }
-      if (response.status === 400 || response.status === 413) {
-        setState({ kind: 'error', message: copy.errors.validation });
-        return;
-      }
-      if (data.status === 'unconfigured' || response.status === 503) {
-        setState({ kind: 'error', message: copy.errors.unconfigured, fallbackUrl: data.fallbackUrl ?? githubUrl });
-        return;
-      }
-      setState({ kind: 'error', message: copy.errors.unavailable, fallbackUrl: data.fallbackUrl ?? githubUrl });
+      if (response.status === 400 || response.status === 413) return fail(copy.errors.validation);
+      if (data.status === 'unconfigured' || response.status === 503) return fail(copy.errors.unconfigured, data.fallbackUrl ?? githubUrl);
+      fail(copy.errors.unavailable, data.fallbackUrl ?? githubUrl);
     } catch {
-      setState({ kind: 'error', message: copy.errors.network, fallbackUrl: githubUrl });
+      fail(copy.errors.network, githubUrl);
     }
   }
 

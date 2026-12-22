@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   changeGroup,
@@ -117,4 +121,32 @@ test('groupChangelogByMonth groups days by YYYY-MM preserving order and summing 
       ['2026-11', 1, ['2026-11-15']],
     ],
   );
+});
+
+function checkNotes(title: string, pullRequest: { PULL_REQUEST?: string; PULL_REQUEST_TITLE?: string } = {}) {
+  const cwd = mkdtempSync(join(tmpdir(), 'changelog-'));
+  try {
+    execFileSync('git', ['init', '-q'], { cwd });
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '-q', '--no-gpg-sign', '--allow-empty', '-m', title], { cwd });
+    const script = join(import.meta.dirname, '../scripts/check-changelog-notes.ts');
+    return spawnSync(process.execPath, [script], { cwd, encoding: 'utf8', env: { ...process.env, PULL_REQUEST: '', PULL_REQUEST_TITLE: undefined, ...pullRequest } });
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+test('the check fails for a public change without a note, and only for a public one', () => {
+  const missing = checkNotes('feat(web): show something new (#99999)');
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /No changelog note for #99999: feat\(web\): show something new/);
+  assert.equal(checkNotes('chore: tidy up (#99999)').status, 0);
+  assert.equal(checkNotes('feat(server): add service_status tool for live alerts by route (#75)').status, 0);
+});
+
+test('a pull request needs a note under its own number when its title is public', () => {
+  const own = checkNotes('docs: start', { PULL_REQUEST: '99999', PULL_REQUEST_TITLE: 'fix(web): stop the flicker' });
+  assert.equal(own.status, 1);
+  assert.match(own.stderr, /#99999/);
+  assert.equal(checkNotes('docs: start', { PULL_REQUEST: '99999', PULL_REQUEST_TITLE: 'refactor(web): share a hook' }).status, 0);
+  assert.equal(checkNotes('docs: start', { PULL_REQUEST: '99999' }).status, 1);
 });

@@ -726,6 +726,11 @@ input::placeholder {
   --rdp-nav-height: 44px;
 }
 
+.calendar-loading {
+  inline-size: 308px;
+  block-size: 295px;
+}
+
 .date-time-popover .rdp-month_grid {
   font-size: 1rem;
 }

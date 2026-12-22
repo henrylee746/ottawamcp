@@ -1,3 +1,5 @@
+import type { LiveReading } from './live/live-feed.ts';
+import type { Schedule } from './schedule/schedule.ts';
 import type { Language } from './traffic/feeds.ts';
 
 /** The sentence STO requires wherever its data is shown. `updated` is YYYY-MM-DD. */
@@ -11,4 +13,11 @@ export function stoCredit(language: Language, updated: string): string {
 /** The day to name in that sentence. A live reading wins over the timetable import, which wins over the feed end. */
 export function stoUpdated(liveAsOf: string | null, importedOn: string | null, feedEnd: string): string {
   return liveAsOf?.slice(0, 10) || importedOn || feedEnd;
+}
+
+export function stoCreditFor(language: Language, schedule: Pick<Schedule, 'timezone' | 'importedOn' | 'feedEnd'>, live?: LiveReading<{ readonly at: number }>): string {
+  const liveAsOf = live?.status === 'checked'
+    ? Temporal.Instant.fromEpochMilliseconds(live.feed.at * 1000).toZonedDateTimeISO(schedule.timezone).toPlainDate().toString()
+    : null;
+  return stoCredit(language, stoUpdated(liveAsOf, schedule.importedOn(), schedule.feedEnd.toString()));
 }

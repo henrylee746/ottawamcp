@@ -99,7 +99,6 @@ export function buildNetwork(
   let maxStopId = 0;
   for (const id of stops.keys()) if (id > maxStopId) maxStopId = id;
   const stopIdLimit = maxStopId + 1;
-  // Riders' own limits are too varied to keep them all, but one rider often asks again with the same limits.
   let lastCustom: Network | null = null;
   const standard = createView(DEFAULT_WALK_LIMITS, 'walk');
   const bikeView = createView({ access: RULES.bikeAccessRadius, change: RULES.changeRadius }, 'bike');

@@ -2,10 +2,9 @@
 
 import type { Language } from '../language.ts';
 import { BICYCLE_PATH, CYCLE_MARK_SIZE } from '../park-and-cycle-mark.ts';
-import type { LotWithStatus, ParkAndCycleState } from '../use-park-and-cycle.ts';
-import { type Inspected, Loading, type NamedSpot, Panel, type PanelProps } from './inspector.tsx';
+import type { LotWithStatus } from '../use-park-and-cycle.ts';
+import { type NamedSpot, Panel, type PanelProps, StartAndEnd } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
-import { Problem } from './problem.tsx';
 
 const WINTER_PAGE: Record<Language, string> = {
   en: 'https://ncc-ccn.gc.ca/places/winter-parking-lots',
@@ -22,50 +21,13 @@ export function CycleMark({ outlined = false }: { outlined?: boolean }) {
   );
 }
 
-export function ParkAndCycleList({ lots, onInspect }: { lots: ParkAndCycleState; onInspect: (thing: Inspected) => void }) {
-  const { language, copy } = useCopy();
-  const text = copy.parkAndCycle;
-  return (
-    <details className="more">
-      <summary>
-        {text.lots}
-        {lots.status === 'ready' && ` (${lots.lots.length})`}
-      </summary>
-      {lots.status === 'loading' && <Loading label={text.loading} />}
-      {lots.status === 'failed' && <Problem error={lots.error} retry={lots.retry} message={lots.error.code === 'UPSTREAM_UNAVAILABLE' ? text.unavailable : undefined} />}
-      {lots.status === 'ready' && (
-        <ul className="things">
-          {lots.lots.map((lot) => (
-            <li key={lot.id}>
-              <button type="button" onClick={() => onInspect({ kind: 'park-and-cycle', id: lot.id })}>
-                <CycleMark outlined={lot.status === 'summer-closed'} />
-                <span>
-                  {lot.name[language]}
-                  <span className="quiet">, {text.shortStatus[lot.status]}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </details>
-  );
-}
-
 export function ParkAndCycleDetails({ lot, onStart, onEnd, ...shared }: PanelProps & { lot: LotWithStatus; onStart: (lot: NamedSpot) => void; onEnd: (lot: NamedSpot) => void }) {
   const { language, copy } = useCopy();
   const text = copy.parkAndCycle;
   return (
     <Panel title={lot.name[language]} {...shared}>
       <p className="quiet">{text.kind}</p>
-      <div className="buttons">
-        <button type="button" onClick={() => onStart(lot)}>
-          {copy.startHere}
-        </button>
-        <button type="button" onClick={() => onEnd(lot)}>
-          {copy.goHere}
-        </button>
-      </div>
+      <StartAndEnd onStart={() => onStart(lot)} onEnd={() => onEnd(lot)} />
       <p>{text.status[lot.status]}</p>
       <dl>
         <div>

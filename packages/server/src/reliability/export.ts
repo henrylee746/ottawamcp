@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Agency } from '../schedule/agency.ts';
+import { toGtfsDate } from '../schedule/service-day.ts';
 import { type DayType, type ReliabilityHistory } from './history.ts';
 import { summariseDelays } from './stats.ts';
 
@@ -69,8 +70,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function parseIsoDate(value: string): number | null {
   if (!ISO_DATE.test(value)) return null;
   try {
-    const { year, month, day } = Temporal.PlainDate.from(value);
-    return year * 10_000 + month * 100 + day;
+    return toGtfsDate(Temporal.PlainDate.from(value));
   } catch {
     return null;
   }
@@ -84,8 +84,7 @@ export function formatGtfsDate(date: number): string {
 
 /** The service date before the one `now` falls on in `timezone`, as YYYYMMDD. */
 export function yesterdayIn(now: Temporal.Instant, timezone: string): number {
-  const { year, month, day } = now.toZonedDateTimeISO(timezone).toPlainDate().subtract({ days: 1 });
-  return year * 10_000 + month * 100 + day;
+  return toGtfsDate(now.toZonedDateTimeISO(timezone).toPlainDate().subtract({ days: 1 }));
 }
 
 export const exportFileName = (date: number) => `reliability-${formatGtfsDate(date)}.csv`;

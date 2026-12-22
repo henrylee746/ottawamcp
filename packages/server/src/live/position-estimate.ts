@@ -4,8 +4,7 @@
  */
 import type { Agency } from '../schedule/agency.ts';
 import type { TripTimes } from '../schedule/schedule.ts';
-import { serviceDayOrigin } from '../schedule/service-day.ts';
-import { plainDate } from './bus-notice.ts';
+import { fromGtfsDate, serviceDayOrigin } from '../schedule/service-day.ts';
 import { type Calls, matchByStop, predict } from './predict.ts';
 import type { LiveTrip } from './trip-updates.ts';
 
@@ -17,7 +16,7 @@ export type Fix = { readonly seenAt: number; readonly metres: number };
 
 /** The timetable's times for one run of a trip, in Unix seconds. `date` is the service date as `toGtfsDate` writes it. */
 export function scheduledCalls(times: TripTimes, date: number, timezone: string): Calls {
-  const origin = serviceDayOrigin(plainDate(date), timezone).epochMilliseconds / 1000;
+  const origin = serviceDayOrigin(fromGtfsDate(date), timezone).epochMilliseconds / 1000;
   const calls = [...times.calls];
   return {
     sequence: calls.map(([sequence]) => sequence),
@@ -97,16 +96,10 @@ function timeAt(points: readonly TimelinePoint[], metres: number): number {
  */
 export type EstimateMethod = 'predicted' | 'anchored';
 
-/** The method that `scripts/measure-position-estimate.ts` found closer to the truth for each agency. */
 export const ESTIMATE_METHODS: Readonly<Record<Agency, EstimateMethod>> = { 'oc-transpo': 'predicted', sto: 'anchored' };
 
 /** Seconds to add to a time before looking it up in the timeline. */
 export function timelineShift(method: EstimateMethod, points: readonly TimelinePoint[], fix: Fix): number {
   if (method === 'predicted' || fix.metres <= points[0]!.metres) return 0;
   return timeAt(points, fix.metres) - fix.seenAt;
-}
-
-/** Where to draw the bus at `time`, given its latest report. Never behind that report. */
-export function estimate(method: EstimateMethod, points: readonly TimelinePoint[], fix: Fix, time: number): number {
-  return Math.max(fix.metres, metresAt(points, time + timelineShift(method, points, fix)));
 }

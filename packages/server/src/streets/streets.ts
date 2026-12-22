@@ -35,7 +35,6 @@ export function createStreets(graph: StreetGraph): Streets {
   const cells = indexEdges(graph);
   const placeOf = (node: number): LatLon => ({ lat: lat[node]!, lon: lon[node]! });
 
-  // One search at a time lives in these arrays, by node. `holder` is the `Reach` whose search it is.
   const reached = new Float64Array(lat.length).fill(Number.POSITIVE_INFINITY);
   const previous = new Int32Array(lat.length);
   const startOf = new Int32Array(lat.length);
@@ -87,7 +86,6 @@ export function createStreets(graph: StreetGraph): Streets {
 
     walksFrom(from, limitMetres) {
       type End = { readonly metres: number; readonly start: Joint; readonly via: number };
-      /** Every answer goes through here, so none is read from another search. */
       function endAt(to: Joint): End | null {
         if (holder !== reach) {
           search(from, limitMetres);
@@ -196,7 +194,6 @@ class MinQueue {
     return this.keys[0]!;
   }
 
-  /** Removes the nearest node. Only for a queue that is not empty. */
   pop(): number {
     const { keys, nodes } = this;
     const top = nodes[0]!;

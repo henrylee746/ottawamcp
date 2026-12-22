@@ -1,3 +1,5 @@
+import { noteFor } from './changelog-notes.ts';
+
 export type Commit = {
   hash: string;
   /** The conventional commit type, such as `feat`. Null for a title written before the repository used them. */
@@ -15,57 +17,15 @@ export type ChangelogDay = { date: string; commits: Commit[] };
 const PUBLIC_TYPES = new Set(['feat', 'fix', 'perf']);
 
 /** Feat or fix commits that still only matter to people working on the repository. */
-const INTERNAL_CHANGES = new Set([
-  '#73',
-  '#71',
-  '#74',
-  '#65',
-  '#97',
-  '#40',
-]);
-
-/** Older commits with no conventional type that a rider or MCP user would notice. */
-const PUBLIC_UNTYPED = new Set([
-  '2d9219cac4af99f30bad312ca2a1a3330e72cb6e',
-  '63375beff3e77782747339b39417aaaf29590959',
-  'fee54811c4af335754483ac36eda3cf982c6f66f',
-  '49f92ed60954f02b81f50b2ecd14c554b9f092bf',
-  '6d65fadd56cf07e4d99c744db3cd58630005885c',
-  'a549f7c4203c361c7f68c0b8cb032bcacd6e1684',
-  '838e14b2d48bd18925dfab861b348cfdd3d93693',
-  '3e4adeefe473078466836781bd6aeacbb9981537',
-  '3c9e72b076fbcb8d20cfed825bc29793d2be8d8d',
-  '7d2046d95b20652442ce55d0ab118a4ddabdbee0',
-  '28876dd53ac225d5bf59d886232ff29ebdc0ea1c',
-  'c3a5cdab6fe90419b52bf4ee33bdeb6f20eb2eff',
-  '84694a67f9b2e2a6476b29a3c472f61257089cf4',
-  'f3d8108d1726174ad667d202005d376e5227237d',
-  '42e4dc35116f955df2b3f48737212303a29da8c9',
-  'bfbf77ebf48329a4f95b1e5c2a6bb6b6e08d13d5',
-  '274fd8eaffb7c11d549e6ce90bc1a8acda0587f1',
-  '20b10d11d651796aeccbaab7f14ae990c10a4d74',
-  'fb6a802181ad29290f5ad03d1c270d8f1c493b0b',
-  'f93e0b8c75367e31a52d99addda4c50e3c6f6e1a',
-  '33b01875f4429aaa47036e56b1e58f9da285fa4e',
-  'd2302f327f4a6843cc73a30da1066df501b35bd5',
-  'ac970af4d0181e18828e1a139206a4418c8bb174',
-  'b0f27bce5978dcb206250c98001ee9c296366411',
-  'aea6578f32fc12a82b68978459bc3233b1a5ad27',
-  '056421a187d317b0ae446b6daf7dcd7d1dcc9df3',
-  '5a5a4023fdae0033e320e990105b8f7e57af1be1',
-  'ddfae0be098ea2b0934cf24c2075834fe407c1a5',
-  'b8e5f56e346f4af99a9728e9542d334fbc959980',
-  '8a461718ce6b799bd9db15c41c46605442ec875b',
-]);
+const INTERNAL_CHANGES = new Set(['#73', '#71', '#74', '#65', '#97', '#40']);
 
 export function isPublicChange(commit: Commit): boolean {
-  const key = commit.pullRequest != null ? `#${commit.pullRequest}` : commit.hash;
-  if (INTERNAL_CHANGES.has(key) || INTERNAL_CHANGES.has(commit.hash)) return false;
+  if (INTERNAL_CHANGES.has(`#${commit.pullRequest}`)) return false;
   if (commit.type) {
     if (!PUBLIC_TYPES.has(commit.type)) return false;
     return !(commit.scope ?? '').split(',').includes('eval');
   }
-  return PUBLIC_UNTYPED.has(commit.hash);
+  return noteFor(commit) !== null;
 }
 
 export function publicChangelog(days: ChangelogDay[]): ChangelogDay[] {
