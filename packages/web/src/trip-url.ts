@@ -37,6 +37,8 @@ export type Trip = {
   readonly bike: boolean;
   /** Whether to add an option that drives to a Park & Ride lot first. */
   readonly parkAndRide: boolean;
+  /** Whether to add a drive to an NCC Park and Cycle lot and a bike ride from it. */
+  readonly driveThenBike: boolean;
   /** An `optionKey`. It names the option by its vehicles, so it still fits after the list is refreshed. */
   readonly option: string | null;
 };
@@ -181,12 +183,13 @@ export function readTrip(params: { get(name: string): string | null }): Trip {
     exclude: readExclude(params.get('exclude')),
     bike: params.get('bike') === '1',
     parkAndRide: params.get('park') === '1',
+    driveThenBike: params.get('cycle') === '1',
     option: params.get('option'),
   };
 }
 
 /** The query string of a trip, with its "?", or "" for an empty trip. */
-export function writeTrip({ from, to, when, mode, exclude, bike, parkAndRide, option }: Trip): string {
+export function writeTrip({ from, to, when, mode, exclude, bike, parkAndRide, driveThenBike, option }: Trip): string {
   const entries: string[] = [];
   if (from) {
     entries.push(`from=${writePlace(from)}`);
@@ -201,6 +204,7 @@ export function writeTrip({ from, to, when, mode, exclude, bike, parkAndRide, op
   if (exclude.length > 0) entries.push(`exclude=${EXCLUDE_CHOICES.filter((choice) => exclude.includes(choice)).join(',')}`);
   if (bike) entries.push('bike=1');
   if (parkAndRide) entries.push('park=1');
+  if (driveThenBike) entries.push('cycle=1');
   if (option) entries.push(`option=${encodeURIComponent(option)}`);
   return entries.length > 0 ? `?${entries.join('&')}` : '';
 }

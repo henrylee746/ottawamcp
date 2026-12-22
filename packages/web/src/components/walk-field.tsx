@@ -4,19 +4,21 @@ import { useId, useState } from 'react';
 import { EXCLUDE_CHOICES, MODE_CHOICES, type ExcludeChoice, type ModeChoice } from '../trip-url.ts';
 import { useCopy } from './locale.tsx';
 
-/** How the rider travels: transit mode, kinds of service to leave out, biking, and whether to add a Park & Ride option. */
+/** How the rider travels: transit mode, kinds of service to leave out, biking, and whether to drive to a lot first. */
 export function WalkField({
   mode,
   exclude,
   bike,
   parkAndRide,
+  driveThenBike,
   onChange,
 }: {
   mode: ModeChoice | null;
   exclude: readonly ExcludeChoice[];
   bike: boolean;
   parkAndRide: boolean;
-  onChange: (change: { mode?: ModeChoice | null; exclude?: ExcludeChoice[]; bike?: boolean; parkAndRide?: boolean }) => void;
+  driveThenBike: boolean;
+  onChange: (change: { mode?: ModeChoice | null; exclude?: ExcludeChoice[]; bike?: boolean; parkAndRide?: boolean; driveThenBike?: boolean }) => void;
 }) {
   const { copy } = useCopy();
   const modeId = useId();
@@ -67,6 +69,10 @@ export function WalkField({
       <label className="check">
         <input type="checkbox" checked={parkAndRide} onChange={() => onChange({ parkAndRide: !parkAndRide })} />
         {copy.addParkAndRide}
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={driveThenBike} onChange={() => onChange({ driveThenBike: !driveThenBike })} />
+        {copy.addDriveThenBike}
       </label>
     </>
   );
