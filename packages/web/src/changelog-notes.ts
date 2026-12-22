@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#230': {
+    en: 'The Open in Transit link now uses Transit’s web trip planner URL so it works on both desktop browsers and mobile apps, the bus panel now shows OC Transpo or STO update wording only for the selected bus’s agency, and the status bar now reuses the shared visibility-aware timer.',
+    fr: 'Le lien Ouvrir dans Transit utilise maintenant l’adresse du planificateur Web de Transit afin de fonctionner sur ordinateur comme dans l’application mobile, le panneau d’autobus affiche uniquement la cadence et le délai de l’agence de l’autobus sélectionné, et la barre d’état réutilise maintenant la minuterie partagée.',
+  },
   '#228': {
     en: 'The trip detail panel now keeps its day-ahead road-event check updated automatically, shares one timer across its ride legs, and notes in the bus panel that STO positions typically run about a minute behind real time.',
     fr: 'Le panneau de détail du trajet met maintenant automatiquement à jour sa vérification des perturbations routières au-delà de 24 heures, partage une seule minuterie entre les tronçons, et précise dans le panneau d’autobus que les positions de la STO ont généralement environ 1 min de retard.',
