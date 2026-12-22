@@ -25,13 +25,11 @@ export type BoardBus = {
 export function BoardMap({
   place,
   buses,
-  label,
   controls,
   unsupportedLabel,
 }: {
   place: BoardPlace | null;
   buses: readonly BoardBus[];
-  label: string;
   controls: Record<string, string>;
   unsupportedLabel: string;
 }) {
@@ -114,14 +112,13 @@ export function BoardMap({
   }, [map, place, buses, styleVersion, theme]);
 
   return (
-    <section className="board-map" aria-label={label}>
-      <h2>{label}</h2>
+    <>
       <div ref={container} />
       {unsupported && (
         <p className="map-trouble" data-trouble="unsupported">
           {unsupportedLabel}
         </p>
       )}
-    </section>
+    </>
   );
 }
