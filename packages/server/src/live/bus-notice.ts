@@ -79,7 +79,8 @@ function withBus(trip: Run, bus: LiveBus, at: number): BusNotice | null {
 
 const agencyOf = (tripId: string): Agency => (tripId.startsWith('sto:') ? 'sto' : 'oc-transpo');
 
-const plainDate = (date: number) => Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
+/** Reads a date that `toGtfsDate` wrote. */
+export const plainDate = (date: number) => Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
 
 export function busServiceDate(schedule: NoticeSchedule, bus: LiveBus): number {
   if (bus.trip.date !== 0) return bus.trip.date;
