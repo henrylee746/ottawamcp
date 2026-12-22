@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#249': {
+    en: 'Buses on the map no longer twitch as they turn, slide forward instead of jumping when their estimate moves ahead, and should appear sooner after you zoom in.',
+    fr: 'Les autobus sur la carte ne tressautent plus dans les virages, glissent au lieu de sauter quand leur position estimée avance et devraient apparaître plus vite après un zoom.',
+  },
   '#253': {
     en: 'One of the automatic tests no longer fails on a computer that happens to have a certain folder. Nothing changes on the site itself.',
     fr: 'Un des tests automatiques n’échoue plus sur un ordinateur qui contient par hasard un certain dossier. Rien ne change sur le site lui-même.',
