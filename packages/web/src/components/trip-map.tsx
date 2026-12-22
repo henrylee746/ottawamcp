@@ -1,12 +1,15 @@
 'use client';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
+import type { ScheduledTrain } from '@ottawamcp/server';
 import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BusView } from '../bus-layers.ts';
 import { type Drawn, play, trackOf, type Tracks } from '../bus-track.ts';
+import { routeColour } from '../route-colour.ts';
 import { blankMapStyle, mapStyleUrl, parseTheme } from '../theme.ts';
+import { runningTrains } from '../trains.ts';
 import type { LotWithStatus } from '../use-park-and-cycle.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
@@ -20,7 +23,7 @@ const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 const CLICK_REACH = 12;
 const SYMBOL_MARGIN = 16;
 const CREDITS_CLEARANCE = 64;
-/** How often a bus with an estimated position moves on the map. */
+/** How often a train, or a bus with an estimated position, moves on the map. */
 const MOVE_MS = 250;
 const CLICKABLE = ['events', 'lots', 'park-and-cycle', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
 
@@ -43,6 +46,8 @@ type Props = {
   /** The estimated movement of `ownBuses` and `otherBuses`. One without a track stays at its report. */
   tracks: Tracks;
   otherBuses: readonly Bus[];
+  /** Placed by the timetable, not by a report. */
+  trains: readonly ScheduledTrain[];
   inspected: Inspected | null;
   onInspect: (thing: Inspected) => void;
   onPick: (end: 'from' | 'to', latitude: number, longitude: number) => void;
@@ -61,7 +66,7 @@ type Trouble = 'unsupported' | 'no-background' | null;
 
 const busKey = (bus: Bus) => `${bus.trip_id} ${bus.bus_number}`;
 
-export default function TripMap({ view, legs, from, to, events, onRoute, lots, parkAndCycle, ownBuses, tracks, otherBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, onView, settled, sheetShare }: Props) {
+export default function TripMap({ view, legs, from, to, events, onRoute, lots, parkAndCycle, ownBuses, tracks, otherBuses, trains, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, onView, settled, sheetShare }: Props) {
   const { copy } = useCopy();
   const { theme } = useTheme();
   const themeRef = useRef(theme);
@@ -249,9 +254,13 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     paintedRef.current.set(source, places);
     setFeatures(shown, source, features);
   }
-  const drawBuses = useEffectEvent((shown: MapLibre, fontFamily: string, onlyIfMoved = false) => {
+  const drawVehicles = useEffectEvent((shown: MapLibre, fontFamily: string, onlyIfMoved = false) => {
     paint(shown, 'buses', otherBuses.map((bus) => busFeature(shown, bus, false, fontFamily)), onlyIfMoved);
     paint(shown, 'own-buses', ownBuses.map((bus) => busFeature(shown, bus, true, fontFamily)), onlyIfMoved);
+    const trainFeatures = runningTrains(trains, Date.now() / 1000).map(({ line, position }) =>
+      point(position, { icon: badgeImage(shown, line, routeColour({ mode: 'o-train', route: line }), fontFamily, theme, 10) }),
+    );
+    paint(shown, 'trains', trainFeatures, onlyIfMoved);
   });
   const drawRing = useEffectEvent((shown: MapLibre, onlyIfMoved = false) => {
     const at = inspectedAt();
@@ -267,10 +276,10 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     let timer: ReturnType<typeof setInterval> | undefined;
     void document.fonts.load(`700 14px ${fontFamily}`).then(() => {
       if (!current) return;
-      drawBuses(map, fontFamily);
-      if (tracked.size === 0) return;
+      drawVehicles(map, fontFamily);
+      if (tracked.size === 0 && trains.length === 0) return;
       timer = setInterval(() => {
-        drawBuses(map, fontFamily, true);
+        drawVehicles(map, fontFamily, true);
         if (inspected?.kind === 'bus') drawRing(map, true);
       }, MOVE_MS);
     });
@@ -278,7 +287,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
       current = false;
       clearInterval(timer);
     };
-  }, [map, ownBuses, otherBuses, tracks, inspected, styleVersion, theme]);
+  }, [map, ownBuses, otherBuses, tracks, trains, inspected, styleVersion, theme]);
 
   useEffect(() => {
     if (map) setFeatures(map, 'lots', lots.map((lot) => point([lot.longitude, lot.latitude], { id: lot.id })));

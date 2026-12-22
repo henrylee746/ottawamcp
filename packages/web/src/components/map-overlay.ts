@@ -32,7 +32,7 @@ export type Feature = {
   properties: Record<string, string | number | boolean>;
 };
 
-const SOURCES = ['legs', 'badges', 'stops', 'lots', 'park-and-cycle', 'events', 'buses', 'inspected', 'ends', 'own-buses'] as const;
+const SOURCES = ['legs', 'badges', 'stops', 'lots', 'park-and-cycle', 'events', 'buses', 'trains', 'inspected', 'ends', 'own-buses'] as const;
 export type SourceName = (typeof SOURCES)[number];
 
 export function busBody(tripId: string): 'sto-bus-body' | 'bus-body' {
@@ -148,6 +148,7 @@ export function addOverlay(map: MapLibre, theme: Theme = 'light') {
   });
   addStuckRings(map, 'buses', 28, palette.casing, CITY_BUSES_ZOOM);
   addBuses(map, 'buses', CITY_BUSES_ZOOM);
+  map.addLayer({ id: 'trains', type: 'symbol', source: 'trains', layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
   map.addLayer({
     id: 'inspected',
     type: 'circle',
@@ -227,17 +228,17 @@ export function busImage(map: MapLibre, route: string, own: boolean, fontFamily:
   return name;
 }
 
-/** Draws a route number the way the time ruler shows it, and returns the image's name. */
-export function badgeImage(map: MapLibre, route: string, colour: string, fontFamily: string, theme: Theme = 'light'): string {
+/** Draws a route number the way the time ruler shows it, or with rounder corners for a train, and returns the image's name. */
+export function badgeImage(map: MapLibre, route: string, colour: string, fontFamily: string, theme: Theme = 'light', corner = 3): string {
   const palette = OVERLAY_PALETTE[theme];
-  const name = `${theme} badge ${colour} ${route}`;
+  const name = `${theme} badge ${corner} ${colour} ${route}`;
   const width = Math.max(24, route.length * 9 + 12);
   addImage(map, name, width, (draw) => {
     draw.fillStyle = colour;
     draw.strokeStyle = palette.casing;
     draw.lineWidth = 2;
     draw.beginPath();
-    draw.roundRect(1, 1, width - 2, 20, 3);
+    draw.roundRect(1, 1, width - 2, 20, corner);
     draw.fill();
     draw.stroke();
     draw.translate(width / 2 - 11, 0);

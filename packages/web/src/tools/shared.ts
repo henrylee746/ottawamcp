@@ -17,6 +17,8 @@ import {
   type reliabilityGridInput,
   reliabilityRoutes,
   type reliabilityRoutesOutput,
+  type ScheduledTrain,
+  scheduledTrains,
   startGtfsRefresh,
   startReliability,
   streetsDbPath,
@@ -42,6 +44,7 @@ type SharedServer = {
   reliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
   uncachedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
   dailyReliabilityCsv(date: number): string | null;
+  scheduledTrains(): Promise<readonly ScheduledTrain[] | null>;
   stop(): void;
 };
 
@@ -113,6 +116,11 @@ export function sharedDailyReliabilityCsv(date: number): string | null {
   return (globalThis.ottawaServer ??= startServer()).dailyReliabilityCsv(date);
 }
 
+/** The O-Train trips running now by the timetable, or null when there is no timetable. */
+export function sharedScheduledTrains(): Promise<readonly ScheduledTrain[] | null> {
+  return (globalThis.ottawaServer ??= startServer()).scheduledTrains();
+}
+
 function startServer(): SharedServer {
   const dbPath = gtfsDbPath();
   const refresh = process.env['OTTAWA_GTFS_AUTO_REFRESH'] === '0' ? null : startGtfsRefresh({ dbPath, onEvent: logRefresh });
@@ -182,6 +190,7 @@ function startServer(): SharedServer {
       return result;
     },
     dailyReliabilityCsv: (date) => dailyReliabilityCsv(history, date),
+    scheduledTrains: () => store.withSchedule((schedule) => schedule && scheduledTrains(schedule, Temporal.Now.instant())),
     stop() {
       refresh?.stop();
       reliability.stop();

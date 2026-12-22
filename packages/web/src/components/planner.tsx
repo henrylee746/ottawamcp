@@ -17,6 +17,7 @@ import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
 import { type ToolState, useTool, useToolKeepingLast } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
 import { useParkAndCycle } from '../use-park-and-cycle.ts';
+import { useTrains } from '../use-trains.ts';
 import { assignLanguage, chosenPoint, devicePoint, EXAMPLE_TRIP, namedPoint, optionKey, pointLabel, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
 import { FeedStatusBar } from './feed-status-bar.tsx';
@@ -46,7 +47,7 @@ type End = 'from' | 'to';
 // Persists resolved stop names across client-side language switches (/en <-> /fr) and swaps.
 const rememberedStops = new Map<string, KnownStop>();
 
-type Layers = { readonly events: boolean; readonly lots: boolean; readonly parkAndCycle: boolean; readonly ocBuses: boolean; readonly stoBuses: boolean };
+type Layers = { readonly events: boolean; readonly lots: boolean; readonly parkAndCycle: boolean; readonly ocBuses: boolean; readonly stoBuses: boolean; readonly trains: boolean };
 type Carried = {
   readonly layersOpen: boolean;
   readonly inspected: Inspected | null;
@@ -54,7 +55,7 @@ type Carried = {
   readonly camera: Camera | null;
 };
 
-const DEFAULT_LAYERS: Layers = { events: true, lots: false, parkAndCycle: false, ocBuses: false, stoBuses: false };
+const DEFAULT_LAYERS: Layers = { events: true, lots: false, parkAndCycle: false, ocBuses: false, stoBuses: false, trains: false };
 
 let chosenLayers = DEFAULT_LAYERS;
 
@@ -119,7 +120,7 @@ export function Planner({
   const [busView, setBusView] = useState<BusView>(null);
   const cameraRef = useRef(restored?.camera ?? null);
   const layersRef = useRef<HTMLDetailsElement>(null);
-  const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.parkAndCycle) + Number(layers.ocBuses) + Number(layers.stoBuses);
+  const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.parkAndCycle) + Number(layers.ocBuses) + Number(layers.stoBuses) + Number(layers.trains);
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>(restored?.sheetSnap ?? 'split');
   const [sheetDragPct, setSheetDragPct] = useState<number | null>(null);
@@ -178,6 +179,7 @@ export function Planner({
   const events = useTool('road_events', { language, limit: 200 });
   const lots = useTool('park_and_ride', { language, limit: 25 });
   const parkAndCycle = useParkAndCycle();
+  const { trains, failed: trainsFailed } = useTrains(layers.trains);
 
   function rememberStops(entries: readonly (readonly [string, KnownStop])[]) {
     let changed = false;
@@ -479,6 +481,7 @@ export function Planner({
           ownBuses={ownBuses}
           tracks={tracks}
           otherBuses={otherBuses}
+          trains={trains}
           inspected={inspected}
           onInspect={setInspected}
           onPick={(end, latitude, longitude) => setTrip({ [end]: chosenPoint(latitude, longitude) })}
@@ -523,6 +526,12 @@ export function Planner({
               <input type="checkbox" checked={layers.stoBuses} onChange={() => setLayers({ ...layers, stoBuses: !layers.stoBuses })} />
               <span className="bus-mark bus-mark-sto" aria-hidden="true" /> {copy.stoBuses}
             </label>
+            <label>
+              <input type="checkbox" checked={layers.trains} onChange={() => setLayers({ ...layers, trains: !layers.trains })} />
+              <span className="train-mark" aria-hidden="true" /> {copy.oTrainLayer}
+            </label>
+            {layers.trains && <p className="layer-note">{copy.oTrainNote}</p>}
+            {trainsFailed && <p className="layer-note" role="status">{copy.oTrainUnavailable}</p>}
             <p className="bus-note" role="status">
               {cityBuses.status === 'failed' && copy.errors[cityBuses.error.code]}
               {cityBuses.status === 'ready' &&

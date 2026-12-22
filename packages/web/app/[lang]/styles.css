@@ -1115,6 +1115,14 @@ progress {
   border: 2px solid #92c83e;
 }
 
+.train-mark {
+  flex: none;
+  inline-size: 1.2em;
+  block-size: 0.8em;
+  border-radius: 0.4em;
+  background: #d30f1d;
+}
+
 .lot-mark {
   display: inline-grid;
   flex: none;
@@ -1565,6 +1573,12 @@ td + td code {
   inline-size: 18px;
   block-size: 18px;
   margin: 0;
+}
+
+/* Wraps to the width of the box instead of widening it. */
+.layer-note {
+  inline-size: 0;
+  min-inline-size: 100%;
 }
 
 .layers-body p:not(:empty) {
