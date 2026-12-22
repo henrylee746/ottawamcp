@@ -565,7 +565,8 @@ export function Planner({
 
   function inspector(thing: Inspected, onClose: (() => void) | null) {
     const shared = { onClose, backLabel: request ? copy.back : copy.close };
-    const lotPoint = ({ latitude, longitude, name }: NamedSpot) => namedPoint(latitude, longitude, name);
+    // A Park & Ride lot has one name, which both languages use.
+    const lotPoint = ({ latitude, longitude, name }: NamedSpot) => namedPoint(latitude, longitude, typeof name === 'string' ? { en: name, fr: name } : name);
     const startAt = (lot: NamedSpot) => setTrip({ from: lotPoint(lot) });
     const endAt = (lot: NamedSpot) => setTrip({ to: lotPoint(lot) });
     switch (thing.kind) {
