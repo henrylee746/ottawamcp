@@ -23,7 +23,6 @@ export const bugReportSchema = z.object({
   page: z.string().max(MAX_PAGE_LENGTH).optional(),
   viewport: z.string().max(MAX_VIEWPORT_LENGTH).optional(),
   userAgent: z.string().max(MAX_USER_AGENT_LENGTH).optional(),
-  // Honeypot field: hidden from people, left blank by browsers.
   website: z.string().max(200).optional(),
 });
 

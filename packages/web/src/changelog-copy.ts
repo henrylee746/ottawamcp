@@ -18,9 +18,6 @@ export type ChangelogCopy = {
   updateCount: (count: number) => string;
   links: { mcp: string; github: string };
   group: Record<ChangeGroup, string>;
-  /** Names for the commit types. A type without one is shown as it is written. */
-  type: Record<string, string>;
-  breaking: string;
   empty: string;
   emptyFilter: string;
 };
@@ -43,8 +40,6 @@ export const CHANGELOG_COPY: Record<Language, ChangelogCopy> = {
     updateCount: (count) => (count === 1 ? '1 update' : `${count} updates`),
     links: { mcp: 'Use with AI', github: 'GitHub' },
     group: { new: 'New', improved: 'Improved', fixed: 'Fixed' },
-    type: { feat: 'New', fix: 'Fix', perf: 'Faster', docs: 'Docs', test: 'Tests', ci: 'Automation', chore: 'Upkeep', refactor: 'Cleanup' },
-    breaking: 'Breaking',
     empty: 'This copy of the site was built without its commit history. Run “bun run changelog” in packages/web to add it.',
     emptyFilter: 'No updates match this filter.',
   },
@@ -65,8 +60,6 @@ export const CHANGELOG_COPY: Record<Language, ChangelogCopy> = {
     updateCount: (count) => (count <= 1 ? `${count} mise à jour` : `${count} mises à jour`),
     links: { mcp: 'Utiliser avec l’IA', github: 'GitHub' },
     group: { new: 'Nouveau', improved: 'Amélioré', fixed: 'Corrigé' },
-    type: { feat: 'Nouveau', fix: 'Correctif', perf: 'Plus rapide', docs: 'Docs', test: 'Tests', ci: 'Automatisation', chore: 'Entretien', refactor: 'Nettoyage' },
-    breaking: 'Incompatible',
     empty: 'Cette copie du site a été produite sans son historique. Exécutez « bun run changelog » dans packages/web pour l’ajouter.',
     emptyFilter: 'Aucune mise à jour ne correspond à ce filtre.',
   },

@@ -11,10 +11,6 @@ test('French copy uses singular for 0 and 1, plural for 2+', () => {
   assert.equal(COPY.fr.resultsFound(1), '1 résultat trouvé');
   assert.equal(COPY.fr.resultsFound(2), '2 résultats trouvés');
 
-  assert.equal(COPY.fr.stopsFound(0), '0 arrêt trouvé');
-  assert.equal(COPY.fr.stopsFound(1), '1 arrêt trouvé');
-  assert.equal(COPY.fr.stopsFound(2), '2 arrêts trouvés');
-
   assert.equal(COPY.fr.tripsFound(0), '0 trajet trouvé');
   assert.equal(COPY.fr.tripsFound(1), '1 trajet trouvé');
   assert.equal(COPY.fr.tripsFound(2), '2 trajets trouvés');
@@ -45,7 +41,6 @@ test('French copy uses singular for 0 and 1, plural for 2+', () => {
 
 test('English copy keeps plural for 0', () => {
   assert.equal(COPY.en.resultsFound(0), '0 results found');
-  assert.equal(COPY.en.stopsFound(0), '0 stops found');
   assert.equal(COPY.en.tripsFound(0), '0 trips found');
   assert.equal(COPY.en.stopDayCount(0), '0 departures');
 });

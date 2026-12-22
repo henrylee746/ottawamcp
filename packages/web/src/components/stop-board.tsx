@@ -8,10 +8,10 @@ import type { Language } from '../language.ts';
 import { COPY } from '../copy.ts';
 import { parseTheme } from '../theme.ts';
 import type { ToolReply } from '../tools/caller.ts';
+import { postTool } from '../tools/client.ts';
 import { useTheme } from './theme.tsx';
 import { useResizablePanel } from './use-resizable-panel.ts';
 
-// The empty box holds the map's place, sized by the same CSS rule as the map.
 const BoardMap = dynamic(() => import('./board-map.tsx').then((mod) => mod.BoardMap), { ssr: false, loading: () => <div /> });
 
 const PANEL_WIDTH_KEY = 'ottawamcp-board-panel-width';
@@ -33,13 +33,7 @@ async function callBoardTool(
     return { isError: true, content: [{ type: 'text', text: COPY[language].boardToolUnavailable }] };
   }
   try {
-    const response = await fetch('/api/tools', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ tool: name, arguments: args }),
-      signal,
-    });
-    const reply = (await response.json()) as ToolReply;
+    const reply = (await (await postTool(name, args, signal)).json()) as ToolReply;
     return toBoardResult(reply, language === 'en' ? { RATE_LIMITED: COPY.en.errors.RATE_LIMITED } : COPY[language].errors);
   } catch {
     return { isError: true, content: [{ type: 'text', text: COPY[language].boardToolUnavailable }] };

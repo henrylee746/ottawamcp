@@ -8,7 +8,6 @@ import { ottawaNow } from '../ottawa-time.ts';
 const OTTAWA = 'America/Toronto';
 const CALENDAR_LOCALE = { en: enCA, fr: frCA } as const;
 
-/** A month calendar for one day in Ottawa, as YYYY-MM-DD. */
 export function Calendar({ language, date, onPick }: { language: Language; date: string; onPick: (date: string) => void }) {
   const [year, month, day] = date.split('-').map(Number);
   const selected = new TZDate(year!, month! - 1, day!, OTTAWA);

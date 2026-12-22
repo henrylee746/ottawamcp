@@ -4,7 +4,6 @@ import { useSyncExternalStore } from 'react';
 const REFRESH_MS = 60_000;
 const CHECK_MS = 5000;
 
-/** `status` is the last one read. `failure` says why the latest read brought none. */
 export type FeedStatusRead = { readonly status: FeedStatus | null; readonly failure: 'failed' | 'rate-limited' | null };
 
 const NOTHING: FeedStatusRead = { status: null, failure: null };
@@ -46,7 +45,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** `/api/status`, read once for every component that shows it, then once a minute while the page is visible. */
 export function useFeedStatus(): FeedStatusRead {
   return useSyncExternalStore(subscribe, () => latest, () => NOTHING);
 }

@@ -10,6 +10,10 @@ export function toGtfsDate(date: Temporal.PlainDate): number {
   return date.year * 10_000 + date.month * 100 + date.day;
 }
 
+export function fromGtfsDate(date: number): Temporal.PlainDate {
+  return Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
+}
+
 /** SQL defining `active(service)`, the services that run on a date. Bind it with `serviceDateParams`. */
 export const ACTIVE_SERVICES = `active(service) AS (
   SELECT service FROM calendar

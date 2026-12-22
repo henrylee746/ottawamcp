@@ -4,7 +4,6 @@ import { readNodes, readWays } from '../streets/osm-pbf.ts';
 import type { Language } from '../traffic/feeds.ts';
 import { ToolError } from '../errors.ts';
 
-
 export const OTTAWA_BBOX = { minLon: -76.36, minLat: 44.96, maxLon: -75.24, maxLat: 45.54 } as const;
 
 export const NOISY_OSM_VALUES = new Set([
@@ -117,7 +116,7 @@ function dropLocality(query: string): string {
 
 function locality(part: string): boolean {
   const tokens = words(part);
-  return tokens.every((word, i) => noise(word) || unitNumber(word, tokens[i - 1]));
+  return tokens.every((word, i) => trailingNoise(word, tokens[i - 1]));
 }
 
 function trailingNoise(word: string, previous: string | undefined): boolean {

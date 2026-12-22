@@ -8,7 +8,6 @@ import { useCopy } from './locale.tsx';
 const TICK_MS = 15_000;
 const MARK: Record<Health, string> = { ok: '✓', warn: '!', bad: '✕' };
 
-/** The state of the data behind the answers. Text and a mark say it, not colour alone. */
 export function FeedStatusBar({ open = false }: { open?: boolean }) {
   const { language, copy } = useCopy();
   const { status, failure } = useFeedStatus();

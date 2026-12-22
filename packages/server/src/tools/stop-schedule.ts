@@ -1,4 +1,5 @@
 import * as z from 'zod/v4';
+import { getOrSet } from '../get-or-set.ts';
 import { ModeSchema } from '../schedule/mode.ts';
 import { numberOrder, type Schedule } from '../schedule/schedule.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
@@ -73,8 +74,7 @@ export function stopSchedule(deps: { schedule: Schedule | null; now: Temporal.In
   const departures = schedule.departures({ code: stop.code, serviceDate: date, fromSecs: 0, limit: Number.MAX_SAFE_INTEGER, route });
   for (const departure of departures) {
     const key = `${departure.route}\0${departure.headsign}`;
-    let group = groups.get(key);
-    if (!group) groups.set(key, (group = { route: departure.route, mode: departure.mode, headsign: departure.headsign, times: [] }));
+    const group = getOrSet(groups, key, () => ({ route: departure.route, mode: departure.mode, headsign: departure.headsign, times: [] }));
     group.times.push(clockTime(origin, departure.secs, schedule.timezone));
   }
   const copy = COPY[input.language];

@@ -68,65 +68,9 @@ export function RouteDay({
   const end = (stop: { name: string; stop_code: string | null }) =>
     stop.stop_code ? `${stopName(stop.name, language)} (${stop.stop_code})` : stopName(stop.name, language);
 
-  const hasMap = schedule.status === 'ready' && mapDirections.length > 0;
   const ocTranspoAlertsUrl = language === 'fr' ? 'https://www.octranspo.com/fr/alertes/' : 'https://www.octranspo.com/en/alerts/';
-  const alertLinks = agency === 'oc-transpo' && (
-    <p className="quick-links">
-      <a className="quick-link" href="https://www.octranspo.com/alert-registration/" target="_blank" rel="noreferrer">
-        {copy.myAlertsLink}
-      </a>
-      <a className="quick-link" href={ocTranspoAlertsUrl} target="_blank" rel="noreferrer">
-        {copy.ocTranspoAlertsLink}
-      </a>
-    </p>
-  );
-
-  if (hasMap) {
-    return (
-      <div className="route-stage" ref={stageRef} style={panel.style}>
-        <main className="route-panel">
-          <div className="schedule-toolbar">
-            <ScheduleDateField value={day} onChange={go} />
-          </div>
-          <h1>
-            <RouteBadge ride={schedule.answer} /> {schedule.answer.name}
-          </h1>
-          <p className="quiet">{copy.timetableNote}</p>
-          {alertLinks}
-          {schedule.answer.directions.length === 0 ? (
-            <p className="note">{copy.routeDayEmpty}</p>
-          ) : (
-            <ul className="schedule-groups">
-              {schedule.answer.directions.map((direction) => (
-                <li key={`${direction.headsign}\0${direction.from.name}\0${direction.to.name}\0${direction.from.stop_code}\0${direction.to.stop_code}`}>
-                  <ScheduleDrawer
-                    language={language}
-                    times={direction.times}
-                    heading={<span>{copy.toward(stopName(direction.headsign, language))}</span>}
-                    subheading={<span className="quiet">{copy.leavesFrom(end(direction.from), end(direction.to))}</span>}
-                    countLabel={copy.routeTripCount}
-                    defaultOpen={schedule.answer.directions.length === 1}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </main>
-        <button type="button" className="panel-resize" aria-label={copy.routePanelWidth} {...panel.sliderProps} />
-        <RouteMap
-          language={language}
-          mode={schedule.answer.mode}
-          route={schedule.answer.route}
-          directions={mapDirections}
-          selected={selectedDirection < mapDirections.length ? selectedDirection : 0}
-          onSelect={setSelectedDirection}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <main className="schedule-page">
+  const page = (
+    <>
       <div className="schedule-toolbar">
         <ScheduleDateField value={day} onChange={go} />
       </div>
@@ -138,7 +82,16 @@ export function RouteDay({
             <RouteBadge ride={schedule.answer} /> {schedule.answer.name}
           </h1>
           <p className="quiet">{copy.timetableNote}</p>
-          {alertLinks}
+          {agency === 'oc-transpo' && (
+            <p className="quick-links">
+              <a className="quick-link" href="https://www.octranspo.com/alert-registration/" target="_blank" rel="noreferrer">
+                {copy.myAlertsLink}
+              </a>
+              <a className="quick-link" href={ocTranspoAlertsUrl} target="_blank" rel="noreferrer">
+                {copy.ocTranspoAlertsLink}
+              </a>
+            </p>
+          )}
           {schedule.answer.directions.length === 0 ? (
             <p className="note">{copy.routeDayEmpty}</p>
           ) : (
@@ -159,6 +112,22 @@ export function RouteDay({
           )}
         </>
       )}
-    </main>
+    </>
+  );
+
+  if (schedule.status !== 'ready' || mapDirections.length === 0) return <main className="schedule-page">{page}</main>;
+  return (
+    <div className="route-stage" ref={stageRef} style={panel.style}>
+      <main className="route-panel">{page}</main>
+      <button type="button" className="panel-resize" aria-label={copy.routePanelWidth} {...panel.sliderProps} />
+      <RouteMap
+        language={language}
+        mode={schedule.answer.mode}
+        route={schedule.answer.route}
+        directions={mapDirections}
+        selected={selectedDirection < mapDirections.length ? selectedDirection : 0}
+        onSelect={setSelectedDirection}
+      />
+    </div>
   );
 }

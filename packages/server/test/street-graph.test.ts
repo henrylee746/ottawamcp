@@ -218,7 +218,6 @@ test('a search still gives its own distances and paths after another search', ()
   const [west, middle, east] = [-75.704, -75.7015, -75.698].map((lon) => walk.join({ lat: 45.4, lon })!);
   const fromWest = walk.walksFrom([west!], 1000);
   const alone = { metres: fromWest.metresTo(middle!), path: fromWest.pathTo(middle!) };
-  // 0.0025 degrees of longitude here is about 195 m, and 0.0035 is about 273 m.
   assert.ok(Math.abs(alone.metres! - 195) < 2);
 
   const fromEast = walk.walksFrom([east!], 250);
