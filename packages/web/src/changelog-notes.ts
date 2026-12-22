@@ -5,8 +5,8 @@ export type ChangelogNote = { en: string; fr: string };
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
   '#234': {
-    en: 'The trip planner map has a new layer for NCC Park and Cycle lots, where you can leave the car and bike the rest of the way. Summer-only lots are marked as likely closed in winter.',
-    fr: 'La carte du planificateur offre une nouvelle couche pour les parcs-o-vélo de la CCN, où vous pouvez laisser votre voiture et continuer à vélo. L’hiver, les stationnements d’été sont indiqués comme probablement fermés.',
+    en: 'The trip planner map has a new layer for NCC Park and Cycle lots, where you can leave the car and bike the rest of the way. Summer-only lots are marked as likely closed in winter. Clicking where map symbols overlap now opens the one closest to your click.',
+    fr: 'La carte du planificateur offre une nouvelle couche pour les parcs-o-vélo de la CCN, où vous pouvez laisser votre voiture et continuer à vélo. L’hiver, les stationnements d’été sont indiqués comme probablement fermés. Un clic là où des symboles se chevauchent ouvre maintenant le plus proche.',
   },
   '#232': {
     en: 'Departures, planned trips, the bus panel and the map now show “Waiting for bus to start”, “No bus reporting yet” or “May be stuck” when a countdown may be wrong. A stuck bus has an orange ring on the map.',
