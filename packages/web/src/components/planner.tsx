@@ -4,7 +4,7 @@ import { decodePolyline } from '@ottawamcp/server/polyline';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { type BusView, filterOtherBuses, tripsInView } from '../bus-layers.ts';
 import { DEFAULT_LAYERS, type Layers, readLayers, readSmoothBuses, writeLayers, writeSmoothBuses } from '../map-layers.ts';
 import { trackOf, type Tracks } from '../bus-track.ts';
@@ -61,31 +61,30 @@ let carried: Carried | null = null;
 
 const toolPlace = (place: Place) => (place.kind === 'stop' ? { stop_code: place.code } : { latitude: place.latitude, longitude: place.longitude });
 
-function LocationIcon() {
+function ButtonIcon({ children }: { children: ReactNode }) {
   return (
     <svg className="text-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="5" />
-      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+      {children}
     </svg>
   );
 }
-
-function SwapIcon() {
-  return (
-    <svg className="text-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M7.5 4.5v15m0 0-3-3m3 3 3-3M16.5 19.5v-15m0 0-3 3m3-3 3 3" />
-    </svg>
-  );
-}
-
-function PrintIcon() {
-  return (
-    <svg className="text-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M7 9V3.5h10V9M7 17.5H4.5v-8h15v8H17M7 14h10v6.5H7z" />
-    </svg>
-  );
-}
+const LOCATION_ICON = (
+  <ButtonIcon>
+    <circle cx="12" cy="12" r="5" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+  </ButtonIcon>
+);
+const SWAP_ICON = (
+  <ButtonIcon>
+    <path d="M7.5 4.5v15m0 0-3-3m3 3 3-3M16.5 19.5v-15m0 0-3 3m3-3 3 3" />
+  </ButtonIcon>
+);
+const PRINT_ICON = (
+  <ButtonIcon>
+    <path d="M7 9V3.5h10V9M7 17.5H4.5v-8h15v8H17M7 14h10v6.5H7z" />
+  </ButtonIcon>
+);
 
 export function Planner({
   databaseProblem,
@@ -129,7 +128,7 @@ export function Planner({
   const layersRef = useRef<HTMLDetailsElement>(null);
   const creditsRef = useRef<HTMLDetailsElement>(null);
   useOpenWhilePrinting(creditsRef);
-  const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.parkAndCycle) + Number(layers.ocBuses) + Number(layers.stoBuses);
+  const activeLayers = Object.values(layers).filter(Boolean).length;
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>(restored?.sheetSnap ?? 'split');
   const dragRef = useRef<{ startY: number; startHeight: number; startSnap: SheetSnap; moved: boolean } | null>(null);
@@ -355,7 +354,7 @@ export function Planner({
     );
   }
 
-  const field = (end: End, action: React.ReactNode) => (
+  const field = (end: End, action: ReactNode) => (
     <StopField
       label={copy[end]}
       value={textOf(end)}
@@ -433,6 +432,13 @@ export function Planner({
     }
   }
 
+  const layerChoices: [keyof Layers, ReactNode, string][] = [
+    ['events', <span className="diamond" aria-hidden="true" />, copy.roadEventsShort],
+    ['lots', <span className="lot-mark" aria-hidden="true">P</span>, copy.parkAndRide],
+    ['parkAndCycle', <CycleMark />, copy.parkAndCycle.layer],
+    ['ocBuses', <span className="bus-mark" aria-hidden="true" />, copy.ocTranspoBuses],
+    ['stoBuses', <span className="bus-mark bus-mark-sto" aria-hidden="true" />, copy.stoBuses],
+  ];
   const appStyle = { ...panel.style, '--sheet-height': `${SHEET_HEIGHTS[sheetSnap]}dvh` } as CSSProperties;
 
   return (
@@ -479,7 +485,7 @@ export function Planner({
           {field(
             'from',
             <button type="button" className="text-button" onClick={locate} disabled={locating === 'locating'}>
-              <LocationIcon />
+              {LOCATION_ICON}
               {locating === 'locating' ? copy.locating : copy.useMyLocation}
             </button>,
           )}
@@ -491,7 +497,7 @@ export function Planner({
           {field(
             'to',
             <button type="button" className="text-button" onClick={() => setTrip({ from: to, to: from })} disabled={!from && !to}>
-              <SwapIcon />
+              {SWAP_ICON}
               {copy.swap}
             </button>,
           )}
@@ -560,29 +566,12 @@ export function Planner({
             {activeLayers > 0 && <span className="leave-out-count">{activeLayers}</span>}
           </summary>
           <div className="layers-body">
-            <label>
-              <input type="checkbox" checked={layers.events} onChange={() => toggleLayer('events')} />
-              <span className="diamond" aria-hidden="true" /> {copy.roadEventsShort}
-            </label>
-            <label>
-              <input type="checkbox" checked={layers.lots} onChange={() => toggleLayer('lots')} />
-              <span className="lot-mark" aria-hidden="true">
-                P
-              </span>{' '}
-              {copy.parkAndRide}
-            </label>
-            <label>
-              <input type="checkbox" checked={layers.parkAndCycle} onChange={() => toggleLayer('parkAndCycle')} />
-              <CycleMark /> {copy.parkAndCycle.layer}
-            </label>
-            <label>
-              <input type="checkbox" checked={layers.ocBuses} onChange={() => toggleLayer('ocBuses')} />
-              <span className="bus-mark" aria-hidden="true" /> {copy.ocTranspoBuses}
-            </label>
-            <label>
-              <input type="checkbox" checked={layers.stoBuses} onChange={() => toggleLayer('stoBuses')} />
-              <span className="bus-mark bus-mark-sto" aria-hidden="true" /> {copy.stoBuses}
-            </label>
+            {layerChoices.map(([name, mark, label]) => (
+              <label key={name}>
+                <input type="checkbox" checked={layers[name]} onChange={() => toggleLayer(name)} />
+                {mark} {label}
+              </label>
+            ))}
             <label className="layers-experiment">
               <input type="checkbox" checked={smooth} onChange={toggleSmooth} /> {copy.smoothBuses}
             </label>
@@ -650,6 +639,11 @@ export function Planner({
 
   function inspector(thing: Inspected, onClose: (() => void) | null) {
     const shared = { onClose, backLabel: request ? copy.back : copy.close, picked: thing };
+    const gone = onClose && (
+      <button type="button" className="back" onClick={onClose}>
+        {shared.backLabel}
+      </button>
+    );
     const lotPoint = ({ latitude, longitude, name }: NamedSpot) => namedPoint(latitude, longitude, typeof name === 'string' ? { en: name, fr: name } : name);
     const startAt = (lot: NamedSpot) => setTrip({ from: lotPoint(lot) });
     const endAt = (lot: NamedSpot) => setTrip({ to: lotPoint(lot) });
@@ -667,15 +661,7 @@ export function Planner({
       }
       case 'event': {
         const event = allEvents.find(({ id }) => id === thing.id);
-        return event ? (
-          <EventDetails event={event} {...shared} />
-        ) : (
-          onClose && (
-            <button type="button" className="back" onClick={onClose}>
-              {shared.backLabel}
-            </button>
-          )
-        );
+        return event ? <EventDetails event={event} {...shared} /> : gone;
       }
       case 'bus': {
         // Only a live answer without the bus means it is gone. Until then its last position still holds.
@@ -685,27 +671,11 @@ export function Planner({
       }
       case 'lot': {
         const lot = allLots.find(({ id }) => id === thing.id);
-        return lot ? (
-          <LotDetails lot={lot} onStart={startAt} onEnd={endAt} {...shared} />
-        ) : (
-          onClose && (
-            <button type="button" className="back" onClick={onClose}>
-              {shared.backLabel}
-            </button>
-          )
-        );
+        return lot ? <LotDetails lot={lot} onStart={startAt} onEnd={endAt} {...shared} /> : gone;
       }
       case 'park-and-cycle': {
         const lot = allParkAndCycle.find(({ id }) => id === thing.id);
-        return lot ? (
-          <ParkAndCycleDetails lot={lot} onStart={startAt} onEnd={endAt} {...shared} />
-        ) : (
-          onClose && (
-            <button type="button" className="back" onClick={onClose}>
-              {shared.backLabel}
-            </button>
-          )
-        );
+        return lot ? <ParkAndCycleDetails lot={lot} onStart={startAt} onEnd={endAt} {...shared} /> : gone;
       }
     }
   }
@@ -725,6 +695,8 @@ export function Planner({
       : widened && (kind === 'depart_at' ? copy.widenedAfter : copy.widenedBefore);
     const today = ottawaNow().slice(0, 10) === time.slice(0, 10);
     const at = today ? clock(time, language) : `${clock(time, language)}, ${day(time, language)}`;
+    const uses = (kind: 'walk' | 'bike') => commute.options.some((item) => item.legs.some((leg) => leg.kind === kind));
+    const estimate = uses('bike') ? (uses('walk') ? copy.walkAndBikeEstimate : copy.bikeEstimate) : uses('walk') && copy.walkEstimate;
     const placeName = to?.kind === 'point' ? pointLabel(to, language) : undefined;
     return (
       <>
@@ -742,18 +714,11 @@ export function Planner({
             <Options commute={commute} isNow={when.kind === 'now'} selected={selected} onSelect={(key) => { setCycleShown(false); go({ option: key }, 'replaceState'); }} />
             <p className="quiet">
               {commute.live_check.status === 'checked' ? copy.live(clock(commute.live_check.as_of, language)) : copy.scheduled}
-              {(() => {
-                const hasWalk = commute.options.some((item) => item.legs.some((leg) => leg.kind === 'walk'));
-                const hasBike = commute.options.some((item) => item.legs.some((leg) => leg.kind === 'bike'));
-                if (hasWalk && hasBike) return ` ${copy.walkAndBikeEstimate}`;
-                if (hasBike) return ` ${copy.bikeEstimate}`;
-                if (hasWalk) return ` ${copy.walkEstimate}`;
-                return null;
-              })()}
+              {estimate && ` ${estimate}`}
               {plan.status === 'ready' && plan.stale && ` ${copy.notRefreshed}`}
             </p>
             <button type="button" className="text-button print-trip" onClick={() => window.print()}>
-              <PrintIcon />
+              {PRINT_ICON}
               {copy.printTrip}
             </button>
           </>

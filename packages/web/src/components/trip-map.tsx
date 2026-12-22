@@ -1,20 +1,15 @@
 'use client';
 
-import 'maplibre-gl/dist/maplibre-gl.css';
-import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
+import { LngLatBounds, type Map as MapLibre, Popup } from 'maplibre-gl';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BusView } from '../bus-layers.ts';
 import { type Drawn, play, trackOf, type Tracks } from '../bus-track.ts';
-import { translateAttribution } from '../map-attribution.ts';
-import { blankMapStyle, mapStyleUrl, parseTheme } from '../theme.ts';
 import type { LotWithStatus } from '../use-park-and-cycle.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
-import { addOverlay, badgeImage, busBody, busImage, CITY_BUSES_ZOOM, type Feature, middleOf, nearestHit, point, type Position, setFeatures, showFarBuses, type SourceName } from './map-overlay.ts';
-import { useTheme } from './theme.tsx';
-
-setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
+import { badgeImage, busBody, busImage, CITY_BUSES_ZOOM, type Feature, middleOf, nearestHit, point, type Position, setFeatures, showFarBuses, type SourceName } from './map-overlay.ts';
+import { showPointerOver, useMap } from './use-map.ts';
 
 const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 /** How far from a symbol a click still counts as on it. */
@@ -60,22 +55,10 @@ type Props = {
   sheetShare: number;
 };
 
-type Trouble = 'unsupported' | 'no-background' | null;
-
 const busKey = (bus: Bus) => `${bus.trip_id} ${bus.bus_number}`;
 
 export default function TripMap({ view, legs, from, to, events, onRoute, lots, parkAndCycle, ownBuses, tracks, otherBuses, farBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, onView, settled, sheetShare }: Props) {
   const { copy } = useCopy();
-  const { theme } = useTheme();
-  const themeRef = useRef(theme);
-  themeRef.current = theme;
-  const appliedThemeRef = useRef(theme);
-  const styledRef = useRef(false);
-  const fallbackRef = useRef(false);
-  const container = useRef<HTMLDivElement>(null);
-  const [map, setMap] = useState<MapLibre | null>(null);
-  const [styleVersion, setStyleVersion] = useState(0);
-  const [trouble, setTrouble] = useState<Trouble>(null);
   const [picked, setPicked] = useState<{ popup: Popup; content: HTMLElement; latitude: number; longitude: number } | null>(null);
 
   const hasTrip = legs.length > 0;
@@ -138,63 +121,23 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     setPicked({ popup, content, latitude, longitude });
   });
 
-  useEffect(() => {
-    const initialTheme = parseTheme(document.documentElement.dataset.theme) ?? themeRef.current;
-    themeRef.current = initialTheme;
-    appliedThemeRef.current = initialTheme;
-    styledRef.current = false;
-    fallbackRef.current = false;
-    let created: MapLibre;
-    try {
-      created = new MapLibre({ container: container.current!, style: mapStyleUrl(initialTheme), ...(initialCamera ?? OTTAWA), locale: copy.mapControls, dragRotate: false, pitchWithRotate: false });
-    } catch (error) {
-      if (!(error instanceof GPUInitializationError)) throw error;
-      setTrouble('unsupported');
-      return;
-    }
-    created.touchZoomRotate.disableRotation();
-    created.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-    const stopTranslating = translateAttribution(container.current!);
-    created.on('style.load', () => {
-      styledRef.current = true;
-      addOverlay(created, themeRef.current);
-      setMap(created);
-      reportView(created);
-      setStyleVersion((version) => version + 1);
-    });
-    created.on('error', (event) => {
-      if (!styledRef.current && !fallbackRef.current) {
-        fallbackRef.current = true;
-        created.setStyle(blankMapStyle(themeRef.current), { diff: false });
-      }
-      if (!styledRef.current || 'sourceId' in event) setTrouble('no-background');
-    });
-    created.on('click', ({ point: { x, y }, lngLat: { lng, lat } }) => onClick(created, x, y, lng, lat));
-    created.on('moveend', () => {
-      onMoved(created);
-      reportView(created);
-    });
-    created.on('zoomstart', (event) => {
-      if ('originalEvent' in event && event.originalEvent) onZoomByUser();
-    });
-    for (const layer of CLICKABLE) {
-      created.on('mouseenter', layer, () => (created.getCanvas().style.cursor = 'pointer'));
-      created.on('mouseleave', layer, () => (created.getCanvas().style.cursor = ''));
-    }
-    return () => {
-      stopTranslating();
-      created.remove();
-      setMap(null);
-    };
-  }, [copy]);
-
-  useEffect(() => {
-    if (!map || appliedThemeRef.current === theme) return;
-    appliedThemeRef.current = theme;
-    styledRef.current = false;
-    fallbackRef.current = false;
-    map.setStyle(mapStyleUrl(theme), { diff: false });
-  }, [map, theme]);
+  const { container, map, styleVersion, trouble, theme } = useMap({
+    camera: initialCamera ?? OTTAWA,
+    controls: copy.mapControls,
+    withoutBackground: true,
+    setUp: (created) => {
+      created.on('style.load', () => reportView(created));
+      created.on('click', ({ point: { x, y }, lngLat: { lng, lat } }) => onClick(created, x, y, lng, lat));
+      created.on('moveend', () => {
+        onMoved(created);
+        reportView(created);
+      });
+      created.on('zoomstart', (event) => {
+        if ('originalEvent' in event && event.originalEvent) onZoomByUser();
+      });
+      showPointerOver(created, CLICKABLE);
+    },
+  });
 
   useEffect(() => {
     if (!map) return;

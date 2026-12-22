@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { filterStopsForRoute } from '../reliability-view.ts';
+import { postTool } from '../tools/client.ts';
+import { type Found, SearchBox } from './search-box.tsx';
 
 type Match = { readonly stop_code: string; readonly name: string; readonly routes: readonly { readonly route: string; readonly mode: string }[] };
 
@@ -30,162 +31,68 @@ type Props = {
 export function StopSearch({ language, stop, route = null, onSelect, label, hint, clearLabel, noRouteMatchText }: Props) {
   const copy = COPY[language];
   const router = useRouter();
-  const listId = useId();
-  const [value, setValue] = useState(stop ?? '');
-  const [matches, setMatches] = useState<readonly Match[]>([]);
-  const [tooMany, setTooMany] = useState(false);
-  const [noRouteMatch, setNoRouteMatch] = useState(false);
-  const [rateLimited, setRateLimited] = useState(false);
-  const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    setValue(stop ?? '');
-  }, [stop]);
+  async function search(query: string, signal: AbortSignal): Promise<Found<Match>> {
+    const response = await postTool('find_stop', { query, limit: route === null ? SHOW_LIMIT + 1 : ROUTE_LIMIT }, signal);
+    const reply = (await response.json().catch(() => ({}))) as { ok?: boolean; answer?: { stops?: Match[] }; error?: { code?: string } };
+    if (response.status === 429 || reply.error?.code === 'RATE_LIMITED') return { matches: [], note: 'rate-limited' };
+    const all = reply.ok ? (reply.answer?.stops ?? []) : [];
+    const found = route === null ? all : filterStopsForRoute(all, route);
+    const truncated = route !== null && all.length === ROUTE_LIMIT && found.length === 0;
+    if (truncated || (/^\d{2}$/.test(query) && found.length > SHOW_LIMIT)) return { matches: [], note: 'too-many' };
+    if (route !== null && all.length > 0 && found.length === 0) return { matches: [], note: 'not-on-route' };
+    return { matches: found.slice(0, SHOW_LIMIT) };
+  }
 
-  useEffect(() => {
-    if (!open) return;
-    const query = value.trim();
-    const digits = /^\d+$/.test(query);
-    const reset = () => {
-      setMatches([]);
-      setTooMany(false);
-      setNoRouteMatch(false);
-      setRateLimited(false);
-    };
-    if (query.length < 2 || (digits && query.length < 2)) {
-      reset();
-      return;
-    }
-    const controller = new AbortController();
-    let active = true;
-    const handle = window.setTimeout(() => {
-      void fetch('/api/tools', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ tool: 'find_stop', arguments: { query, limit: route === null ? SHOW_LIMIT + 1 : ROUTE_LIMIT } }),
-        signal: controller.signal,
-      })
-        .then(async (response) => ({
-          status: response.status,
-          reply: (await response.json().catch(() => ({}))) as { ok?: boolean; answer?: { stops?: Match[] }; error?: { code?: string } },
-        }))
-        .then(({ status, reply }) => {
-          if (!active || controller.signal.aborted) return;
-          if (status === 429 || reply.error?.code === 'RATE_LIMITED') {
-            setMatches([]);
-            setTooMany(false);
-            setNoRouteMatch(false);
-            setRateLimited(true);
-            return;
-          }
-          setRateLimited(false);
-          const all = reply.ok ? (reply.answer?.stops ?? []) : [];
-          const found = route === null ? all : filterStopsForRoute(all, route);
-          const truncated = route !== null && all.length === ROUTE_LIMIT && found.length === 0;
-          setNoRouteMatch(route !== null && all.length > 0 && !truncated && found.length === 0);
-          if (truncated || (digits && query.length < 3 && found.length > SHOW_LIMIT)) {
-            setMatches([]);
-            setTooMany(true);
-            return;
-          }
-          setTooMany(false);
-          setMatches(found.slice(0, SHOW_LIMIT));
-        })
-        .catch(() => {
-          if (active && !controller.signal.aborted) reset();
-        });
-    }, 200);
-    return () => {
-      active = false;
-      window.clearTimeout(handle);
-      controller.abort();
-    };
-  }, [open, value, route]);
-
-  function choose(code: string) {
-    setOpen(false);
-    setValue(code);
+  function choose(code: string, settle: (text: string) => void) {
+    settle(code);
     if (onSelect) onSelect(code);
     else router.push(`/${language}/departures?stop=${code}`);
   }
 
-  const hintText = rateLimited
-    ? copy.errors.RATE_LIMITED
-    : tooMany
-      ? copy.stopKeepTyping
-      : noRouteMatch && noRouteMatchText
-        ? noRouteMatchText
-        : (hint ?? copy.stopCodeHint);
-
   return (
-    <div className="stop-search">
-      <form
-        action={`/${language}/departures`}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const query = value.trim();
-          const code = /^\d{4}$/.test(query) ? query : onSelect ? undefined : matches[0]?.stop_code;
-          if (code) choose(code);
-        }}
-      >
-        <label htmlFor={`${listId}-input`}>{label ?? copy.stopCode}</label>
-        <input
-          id={`${listId}-input`}
-          name="stop"
-          role="combobox"
-          aria-expanded={open && matches.length > 0}
-          aria-controls={listId}
-          aria-describedby={`${listId}-hint`}
-          inputMode="text"
-          autoComplete="off"
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            setOpen(true);
-          }}
-          onFocus={(event) => {
-            event.target.select();
-            setOpen(true);
-          }}
-          onMouseDown={(event) => {
-            // The mouseup of the click that focuses the field would drop the selection.
-            if (document.activeElement === event.currentTarget) return;
-            event.preventDefault();
-            event.currentTarget.focus();
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') setOpen(false);
-          }}
-        />
-        <button type="submit">{copy.showStop}</button>
-        {onSelect && clearLabel && stop !== null && (
+    <SearchBox<Match>
+      chosen={stop}
+      scope={route}
+      minLength={2}
+      search={search}
+      label={label ?? copy.stopCode}
+      submitLabel={copy.showStop}
+      action={`/${language}/departures`}
+      input={{ name: 'stop', inputMode: 'text' }}
+      hint={(note) => ({
+        text: note === 'rate-limited' ? copy.errors.RATE_LIMITED : note === 'too-many' ? copy.stopKeepTyping : ((note === 'not-on-route' && noRouteMatchText) || (hint ?? copy.stopCodeHint)),
+        live: route !== null || note === 'rate-limited',
+      })}
+      onSubmit={(query, matches, settle) => {
+        const code = /^\d{4}$/.test(query) ? query : onSelect ? undefined : matches[0]?.stop_code;
+        if (code) choose(code, settle);
+      }}
+      onPick={(match, settle) => choose(match.stop_code, settle)}
+      option={(match) => ({
+        key: match.stop_code,
+        text: (
+          <>
+            {match.stop_code} {match.name}
+          </>
+        ),
+      })}
+      extra={(settle) =>
+        onSelect &&
+        clearLabel &&
+        stop !== null && (
           <button
             type="button"
             className="stop-clear"
             onClick={() => {
-              setOpen(false);
-              setValue('');
+              settle('');
               onSelect(null);
             }}
           >
             {clearLabel}
           </button>
-        )}
-      </form>
-      <p id={`${listId}-hint`} className="stop-hint" aria-live={route !== null || rateLimited ? 'polite' : undefined}>
-        {hintText}
-      </p>
-      {open && matches.length > 0 && (
-        <ul id={listId} role="listbox">
-          {matches.map((match) => (
-            <li key={match.stop_code} role="presentation">
-              <button type="button" role="option" onClick={() => choose(match.stop_code)}>
-                {match.stop_code} {match.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+        )
+      }
+    />
   );
 }
