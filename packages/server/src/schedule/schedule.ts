@@ -163,7 +163,7 @@ type PlatformRow = { gtfs_id: string; platform: string | null };
 type CallRow = { sequence: number; arrive: number; depart: number };
 type TripCallRow = CallRow & { route: string; agency: Agency; mode: Mode; code: StopCode | null; stop_id: string };
 type TripEndRow = { agency: Agency; mode: Mode; arrive: number; depart: number; lat: number; lon: number };
-type TripShapeRow = { points: Uint8Array; sequence: number; shape_metres: number };
+type TripShapeRow = { shape: number | null; sequence: number; shape_metres: number };
 type HourCountRow = { hour: number; n: number };
 type DayTypeRow = { days: number | null; trips: number };
 
@@ -308,12 +308,13 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     ORDER BY ps.seq
   `);
   const patternShapeQuery = db.prepare('SELECT sh.points FROM patterns p JOIN shapes sh ON sh.id = p.shape WHERE p.id = ?');
+  // The points are read apart from the stops, because a join would copy the whole shape once for each stop.
+  const shapeQuery = db.prepare('SELECT points FROM shapes WHERE id = ?');
   const tripShapeQuery = db.prepare(`
-    SELECT sh.points, ps.sequence, ps.shape_metres
+    SELECT p.shape, ps.sequence, ps.shape_metres
     FROM trips t
     JOIN timings tm ON tm.id = t.timing
     JOIN patterns p ON p.id = tm.pattern
-    JOIN shapes sh ON sh.id = p.shape
     JOIN pattern_stops ps ON ps.pattern = p.id
     WHERE t.gtfs_id = ? AND ps.shape_metres IS NOT NULL
     ORDER BY ps.seq
@@ -465,9 +466,11 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       const rows = tripShapeQuery.all(gtfsId) as TripShapeRow[];
       const first = rows[0];
       if (!first) return null;
+      const shape = shapeQuery.get(first.shape) as { points: Uint8Array } | undefined;
+      if (!shape) return null;
       const stopMetres = new Map<number, number>();
       for (const row of rows) stopMetres.set(row.sequence, row.shape_metres);
-      return { points: decodeShape(first.points), stopMetres };
+      return { points: decodeShape(shape.points), stopMetres };
     },
     patternMap(pattern) {
       const rows = patternStopsQuery.all(pattern) as PatternStopMapRow[];
