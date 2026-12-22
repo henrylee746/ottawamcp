@@ -10,14 +10,12 @@ export const CATEGORIES = ['stop-code', 'stop-name', 'routes', 'route', 'timetab
 export type Category = (typeof CATEGORIES)[number];
 
 const QuestionSetSchema = z.object({
-  feed: z.object({ serviceDate: z.string(), timetableLastModified: z.string(), parkAndRideFetchedAt: z.string() }),
   questions: z.array(z.object({ id: z.string(), category: z.enum(CATEGORIES), language: z.enum(['en', 'fr']), question: z.string(), expected: MatcherSchema })),
 });
 
 const RunSchema = z.object({
   model: z.string(),
   tools: z.enum(['none', 'ottawa']),
-  ranAt: z.string(),
   results: z.array(
     z.object({
       id: z.string(),
@@ -58,8 +56,6 @@ export type QuestionRow = {
 
 export type EvalReport = {
   model: string;
-  ranAt: string;
-  serviceDate: string;
   without: Arm;
   with: Arm;
   rows: QuestionRow[];
@@ -120,8 +116,6 @@ function pairedArmReport(set: QuestionSet, runs: Run[]): EvalReport | null {
 
   return {
     model: runs[0]!.model,
-    ranAt: withTools.map((run) => run.ranAt).sort().at(-1)!,
-    serviceDate: set.feed.serviceDate,
     without: arm(noTools),
     with: arm(withTools),
     rows: set.questions.map((question, index) => ({
