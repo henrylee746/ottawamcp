@@ -1,12 +1,24 @@
 'use client';
 
 import type { ToolState } from '../tools/client.ts';
+import type { ParkAndCycleState } from '../use-park-and-cycle.ts';
 import { Loading, type Inspected } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
+import { ParkAndCycleList } from './park-and-cycle.tsx';
 import { Problem } from './problem.tsx';
 
 /** Everything the map shows about the city, for riders who cannot use or see the map. */
-export function CityLists({ events, lots, onInspect }: { events: ToolState<'road_events'>; lots: ToolState<'park_and_ride'>; onInspect: (thing: Inspected) => void }) {
+export function CityLists({
+  events,
+  lots,
+  parkAndCycle,
+  onInspect,
+}: {
+  events: ToolState<'road_events'>;
+  lots: ToolState<'park_and_ride'>;
+  parkAndCycle: ParkAndCycleState;
+  onInspect: (thing: Inspected) => void;
+}) {
   const { copy } = useCopy();
   return (
     <>
@@ -58,6 +70,7 @@ export function CityLists({ events, lots, onInspect }: { events: ToolState<'road
           </ul>
         )}
       </details>
+      <ParkAndCycleList lots={parkAndCycle} onInspect={onInspect} />
     </>
   );
 }

@@ -15,15 +15,17 @@ import { stopName } from '../stop-name.ts';
 import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
 import { type ToolState, useTool } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
+import { useParkAndCycle } from '../use-park-and-cycle.ts';
 import { assignLanguage, chosenPoint, devicePoint, EXAMPLE_TRIP, namedPoint, optionKey, pointLabel, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
 import { FeedStatusBar } from './feed-status-bar.tsx';
-import { LICENCE_URL, ReportBugLink } from './site-note.tsx';
+import { LICENCE_URL, NccCredit, ReportBugLink } from './site-note.tsx';
 import { StoCredit } from './sto-credit.tsx';
 import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
 import { useCopy } from './locale.tsx';
 import { type Commute, Options } from './options.tsx';
+import { CycleMark, ParkAndCycleDetails } from './park-and-cycle.tsx';
 import { Problem } from './problem.tsx';
 import { StopField } from './stop-field.tsx';
 import { ThemeToggle } from './theme-toggle.tsx';
@@ -43,7 +45,7 @@ type End = 'from' | 'to';
 // Persists resolved stop names across client-side language switches (/en <-> /fr) and swaps.
 const rememberedStops = new Map<string, KnownStop>();
 
-type Layers = { readonly events: boolean; readonly lots: boolean; readonly ocBuses: boolean; readonly stoBuses: boolean };
+type Layers = { readonly events: boolean; readonly lots: boolean; readonly parkAndCycle: boolean; readonly ocBuses: boolean; readonly stoBuses: boolean };
 type Carried = {
   readonly layers: Layers;
   readonly layersOpen: boolean;
@@ -52,7 +54,7 @@ type Carried = {
   readonly camera: Camera | null;
 };
 
-const DEFAULT_LAYERS: Layers = { events: true, lots: false, ocBuses: false, stoBuses: false };
+const DEFAULT_LAYERS: Layers = { events: true, lots: false, parkAndCycle: false, ocBuses: false, stoBuses: false };
 
 // Switching language remounts the whole page. The language link leaves what the rider was looking at here for the next one.
 let carried: Carried | null = null;
@@ -111,7 +113,7 @@ export function Planner({
   const [layersOpen, setLayersOpen] = useState(restored?.layersOpen ?? false);
   const cameraRef = useRef(restored?.camera ?? null);
   const layersRef = useRef<HTMLDetailsElement>(null);
-  const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.ocBuses) + Number(layers.stoBuses);
+  const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.parkAndCycle) + Number(layers.ocBuses) + Number(layers.stoBuses);
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>(restored?.sheetSnap ?? 'split');
   const [sheetDragPct, setSheetDragPct] = useState<number | null>(null);
@@ -169,6 +171,7 @@ export function Planner({
   const commute = plan.status === 'ready' ? plan.answer : null;
   const events = useTool('road_events', { language, limit: 200 });
   const lots = useTool('park_and_ride', { language, limit: 25 });
+  const parkAndCycle = useParkAndCycle();
 
   function rememberStops(entries: readonly (readonly [string, KnownStop])[]) {
     let changed = false;
@@ -250,6 +253,7 @@ export function Planner({
   );
   const allEvents = events.status === 'ready' ? events.answer.events : NONE;
   const allLots = lots.status === 'ready' ? lots.answer.lots : NONE;
+  const allParkAndCycle = parkAndCycle.status === 'ready' ? parkAndCycle.lots : NONE;
   // Events on the route stay visible when the others are turned off.
   const shownEvents = useMemo(() => (layers.events ? allEvents : allEvents.filter((event) => onRoute.has(event.id))), [layers.events, allEvents, onRoute]);
 
@@ -419,7 +423,7 @@ export function Planner({
         </form>
         <div className="answer">{answer()}</div>
         <div className="footer">
-          <CityLists events={events} lots={lots} onInspect={setInspected} />
+          <CityLists events={events} lots={lots} parkAndCycle={parkAndCycle} onInspect={setInspected} />
         </div>
         <aside className="ai-footer" aria-label={copy.useWithAi}>
           <Link className="language" href={`/${language}/mcp`}>
@@ -428,7 +432,7 @@ export function Planner({
           <p className="quiet">{copy.useWithAiSummary}</p>
         </aside>
         <p className="credits">
-          {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. {copy.credits.disclaimer}
+          {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. <NccCredit /> {copy.credits.disclaimer}
         </p>
         <StoCredit />
         <p className="credits credit-links">
@@ -450,6 +454,7 @@ export function Planner({
           events={shownEvents}
           onRoute={onRoute}
           lots={layers.lots ? allLots : NONE}
+          parkAndCycle={layers.parkAndCycle ? allParkAndCycle : NONE}
           ownBuses={ownBuses}
           otherBuses={otherBuses}
           inspected={inspected}
@@ -483,6 +488,10 @@ export function Planner({
               {copy.parkAndRide}
             </label>
             <label>
+              <input type="checkbox" checked={layers.parkAndCycle} onChange={() => setLayers({ ...layers, parkAndCycle: !layers.parkAndCycle })} />
+              <CycleMark /> {copy.parkAndCycle.layer}
+            </label>
+            <label>
               <input type="checkbox" checked={layers.ocBuses} onChange={() => setLayers({ ...layers, ocBuses: !layers.ocBuses })} />
               <span className="bus-mark" aria-hidden="true" /> {copy.ocTranspoBuses}
             </label>
@@ -498,6 +507,12 @@ export function Planner({
             {layers.events && allEvents.some((event) => event.timing === 'not_in_effect') && (
               <p>
                 <span className="diamond diamond-outlined" aria-hidden="true" /> {copy.outlined}
+              </p>
+            )}
+            {layers.parkAndCycle && parkAndCycle.status === 'failed' && <p role="status">{copy.parkAndCycle.unavailable}</p>}
+            {layers.parkAndCycle && allParkAndCycle.some((lot) => lot.status === 'summer-closed') && (
+              <p>
+                <CycleMark outlined /> {copy.parkAndCycle.outlined}
               </p>
             )}
           </div>
@@ -578,6 +593,18 @@ export function Planner({
         const lot = allLots.find(({ id }) => id === thing.id);
         return lot ? (
           <LotDetails lot={lot} onStart={startAt} onEnd={endAt} {...shared} />
+        ) : (
+          onClose && (
+            <button type="button" className="back" onClick={onClose}>
+              {shared.backLabel}
+            </button>
+          )
+        );
+      }
+      case 'park-and-cycle': {
+        const lot = allParkAndCycle.find(({ id }) => id === thing.id);
+        return lot ? (
+          <ParkAndCycleDetails lot={lot} onStart={startAt} onEnd={endAt} {...shared} />
         ) : (
           onClose && (
             <button type="button" className="back" onClick={onClose}>

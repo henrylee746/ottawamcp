@@ -16,6 +16,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'A test for the bus position watcher no longer depends on the speed of the machine running it. Nothing changes for riders.',
     fr: 'Un test de la surveillance de la position des bus ne dépend plus de la vitesse de la machine qui l’exécute. Rien ne change pour les usagers.',
   },
+  '#234': {
+    en: 'The trip planner map has a new layer for NCC Park and Cycle lots, where you can leave the car and bike the rest of the way. Summer-only lots are marked as likely closed in winter. Clicking where map symbols overlap now opens the one closest to your click.',
+    fr: 'La carte du planificateur offre une nouvelle couche pour les parcs-o-vélo de la CCN, où vous pouvez laisser votre voiture et continuer à vélo. L’hiver, les stationnements d’été sont indiqués comme probablement fermés. Un clic là où des symboles se chevauchent ouvre maintenant le plus proche.',
+  },
   '#232': {
     en: 'Departures, planned trips, the bus panel and the map now show “Waiting for bus to start”, “No bus reporting yet” or “May be stuck” when a countdown may be wrong. A stuck bus has an orange ring on the map.',
     fr: 'Les départs, les trajets planifiés, la fiche du bus et la carte affichent maintenant « En attente du départ du bus », « Aucun bus signalé pour l’instant » ou « Peut-être coincé » quand un compte à rebours risque d’être faux. Un bus coincé est entouré d’orange sur la carte.',
