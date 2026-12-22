@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.10.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.9.0...server-v0.10.0) (2026-12-22)
+
+
+### Features
+
+* **server:** add drive_then_bike to commute_advice ([#250](https://github.com/henrylee746/ottawamcp/issues/250)) ([666aaa0](https://github.com/henrylee746/ottawamcp/commit/666aaa040fc6b3dd762d763cc8d140d0033548ab))
+* **web:** move the planned trip's buses between GPS reports ([#236](https://github.com/henrylee746/ottawamcp/issues/236)) ([884220b](https://github.com/henrylee746/ottawamcp/commit/884220b88a6741da7d8b5052649afa06c526b403))
+* **web:** show moving city buses once the map is zoomed in ([#245](https://github.com/henrylee746/ottawamcp/issues/245)) ([08da1b4](https://github.com/henrylee746/ottawamcp/commit/08da1b46a73e61499350e46793749e8e226f0e52))
+
+
+### Bug Fixes
+
+* **server:** load the reliability grid faster by counting scheduled trips from the route ([#252](https://github.com/henrylee746/ottawamcp/issues/252)) ([7f82eea](https://github.com/henrylee746/ottawamcp/commit/7f82eea974eda27668f11291570b6c2ed34c32d8))
+* **web:** match departures board theme and fix reliability tabs ([#266](https://github.com/henrylee746/ottawamcp/issues/266)) ([31bcfec](https://github.com/henrylee746/ottawamcp/commit/31bcfec25dd8837fe2bb9c46f3b837506a101d1a))
+* **web:** stop moving buses twitching, snapping forward and loading slowly ([#249](https://github.com/henrylee746/ottawamcp/issues/249)) ([669999e](https://github.com/henrylee746/ottawamcp/commit/669999e861cc80408cb44c95b6c1c172bb159b35))
+
+
+### Performance Improvements
+
+* **server:** plan trips about twice as fast with identical replies ([#262](https://github.com/henrylee746/ottawamcp/issues/262)) ([83b9d62](https://github.com/henrylee746/ottawamcp/commit/83b9d629e9722d3d66df8b87eb8f733dbd453a9b))
+* **web:** load less JavaScript and plan the first trip sooner ([#264](https://github.com/henrylee746/ottawamcp/issues/264)) ([a1bd986](https://github.com/henrylee746/ottawamcp/commit/a1bd9860d6e7f641748852efd3c1ae7556007a43))
+
 ## [0.9.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.8.1...server-v0.9.0) (2026-12-22)
 
 
