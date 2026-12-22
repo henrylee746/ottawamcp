@@ -5,6 +5,7 @@ import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationContro
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { type Drawn, play, trackOf, type Tracks } from '../bus-track.ts';
+import { translateAttribution } from '../map-attribution.ts';
 import { blankMapStyle, mapStyleUrl, parseTheme } from '../theme.ts';
 import type { LotWithStatus } from '../use-park-and-cycle.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
@@ -145,6 +146,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     }
     created.touchZoomRotate.disableRotation();
     created.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    const stopTranslating = translateAttribution(container.current!);
     created.on('style.load', () => {
       styledRef.current = true;
       addOverlay(created, themeRef.current);
@@ -168,6 +170,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
       created.on('mouseleave', layer, () => (created.getCanvas().style.cursor = ''));
     }
     return () => {
+      stopTranslating();
       created.remove();
       setMap(null);
     };
@@ -342,6 +345,14 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
   useEffect(() => {
     if (map && (inspected === null || inspected !== restoredInspected.current)) bringIntoView(map);
   }, [map, inspected]);
+
+  // A raised sheet can cover what the rider is looking at. A lowered one cannot, and a zoom lowers it.
+  const lastShare = useRef(sheetShare);
+  useEffect(() => {
+    const raised = sheetShare > lastShare.current;
+    lastShare.current = sheetShare;
+    if (map && raised) bringIntoView(map);
+  }, [map, sheetShare]);
 
   useEffect(() => {
     if (!picked) return;

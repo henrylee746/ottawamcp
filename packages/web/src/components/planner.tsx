@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { filterOtherBuses } from '../bus-layers.ts';
+import { DEFAULT_LAYERS, type Layers, readLayers, writeLayers } from '../map-layers.ts';
 import { trackOf, type Tracks } from '../bus-track.ts';
 import { clampSheetPercent, nextSnap, SHEET_HEIGHTS, type SheetSnap, snapAfterDrag, snapOnUserZoom, stepSnap } from '../sheet-snap.ts';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
@@ -46,17 +47,12 @@ type End = 'from' | 'to';
 // Persists resolved stop names across client-side language switches (/en <-> /fr) and swaps.
 const rememberedStops = new Map<string, KnownStop>();
 
-type Layers = { readonly events: boolean; readonly lots: boolean; readonly parkAndCycle: boolean; readonly ocBuses: boolean; readonly stoBuses: boolean };
 type Carried = {
   readonly layersOpen: boolean;
   readonly inspected: Inspected | null;
   readonly sheetSnap: SheetSnap;
   readonly camera: Camera | null;
 };
-
-const DEFAULT_LAYERS: Layers = { events: true, lots: false, parkAndCycle: false, ocBuses: false, stoBuses: false };
-
-let chosenLayers = DEFAULT_LAYERS;
 
 // Switching language remounts the whole page. The language link leaves what the rider was looking at here for the next one.
 let carried: Carried | null = null;
@@ -111,10 +107,14 @@ export function Planner({
     carried = null;
   }, []);
   const [inspected, setInspected] = useState<Inspected | null>(restored?.inspected ?? null);
-  const [layers, setLayers] = useState(() => chosenLayers);
-  useEffect(() => {
-    chosenLayers = layers;
-  }, [layers]);
+  const [layers, setLayers] = useState(DEFAULT_LAYERS);
+  // Read after the first render, because the server does not know what this tab chose.
+  useEffect(() => setLayers(readLayers()), []);
+  function toggleLayer(name: keyof Layers) {
+    const next = { ...layers, [name]: !layers[name] };
+    setLayers(next);
+    writeLayers(next);
+  }
   const [layersOpen, setLayersOpen] = useState(restored?.layersOpen ?? false);
   const cameraRef = useRef(restored?.camera ?? null);
   const layersRef = useRef<HTMLDetailsElement>(null);
@@ -177,6 +177,16 @@ export function Planner({
   const events = useTool('road_events', { language, limit: 200 });
   const lots = useTool('park_and_ride', { language, limit: 25 });
   const parkAndCycle = useParkAndCycle();
+
+  // On a wide screen the form and the links above it push a new trip's results below the fold.
+  const formRef = useRef<HTMLFormElement>(null);
+  const ends = request ? JSON.stringify([request.from, request.to]) : null;
+  const shownEnds = useRef(ends);
+  useEffect(() => {
+    if (ends === shownEnds.current || (ends !== null && plan.status !== 'ready')) return;
+    shownEnds.current = ends;
+    if (ends !== null && window.matchMedia('(min-width: 900px)').matches) formRef.current?.scrollIntoView({ block: 'start' });
+  }, [ends, plan.status]);
 
   function rememberStops(entries: readonly (readonly [string, KnownStop])[]) {
     let changed = false;
@@ -260,7 +270,12 @@ export function Planner({
   const allLots = lots.status === 'ready' ? lots.answer.lots : NONE;
   const allParkAndCycle = parkAndCycle.status === 'ready' ? parkAndCycle.lots : NONE;
   // Events on the route stay visible when the others are turned off.
-  const shownEvents = useMemo(() => (layers.events ? allEvents : allEvents.filter((event) => onRoute.has(event.id))), [layers.events, allEvents, onRoute]);
+  const openEvent = inspected?.kind === 'event' ? inspected.id : null;
+  const openLot = inspected?.kind === 'lot' ? inspected.id : null;
+  const openCycleLot = inspected?.kind === 'park-and-cycle' ? inspected.id : null;
+  const shownEvents = useMemo(() => (layers.events ? allEvents : allEvents.filter((event) => onRoute.has(event.id) || event.id === openEvent)), [layers.events, allEvents, onRoute, openEvent]);
+  const shownLots = useMemo(() => (layers.lots ? allLots : allLots.filter((lot) => lot.id === openLot)), [layers.lots, allLots, openLot]);
+  const shownCycleLots = useMemo(() => (layers.parkAndCycle ? allParkAndCycle : allParkAndCycle.filter((lot) => lot.id === openCycleLot)), [layers.parkAndCycle, allParkAndCycle, openCycleLot]);
 
   const busRides = option?.legs.flatMap((leg) => (leg.kind === 'ride' && leg.status === 'predicted' ? [leg.trip_id] : [])) ?? [];
   const watched = inspected?.kind === 'bus' ? inspected.bus : null;
@@ -407,7 +422,7 @@ export function Planner({
         </header>
         <FeedStatusBar />
         {databaseProblem && <Problem error={databaseProblem} />}
-        <form className="trip-form" onSubmit={(event) => event.preventDefault()}>
+        <form className="trip-form" ref={formRef} onSubmit={(event) => event.preventDefault()}>
           {field(
             'from',
             <button type="button" className="text-button" onClick={locate} disabled={locating === 'locating'}>
@@ -462,8 +477,8 @@ export function Planner({
           to={legs.at(-1)?.path.at(-1) ?? toPosition}
           events={shownEvents}
           onRoute={onRoute}
-          lots={layers.lots ? allLots : NONE}
-          parkAndCycle={layers.parkAndCycle ? allParkAndCycle : NONE}
+          lots={shownLots}
+          parkAndCycle={shownCycleLots}
           ownBuses={ownBuses}
           tracks={tracks}
           otherBuses={otherBuses}
@@ -473,7 +488,7 @@ export function Planner({
           onUserZoom={() => setSheetSnap(snapOnUserZoom)}
           initialCamera={restored?.camera ?? null}
           onCamera={(camera) => (cameraRef.current = camera)}
-          sheetShare={Math.min(sheetHeight, SHEET_HEIGHTS.split) / 100}
+          sheetShare={Math.min(SHEET_HEIGHTS[sheetSnap], SHEET_HEIGHTS.split) / 100}
           settled={plan.status !== 'loading'}
         />
         <details
@@ -488,26 +503,26 @@ export function Planner({
           </summary>
           <div className="layers-body">
             <label>
-              <input type="checkbox" checked={layers.events} onChange={() => setLayers({ ...layers, events: !layers.events })} />
+              <input type="checkbox" checked={layers.events} onChange={() => toggleLayer('events')} />
               <span className="diamond" aria-hidden="true" /> {copy.roadEventsShort}
             </label>
             <label>
-              <input type="checkbox" checked={layers.lots} onChange={() => setLayers({ ...layers, lots: !layers.lots })} />
+              <input type="checkbox" checked={layers.lots} onChange={() => toggleLayer('lots')} />
               <span className="lot-mark" aria-hidden="true">
                 P
               </span>{' '}
               {copy.parkAndRide}
             </label>
             <label>
-              <input type="checkbox" checked={layers.parkAndCycle} onChange={() => setLayers({ ...layers, parkAndCycle: !layers.parkAndCycle })} />
+              <input type="checkbox" checked={layers.parkAndCycle} onChange={() => toggleLayer('parkAndCycle')} />
               <CycleMark /> {copy.parkAndCycle.layer}
             </label>
             <label>
-              <input type="checkbox" checked={layers.ocBuses} onChange={() => setLayers({ ...layers, ocBuses: !layers.ocBuses })} />
+              <input type="checkbox" checked={layers.ocBuses} onChange={() => toggleLayer('ocBuses')} />
               <span className="bus-mark" aria-hidden="true" /> {copy.ocTranspoBuses}
             </label>
             <label>
-              <input type="checkbox" checked={layers.stoBuses} onChange={() => setLayers({ ...layers, stoBuses: !layers.stoBuses })} />
+              <input type="checkbox" checked={layers.stoBuses} onChange={() => toggleLayer('stoBuses')} />
               <span className="bus-mark bus-mark-sto" aria-hidden="true" /> {copy.stoBuses}
             </label>
             <p className="bus-note" role="status">
@@ -568,7 +583,7 @@ export function Planner({
   }
 
   function inspector(thing: Inspected, onClose: (() => void) | null) {
-    const shared = { onClose, backLabel: request ? copy.back : copy.close };
+    const shared = { onClose, backLabel: request ? copy.back : copy.close, picked: thing };
     const lotPoint = ({ latitude, longitude, name }: NamedSpot) => namedPoint(latitude, longitude, typeof name === 'string' ? { en: name, fr: name } : name);
     const startAt = (lot: NamedSpot) => setTrip({ from: lotPoint(lot) });
     const endAt = (lot: NamedSpot) => setTrip({ to: lotPoint(lot) });

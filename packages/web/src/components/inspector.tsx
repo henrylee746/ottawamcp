@@ -29,7 +29,7 @@ export type Inspected =
 
 export type NamedSpot = { readonly latitude: number; readonly longitude: number; readonly name: string | { readonly en: string; readonly fr: string } };
 
-export function Panel({ title, backLabel, onClose, children }: { title: string; backLabel: string; onClose: (() => void) | null; children: ReactNode }) {
+export function Panel({ title, backLabel, onClose, picked, children }: Shared & { title: string; children: ReactNode }) {
   const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const opened = onClose !== null;
@@ -38,7 +38,7 @@ export function Panel({ title, backLabel, onClose, children }: { title: string; 
     // Focus alone scrolls only as far as the heading, which leaves the details below the fold.
     heading.current?.focus({ preventScroll: true });
     section.current?.scrollIntoView({ block: 'start' });
-  }, [opened, title]);
+  }, [opened, title, picked]);
   return (
     <section className="inspector" ref={section}>
       {onClose && (
@@ -54,7 +54,8 @@ export function Panel({ title, backLabel, onClose, children }: { title: string; 
   );
 }
 
-type Shared = { backLabel: string; onClose: (() => void) | null };
+/** `picked` changes each time the rider picks something, even the thing already open. */
+type Shared = { backLabel: string; onClose: (() => void) | null; picked?: unknown };
 export type { Shared as PanelProps };
 
 export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop: Extract<Inspected, { kind: 'stop' }>; onStart: (() => void) | null; onEnd: (() => void) | null }) {
