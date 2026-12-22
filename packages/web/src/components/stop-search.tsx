@@ -143,7 +143,16 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
             setValue(event.target.value);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={(event) => {
+            event.target.select();
+            setOpen(true);
+          }}
+          onMouseDown={(event) => {
+            // The mouseup of the click that focuses the field would drop the selection.
+            if (document.activeElement === event.currentTarget) return;
+            event.preventDefault();
+            event.currentTarget.focus();
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Escape') setOpen(false);
           }}
