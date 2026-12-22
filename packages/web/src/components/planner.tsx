@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { filterOtherBuses } from '../bus-layers.ts';
+import { trackOf, type Tracks } from '../bus-track.ts';
 import { clampSheetPercent, nextSnap, SHEET_HEIGHTS, type SheetSnap, snapAfterDrag, snapOnUserZoom, stepSnap } from '../sheet-snap.ts';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
 import { formatPlaceLabel } from '../place-search.ts';
@@ -261,13 +262,17 @@ export function Planner({
   const watched = inspected?.kind === 'bus' ? inspected.bus : null;
   const anyBuses = layers.ocBuses || layers.stoBuses;
   const busMinutes = useMinutes(anyBuses || watched !== null || busRides.length > 0, 30_000);
-  const rideBuses = busesOf(useTool('live_buses', busRides.length > 0 ? { trip_ids: busRides } : null, busMinutes));
+  const ridesNow = useTool('live_buses', busRides.length > 0 ? { trip_ids: busRides } : null, busMinutes);
+  const rideBuses = busesOf(ridesNow);
   // Asked for by itself, because the trip moves on to the next bus once this one has passed.
   const watchedNow = useTool('live_buses', watched ? { trip_ids: [watched.trip_id] } : null, busMinutes);
   const watchedBuses = busesOf(watchedNow);
   const cityBuses = useTool('live_buses', anyBuses ? { limit: 2000 } : null, busMinutes);
   const allBuses = busesOf(cityBuses);
   const ownBuses = useMemo(() => [...rideBuses, ...watchedBuses.filter((bus) => !has(rideBuses, bus))], [rideBuses, watchedBuses]);
+  const rideTracks = tracksOf(ridesNow);
+  const watchedTracks = tracksOf(watchedNow);
+  const tracks = useMemo(() => ({ ...watchedTracks, ...rideTracks }), [rideTracks, watchedTracks]);
   const otherBuses = useMemo(() => filterOtherBuses(allBuses, ownBuses, layers), [allBuses, ownBuses, layers]);
 
   function locate() {
@@ -456,6 +461,7 @@ export function Planner({
           lots={layers.lots ? allLots : NONE}
           parkAndCycle={layers.parkAndCycle ? allParkAndCycle : NONE}
           ownBuses={ownBuses}
+          tracks={tracks}
           otherBuses={otherBuses}
           inspected={inspected}
           onInspect={setInspected}
@@ -587,7 +593,8 @@ export function Planner({
       case 'bus': {
         // Only a live answer without the bus means it is gone. Until then its last position still holds.
         const answered = watchedNow.status === 'ready' && watchedNow.answer.live_check.status === 'checked';
-        return <BusDetails bus={thing.bus} now={answered ? watchedBuses[0] : thing.bus} {...shared} />;
+        const now = answered ? watchedBuses[0] : thing.bus;
+        return <BusDetails bus={thing.bus} now={now} estimated={now !== undefined && trackOf(tracks, now) !== undefined} {...shared} />;
       }
       case 'lot': {
         const lot = allLots.find(({ id }) => id === thing.id);
@@ -670,6 +677,7 @@ export function Planner({
             commute={commute}
             destination={stops.to ? stopName(stops.to.name, language) : placeName ?? copy.destination}
             buses={rideBuses}
+            tracks={tracks}
             onOpenBus={(bus) => setInspected({ kind: 'bus', bus })}
             onOpenStop={(stop) => setInspected({ kind: 'stop', ...stop })}
           />
@@ -685,6 +693,8 @@ export function Planner({
 const NONE: readonly never[] = [];
 
 const busesOf = (answer: ToolState<'live_buses'>): readonly Bus[] => (answer.status === 'ready' ? answer.answer.buses : NONE);
+const NO_TRACKS: Tracks = {};
+const tracksOf = (answer: ToolState<'live_buses'>): Tracks => (answer.status === 'ready' ? answer.answer.tracks : NO_TRACKS);
 const has = (buses: readonly Bus[], { trip_id }: Bus) => buses.some((bus) => bus.trip_id === trip_id);
 
 /** OC Transpo's bus shapes step a few metres to the curb and back at many stops, which draws as a row of bumps. */

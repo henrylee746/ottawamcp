@@ -1,5 +1,6 @@
 'use client';
 
+import { trackOf, type Tracks } from '../bus-track.ts';
 import { clock, duration, minutesBetween } from '../ottawa-time.ts';
 import { ageText } from '../feed-status.ts';
 import { secondsSince, useNow } from '../use-now.ts';
@@ -32,11 +33,12 @@ type Props = {
   destination: string;
   /** Those running the rides of this option. */
   buses: readonly Bus[];
+  tracks: Tracks;
   onOpenStop: OpenStop;
   onOpenBus: (bus: Bus) => void;
 };
 
-export function Itinerary({ option, commute, destination, buses, onOpenStop, onOpenBus }: Props) {
+export function Itinerary({ option, commute, destination, buses, tracks, onOpenStop, onOpenBus }: Props) {
   const { language, copy } = useCopy();
   const nowMs = useNow();
   const rides = option.legs.filter((leg) => leg.kind === 'ride');
@@ -81,6 +83,7 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
               nowMs={nowMs}
               liveChecked={commute.live_check.status === 'checked'}
               bus={buses.find((bus) => bus.trip_id === leg.trip_id)}
+              tracks={tracks}
               onOpenStop={onOpenStop}
               onOpenBus={onOpenBus}
             />
@@ -128,9 +131,10 @@ function RideLeg({
   nowMs,
   liveChecked,
   bus,
+  tracks,
   onOpenStop,
   onOpenBus,
-}: { ride: Ride; wait: number; nowMs: number; liveChecked: boolean; bus: Bus | undefined } & Pick<Props, 'onOpenStop' | 'onOpenBus'>) {
+}: { ride: Ride; wait: number; nowMs: number; liveChecked: boolean; bus: Bus | undefined } & Pick<Props, 'tracks' | 'onOpenStop' | 'onOpenBus'>) {
   const { language, copy } = useCopy();
   const busAge = (seenAt: string) => ageText(secondsSince(seenAt, nowMs), language);
   const stopLine = (verb: string, stop: Ride['from'], at: string) => {
@@ -173,6 +177,7 @@ function RideLeg({
             {bus.near_stop ? copy.busNear(stopName(bus.near_stop, language), clock(bus.seen_at, language), busAge(bus.seen_at)) : copy.busOnMap(clock(bus.seen_at, language), busAge(bus.seen_at))}
           </button>
         )}
+        {bus && trackOf(tracks, bus) && <p className="quiet">{copy.busEstimated}</p>}
         {stopLine(copy.getOn, ride.from, ride.depart)}
         <ServiceAlerts alerts={ride.service_alerts} />
         {ride.road_events.length > 0 && (

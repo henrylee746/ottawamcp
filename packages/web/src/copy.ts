@@ -231,6 +231,7 @@ const en = {
       ? `It was here at ${time}, ${age} ago. The STO sends new bus positions about every 40 seconds, typically ~1 min behind real time.`
       : `It was here at ${time}, ${age} ago. OC Transpo sends new bus positions about once a minute.`,
   busNearStop: (stop: string) => `Near ${stop}.`,
+  busEstimated: 'Its place on the map is an estimate between reports.',
   busGone: 'OC Transpo is not reporting this bus any more. It may have finished its trip.',
   extraTrip: 'Extra trip, not in the timetable',
   parkAndRide: 'Park & Ride',
@@ -560,6 +561,7 @@ const fr: Copy = {
       ? `Il était ici à ${time}, il y a ${age}. La STO envoie de nouvelles positions environ toutes les 40 secondes, avec environ 1 min de retard.`
       : `Il était ici à ${time}, il y a ${age}. OC Transpo envoie de nouvelles positions environ une fois par minute.`,
   busNearStop: (stop) => `Près de ${stop}.`,
+  busEstimated: 'Sa position sur la carte est estimée entre deux signalements.',
   busGone: 'OC Transpo ne signale plus cet autobus. Il a peut-être terminé son trajet.',
   extraTrip: 'Trajet supplémentaire, hors horaire',
   parkAndRide: 'Parc-O-Bus',
