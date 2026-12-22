@@ -30,7 +30,7 @@ test('has no direction when the bus is not expected to move', () => {
   assert.equal(play([track[0]!, track[1]!], 1005, undefined).bearing, null);
 });
 
-test('never goes back when a new report is behind the bus, and moves on once the estimate catches up', () => {
+test('waits when a new report is behind the bus, and moves on once the estimate catches up', () => {
   // The next report says the bus is 300 m behind where it was drawn.
   const later: Track = track.map(([at, metres, lon, lat]) => [at + 30, metres, lon, lat]);
   let drawn: Drawn | undefined;
@@ -42,4 +42,17 @@ test('never goes back when a new report is behind the bus, and moves on once the
   assert.ok(metres.every((at, i) => i === 0 || at >= metres[i - 1]!));
   assert.deepEqual([metres[11], metres[12], metres[17], metres.at(-1)], [950, 950, 950, 2500]);
   assert.ok(metres[18]! > 950);
+});
+
+test('goes back when the new track ends before where the bus was drawn', () => {
+  const drawn = play(track, 1200, undefined);
+  assert.equal(drawn.metres, 2400);
+  const behind: Track = [
+    [1190, 700, -75.7, 45.402],
+    [1290, 1500, -75.7, 45.41],
+  ];
+  const back = play(behind, 1240, drawn);
+  assert.equal(back.metres, 1100);
+  assert.ok(Math.abs(back.position[1] - 45.406) < 1e-9);
+  assert.equal(play(behind, 1290, back).metres, 1500);
 });
