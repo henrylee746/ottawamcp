@@ -35,22 +35,15 @@ type KnownStop = { readonly name: string; readonly latitude: number; readonly lo
 type SharedServer = {
   readonly tools: Promise<ToolCaller>;
   unmeteredTools(): Promise<ToolCaller>;
-  /** The same tools for MCP clients over HTTP. */
   readonly mcp: McpHandler;
-  /** For `/api/reliability/grid` and the reliability page. */
   readonly gridCache: TtlCache<ReliabilityGridResult>;
   databaseProblem(): Promise<ToolFailure | null>;
-  /** The stops with these 4-digit codes, or `{}` when the timetable is missing or unreadable. */
   knownStops(codes: readonly string[]): Promise<Readonly<Record<string, KnownStop>>>;
-  /** How fresh the data behind the tools is. It reads the same cached feeds the tools do. */
   status(): Promise<FeedStatus>;
   parkAndCycle(): Promise<readonly ParkAndCycleLot[]>;
-  /** The bus routes with recorded history. Throws a ToolError when the timetable is missing. */
   reliabilityRoutes(): Promise<ReliabilityRoutes>;
-  /** Every day type and hour of a route, or one stop of it. Throws a ToolError for a route or stop with no history. */
   reliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
   uncachedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
-  /** The route-by-hour summary CSV of one service date, as YYYYMMDD, or null when nothing was recorded. Throws when the history cannot be read. */
   dailyReliabilityCsv(date: number): string | null;
   stop(): void;
 };
@@ -75,7 +68,6 @@ function logRefresh(event: RefreshEvent): void {
   }
 }
 
-/** The one server in this process, started by the first page or request that needs it. */
 export function shared(): SharedServer {
   return (globalThis.ottawaServer ??= startServer());
 }

@@ -18,7 +18,6 @@ export function useToolCalls(): readonly ToolCall[] {
   return useSyncExternalStore(subscribe, () => calls, () => NONE);
 }
 
-/** Calls `tool` through this site's own route, which checks the arguments and the answer. */
 export function postTool(tool: string, input: unknown, signal: AbortSignal): Promise<Response> {
   return fetch('/api/tools', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tool, arguments: input }), signal });
 }

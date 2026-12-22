@@ -10,7 +10,6 @@ export function toGtfsDate(date: Temporal.PlainDate): number {
   return date.year * 10_000 + date.month * 100 + date.day;
 }
 
-/** Reads a date that `toGtfsDate` wrote. */
 export function fromGtfsDate(date: number): Temporal.PlainDate {
   return Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
 }

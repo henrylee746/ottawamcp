@@ -12,7 +12,6 @@ import { postTool } from '../tools/client.ts';
 import { useTheme } from './theme.tsx';
 import { useResizablePanel } from './use-resizable-panel.ts';
 
-// The empty box holds the map's place, sized by the same CSS rule as the map.
 const BoardMap = dynamic(() => import('./board-map.tsx').then((mod) => mod.BoardMap), { ssr: false, loading: () => <div /> });
 
 const PANEL_WIDTH_KEY = 'ottawamcp-board-panel-width';

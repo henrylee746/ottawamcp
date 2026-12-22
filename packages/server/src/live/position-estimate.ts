@@ -96,7 +96,6 @@ function timeAt(points: readonly TimelinePoint[], metres: number): number {
  */
 export type EstimateMethod = 'predicted' | 'anchored';
 
-/** The method that came closer to the reported positions of each agency when both were measured. */
 export const ESTIMATE_METHODS: Readonly<Record<Agency, EstimateMethod>> = { 'oc-transpo': 'predicted', sto: 'anchored' };
 
 /** Seconds to add to a time before looking it up in the timeline. */

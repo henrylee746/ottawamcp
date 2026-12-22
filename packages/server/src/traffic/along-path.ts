@@ -17,7 +17,6 @@ const OPPOSITE: Readonly<Record<TravelDirection, TravelDirection>> = {
   south: 'north',
 };
 
-/** More than `ON_PATH_METRES` in either direction as far as 60° north. */
 const NEAR_DEGREES = 0.001;
 
 function boxOf(points: readonly LatLon[]) {

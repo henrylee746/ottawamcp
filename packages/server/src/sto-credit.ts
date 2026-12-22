@@ -15,7 +15,6 @@ export function stoUpdated(liveAsOf: string | null, importedOn: string | null, f
   return liveAsOf?.slice(0, 10) || importedOn || feedEnd;
 }
 
-/** The credit for an answer from `schedule`, and from `live` when it used a live feed. */
 export function stoCreditFor(language: Language, schedule: Pick<Schedule, 'timezone' | 'importedOn' | 'feedEnd'>, live?: LiveReading<{ readonly at: number }>): string {
   const liveAsOf = live?.status === 'checked'
     ? Temporal.Instant.fromEpochMilliseconds(live.feed.at * 1000).toZonedDateTimeISO(schedule.timezone).toPlainDate().toString()

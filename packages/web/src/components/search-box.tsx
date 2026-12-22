@@ -2,12 +2,9 @@
 
 import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useState } from 'react';
 
-/** What a search found. `note` replaces the hint below the field. */
 export type Found<M> = { readonly matches: readonly M[]; readonly note?: string };
-/** Closes the list and writes `text` in the field. */
 type Settle = (text: string) => void;
 
-/** A field that lists matches as the rider types. */
 export function SearchBox<M>({
   chosen,
   scope,
@@ -24,7 +21,6 @@ export function SearchBox<M>({
   extra,
 }: {
   chosen: string | null;
-  /** Searches again when it changes. */
   scope?: string | null;
   minLength: number;
   search: (query: string, signal: AbortSignal) => Promise<Found<M>>;

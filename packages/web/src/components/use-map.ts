@@ -11,13 +11,10 @@ setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url)
 type Options = {
   readonly camera: { readonly center: Position; readonly zoom: number };
   readonly controls: Record<string, string>;
-  /** Draws the overlay on a plain ground, and reports it, when the street map does not load. */
   readonly withoutBackground?: boolean;
-  /** Adds listeners to the new map. What it returns runs before the map is removed. */
   readonly setUp?: (map: MapLibre) => (() => void) | void;
 };
 
-/** A street map in `container` with the overlay on it, in the page's theme. `styleVersion` grows with each loaded style, which comes without the overlay's features. */
 export function useMap({ camera, controls, withoutBackground = false, setUp }: Options) {
   const { theme } = useTheme();
   const themeRef = useRef(theme);
@@ -84,7 +81,6 @@ export function useMap({ camera, controls, withoutBackground = false, setUp }: O
   return { container, map, styleVersion, trouble, theme };
 }
 
-/** Shows that the symbols of `layers` can be clicked. */
 export function showPointerOver(map: MapLibre, layers: readonly string[]) {
   for (const layer of layers) {
     map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));

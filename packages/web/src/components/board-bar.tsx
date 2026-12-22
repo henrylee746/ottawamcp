@@ -4,7 +4,6 @@ import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { ThemeToggle } from './theme-toggle.tsx';
 
-/** The top of the departures and routes pages. `path` is this page's address without the language. */
 export function BoardBar({ language, path, children }: { language: Language; path: string; children: ReactNode }) {
   const copy = COPY[language];
   const other = language === 'en' ? 'fr' : 'en';

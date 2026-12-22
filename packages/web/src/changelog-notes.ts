@@ -2,10 +2,6 @@ import type { Commit } from './changelog.ts';
 
 export type ChangelogNote = { en: string; fr: string };
 
-/**
- * Plain-language notes for the public changes, keyed by `#<pr>` or, when a commit has no pull request, by its full hash.
- * A commit with no conventional type is public only when it has one.
- */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
   '#264': {
     en: 'Pages load less code, the first trip after a restart is much quicker, and dragging the panel on a phone is smoother.',

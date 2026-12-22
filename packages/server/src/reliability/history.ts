@@ -282,11 +282,9 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     return stop;
   }
 
-  /** The stop as a record's u16 holds it, -1 for every stop, or null when nothing was recorded there. */
   const stopKeyOf = (history: DatabaseSync, agency: Agency, stop: string | null): number | null =>
     stop === null ? -1 : agency === DEFAULT_AGENCY ? encodeOcStop(stop) : lookupStopKeyId(history, agency, stop);
 
-  /** The rows of one table for one route or one date, with the agency and day type that older files do not store. */
   function* rowsOf(history: DatabaseSync, table: 'trip_observations' | 'cancelled_trips', columns: string, where: { agency: Agency; route: string } | { date: number }) {
     if (table === 'cancelled_trips' && !hasCancellations) return;
     const byRoute = 'route' in where;
@@ -302,7 +300,6 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     }
   }
 
-  /** Runs `save` in one transaction. It returns the agencies it stored something for, whose first recording is dated `now`. */
   function store(history: DatabaseSync, now: Temporal.Instant, save: () => ReadonlySet<Agency>): void {
     const recordMeta = history.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)');
     history.exec('BEGIN');

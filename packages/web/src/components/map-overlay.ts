@@ -154,7 +154,6 @@ function addBuses(map: MapLibre, source: 'buses' | 'own-buses', minzoom = 0) {
   map.addLayer({ id: source, type: 'symbol', source, minzoom, layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
 }
 
-/** Draws a route number on a pill or a plate, and returns the image's name. */
 function numberImage(map: MapLibre, name: string, route: string, box: { width: number; height: number; radius: number; fill: string; stroke: string; lineWidth: number; font: string }): string {
   const { width, height, radius, fill, stroke, lineWidth, font } = box;
   addImage(map, name, width, (draw) => {
@@ -167,14 +166,12 @@ function numberImage(map: MapLibre, name: string, route: string, box: { width: n
   return name;
 }
 
-/** A bus's route number. The bus picture itself is a separate layer, so it can turn. */
 export function busImage(map: MapLibre, route: string, own: boolean, fontFamily: string, theme: Theme = 'light'): string {
   const { ink, casing } = OVERLAY_PALETTE[theme];
   const width = Math.max(22, route.length * 8 + 10);
   return numberImage(map, `${own ? 'own ' : ''}${theme} bus ${route}`, route, { width, height: 18, radius: 4, fill: BUS_BLUE, stroke: own ? ink : casing, lineWidth: own ? 2 : 1.5, font: `700 11px ${fontFamily}` });
 }
 
-/** The route number of a ride, the way the time ruler shows it. */
 export function badgeImage(map: MapLibre, route: string, colour: string, fontFamily: string, theme: Theme = 'light'): string {
   const width = Math.max(24, route.length * 9 + 12);
   return numberImage(map, `${theme} badge ${colour} ${route}`, route, { width, height: 22, radius: 3, fill: colour, stroke: OVERLAY_PALETTE[theme].casing, lineWidth: 2, font: `700 14px ${fontFamily}` });
@@ -213,7 +210,6 @@ function diamond(draw: CanvasRenderingContext2D, size: number, fill: string, str
   fillAndStroke(draw, fill, stroke, lineWidth);
 }
 
-/** A bus seen from above in a 40x80 space, nose pointing up. `livery` paints the sides under the windows. */
 function bus(draw: CanvasRenderingContext2D, noseColour: string, livery: () => void, emblem?: () => void) {
   const box = (x: number, y: number, width: number, height: number, radius: number, fill?: string) => {
     draw.beginPath();
@@ -265,7 +261,6 @@ function ocTranspoBus(draw: CanvasRenderingContext2D) {
   bus(draw, BUS_RED, rear, emblem);
 }
 
-/** Lime, teal and royal blue chevrons with even white gaps. */
 function stoBus(draw: CanvasRenderingContext2D) {
   bus(draw, STO_BLUE, () => {
     for (const [top, end, middle, colour] of [[25, 48, 35, STO_GREEN], [38, 61, 48, STO_TEAL], [51, 76, 76, STO_BLUE]] as const) {

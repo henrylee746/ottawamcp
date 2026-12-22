@@ -57,7 +57,6 @@ export function Panel({ title, backLabel, onClose, picked, children }: Shared & 
 type Shared = { backLabel: string; onClose: (() => void) | null; picked?: unknown };
 export type { Shared as PanelProps };
 
-/** The buttons that plan a trip from or to the place shown. A null one is left out. */
 export function StartAndEnd({ onStart, onEnd }: { onStart: (() => void) | null; onEnd: (() => void) | null }) {
   const { copy } = useCopy();
   return (

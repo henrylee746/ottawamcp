@@ -19,7 +19,6 @@ export const failWith = (error: ToolFailure) => fail(STATUS[error.code] ?? 400, 
 
 export const issueText = ({ issues }: z.ZodError) => issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 
-/** Answers with the value kept under `key`, or with what `read` returns, which is kept unless `unreadable` says the history behind it could not be read. A `Response` from `read` is passed on. */
 export async function cachedJson<V extends object>(
   name: string,
   key: string,

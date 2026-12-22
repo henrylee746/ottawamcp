@@ -726,7 +726,6 @@ input::placeholder {
   --rdp-nav-height: 44px;
 }
 
-/* A month of five weeks, so the calendar arrives in a popover that already has its size. */
 .calendar-loading {
   inline-size: 308px;
   block-size: 295px;

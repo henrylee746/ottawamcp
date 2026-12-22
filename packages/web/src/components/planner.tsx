@@ -375,7 +375,6 @@ export function Planner({
     />
   );
 
-  /** Straight to the page, because drawing the whole planner again for every pointer move makes a drag stutter. */
   function drawSheet(percent: number, dragging: boolean) {
     const app = appRef.current;
     if (!app) return;

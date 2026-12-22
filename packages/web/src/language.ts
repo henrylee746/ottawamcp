@@ -1,7 +1,6 @@
 export const LANGUAGES = ['en', 'fr'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-/** A query parameter as Next gives it, which is a list when the address repeats it. */
 export type Param = string | string[] | undefined;
 
 export const firstParam = (value: Param): string | undefined => (Array.isArray(value) ? value[0] : value);

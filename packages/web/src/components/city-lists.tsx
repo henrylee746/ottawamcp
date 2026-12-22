@@ -74,7 +74,6 @@ function Things<T extends { readonly id: number }>({
 }: {
   label: string;
   loading: string;
-  /** Said instead of the usual text when the source of the list does not answer. */
   unavailable?: string;
   state: ToolState<'road_events'> | ToolState<'park_and_ride'> | ParkAndCycleState;
   things: readonly T[];

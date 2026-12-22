@@ -713,7 +713,6 @@ function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone
   };
 }
 
-/** Null when there is too little history to say. */
 function lateShare(history: ReliabilityHistory, cache: LegContext['cache'], query: DelayQuery): { late_share: number; trips: number } | null {
   return getOrSet(cache, [query.agency, query.route, query.stop, query.hour, query.dayType].join('\0'), () => {
     const sample = history.delays(query);

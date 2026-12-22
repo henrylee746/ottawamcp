@@ -4,7 +4,6 @@ import { shared } from './shared.ts';
 
 const { from, to } = EXAMPLE_TRIP;
 
-/** Loads the timetable and the street map, which the first trip after a start would otherwise wait for. */
 export async function planOneTrip(): Promise<void> {
   try {
     const callTool = await shared().unmeteredTools();

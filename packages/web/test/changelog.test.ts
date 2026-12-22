@@ -123,7 +123,6 @@ test('groupChangelogByMonth groups days by YYYY-MM preserving order and summing 
   );
 });
 
-/** Runs the check that CI runs, in a repository whose only commit is `title`. */
 function checkNotes(title: string, pullRequest: { PULL_REQUEST?: string; PULL_REQUEST_TITLE?: string } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), 'changelog-'));
   try {

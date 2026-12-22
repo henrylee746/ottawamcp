@@ -101,7 +101,6 @@ export function mergeLiveFeeds(feeds: readonly LiveFeed[]): LiveFeed {
   };
 }
 
-/** Gives the same object again while the feeds are the same objects, because the planner caches its days by the feed they came from. */
 function keepLast<T>(merge: (feeds: readonly T[]) => T): (feeds: readonly T[]) => T {
   let last: { readonly feeds: readonly T[]; readonly merged: T } | null = null;
   return (feeds) => {
