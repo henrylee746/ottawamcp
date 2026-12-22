@@ -1,10 +1,10 @@
 'use client';
 
+import { seasonStatus } from '@ottawamcp/server/park-and-cycle';
 import { decodePolyline } from '@ottawamcp/server/polyline';
 import { useMemo } from 'react';
 import { chooseLots, metresBetween, rideIndex } from '../drive-then-bike.ts';
 import { clock, ottawaNow } from '../ottawa-time.ts';
-import { seasonStatus } from '../park-and-cycle.ts';
 import type { ToolArguments } from '../tools/caller.ts';
 import { type ToolState, useTool } from '../tools/client.ts';
 import type { LotWithStatus, ParkAndCycleState } from '../use-park-and-cycle.ts';

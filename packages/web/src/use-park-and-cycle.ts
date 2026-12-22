@@ -1,7 +1,8 @@
+import { type ParkAndCycleLot, type SeasonStatus, seasonStatus } from '@ottawamcp/server/park-and-cycle';
 import { useEffect, useMemo, useState } from 'react';
 import { ottawaNow } from './ottawa-time.ts';
-import { type ParkAndCycleLot, type ParkAndCycleReply, type SeasonStatus, seasonStatus } from './park-and-cycle.ts';
 import type { ToolFailure } from './tools/caller.ts';
+import type { ParkAndCycleReply } from './tools/park-and-cycle.ts';
 import { useNow } from './use-now.ts';
 
 export type LotWithStatus = ParkAndCycleLot & { readonly status: SeasonStatus };

@@ -66,7 +66,7 @@ test('an unexpected failure is reported without its details', async (t) => {
   const broken = await connectTools(
     createServerFactory({
       dbPath: 'unused',
-      traffic: { roadEvents: () => Promise.reject(new Error('secret at /srv/app.ts:10')), parkAndRides: () => Promise.reject(new Error('secret')) },
+      traffic: { roadEvents: () => Promise.reject(new Error('secret at /srv/app.ts:10')), parkAndRides: () => Promise.reject(new Error('secret')), parkAndCycle: () => Promise.reject(new Error('secret')) },
     }),
   );
   const reply = await broken({ tool: 'road_events', arguments: { language: 'en', limit: 10, radius_m: 2000 } });

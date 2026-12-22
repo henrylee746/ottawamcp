@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chooseLots, metresBetween, rideIndex } from '../src/drive-then-bike.ts';
-import type { ParkAndCycleLot, Season } from '../src/park-and-cycle.ts';
+import type { ParkAndCycleLot, Season } from '@ottawamcp/server/park-and-cycle';
 
 const start = { latitude: 45.4, longitude: -75.8 };
 const end = { latitude: 45.4, longitude: -75.7 };

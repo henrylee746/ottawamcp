@@ -1,4 +1,4 @@
-import { seasonStatus, type ParkAndCycleLot } from './park-and-cycle.ts';
+import { seasonStatus, type ParkAndCycleLot } from '@ottawamcp/server/park-and-cycle';
 
 type Spot = { readonly latitude: number; readonly longitude: number };
 
