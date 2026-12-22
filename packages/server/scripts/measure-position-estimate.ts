@@ -45,30 +45,32 @@ if (!schedule) {
 
 type Seen = Fix & { readonly fetchedAt: number };
 type TripFeed = { readonly fetchedAt: number; readonly feed: LiveTrips };
+/** Why a report has no place. Like the server, `notPlaced` is off the route or too far along it from where the bus was expected. */
+type Unplaced = 'notInTimetable' | 'hasNotice' | 'notPlaced' | 'noPrediction';
 type Agency = {
   readonly name: string;
   readonly live: LiveFeed;
   readonly tripFeeds: TripFeed[];
-  /** When each bus on each run of a trip was last seen, placed on its route or not. */
-  readonly lastSeen: Map<string, number>;
+  /** Reports not placed yet, by run, bus and time. The server tries again on each poll, so this does too. */
+  readonly unplaced: Map<string, { readonly fetchedAt: number; readonly reason: Unplaced }>;
   /** Placed reports of each bus on each run of a trip, oldest first. */
   readonly fixes: Map<string, Seen[]>;
   readonly cases: Case[];
   /** Seconds from when each bus was somewhere to when its report was first fetched. */
   readonly delays: number[];
-  /** Like the server, `notPlaced` is off the route or too far along it from where the bus was expected. */
-  readonly skipped: { notInTimetable: number; hasNotice: number; notPlaced: number; noEarlierReport: number; noPrediction: number };
+  /** Placed reports that could not be scored. */
+  readonly unscored: { noEarlierReport: number; noPrediction: number };
 };
 
 const agency = (name: string, live: LiveFeed): Agency => ({
   name,
   live,
   tripFeeds: [],
-  lastSeen: new Map(),
+  unplaced: new Map(),
   fixes: new Map(),
   cases: [],
   delays: [],
-  skipped: { notInTimetable: 0, hasNotice: 0, notPlaced: 0, noEarlierReport: 0, noPrediction: 0 },
+  unscored: { noEarlierReport: 0, noPrediction: 0 },
 });
 
 const ocKey = ocTranspoApiKey();
@@ -90,15 +92,20 @@ function load(tripId: string) {
   return { times, shape, starts: shapeSegmentStarts(shape.points), stops: [...shape.stopMetres.values()] };
 }
 
-function record(of: Agency, bus: LiveBus, notices: BusNotices, fetchedAt: number): void {
+/** `latest` is the trip feed of this poll, or undefined when it could not be read. */
+function record(of: Agency, bus: LiveBus, notices: BusNotices, latest: LiveTrips | undefined, polledAt: number): void {
   let trip = loaded.get(bus.trip.id);
   if (trip === undefined) loaded.set(bus.trip.id, (trip = load(bus.trip.id)));
   const date = busServiceDate(schedule!, bus);
   const key = `${date}:${bus.trip.id}:${bus.number}`;
-  if (bus.seenAt <= (of.lastSeen.get(key) ?? 0)) return;
-  of.lastSeen.set(key, bus.seenAt);
-  if (!trip) return void (of.skipped.notInTimetable += 1);
-  if (notices.forBus(bus)) return void (of.skipped.hasNotice += 1);
+  const fixes = of.fixes.get(key) ?? [];
+  const last = fixes.at(-1);
+  if (last && bus.seenAt <= last.seenAt) return;
+  const report = `${key}:${bus.seenAt}`;
+  const fetchedAt = of.unplaced.get(report)?.fetchedAt ?? polledAt;
+  const skip = (reason: Unplaced) => void of.unplaced.set(report, { fetchedAt, reason });
+  if (!trip) return skip('notInTimetable');
+  if (notices.forBus(bus)) return skip('hasNotice');
 
   const { times, shape } = trip;
   const expectedFrom = (feed: LiveTrips | undefined) => {
@@ -106,20 +113,20 @@ function record(of: Agency, bus: LiveBus, notices: BusNotices, fetchedAt: number
     if (!feed || update?.kind !== 'running') return null;
     return timeline(scheduledCalls(times, date, schedule!.timezone), update, update.feedAt ?? feed.at, shape.stopMetres);
   };
-  const expected = expectedFrom(of.tripFeeds.at(-1)?.feed);
-  if (!expected) return void (of.skipped.noPrediction += 1);
+  const expected = expectedFrom(latest);
+  if (!expected) return skip('noPrediction');
   const metres = placeReport(shape.points, trip.starts, bus.location, metresAt(expected, bus.seenAt));
-  if (metres === null) return void (of.skipped.notPlaced += 1);
-  const fixes = of.fixes.get(key) ?? [];
+  if (metres === null) return skip('notPlaced');
+  of.unplaced.delete(report);
   of.fixes.set(key, [...fixes, { seenAt: bus.seenAt, metres, fetchedAt }]);
   of.delays.push(fetchedAt - bus.seenAt);
 
   // What had been fetched at the moment this report describes.
   const before = fixes.findLast((fix) => fix.fetchedAt <= bus.seenAt);
-  if (!before || bus.seenAt - before.seenAt > MAX_AGE_SECONDS) return void (of.skipped.noEarlierReport += 1);
+  if (!before || bus.seenAt - before.seenAt > MAX_AGE_SECONDS) return void (of.unscored.noEarlierReport += 1);
   const known = of.tripFeeds.findLast(({ fetchedAt: at, feed }) => at <= bus.seenAt && feed.at <= bus.seenAt);
   const points = expectedFrom(known?.feed);
-  if (!points) return void (of.skipped.noPrediction += 1);
+  if (!points) return void (of.unscored.noPrediction += 1);
   of.cases.push({ truth: metres, shown: estimates(points, before, bus.seenAt), stops: trip.stops, age: bus.seenAt - before.seenAt });
 }
 
@@ -139,7 +146,11 @@ async function poll(of: Agency): Promise<void> {
   }
   if (buses.status !== 'checked') return;
   const notices = busNotices(schedule!, buses);
-  for (const bus of buses.feed.buses) record(of, bus, notices, fetchedAt);
+  const latest = trips.status === 'checked' ? trips.feed : undefined;
+  for (const bus of buses.feed.buses) {
+    // The server does not list an older report, so it gets no track.
+    if ((bus.feedAt ?? buses.feed.at) - bus.seenAt <= MAX_AGE_SECONDS) record(of, bus, notices, latest, fetchedAt);
+  }
 }
 
 const startedAt = new Date();
@@ -175,7 +186,9 @@ console.log(
       from: startedAt.toISOString(),
       to: new Date().toISOString(),
       agencies: Object.fromEntries(
-        agencies.map(({ name, cases, delays, skipped }) => {
+        agencies.map(({ name, cases, delays, unplaced, unscored }) => {
+          const skipped = { notInTimetable: 0, hasNotice: 0, notPlaced: 0, ...unscored };
+          for (const { reason } of unplaced.values()) skipped[reason] += 1;
           const medianDelaySeconds = Math.round(delays.sort((a, b) => a - b)[Math.floor(delays.length / 2)] ?? 0);
           return [name, { ...summarize(cases), medianDelaySeconds, skipped }];
         }),
