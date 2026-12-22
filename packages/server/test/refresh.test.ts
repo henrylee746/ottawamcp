@@ -367,7 +367,7 @@ describe('startGtfsRefresh', () => {
     assert.equal(fetches, 0);
   });
 
-  test('runs immediately when stale and backs off to retryMs after an error', { timeout: 10_000 }, async () => {
+  test('runs immediately when stale and backs off to retryMs after an error', async (t) => {
     const { dbPath } = makeTempDbPath();
     const t0 = Date.UTC(2026, 11, 17, 12, 0, 0);
     await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(FIXTURES, 'gtfs')) }], dbPath, {
@@ -376,13 +376,15 @@ describe('startGtfsRefresh', () => {
     });
 
     const events: string[] = [];
-    const attemptTimes: number[] = [];
-    let attempt = 0;
-    let twoEvents!: () => void;
-    const done = new Promise<void>((resolve) => {
-      twoEvents = resolve;
-    });
-    // The timetable is older than the interval, so the first check is due now. The interval is far longer than the test may run, so a retry that waited for it would hit the timeout.
+    let attempts = 0;
+    let onEvent = () => {};
+    const nextEvent = () =>
+      new Promise<void>((resolve) => {
+        onEvent = resolve;
+      });
+
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const failed = nextEvent();
     const handle = startGtfsRefresh({
       dbPath,
       feeds: [FEEDS[0]],
@@ -390,23 +392,27 @@ describe('startGtfsRefresh', () => {
       retryMs: 40,
       now: () => t0,
       fetchFn: async () => {
-        attempt++;
-        attemptTimes.push(performance.now());
-        if (attempt === 1) throw new Error('offline');
+        attempts++;
+        if (attempts === 1) throw new Error('offline');
         return new Response(null, { status: 304 });
       },
       onEvent: (event) => {
         events.push(event.kind);
-        if (events.length === 2) twoEvents();
+        onEvent();
       },
     });
 
-    await done;
+    t.mock.timers.tick(1);
+    await failed;
+    const retried = nextEvent();
+    t.mock.timers.tick(39);
+    assert.equal(attempts, 1);
+    t.mock.timers.tick(1);
+    assert.equal(attempts, 2);
+    await retried;
     handle.stop();
 
     assert.deepEqual(events, ['error', 'not_modified']);
-    assert.equal(attemptTimes.length, 2);
-    assert.ok(attemptTimes[1]! - attemptTimes[0]! >= 30, 'expected retryMs backoff before retry');
   });
 
   test('stop cancels the check that is already scheduled', async (t) => {
