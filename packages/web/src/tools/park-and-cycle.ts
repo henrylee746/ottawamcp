@@ -31,10 +31,7 @@ const row = z.object({
   }),
 });
 
-/**
- * Throws when the body is not a feature list, such as the error ArcGIS sends with HTTP 200.
- * Where the NCC winter parking page and the feed disagree, the page wins.
- */
+/** Throws when the body is not a feature list, such as the error ArcGIS sends with HTTP 200. */
 export function parseParkAndCycle(body: unknown, winterPage: WinterPage | null = null): ParkAndCycleLot[] {
   const { features } = z.object({ features: z.array(z.unknown()) }).parse(body);
   return features.flatMap((feature): ParkAndCycleLot[] => {
@@ -61,8 +58,7 @@ export function parseParkAndCycle(body: unknown, winterPage: WinterPage | null =
         longitude,
         capacity: onPage?.capacity || (properties.CAPACITY && properties.CAPACITY > 0 ? properties.CAPACITY : null),
         season: onPage?.season ?? SEASONS[properties.SEASON] ?? 'unknown',
-        // The page marks paid lots, but says nothing by leaving the mark out.
-        paid: onPage?.paid || (FEES[properties.FEE] ?? null),
+        paid: onPage?.paid ?? FEES[properties.FEE] ?? null,
       },
     ];
   });

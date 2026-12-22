@@ -27,7 +27,6 @@ export type Inspected =
   | { readonly kind: 'park-and-cycle'; readonly id: number }
   | { readonly kind: 'bus'; readonly bus: Bus };
 
-/** A lot as the start or end of a trip, which keeps its name. */
 export type NamedSpot = { readonly latitude: number; readonly longitude: number; readonly name: string | { readonly en: string; readonly fr: string } };
 
 export function Panel({ title, backLabel, onClose, children }: { title: string; backLabel: string; onClose: (() => void) | null; children: ReactNode }) {

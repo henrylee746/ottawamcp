@@ -55,7 +55,6 @@ type Carried = {
 
 const DEFAULT_LAYERS: Layers = { events: true, lots: false, parkAndCycle: false, ocBuses: false, stoBuses: false };
 
-// Outlives the planner, so that a visit to another page does not reset the layers.
 let chosenLayers = DEFAULT_LAYERS;
 
 // Switching language remounts the whole page. The language link leaves what the rider was looking at here for the next one.
@@ -468,7 +467,6 @@ export function Planner({
           onUserZoom={() => setSheetSnap(snapOnUserZoom)}
           initialCamera={restored?.camera ?? null}
           onCamera={(camera) => (cameraRef.current = camera)}
-          // A sheet raised past half leaves too little map to aim at, so it counts as half.
           sheetShare={Math.min(sheetHeight, SHEET_HEIGHTS.split) / 100}
           settled={plan.status !== 'loading'}
         />
@@ -565,7 +563,6 @@ export function Planner({
 
   function inspector(thing: Inspected, onClose: (() => void) | null) {
     const shared = { onClose, backLabel: request ? copy.back : copy.close };
-    // A Park & Ride lot has one name, which both languages use.
     const lotPoint = ({ latitude, longitude, name }: NamedSpot) => namedPoint(latitude, longitude, typeof name === 'string' ? { en: name, fr: name } : name);
     const startAt = (lot: NamedSpot) => setTrip({ from: lotPoint(lot) });
     const endAt = (lot: NamedSpot) => setTrip({ to: lotPoint(lot) });

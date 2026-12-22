@@ -2,8 +2,7 @@ import type { Season } from '../park-and-cycle.ts';
 
 export const WINTER_PAGE_URL = 'https://ncc-ccn.gc.ca/places/winter-parking-lots';
 
-/** What the page prints beside a lot it lists, such as "(135 spaces, $)". */
-type Listed = { readonly capacity: number | null; readonly paid: boolean };
+type Listed = { readonly capacity: number | null; readonly paid: true | null };
 
 export type WinterPage = {
   readonly listed: { readonly ontario: ReadonlyMap<string, Listed>; readonly quebec: ReadonlyMap<string, Listed> };
@@ -29,7 +28,7 @@ function listedIn(section = ''): ReadonlyMap<string, Listed> {
       const text = plain(item);
       const note = /\s*\(([^()]*\bspaces\b[^()]*)\)$/.exec(text);
       const spaces = /(\d+)\s+spaces/.exec(note?.[1] ?? '')?.[1];
-      return [key(text.slice(0, note?.index)), { capacity: spaces ? Number(spaces) : null, paid: note?.[1]?.includes('$') ?? false }];
+      return [key(text.slice(0, note?.index)), { capacity: spaces ? Number(spaces) : null, paid: note?.[1]?.includes('$') || null }];
     }),
   );
 }

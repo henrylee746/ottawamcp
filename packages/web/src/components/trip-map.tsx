@@ -16,8 +16,8 @@ setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url)
 const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 /** How far from a symbol a click still counts as on it. */
 const CLICK_REACH = 12;
-/** A symbol nearer than this to the edge of what shows is only partly on screen. */
-const EDGE = 32;
+const SYMBOL_MARGIN = 16;
+const CREDITS_CLEARANCE = 64;
 const CLICKABLE = ['events', 'lots', 'park-and-cycle', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
 
 export type Camera = { readonly center: Position; readonly zoom: number };
@@ -47,7 +47,6 @@ type Props = {
   onCamera: (camera: Camera) => void;
   /** False while the trip is still being planned, so its legs are not drawn yet. */
   settled: boolean;
-  /** How much of the map's height the bottom sheet covers on a phone. */
   sheetShare: number;
 };
 
@@ -246,10 +245,11 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     const positions = [...also, ...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];
     if (positions.length === 0) return;
     const bounds = positions.reduce((all, position) => all.extend(position), new LngLatBounds());
-    // The map credits sit on top of the sheet, so the phone needs room for them too.
+    const { clientHeight } = shown.getContainer();
+    // Both margins shrink on a short screen, such as a phone held sideways, which would otherwise leave no map to fit into.
     const padding = wideScreen()
       ? { top: 152, right: 72, bottom: 64, left: 64 }
-      : { top: 76, right: 64, bottom: underSheet(shown) + 64, left: 32 };
+      : { top: Math.min(76, Math.round(clientHeight * 0.1)), right: 64, bottom: underSheet(shown) + Math.min(CREDITS_CLEARANCE, Math.round(clientHeight * 0.15)), left: 32 };
     shown.fitBounds(bounds, { padding, maxZoom: 15 });
   });
   useEffect(() => {
@@ -270,7 +270,9 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     const { x, y } = shown.project(inspectedAt);
     const { clientWidth, clientHeight } = shown.getContainer();
     const covered = underSheet(shown);
-    if (x >= EDGE && x <= clientWidth - EDGE && y >= EDGE && y <= clientHeight - covered - EDGE) return;
+    // Any part of a bus showing is enough, because moving for a bus refits the trip and changes the zoom.
+    const margin = inspected?.kind === 'bus' ? 0 : SYMBOL_MARGIN;
+    if (x >= margin && x <= clientWidth - margin && y >= margin && y <= clientHeight - covered - margin) return;
     // How far the bus is from the trip is what the rider wants to see.
     if (inspected?.kind === 'bus') show(shown, [inspectedAt]);
     else shown.easeTo({ center: inspectedAt, offset: [0, -covered / 2] });
