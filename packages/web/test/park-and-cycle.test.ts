@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { ottawaNow } from '../src/ottawa-time.ts';
-import { type ParkAndCycleLot, type ParkAndCycleReply, parseParkAndCycle, seasonStatus } from '../src/park-and-cycle.ts';
-import { handleParkAndCycle } from '../src/tools/park-and-cycle.ts';
+import { type ParkAndCycleLot, type ParkAndCycleReply, seasonStatus } from '../src/park-and-cycle.ts';
+import { handleParkAndCycle, parseParkAndCycle } from '../src/tools/park-and-cycle.ts';
 import { createTtlCache } from '../src/tools/ttl-cache.ts';
 
 const row = (properties: Record<string, unknown> = {}, coordinates: unknown = [-75.66, 45.45]) => ({

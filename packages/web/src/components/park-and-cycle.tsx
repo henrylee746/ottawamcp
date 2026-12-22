@@ -2,7 +2,7 @@
 
 import type { Language } from '../language.ts';
 import { BICYCLE_PATH, CYCLE_MARK_SIZE } from '../park-and-cycle-mark.ts';
-import type { DatedLot, ParkAndCycleState } from '../use-park-and-cycle.ts';
+import type { LotWithStatus, ParkAndCycleState } from '../use-park-and-cycle.ts';
 import { type Inspected, Loading, Panel, type PanelProps } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
 import { Problem } from './problem.tsx';
@@ -54,7 +54,7 @@ export function ParkAndCycleList({ lots, onInspect }: { lots: ParkAndCycleState;
 
 type Move = (place: { readonly latitude: number; readonly longitude: number }) => void;
 
-export function ParkAndCycleDetails({ lot, onStart, onEnd, ...shared }: PanelProps & { lot: DatedLot; onStart: Move; onEnd: Move }) {
+export function ParkAndCycleDetails({ lot, onStart, onEnd, ...shared }: PanelProps & { lot: LotWithStatus; onStart: Move; onEnd: Move }) {
   const { language, copy } = useCopy();
   const text = copy.parkAndCycle;
   return (

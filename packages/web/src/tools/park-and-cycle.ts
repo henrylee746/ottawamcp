@@ -1,4 +1,5 @@
-import { type ParkAndCycleLot, type ParkAndCycleReply, parseParkAndCycle } from '../park-and-cycle.ts';
+import * as z from 'zod/v4';
+import type { ParkAndCycleLot, ParkAndCycleReply, Season } from '../park-and-cycle.ts';
 import type { ToolFailure } from './caller.ts';
 import { waitSeconds } from './rate-limit.ts';
 import { createTtlCache, type TtlCache } from './ttl-cache.ts';
@@ -11,12 +12,55 @@ const FEED_URL = `https://services2.arcgis.com/WLyMuW006nKOfa5Z/arcgis/rest/serv
   f: 'geojson',
 })}`;
 
+const SEASONS: Partial<Record<string, Season>> = { ALL: 'year-round', SUM: 'summer' };
+const FEES: Partial<Record<string, boolean>> = { YES: true, NO: false };
+
+const text = z.string().nullish().transform((value) => value?.trim() ?? '');
+const row = z.object({
+  geometry: z.object({ coordinates: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)], z.number()) }),
+  properties: z.object({
+    OBJECTID: z.number().int(),
+    NUMBER_: text,
+    NAME_EN: text,
+    NAME_FR: text,
+    CAPACITY: z.number().nullish(),
+    SEASON: text,
+    FEE: text,
+  }),
+});
+
+/** Throws when the body is not a feature list, such as the error ArcGIS sends with HTTP 200. */
+export function parseParkAndCycle(body: unknown): ParkAndCycleLot[] {
+  const { features } = z.object({ features: z.array(z.unknown()) }).parse(body);
+  return features.flatMap((feature): ParkAndCycleLot[] => {
+    const parsed = row.safeParse(feature);
+    if (!parsed.success) return [];
+    const { geometry, properties } = parsed.data;
+    const en = properties.NAME_EN || properties.NAME_FR;
+    const fr = properties.NAME_FR || properties.NAME_EN;
+    if (!en) return [];
+    // Several lots share one name, and only the lot number tells them apart.
+    const suffix = properties.NUMBER_ ? ` (P${properties.NUMBER_})` : '';
+    const [longitude, latitude] = geometry.coordinates;
+    return [
+      {
+        id: properties.OBJECTID,
+        name: { en: en + suffix, fr: fr + suffix },
+        latitude,
+        longitude,
+        capacity: properties.CAPACITY && properties.CAPACITY > 0 ? properties.CAPACITY : null,
+        season: SEASONS[properties.SEASON] ?? 'unknown',
+        paid: FEES[properties.FEE] ?? null,
+      },
+    ];
+  });
+}
+
 const defaultCache = createTtlCache<readonly ParkAndCycleLot[]>(1, TTL_MS);
 
 const reply = (body: ParkAndCycleReply, status: number, headers: Record<string, string>) => Response.json(body, { status, headers });
 const fail = (status: number, error: ToolFailure, headers: Record<string, string> = {}) => reply({ ok: false, error }, status, { 'cache-control': 'no-store', ...headers });
 
-/** Answers with the NCC's Park and Cycle lots, which `fetchJson` reads at most once an hour while it succeeds. */
 export async function handleParkAndCycle(
   request: Request,
   fetchJson: (url: string) => Promise<unknown>,

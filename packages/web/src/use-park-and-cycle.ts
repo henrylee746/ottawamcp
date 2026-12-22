@@ -4,17 +4,15 @@ import { type ParkAndCycleLot, type ParkAndCycleReply, type SeasonStatus, season
 import type { ToolFailure } from './tools/caller.ts';
 import { useNow } from './use-now.ts';
 
-/** A lot with its season worked out for today, so the map, the list and the panel cannot disagree. */
-export type DatedLot = ParkAndCycleLot & { readonly status: SeasonStatus };
+export type LotWithStatus = ParkAndCycleLot & { readonly status: SeasonStatus };
 
 export type ParkAndCycleState =
   | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly lots: readonly DatedLot[] }
+  | { readonly status: 'ready'; readonly lots: readonly LotWithStatus[] }
   | { readonly status: 'failed'; readonly error: ToolFailure; readonly retry: () => void };
 
 async function load(signal: AbortSignal): Promise<ParkAndCycleReply> {
   try {
-    // This page's own route, which has already checked the NCC's answer.
     return await (await fetch('/api/park-and-cycle', { signal })).json();
   } catch (error) {
     return { ok: false, error: { code: 'NETWORK', message: String(error) } };

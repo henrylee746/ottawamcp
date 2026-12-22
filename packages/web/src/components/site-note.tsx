@@ -12,7 +12,6 @@ const NCC_LICENCE_URL = {
   fr: 'https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada',
 } as const;
 
-/** The credit the licence asks for with the NCC's Park and Cycle lots. */
 export function NccCredit() {
   const { language, copy } = useCopy();
   return (

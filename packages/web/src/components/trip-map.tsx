@@ -5,7 +5,7 @@ import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationContro
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { blankMapStyle, mapStyleUrl, parseTheme } from '../theme.ts';
-import type { DatedLot } from '../use-park-and-cycle.ts';
+import type { LotWithStatus } from '../use-park-and-cycle.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
 import { addOverlay, badgeImage, busBody, busImage, type Feature, middleOf, point, type Position, setFeatures } from './map-overlay.ts';
@@ -31,7 +31,7 @@ type Props = {
   events: readonly CityEvent[];
   onRoute: ReadonlySet<number>;
   lots: readonly Lot[];
-  parkAndCycle: readonly DatedLot[];
+  parkAndCycle: readonly LotWithStatus[];
   /** The ones the shown trip rides and the one the rider is looking at, drawn larger. */
   ownBuses: readonly Bus[];
   otherBuses: readonly Bus[];
