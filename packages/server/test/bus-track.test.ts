@@ -84,6 +84,26 @@ describe('bus tracks', () => {
     assert.ok(back && Math.abs(back[0]![1]! - 9010) < 10);
   });
 
+  test('there is none for a bus more than 1000 m along its route from where it is expected', async () => {
+    const { schedule } = await corner();
+    // Expected at 2400 m.
+    assert.ok(await trackOf(schedule, [1500, 0]));
+    assert.equal(await trackOf(schedule, [1300, 0]), undefined);
+    assert.ok(await trackOf(schedule, [3000, 300]));
+    assert.equal(await trackOf(schedule, [3000, 500]), undefined);
+  });
+
+  test('a closer match too far along the route does not hide the one near where the bus is expected', async () => {
+    const { schedule } = await tinyCity({
+      stops: { A: [0, 0], B: [5000, 0], C: [0, 10] },
+      trips: [{ route: '7', calls: ['A 08:00', 'B 08:10', 'C 08:20'], along: [[0, 0], [5000, 0], [5000, 10], [0, 10]] }],
+    });
+    const update: Update = { trip: 'trip0', calls: [{ sequence: 1, arrive: '08:10' }, { sequence: 2, arrive: '08:20' }] };
+    // Expected at 4500 m. The way back passes closer, at 6010 m.
+    const track = await trackOf(schedule, [4000, 9], { seen: '08:09', madeAt: '08:09', update });
+    assert.ok(track && Math.abs(track[0]![1]! - 4500) < 10, JSON.stringify(track));
+  });
+
   test('there is none without a prediction, a timetable trip, a bus on its route, or a bus that is moving', async () => {
     const { schedule } = await corner();
     assert.ok(await trackOf(schedule, [2000, 140]));
