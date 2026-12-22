@@ -27,16 +27,20 @@ export type Inspected =
   | { readonly kind: 'park-and-cycle'; readonly id: number }
   | { readonly kind: 'bus'; readonly bus: Bus };
 
-type Place = { readonly latitude: number; readonly longitude: number };
+export type NamedSpot = { readonly latitude: number; readonly longitude: number; readonly name: string | { readonly en: string; readonly fr: string } };
 
 export function Panel({ title, backLabel, onClose, children }: { title: string; backLabel: string; onClose: (() => void) | null; children: ReactNode }) {
+  const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const opened = onClose !== null;
   useEffect(() => {
-    if (opened) heading.current?.focus();
+    if (!opened) return;
+    // Focus alone scrolls only as far as the heading, which leaves the details below the fold.
+    heading.current?.focus({ preventScroll: true });
+    section.current?.scrollIntoView({ block: 'start' });
   }, [opened, title]);
   return (
-    <section className="inspector">
+    <section className="inspector" ref={section}>
       {onClose && (
         <button type="button" onClick={onClose}>
           {backLabel}
@@ -194,7 +198,7 @@ export function BusDetails({ bus, now, estimated, ...shared }: Shared & { bus: B
   );
 }
 
-export function LotDetails({ lot, onStart, onEnd, ...shared }: Shared & { lot: Lot; onStart: (place: Place) => void; onEnd: (place: Place) => void }) {
+export function LotDetails({ lot, onStart, onEnd, ...shared }: Shared & { lot: Lot; onStart: (lot: NamedSpot) => void; onEnd: (lot: NamedSpot) => void }) {
   const { copy } = useCopy();
   return (
     <Panel title={lot.name} {...shared}>
