@@ -181,8 +181,10 @@ export function addOverlay(map: MapLibre, theme: Theme = 'light') {
   addBuses(map, 'own-buses');
 }
 
-/** Whether city buses are drawn while the map is too far out for the full picture of each. */
+/** Whether city buses are drawn, as dots, while the map is too far out for the full picture of each. */
 export function showFarBuses(map: MapLibre, show: boolean) {
+  // A new theme's style has no layers until it loads, and MapLibre throws on changing one before then.
+  if (!map.getLayer('bus-dots')) return;
   for (const id of ['bus-dots', 'bus-dot-arrows']) map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none');
   for (const id of ['buses-stuck-casing', 'buses-stuck']) map.setLayerZoomRange(id, show ? 0 : CITY_BUSES_ZOOM, 24);
 }
