@@ -3,7 +3,7 @@ import { AgencySchema } from '../schedule/agency.ts';
 import { type Mode, ModeSchema } from '../schedule/mode.ts';
 import type { RouteSummary, Schedule } from '../schedule/schedule.ts';
 import { words } from './find-stop.ts';
-import { stoCredit, stoUpdated } from '../sto-credit.ts';
+import { stoCreditFor } from '../sto-credit.ts';
 import { requireSchedule } from './require-schedule.ts';
 
 export const findRouteInput = z
@@ -76,7 +76,7 @@ export function findRoute(deps: { schedule: Schedule | null }, input: z.output<t
   const sto = routes.some((route) => route.agency === 'sto');
   return {
     routes,
-    sto_credit: sto ? stoCredit('en', stoUpdated(null, schedule.importedOn(), schedule.feedEnd.toString())) : null,
+    sto_credit: sto ? stoCreditFor('en', schedule) : null,
   };
 }
 

@@ -2,7 +2,7 @@ import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import type { LiveReading } from '../live/live-feed.ts';
 import { alertsFor, type ServiceAlerts } from '../live/service-alerts.ts';
-import type { Schedule } from '../schedule/schedule.ts';
+import { numberOrder, type Schedule } from '../schedule/schedule.ts';
 import { NUMBER_PREFIX } from './find-route.ts';
 import { alertCheckOutput, AlertKindSchema, liveCheck } from './live-check.ts';
 import { requireSchedule } from './require-schedule.ts';
@@ -56,8 +56,6 @@ function firstSentence(text: string): string {
   return `${sentence.slice(0, cut > 0 ? cut : SUMMARY_CHARS)}…`;
 }
 
-const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
-
 export function serviceStatus(
   deps: { schedule: Schedule | null; alerts: LiveReading<ServiceAlerts> },
   input: z.output<typeof serviceStatusInput>,
@@ -78,7 +76,7 @@ export function serviceStatus(
       groups.set(name, [...(groups.get(name) ?? []), alert.id]);
     }
   }
-  const named = [...groups.keys()].filter((name): name is string => name !== null).sort(byNumber);
+  const named = [...groups.keys()].filter((name): name is string => name !== null).sort(numberOrder.compare);
   return {
     alert_check: check,
     route,

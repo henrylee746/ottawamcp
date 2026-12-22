@@ -4,8 +4,7 @@
  */
 import type { Agency } from '../schedule/agency.ts';
 import type { TripTimes } from '../schedule/schedule.ts';
-import { serviceDayOrigin } from '../schedule/service-day.ts';
-import { plainDate } from './bus-notice.ts';
+import { fromGtfsDate, serviceDayOrigin } from '../schedule/service-day.ts';
 import { type Calls, matchByStop, predict } from './predict.ts';
 import type { LiveTrip } from './trip-updates.ts';
 
@@ -17,7 +16,7 @@ export type Fix = { readonly seenAt: number; readonly metres: number };
 
 /** The timetable's times for one run of a trip, in Unix seconds. `date` is the service date as `toGtfsDate` writes it. */
 export function scheduledCalls(times: TripTimes, date: number, timezone: string): Calls {
-  const origin = serviceDayOrigin(plainDate(date), timezone).epochMilliseconds / 1000;
+  const origin = serviceDayOrigin(fromGtfsDate(date), timezone).epochMilliseconds / 1000;
   const calls = [...times.calls];
   return {
     sequence: calls.map(([sequence]) => sequence),

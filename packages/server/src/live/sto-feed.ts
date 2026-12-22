@@ -30,10 +30,6 @@ export function stoRequestUrl(file: StoFile, publicKey: string, privateKey: stri
   return `${HOST}?${params}`;
 }
 
-const fetchSto: StoFetch = async (file) => {
-  throw new Error(`STO fetch for ${file} was called without keys`);
-};
-
 function download(keys: StoKeys, clock: () => number): StoFetch {
   return async (file) => {
     const response = await fetch(stoRequestUrl(file, keys.publicKey, keys.privateKey, new Date(clock())), {
@@ -72,7 +68,7 @@ function prefixDescriptor(trip: TripDescriptor): TripDescriptor {
  * Pass `fetchFeed` in tests. Without keys and without it, every read is unavailable.
  */
 export function createStoLiveFeed(keys: StoKeys | undefined, fetchFeed?: StoFetch, clock: () => number = Date.now): LiveFeed {
-  const load = fetchFeed ?? (keys ? download(keys, clock) : fetchSto);
+  const load = fetchFeed ?? download(keys!, clock);
   const absent = keys || fetchFeed ? null : 'No STO API key is set up on this server.';
   const still = stillBuses(MAX_AGE_SECONDS);
   return {

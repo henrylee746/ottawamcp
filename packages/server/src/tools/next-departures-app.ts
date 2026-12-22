@@ -220,16 +220,12 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   }
 
   function frameOf(points) {
-    var minX = points[0].x;
-    var maxX = minX;
-    var minY = points[0].y;
-    var maxY = minY;
-    for (var i = 1; i < points.length; i++) {
-      if (points[i].x < minX) minX = points[i].x;
-      if (points[i].x > maxX) maxX = points[i].x;
-      if (points[i].y < minY) minY = points[i].y;
-      if (points[i].y > maxY) maxY = points[i].y;
-    }
+    var xs = points.map(function (point) { return point.x; });
+    var ys = points.map(function (point) { return point.y; });
+    var minX = Math.min.apply(null, xs);
+    var maxX = Math.max.apply(null, xs);
+    var minY = Math.min.apply(null, ys);
+    var maxY = Math.max.apply(null, ys);
     if (maxX === minX && maxY === minY) {
       minX -= 200;
       maxX += 200;
@@ -250,28 +246,12 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     if (view.live === 'unavailable') return null;
     if (view.map !== 'ready' && view.map !== 'no-stop') return null;
     if (typeof tripId !== 'string' || !tripId) return null;
-    var seen = 0;
-    var asked = false;
-    for (var i = 0; i < view.board.departures.length && seen < 50; i++) {
-      var id = view.board.departures[i].trip_id;
-      if (typeof id !== 'string' || !id) continue;
-      seen++;
-      if (id === tripId) asked = true;
-    }
-    if (!asked) return null;
-    for (var j = 0; j < view.buses.length; j++) {
-      if (view.buses[j] && view.buses[j].trip_id === tripId) return true;
-    }
-    return false;
+    if (tripIds(view.board).indexOf(tripId) < 0) return null;
+    return view.buses.some(function (bus) { return !!bus && bus.trip_id === tripId; });
   }
 
   function selectedBus(view) {
-    if (!view.selected) return null;
-    for (var i = 0; i < view.buses.length; i++) {
-      var bus = view.buses[i];
-      if (bus && bus.trip_id === view.selected && hasPosition(bus)) return bus;
-    }
-    return null;
+    return view.selected && view.buses.find(function (bus) { return hasPosition(bus) && bus.trip_id === view.selected; });
   }
 
   function captionFor(view) {
@@ -319,24 +299,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   var flights = {};
   var watching = false;
 
-  function field(patch, key, current) {
-    return Object.prototype.hasOwnProperty.call(patch, key) ? patch[key] : current;
-  }
-
-  function patchBoard(patch) {
-    var view = state.view;
-    return {
-      kind: 'board',
-      board: field(patch, 'board', view.board),
-      place: field(patch, 'place', view.place),
-      buses: field(patch, 'buses', view.buses),
-      live: field(patch, 'live', view.live),
-      selected: field(patch, 'selected', view.selected),
-      map: field(patch, 'map', view.map),
-      refreshing: field(patch, 'refreshing', view.refreshing),
-      refreshError: field(patch, 'refreshError', view.refreshError)
-    };
-  }
+  function patchBoard(patch) { return Object.assign({}, state.view, patch); }
 
   function applyLanguage() {
     document.documentElement.lang = t('htmlLang');
@@ -428,12 +391,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     send({ id: id, method: 'tools/call', params: { name: name, arguments: args } });
   }
   function tripIds(board) {
-    var ids = [];
-    for (var i = 0; i < board.departures.length && ids.length < 50; i++) {
-      var id = board.departures[i].trip_id;
-      if (typeof id === 'string' && id) ids.push(id);
-    }
-    return ids;
+    return board.departures.map(function (departure) { return departure.trip_id; }).filter(function (id) { return typeof id === 'string' && id; }).slice(0, 50);
   }
   function beginMap() {
     if (state.view.kind !== 'board') return;
@@ -475,13 +433,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   function readPlace(content, stopCode) {
     if (!content || !Array.isArray(content.stops)) return { ok: false };
     if (!content.stops.length) return { ok: true, place: null };
-    var stop = content.stops[0];
-    for (var i = 0; i < content.stops.length; i++) {
-      if (content.stops[i] && content.stops[i].stop_code === stopCode) {
-        stop = content.stops[i];
-        break;
-      }
-    }
+    var stop = content.stops.find(function (item) { return item && item.stop_code === stopCode; }) || content.stops[0];
     if (!stop || typeof stop.latitude !== 'number' || typeof stop.longitude !== 'number') return { ok: true, place: null };
     return { ok: true, place: { latitude: stop.latitude, longitude: stop.longitude, name: typeof stop.name === 'string' ? stop.name : stopCode } };
   }
@@ -570,18 +522,14 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     sendCall('next_departures', args);
   }
 
-  byId('rows').addEventListener('click', function (event) {
+  function onRow(event) {
     var rowNode = event.target.closest ? event.target.closest('tr') : null;
     if (!rowNode || rowNode.parentNode !== byId('rows')) return;
+    if (event.type === 'keydown') event.preventDefault();
     choose(rowNode.getAttribute('data-trip'));
-  });
-  byId('rows').addEventListener('keydown', function (event) {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    var rowNode = event.target.closest ? event.target.closest('tr') : null;
-    if (!rowNode || rowNode.parentNode !== byId('rows')) return;
-    event.preventDefault();
-    choose(rowNode.getAttribute('data-trip'));
-  });
+  }
+  byId('rows').addEventListener('click', onRow);
+  byId('rows').addEventListener('keydown', function (event) { if (event.key === 'Enter' || event.key === ' ') onRow(event); });
   byId('refresh').addEventListener('click', onRefreshClick);
 
   window.addEventListener('message', function (event) {

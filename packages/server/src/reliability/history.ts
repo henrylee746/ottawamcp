@@ -1,7 +1,10 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { getOrSet } from '../get-or-set.ts';
 import type { Agency } from '../schedule/agency.ts';
+import { numberOrder } from '../schedule/schedule.ts';
+import { fromGtfsDate } from '../schedule/service-day.ts';
 
 /**
  * How late buses actually ran, kept as one observation per trip and stop: a service date, a route, a trip, a stop code,
@@ -88,7 +91,6 @@ export type DailyBucket = {
   readonly trips: number;
 };
 
-const routeOrder = new Intl.Collator('en', { numeric: true });
 const DEFAULT_AGENCY: Agency = 'oc-transpo';
 
 export type ReliabilityHistory = {
@@ -164,14 +166,10 @@ export function packObservations(observations: readonly Observation[], encodeSto
 }
 
 export function* unpackObservations(bytes: Uint8Array, decodeStop: (key: number) => string = decodeOcStop): Generator<Observation> {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const view = viewOf(bytes);
   for (let at = 0; at + RECORD_BYTES <= bytes.byteLength; at += RECORD_BYTES) {
     yield { stop: decodeStop(view.getUint16(at)), sequence: view.getUint16(at + 2), scheduled: view.getUint32(at + 4), delay: view.getInt16(at + 8) };
   }
-}
-
-function toPlainDate(date: number): Temporal.PlainDate {
-  return Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
 }
 
 /** Fallback day type from calendar weekday and known holidays, when the timetable does not tell us. */
@@ -185,7 +183,7 @@ export type DayTypeSource = { readonly dayType?: ((serviceDate: Temporal.PlainDa
 
 /** Day type from what the timetable actually runs on `date` for `agency`, falling back to `dayTypeOf(date)`. */
 export function resolveDayType(date: number, source?: DayTypeSource | null, agency: Agency = DEFAULT_AGENCY): DayType {
-  return source?.dayType?.(toPlainDate(date), agency) ?? dayTypeOf(date);
+  return source?.dayType?.(fromGtfsDate(date), agency) ?? dayTypeOf(date);
 }
 
 export const hourOf = (scheduled: number) => Math.floor(scheduled / 3600) % 24;
@@ -220,6 +218,8 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 function parseStoredDayType(raw: unknown, date: number): DayType {
   return raw === 'weekday' || raw === 'saturday' || raw === 'sunday' ? raw : dayTypeOf(date);
 }
+
+const viewOf = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
 function parseStoredAgency(raw: unknown): Agency {
   return raw === 'sto' ? 'sto' : DEFAULT_AGENCY;
@@ -280,6 +280,41 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     stopIdToKey.set(id, stop);
     stopKeyToId.set(`${String(row['agency'])}\0${stop}`, id);
     return stop;
+  }
+
+  /** The stop as a record's u16 holds it, -1 for every stop, or null when nothing was recorded there. */
+  const stopKeyOf = (history: DatabaseSync, agency: Agency, stop: string | null): number | null =>
+    stop === null ? -1 : agency === DEFAULT_AGENCY ? encodeOcStop(stop) : lookupStopKeyId(history, agency, stop);
+
+  /** The rows of one table for one route or one date, with the agency and day type that older files do not store. */
+  function* rowsOf(history: DatabaseSync, table: 'trip_observations' | 'cancelled_trips', columns: string, where: { agency: Agency; route: string } | { date: number }) {
+    if (table === 'cancelled_trips' && !hasCancellations) return;
+    const byRoute = 'route' in where;
+    if (byRoute && !hasAgency && where.agency !== DEFAULT_AGENCY) return;
+    const hasDays = table === 'cancelled_trips' ? hasCancellationDayType : hasDayType;
+    const stored = [columns, ...(hasDays ? ['day_type'] : []), ...(hasAgency ? ['agency'] : [])].join(', ');
+    const query = history.prepare(`SELECT ${stored} FROM ${table} WHERE ${byRoute ? `${hasAgency ? 'agency = ? AND ' : ''}route = ?` : 'date = ?'}`);
+    const rows = !byRoute ? query.iterate(where.date) : hasAgency ? query.iterate(where.agency, where.route) : query.iterate(where.route);
+    for (const row of rows) {
+      const date = byRoute ? Number(row['date']) : where.date;
+      const dayType = hasDays ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
+      yield { row, date, dayType, agency: hasAgency ? parseStoredAgency(row['agency']) : DEFAULT_AGENCY };
+    }
+  }
+
+  /** Runs `save` in one transaction. It returns the agencies it stored something for, whose first recording is dated `now`. */
+  function store(history: DatabaseSync, now: Temporal.Instant, save: () => ReadonlySet<Agency>): void {
+    const recordMeta = history.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)');
+    history.exec('BEGIN');
+    try {
+      const agencies = save();
+      if (agencies.size > 0) recordMeta.run('recording_since', now.toString());
+      for (const agency of agencies) recordMeta.run(recordingSinceKey(agency), now.toString());
+      history.exec('COMMIT');
+    } catch (error) {
+      history.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   /** Only recording makes the file. Reading before there is one finds nothing. */
@@ -412,17 +447,12 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
               stagedTexts.set(id, stop);
               return id;
             };
-      const recordMeta = history.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)');
-      const agencies = new Set<Agency>();
-      history.exec('BEGIN');
-      try {
+      store(history, now, () => {
+        const agencies = new Set<Agency>();
         for (const { agency = DEFAULT_AGENCY, route, date, trip, dayType, observations } of trips) {
           const row = find.get(agency, route, date, trip);
           const stored = row ? (row['data'] as Uint8Array) : new Uint8Array(0);
-          const known = new Set<number>();
-          for (let at = 0; at + RECORD_BYTES <= stored.byteLength; at += RECORD_BYTES) {
-            known.add(new DataView(stored.buffer, stored.byteOffset, stored.byteLength).getUint16(at + 2));
-          }
+          const known = new Set(Array.from(unpackObservations(stored), ({ sequence }) => sequence));
           const fresh = observations.filter(({ sequence }) => {
             if (known.has(sequence)) return false;
             known.add(sequence);
@@ -436,18 +466,10 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
           save.run(agency, route, date, trip, dayType ?? dayTypeOf(date), data);
           agencies.add(agency);
         }
-        if (agencies.size > 0) {
-          const stamp = now.toString();
-          recordMeta.run('recording_since', stamp);
-          for (const agency of agencies) recordMeta.run(recordingSinceKey(agency), stamp);
-        }
-        history.exec('COMMIT');
-        for (const [key, id] of stagedIds) stopKeyToId.set(key, id);
-        for (const [id, stop] of stagedTexts) stopIdToKey.set(id, stop);
-      } catch (error) {
-        history.exec('ROLLBACK');
-        throw error;
-      }
+        return agencies;
+      });
+      for (const [key, id] of stagedIds) stopKeyToId.set(key, id);
+      for (const [id, stop] of stagedTexts) stopIdToKey.set(id, stop);
     },
     recordCancellations(trips, now) {
       const history = open(true);
@@ -455,49 +477,27 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const save = history.prepare(
         'INSERT OR IGNORE INTO cancelled_trips (agency, route, date, trip, day_type, start) VALUES (?, ?, ?, ?, ?, ?)',
       );
-      const recordMeta = history.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)');
-      const agencies = new Set<Agency>();
-      history.exec('BEGIN');
-      try {
+      store(history, now, () => {
+        const agencies = new Set<Agency>();
         for (const { agency = DEFAULT_AGENCY, route, date, trip, dayType, start } of trips) {
           save.run(agency, route, date, trip, dayType ?? dayTypeOf(date), start);
           agencies.add(agency);
         }
-        if (agencies.size > 0) {
-          const stamp = now.toString();
-          recordMeta.run('recording_since', stamp);
-          for (const agency of agencies) recordMeta.run(recordingSinceKey(agency), stamp);
-        }
-        history.exec('COMMIT');
-      } catch (error) {
-        history.exec('ROLLBACK');
-        throw error;
-      }
+        return agencies;
+      });
     },
     delays({ agency = DEFAULT_AGENCY, route, stop, dayType, hour }) {
       const history = open();
-      if (!history) return { delays: [], trips: 0, days: 0 };
-      if (!hasAgency && agency !== DEFAULT_AGENCY) return { delays: [], trips: 0, days: 0 };
-      const stopCode =
-        stop === null ? -1 : agency === DEFAULT_AGENCY ? encodeOcStop(stop) : lookupStopKeyId(history, agency, stop);
-      if (stop !== null && stopCode === null) return { delays: [], trips: 0, days: 0 };
+      const stopCode = history && stopKeyOf(history, agency, stop);
+      if (!history || stopCode === null) return { delays: [], trips: 0, days: 0 };
       const delays: number[] = [];
       let trips = 0;
       const days = new Set<number>();
-      const sql = hasAgency
-        ? 'SELECT date, day_type, data FROM trip_observations WHERE agency = ? AND route = ?'
-        : hasDayType
-          ? 'SELECT date, day_type, data FROM trip_observations WHERE route = ?'
-          : 'SELECT date, data FROM trip_observations WHERE route = ?';
-      const rows = hasAgency ? history.prepare(sql).iterate(agency, route) : history.prepare(sql).iterate(route);
-      for (const row of rows) {
-        const date = Number(row['date']);
-        const rowDayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
+      for (const { row, date, dayType: rowDayType } of rowsOf(history, 'trip_observations', 'date, data', { agency, route })) {
         if (dayType !== null && rowDayType !== dayType) continue;
-        const bytes = row['data'] as Uint8Array;
-        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const view = viewOf(row['data'] as Uint8Array);
         let matched = false;
-        for (let at = 0; at + RECORD_BYTES <= bytes.byteLength; at += RECORD_BYTES) {
+        for (let at = 0; at + RECORD_BYTES <= view.byteLength; at += RECORD_BYTES) {
           if (stopCode !== -1 && view.getUint16(at) !== stopCode) continue;
           if (hour !== null && hourOf(view.getUint32(at + 4)) !== hour) continue;
           delays.push(view.getInt16(at + 8));
@@ -515,29 +515,13 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       const overall = tally();
       const cells = Array.from({ length: 72 }, () => null as Tally | null);
       const history = open();
-      if (!history || (!hasAgency && agency !== DEFAULT_AGENCY)) {
-        return { overall: { delays: [], trips: 0, days: 0 }, cells: new Map() };
-      }
-      const stopCode =
-        stop === null ? -1 : agency === DEFAULT_AGENCY ? encodeOcStop(stop) : lookupStopKeyId(history, agency, stop);
-      if (stop !== null && stopCode === null) {
-        return { overall: { delays: [], trips: 0, days: 0 }, cells: new Map() };
-      }
-      const sql = hasAgency
-        ? 'SELECT date, day_type, data FROM trip_observations WHERE agency = ? AND route = ?'
-        : hasDayType
-          ? 'SELECT date, day_type, data FROM trip_observations WHERE route = ?'
-          : 'SELECT date, data FROM trip_observations WHERE route = ?';
-      const rows = hasAgency ? history.prepare(sql).iterate(agency, route) : history.prepare(sql).iterate(route);
-      for (const row of rows) {
-        const date = Number(row['date']);
-        const dayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
-        const dayIdx = dayType === 'weekday' ? 0 : dayType === 'saturday' ? 1 : 2;
-        const dayBase = dayIdx * 24;
-        const bytes = row['data'] as Uint8Array;
-        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const stopCode = history && stopKeyOf(history, agency, stop);
+      if (!history || stopCode === null) return { overall: { delays: [], trips: 0, days: 0 }, cells: new Map() };
+      for (const { row, date, dayType } of rowsOf(history, 'trip_observations', 'date, data', { agency, route })) {
+        const dayBase = DAY_TYPES.indexOf(dayType) * 24;
+        const view = viewOf(row['data'] as Uint8Array);
         let hoursMask = 0;
-        for (let at = 0; at + RECORD_BYTES <= bytes.byteLength; at += RECORD_BYTES) {
+        for (let at = 0; at + RECORD_BYTES <= view.byteLength; at += RECORD_BYTES) {
           if (stopCode !== -1 && view.getUint16(at) !== stopCode) continue;
           const h = hourOf(view.getUint32(at + 4));
           const delay = view.getInt16(at + 8);
@@ -561,12 +545,8 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       }
       const sampleOf = ({ delays, trips, days }: Tally): DelaySample => ({ delays, trips, days: days.size });
       const outCells = new Map<HourCell, DelaySample>();
-      for (let d = 0; d < 3; d++) {
-        const dayType = DAY_TYPES[d]!;
-        for (let h = 0; h < 24; h++) {
-          const cell = cells[d * 24 + h];
-          if (cell) outCells.set(`${dayType}:${h}`, sampleOf(cell));
-        }
+      for (const [i, cell] of cells.entries()) {
+        if (cell) outCells.set(`${DAY_TYPES[Math.floor(i / 24)]!}:${i % 24}`, sampleOf(cell));
       }
       return { overall: sampleOf(overall), cells: outCells };
     },
@@ -574,26 +554,16 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
       type Tally = { agency: Agency; route: string; hour: number; dayType: DayType; delays: number[]; trips: number };
       const buckets = new Map<string, Tally>();
       const history = open();
-      const sql = hasAgency
-        ? 'SELECT agency, route, day_type, data FROM trip_observations WHERE date = ?'
-        : hasDayType
-          ? 'SELECT route, day_type, data FROM trip_observations WHERE date = ?'
-          : 'SELECT route, data FROM trip_observations WHERE date = ?';
-      for (const row of history?.prepare(sql).iterate(date) ?? []) {
-        const agency = hasAgency ? parseStoredAgency(row['agency']) : DEFAULT_AGENCY;
+      for (const { row, agency, dayType } of history ? rowsOf(history, 'trip_observations', 'route, data', { date }) : []) {
         const route = String(row['route']);
-        const dayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
         const byHour: (Tally | null)[] = new Array(24).fill(null);
         let hoursMask = 0;
-        const bytes = row['data'] as Uint8Array;
-        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-        for (let at = 0; at + RECORD_BYTES <= bytes.byteLength; at += RECORD_BYTES) {
+        const view = viewOf(row['data'] as Uint8Array);
+        for (let at = 0; at + RECORD_BYTES <= view.byteLength; at += RECORD_BYTES) {
           const hour = hourOf(view.getUint32(at + 4));
           let bucket = byHour[hour];
           if (!bucket) {
-            const key = `${agency}:${route}:${hour}`;
-            bucket = buckets.get(key) ?? null;
-            if (!bucket) buckets.set(key, (bucket = { agency, route, hour, dayType, delays: [], trips: 0 }));
+            bucket = getOrSet(buckets, `${agency}:${route}:${hour}`, () => ({ agency, route, hour, dayType, delays: [], trips: 0 }));
             byHour[hour] = bucket;
           }
           bucket.delays.push(view.getInt16(at + 8));
@@ -604,7 +574,7 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
         }
       }
       return [...buckets.values()].sort(
-        (a, b) => a.agency.localeCompare(b.agency) || routeOrder.compare(a.route, b.route) || a.hour - b.hour,
+        (a, b) => a.agency.localeCompare(b.agency) || numberOrder.compare(a.route, b.route) || a.hour - b.hour,
       );
     },
     recordedDates() {
@@ -614,21 +584,15 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     observationsOn(date) {
       const history = open();
       if (!history) return [];
-      const sql = hasAgency
-        ? 'SELECT agency, route, trip, day_type, data FROM trip_observations WHERE date = ?'
-        : hasDayType
-          ? 'SELECT route, trip, day_type, data FROM trip_observations WHERE date = ?'
-          : 'SELECT route, trip, data FROM trip_observations WHERE date = ?';
       const trips: (TripObservations & { readonly agency: Agency })[] = [];
-      for (const row of history.prepare(sql).iterate(date)) {
-        const agency = hasAgency ? parseStoredAgency(row['agency']) : DEFAULT_AGENCY;
+      for (const { row, agency, dayType } of rowsOf(history, 'trip_observations', 'route, trip, data', { date })) {
         const decodeStop = agency === DEFAULT_AGENCY ? decodeOcStop : (id: number) => lookupStopKeyText(history, id);
         trips.push({
           agency,
           route: String(row['route']),
           date,
           trip: String(row['trip']),
-          dayType: hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date),
+          dayType,
           observations: [...unpackObservations(row['data'] as Uint8Array, decodeStop)],
         });
       }
@@ -636,18 +600,9 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     },
     cancellations({ agency = DEFAULT_AGENCY, route, dayType }) {
       const history = open();
-      if (!history || !hasCancellations) return [];
-      if (!hasAgency && agency !== DEFAULT_AGENCY) return [];
+      if (!history) return [];
       const trips: (CancelledTrip & { readonly agency: Agency })[] = [];
-      const sql = hasAgency
-        ? 'SELECT date, trip, day_type, start FROM cancelled_trips WHERE agency = ? AND route = ?'
-        : hasCancellationDayType
-          ? 'SELECT date, trip, day_type, start FROM cancelled_trips WHERE route = ?'
-          : 'SELECT date, trip, start FROM cancelled_trips WHERE route = ?';
-      const rows = hasAgency ? history.prepare(sql).iterate(agency, route) : history.prepare(sql).iterate(route);
-      for (const row of rows) {
-        const date = Number(row['date']);
-        const rowDayType = hasCancellationDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
+      for (const { row, date, dayType: rowDayType } of rowsOf(history, 'cancelled_trips', 'date, trip, start', { agency, route })) {
         if (dayType !== null && rowDayType !== dayType) continue;
         trips.push({ agency, route, date, trip: String(row['trip']), start: Number(row['start']) });
       }
@@ -656,32 +611,10 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     coveredDates(route, dayType, agency = DEFAULT_AGENCY) {
       const history = open();
       if (!history) return [];
-      if (!hasAgency && agency !== DEFAULT_AGENCY) return [];
       const dates = new Set<number>();
-      const obsSql = hasAgency
-        ? 'SELECT DISTINCT date, day_type FROM trip_observations WHERE agency = ? AND route = ?'
-        : hasDayType
-          ? 'SELECT DISTINCT date, day_type FROM trip_observations WHERE route = ?'
-          : 'SELECT DISTINCT date FROM trip_observations WHERE route = ?';
-      const obsRows = hasAgency ? history.prepare(obsSql).iterate(agency, route) : history.prepare(obsSql).iterate(route);
-      for (const row of obsRows) {
-        const date = Number(row['date']);
-        const rowDayType = hasDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
-        if (dayType !== null && rowDayType !== dayType) continue;
-        dates.add(date);
-      }
-      if (hasCancellations) {
-        const cancelSql = hasAgency
-          ? 'SELECT DISTINCT date, day_type FROM cancelled_trips WHERE agency = ? AND route = ?'
-          : hasCancellationDayType
-            ? 'SELECT DISTINCT date, day_type FROM cancelled_trips WHERE route = ?'
-            : 'SELECT DISTINCT date FROM cancelled_trips WHERE route = ?';
-        const cancelRows = hasAgency ? history.prepare(cancelSql).iterate(agency, route) : history.prepare(cancelSql).iterate(route);
-        for (const row of cancelRows) {
-          const date = Number(row['date']);
-          const rowDayType = hasCancellationDayType ? parseStoredDayType(row['day_type'], date) : dayTypeOf(date);
-          if (dayType !== null && rowDayType !== dayType) continue;
-          dates.add(date);
+      for (const table of ['trip_observations', 'cancelled_trips'] as const) {
+        for (const { date, dayType: rowDayType } of rowsOf(history, table, 'DISTINCT date', { agency, route })) {
+          if (dayType === null || rowDayType === dayType) dates.add(date);
         }
       }
       return [...dates];
@@ -696,9 +629,8 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
         ? history.prepare('SELECT data FROM trip_observations WHERE agency = ? AND route = ? AND date = ? AND trip = ?').get(agency, route, date, trip)
         : history.prepare('SELECT data FROM trip_observations WHERE route = ? AND date = ? AND trip = ?').get(route, date, trip);
       if (!row) return null;
-      const bytes = row['data'] as Uint8Array;
-      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      for (let at = 0; at + RECORD_BYTES <= bytes.byteLength; at += RECORD_BYTES) {
+      const view = viewOf(row['data'] as Uint8Array);
+      for (let at = 0; at + RECORD_BYTES <= view.byteLength; at += RECORD_BYTES) {
         if (view.getUint16(at) === stopCode) return view.getInt16(at + 8);
       }
       return null;
@@ -706,16 +638,8 @@ export function createReliabilityHistory(path: string, { write }: { readonly wri
     recordingSince(agency) {
       const history = open();
       if (!history) return null;
-      if (agency === undefined) {
-        const row = history.prepare("SELECT value FROM meta WHERE key = 'recording_since'").get();
-        return row ? String(row['value']) : null;
-      }
-      if (!hasAgency) {
-        if (agency !== DEFAULT_AGENCY) return null;
-        const row = history.prepare("SELECT value FROM meta WHERE key = 'recording_since'").get();
-        return row ? String(row['value']) : null;
-      }
-      const row = history.prepare('SELECT value FROM meta WHERE key = ?').get(recordingSinceKey(agency));
+      const key = agency === undefined || (!hasAgency && agency === DEFAULT_AGENCY) ? 'recording_since' : recordingSinceKey(agency);
+      const row = history.prepare('SELECT value FROM meta WHERE key = ?').get(key);
       return row ? String(row['value']) : null;
     },
     prune(date) {

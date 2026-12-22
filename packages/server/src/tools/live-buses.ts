@@ -8,7 +8,7 @@ import type { ExtraTrip, LiveTrips } from '../live/trip-updates.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
 import type { LiveBus, LiveBuses } from '../live/vehicles.ts';
 import type { Schedule, StopSummary } from '../schedule/schedule.ts';
-import { stoCredit, stoUpdated } from '../sto-credit.ts';
+import { stoCreditFor } from '../sto-credit.ts';
 import { busNoticeOutput, liveCheck, liveCheckOutput } from './live-check.ts';
 import { busNoticeText } from './next-departures-copy.ts';
 import { requireSchedule } from './require-schedule.ts';
@@ -116,13 +116,10 @@ export function liveBuses(
   const check = liveCheck(live, schedule.timezone);
   const { total, listed } = findBuses(schedule, live, input);
   const sto = listed.some(({ trip }) => trip.id.startsWith('sto:'));
-  const liveAsOf = live.status === 'checked'
-    ? Temporal.Instant.fromEpochMilliseconds(live.feed.at * 1000).toZonedDateTimeISO(schedule.timezone).toPlainDate().toString()
-    : null;
   return {
     live_check: check,
     total,
-    sto_credit: sto ? stoCredit('en', stoUpdated(liveAsOf, schedule.importedOn(), schedule.feedEnd.toString())) : null,
+    sto_credit: sto ? stoCreditFor('en', schedule, live) : null,
     buses: listed.map((bus) => ({
       trip_id: bus.run,
       bus_number: bus.number,

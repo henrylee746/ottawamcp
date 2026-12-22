@@ -278,8 +278,7 @@ function isLockStale(lockPath: string, currentMs: number, lockStaleMs: number): 
     at = stat.mtimeMs;
   }
   if (currentMs - at > lockStaleMs) return true;
-  if (pid !== null && !isProcessAlive(pid)) return true;
-  return false;
+  return pid !== null && !isProcessAlive(pid);
 }
 
 function isProcessAlive(pid: number): boolean {
@@ -324,17 +323,7 @@ export function startGtfsRefresh(options: RefreshSchedulerOptions): RefreshHandl
     try {
       const result = await refreshGtfs(options);
       if (stopped) return;
-      switch (result.status) {
-        case 'updated':
-          options.onEvent?.({ kind: 'updated', summary: result.summary });
-          break;
-        case 'not_modified':
-          options.onEvent?.({ kind: 'not_modified' });
-          break;
-        case 'locked':
-          options.onEvent?.({ kind: 'locked' });
-          break;
-      }
+      options.onEvent?.(result.status === 'updated' ? { kind: 'updated', summary: result.summary } : { kind: result.status });
       scheduleNext(intervalMs);
     } catch (error) {
       if (stopped) return;
@@ -353,10 +342,7 @@ export function startGtfsRefresh(options: RefreshSchedulerOptions): RefreshHandl
   return {
     stop() {
       stopped = true;
-      if (timer !== null) {
-        clearTimeout(timer);
-        timer = null;
-      }
+      if (timer !== null) clearTimeout(timer);
     },
   };
 }

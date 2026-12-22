@@ -1,7 +1,7 @@
 import { distanceMeters, type LatLon } from '../geo.ts';
 import type { Agency } from '../schedule/agency.ts';
 import type { Schedule } from '../schedule/schedule.ts';
-import { serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
+import { fromGtfsDate, serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
 import { tripRun } from './feed-message.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from './live-feed.ts';
 import type { LiveBus, LiveBuses } from './vehicles.ts';
@@ -43,7 +43,7 @@ export function busNotices(schedule: NoticeSchedule, live: LiveReading<LiveBuses
   const run = (date: number, gtfsId: string): (Run & { agency: Agency }) | null => {
     const ends = schedule.tripEnds(gtfsId);
     if (!ends || ends.mode !== 'bus') return null;
-    const origin = serviceDayOrigin(plainDate(date), schedule.timezone).epochMilliseconds / 1000;
+    const origin = serviceDayOrigin(fromGtfsDate(date), schedule.timezone).epochMilliseconds / 1000;
     return { agency: ends.agency, start: origin + ends.start, end: origin + ends.end, first: ends.first, last: ends.last };
   };
   return {
@@ -78,9 +78,6 @@ function withBus(trip: Run, bus: LiveBus, at: number): BusNotice | null {
 }
 
 const agencyOf = (tripId: string): Agency => (tripId.startsWith('sto:') ? 'sto' : 'oc-transpo');
-
-/** Reads a date that `toGtfsDate` wrote. */
-export const plainDate = (date: number) => Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
 
 export function busServiceDate(schedule: NoticeSchedule, bus: LiveBus): number {
   if (bus.trip.date !== 0) return bus.trip.date;
