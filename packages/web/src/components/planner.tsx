@@ -188,15 +188,23 @@ export function Planner({
   const parkAndCycle = useParkAndCycle();
 
   const formRef = useRef<HTMLFormElement>(null);
+  const answerRef = useRef<HTMLDivElement>(null);
   const ends = request ? JSON.stringify([request.from, request.to]) : null;
   const shownEnds = useRef(ends);
   // A new trip, or the box unticked, goes back to drawing the selected option.
   useEffect(() => setCycleShown(false), [ends, trip.driveThenBike]);
   useEffect(() => {
-    if (ends === shownEnds.current || (ends !== null && plan.status !== 'ready')) return;
+    if (ends === shownEnds.current || (ends !== null && plan.status !== 'ready' && plan.status !== 'failed')) return;
     shownEnds.current = ends;
-    // Details opened while the trip was loading stay where they are.
-    if (ends !== null && !inspected && window.matchMedia('(min-width: 900px)').matches) formRef.current?.scrollIntoView({ block: 'start' });
+    const detailsOpen = inspected !== null;
+    if (ends === null || detailsOpen || databaseProblem) return;
+    const input = formRef.current?.querySelector<HTMLInputElement>('[role="combobox"]:focus');
+    const startingNextSearch = input?.matches('[aria-expanded="true"], :placeholder-shown');
+    if (startingNextSearch) return;
+    const keyboardWouldCoverAnswer = window.matchMedia('(pointer: coarse)').matches;
+    if (keyboardWouldCoverAnswer) input?.blur();
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    answerRef.current?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
   }, [ends, plan.status]);
 
   function rememberStops(entries: readonly (readonly [string, KnownStop])[]) {
@@ -492,7 +500,7 @@ export function Planner({
           <WhenField when={when} onChange={(next) => setTrip({ when: next })} />
           <WalkField mode={trip.mode} exclude={trip.exclude} bike={trip.bike} parkAndRide={trip.parkAndRide} driveThenBike={trip.driveThenBike} onChange={setTrip} />
         </form>
-        <div className="answer">{answer()}</div>
+        <div className="answer" ref={answerRef}>{answer()}</div>
         <div className="footer">
           <CityLists events={events} lots={lots} parkAndCycle={parkAndCycle} onInspect={setInspected} />
         </div>
