@@ -385,4 +385,22 @@ describe('the live feed', () => {
     const result = liveBuses({ schedule: city.schedule, live: merged }, liveBusesInput.parse({}));
     assert.equal(result.total, 0);
   });
+
+  test('mergeLiveFeeds gives the same trips until one agency has a new reading', async () => {
+    const reading = (at: number) => ({ status: 'checked' as const, feed: { at, byDate: new Map(), extras: [] } });
+    const buses = async () => ({ status: 'unavailable' as const, reason: 'not used' });
+    let ocTranspo = reading(200);
+    const sto = reading(100);
+    const merged = mergeLiveFeeds([{ trips: async () => ocTranspo, buses }, { trips: async () => sto, buses }]);
+    const tripsOf = async () => {
+      const trips = await merged.trips();
+      assert.equal(trips.status, 'checked');
+      return trips.status === 'checked' ? trips.feed : null;
+    };
+    const first = await tripsOf();
+    assert.equal(first?.at, 100);
+    assert.equal(await tripsOf(), first);
+    ocTranspo = reading(50);
+    assert.equal((await tripsOf())?.at, 50);
+  });
 });
