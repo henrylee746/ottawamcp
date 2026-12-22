@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { before, describe, test } from 'node:test';
 import { createServerFactory, createTrafficFeeds, type PlaceSearch } from '@ottawamcp/server';
+import { importGtfs } from '../../server/dist/schedule/import.js';
+import { directorySource } from '../../server/dist/schedule/sources.js';
 import { connectTools, type ToolCaller } from '../src/tools/caller.ts';
 import { handleToolRequest } from '../src/tools/handle.ts';
 
@@ -59,6 +61,19 @@ describe('the tool route', () => {
     assert.equal(missing.reply.error?.code, 'NO_DATABASE');
     assert.equal((await call('road_events', {})).reply.error?.code, 'UPSTREAM_UNAVAILABLE');
   });
+});
+
+test('answers a brief commute_advice call, which leaves out fields of the full answer', async () => {
+  const dbPath = join(mkdtempSync(join(tmpdir(), 'ottawamcp-web-')), 'gtfs.sqlite');
+  await importGtfs([{ agency: 'oc-transpo', source: directorySource(join(import.meta.dirname, '../../server/test/fixtures/gtfs')) }], dbPath);
+  const planner = await connectTools(createServerFactory({ dbPath, traffic: createTrafficFeeds(() => Promise.reject(new Error('ECONNREFUSED'))) }));
+  const body = { tool: 'commute_advice', arguments: { from: { stop_code: '3009' }, to: { stop_code: '1234' }, depart_at: '2027-03-09T07:30', brief: true } };
+  const response = await handleToolRequest(new Request('http://localhost/api/tools', { method: 'POST', body: JSON.stringify(body) }), planner);
+  const reply: { ok: boolean; answer?: { options: object[]; paths: string[][] } } = await response.json();
+  assert.ok(reply.ok && reply.answer, JSON.stringify(reply));
+  const { options, paths } = reply.answer;
+  assert.ok(options[0] && !('park_and_ride' in options[0]));
+  assert.equal(paths.length, options.length);
 });
 
 test('an unexpected failure is reported without its details', async (t) => {

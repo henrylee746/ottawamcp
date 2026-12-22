@@ -70,11 +70,13 @@ const readAnswer = {
   reliability: ({ structuredContent }: CallToolResult) => reliabilityOutput.parse(structuredContent),
   road_events: ({ structuredContent }: CallToolResult) => roadEventsOutput.parse(structuredContent),
   park_and_ride: ({ structuredContent }: CallToolResult) => parkAndRideOutput.parse(structuredContent),
-  commute_advice: ({ structuredContent, _meta }: CallToolResult) => {
-    const meta = commuteAdviceMeta.parse(_meta);
-    return { ...commuteAdviceOutput.parse(structuredContent), paths: meta['ottawamcp/paths'], search: meta['ottawamcp/search'] };
-  },
+  commute_advice: (result: CallToolResult) => ({ ...commuteAdviceOutput.parse(result.structuredContent), ...tripMeta(result) }),
 } satisfies Record<ToolName, (result: CallToolResult) => unknown>;
+
+function tripMeta({ _meta }: CallToolResult) {
+  const meta = commuteAdviceMeta.parse(_meta);
+  return { paths: meta['ottawamcp/paths'], search: meta['ottawamcp/search'] };
+}
 
 export type ToolAnswer<T extends ToolName> = ReturnType<(typeof readAnswer)[T]>;
 export type ToolFailure = { readonly code: ToolErrorCode | 'INTERNAL' | 'NETWORK' | 'RATE_LIMITED'; readonly message: string };
@@ -96,7 +98,11 @@ export async function connectTools(createServer: ServerFactory): Promise<ToolCal
     const elapsed = () => Math.round(performance.now() - started);
     try {
       const result = await client.callTool({ name: tool, arguments: input });
-      if (!result.isError) return { ok: true, answer: readAnswer[tool](result), ms: elapsed() };
+      if (!result.isError) {
+        const brief = tool === 'commute_advice' && input.brief;
+        const answer = brief ? { ...z.looseObject({}).parse(result.structuredContent), ...tripMeta(result) } : readAnswer[tool](result);
+        return { ok: true, answer, ms: elapsed() };
+      }
       const text = result.content.map((block) => (block.type === 'text' ? block.text : '')).join('\n');
       const error = parseToolErrorText(text);
       if (error) return { ok: false, error, ms: elapsed() };
