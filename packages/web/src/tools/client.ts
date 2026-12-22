@@ -48,13 +48,15 @@ export type ToolState<T extends ToolName> =
 type Settled<T extends ToolName> = { readonly key: string; readonly reply: ToolReply<T>; readonly stale: boolean };
 
 /**
- * The answer of `tool` for `input`, or idle while `input` is null. An answer for an earlier input is never
- * shown. Changing `refresh` asks again and keeps the current answer until the new one arrives.
+ * The answer of `tool` for `input`, or idle while `input` is null, which forgets the answer. An answer for an
+ * earlier input is never shown. Changing `refresh` asks again and keeps the current answer until the new one arrives.
  */
 export function useTool<T extends ToolName>(tool: T, input: ToolArguments<T> | null, refresh = 0): ToolState<T> {
   const key = input && JSON.stringify(input);
   const [settled, setSettled] = useState<Settled<T> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Asking again after a pause must not show what was true before it.
+  if (key === null && settled !== null) setSettled(null);
 
   useEffect(() => {
     if (key === null) return;
@@ -74,4 +76,13 @@ export function useTool<T extends ToolName>(tool: T, input: ToolArguments<T> | n
     setAttempt(attempt + 1);
   };
   return { status: 'failed', error: settled.reply.error, retry };
+}
+
+/** `useTool` for an input that changes often: its last answer stays, as `stale`, until the one for the new input arrives. A null input clears it. */
+export function useToolKeepingLast<T extends ToolName>(tool: T, input: ToolArguments<T> | null, refresh = 0): ToolState<T> {
+  const state = useTool(tool, input, refresh);
+  const [last, setLast] = useState<ToolAnswer<T> | null>(null);
+  const kept = state.status === 'ready' ? state.answer : state.status === 'idle' ? null : last;
+  if (kept !== last) setLast(() => kept);
+  return state.status === 'ready' || kept === null ? state : { status: 'ready', answer: kept, stale: true };
 }

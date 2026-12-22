@@ -1,4 +1,4 @@
-import type { ExpressionSpecification, GeoJSONSource, Map as MapLibre, MapGeoJSONFeature } from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibre, MapGeoJSONFeature } from 'maplibre-gl';
 import { CYCLE_MARK_SIZE, paintCycleMark } from '../park-and-cycle-mark.ts';
 import { BUS_BLUE } from '../route-colour.ts';
 import type { Theme } from '../theme.ts';
@@ -21,8 +21,8 @@ const STO_BLUE = '#163A95';
 const STO_TEAL = '#1D8BC0';
 const STO_GREEN = '#92C83E';
 
-/** Closer than this there is room for route numbers on all the buses in the city. */
-const BUS_NUMBERS_ZOOM = 12.5;
+/** City buses are drawn from here in. Farther out there is no room for their route numbers. */
+export const CITY_BUSES_ZOOM = 12.5;
 const PIXEL_RATIO = 2;
 
 export type Position = [longitude: number, latitude: number];
@@ -89,7 +89,6 @@ export function addOverlay(map: MapLibre, theme: Theme = 'light') {
 
   // The arrow sits at the top of an image that is as tall again as the bus, and the bus is at its centre. Both turn about that centre, so the arrow stays ahead of the nose.
   addImage(map, 'bus-arrow', 32, (draw) => arrowHead(draw, 16, 1, 15, 8, palette.ink, palette.casing), 96);
-  addImage(map, 'dot-arrow', 20, (draw) => arrowHead(draw, 10, 3, 14, 6, palette.ink, palette.casing), 44);
 
   for (const source of SOURCES) map.addSource(source, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
@@ -147,28 +146,8 @@ export function addOverlay(map: MapLibre, theme: Theme = 'light') {
     source: 'events',
     layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['get', 'size'], 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 'rank'] },
   });
-  addStuckRings(map, 'buses', ['step', ['zoom'], 9, BUS_NUMBERS_ZOOM, 28], palette.casing);
-  map.addLayer({
-    id: 'bus-dots',
-    type: 'circle',
-    source: 'buses',
-    maxzoom: BUS_NUMBERS_ZOOM,
-    paint: {
-      'circle-radius': 4,
-      'circle-color': ['case', ['==', ['get', 'body'], 'sto-bus-body'], STO_BLUE, BUS_BLUE],
-      'circle-stroke-color': ['case', ['==', ['get', 'body'], 'sto-bus-body'], STO_GREEN, palette.casing],
-      'circle-stroke-width': ['case', ['==', ['get', 'body'], 'sto-bus-body'], 1.5, 1],
-    },
-  });
-  map.addLayer({
-    id: 'bus-dot-arrows',
-    type: 'symbol',
-    source: 'buses',
-    maxzoom: BUS_NUMBERS_ZOOM,
-    filter: ['has', 'bearing'],
-    layout: { 'icon-image': 'dot-arrow', 'icon-rotate': ['get', 'bearing'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true },
-  });
-  addBuses(map, 'buses', BUS_NUMBERS_ZOOM);
+  addStuckRings(map, 'buses', 28, palette.casing, CITY_BUSES_ZOOM);
+  addBuses(map, 'buses', CITY_BUSES_ZOOM);
   map.addLayer({
     id: 'inspected',
     type: 'circle',
@@ -181,12 +160,13 @@ export function addOverlay(map: MapLibre, theme: Theme = 'light') {
   addBuses(map, 'own-buses');
 }
 
-function addStuckRings(map: MapLibre, source: 'buses' | 'own-buses', radius: number | ExpressionSpecification, casing: string) {
+function addStuckRings(map: MapLibre, source: 'buses' | 'own-buses', radius: number, casing: string, minzoom = 0) {
   const ring = (id: string, colour: string, width: number) =>
     map.addLayer({
       id,
       type: 'circle',
       source,
+      minzoom,
       filter: ['==', ['get', 'stuck'], true],
       paint: { 'circle-radius': radius, 'circle-opacity': 0, 'circle-stroke-color': colour, 'circle-stroke-width': width },
     });
