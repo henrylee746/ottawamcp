@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#258': {
+    en: 'Asking for a short answer from the trip planning tool on the “Try the tools” page now works instead of showing an error.',
+    fr: 'Demander une réponse courte à l’outil de planification de trajet, à la page « Essayer les outils », fonctionne maintenant au lieu d’afficher une erreur.',
+  },
   '#256': {
     en: 'Smooth bus movement is now an experimental setting under Layers, off by default. Without it, buses stay at their last GPS report and show at every zoom.',
     fr: 'Le mouvement fluide des autobus est maintenant un réglage expérimental sous Couches, désactivé par défaut. Sans lui, les autobus restent à leur dernier signalement GPS et s’affichent à tous les niveaux de zoom.',
