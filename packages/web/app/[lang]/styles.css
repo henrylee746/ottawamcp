@@ -296,7 +296,7 @@ h2:focus-visible {
 }
 
 /* An open list of stops needs almost the full screen of a phone. */
-@media (max-width: 899px) {
+@media screen and (max-width: 899px) {
   .app:has([role='combobox'][aria-expanded='true']) .panel {
     block-size: 92dvh;
   }
@@ -1796,8 +1796,7 @@ td + td code {
     block-size: auto;
   }
 
-  /* Portrait paper is phone-width, where the panel is a fixed-height sheet taken out of the flow. */
-  .app .panel {
+  .panel {
     position: static;
     display: block;
     block-size: auto;
