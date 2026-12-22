@@ -1,5 +1,5 @@
-import type { LatLon } from '../geo.ts';
-import { MAX_OFF_SHAPE_METRES, projectOntoShape, shapeSegmentStarts } from '../reliability/validate.ts';
+import { flatAround, type LatLon } from '../geo.ts';
+import { MAX_OFF_SHAPE_METRES, shapeSegmentStarts } from '../reliability/validate.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 import { busServiceDate } from './bus-notice.ts';
 import { ESTIMATE_METHODS, metresAt, scheduledCalls, timeline, timelineShift } from './position-estimate.ts';
@@ -16,7 +16,20 @@ const TRACK_SECONDS = 180;
 /** How far along the shape a bus may be from where it is expected. A shape can pass the same street twice. */
 const SEARCH_METRES = 1000;
 
-/** Null when the feed predicts no time for the trip, the timetable has no such bus trip, or the bus is off its route. */
+/** Metres along the shape of a bus at `location`, or null when it is off the shape or too far along it from `expectedMetres`. */
+export function placeReport(points: readonly LatLon[], starts: readonly number[], location: LatLon, expectedMetres: number): number | null {
+  const flat = flatAround(location);
+  let best: { readonly metres: number; readonly distance: number } | null = null;
+  for (let i = 0; i < points.length - 1; i++) {
+    const { distance, share } = flat.toSegment(points[i]!, points[i + 1]!);
+    const metres = starts[i]! + share * (starts[i + 1]! - starts[i]!);
+    if (distance > MAX_OFF_SHAPE_METRES || Math.abs(metres - expectedMetres) > SEARCH_METRES) continue;
+    if (best === null || distance < best.distance) best = { metres, distance };
+  }
+  return best && best.metres;
+}
+
+/** Null when the feed predicts no time for the trip, the timetable has no such bus trip, or `placeReport` finds no place for the bus. */
 export function busTrack(schedule: Pick<Schedule, 'timezone' | 'tripEnds' | 'tripTimes' | 'tripShape'>, trips: LiveTrips, bus: LiveBus): BusTrack | null {
   const { id } = bus.trip;
   const date = busServiceDate(schedule, bus);
@@ -30,13 +43,10 @@ export function busTrack(schedule: Pick<Schedule, 'timezone' | 'tripEnds' | 'tri
   if (!expected) return null;
 
   const starts = shapeSegmentStarts(shape.points);
-  const near = metresAt(expected, bus.seenAt);
-  const ahead = starts.findIndex((start) => start > near + SEARCH_METRES);
-  const searched = ahead === -1 ? shape.points : shape.points.slice(0, ahead + 1);
-  const place = projectOntoShape(bus.location, searched, starts, near - SEARCH_METRES);
-  if (!place || place.distance > MAX_OFF_SHAPE_METRES) return null;
+  const placed = placeReport(shape.points, starts, bus.location, metresAt(expected, bus.seenAt));
+  if (placed === null) return null;
 
-  const fix = { seenAt: bus.seenAt, metres: place.metres };
+  const fix = { seenAt: bus.seenAt, metres: placed };
   const shift = timelineShift(ESTIMATE_METHODS[times.agency], expected, fix);
   const end = fix.seenAt + TRACK_SECONDS;
   const steps = [
