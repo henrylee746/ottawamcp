@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BusView } from '../bus-layers.ts';
 import { type Drawn, play, trackOf, type Tracks } from '../bus-track.ts';
+import { serverNow } from '../server-clock.ts';
 import type { LotWithStatus } from '../use-park-and-cycle.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
@@ -68,7 +69,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     const track = trackOf(tracks, bus);
     if (!track) return { position: [bus.longitude, bus.latitude], bearing: bus.bearing };
     const key = busKey(bus);
-    const drawn = play(track, Date.now() / 1000, drawnRef.current.get(key));
+    const drawn = play(track, serverNow() / 1000, drawnRef.current.get(key));
     drawnRef.current.set(key, drawn);
     return { position: drawn.position, bearing: drawn.bearing ?? bus.bearing };
   }
