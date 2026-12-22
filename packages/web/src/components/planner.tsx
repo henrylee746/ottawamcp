@@ -6,8 +6,8 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { type BusView, filterOtherBuses, tripsInView } from '../bus-layers.ts';
-import { DEFAULT_LAYERS, type Layers, readLayers, readSmoothBuses, writeLayers, writeSmoothBuses } from '../map-layers.ts';
-import { trackOf, type Tracks } from '../bus-track.ts';
+import { DEFAULT_LAYERS, type Layers, readLayers, writeLayers } from '../map-layers.ts';
+import { busesOf, NO_TRACKS, trackOf, type Tracks, tracksOf } from '../bus-track.ts';
 import { clampSheetPercent, nextSnap, SHEET_HEIGHTS, type SheetSnap, snapAfterDrag, snapOnUserZoom, stepSnap } from '../sheet-snap.ts';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
 import { formatPlaceLabel } from '../place-search.ts';
@@ -15,9 +15,10 @@ import { routeColour } from '../route-colour.ts';
 import { hasPointOutsideServiceArea } from '../service-area.ts';
 import { stopName } from '../stop-name.ts';
 import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
-import { type ToolState, useTool, useToolKeepingLast } from '../tools/client.ts';
+import { useTool, useToolKeepingLast } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
 import { useParkAndCycle } from '../use-park-and-cycle.ts';
+import { useSmoothBuses } from '../use-smooth-buses.ts';
 import { assignLanguage, chosenPoint, devicePoint, EXAMPLE_TRIP, namedPoint, optionKey, pointLabel, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
 import { CityLists } from './city-lists.tsx';
 import { FeedStatusBar } from './feed-status-bar.tsx';
@@ -26,6 +27,7 @@ import { StoCredit } from './sto-credit.tsx';
 import { useOpenWhilePrinting } from './use-open-while-printing.ts';
 import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails, type NamedSpot } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
+import { BusesAsOf } from './live-status.tsx';
 import { useCopy } from './locale.tsx';
 import { type Commute, Options } from './options.tsx';
 import { CycleMark, ParkAndCycleDetails } from './park-and-cycle.tsx';
@@ -116,12 +118,7 @@ export function Planner({
     setLayers(next);
     writeLayers(next);
   }
-  const [smooth, setSmooth] = useState(false);
-  useEffect(() => setSmooth(readSmoothBuses()), []);
-  function toggleSmooth() {
-    setSmooth(!smooth);
-    writeSmoothBuses(!smooth);
-  }
+  const [smooth, toggleSmooth] = useSmoothBuses();
   const [layersOpen, setLayersOpen] = useState(restored?.layersOpen ?? false);
   const [busView, setBusView] = useState<BusView>(null);
   const cameraRef = useRef(restored?.camera ?? null);
@@ -566,9 +563,7 @@ export function Planner({
               <input type="checkbox" checked={smooth} onChange={toggleSmooth} /> {copy.smoothBuses}
             </label>
             <p className="bus-note" role="status">
-              {cityBuses.status === 'failed' && copy.errors[cityBuses.error.code]}
-              {cityBuses.status === 'ready' &&
-                (cityBuses.answer.live_check.status === 'checked' ? copy.busesSeen(clock(cityBuses.answer.live_check.as_of, language)) : copy.busesUnavailable)}
+              <BusesAsOf answer={cityBuses} />
             </p>
             {layers.events && allEvents.some((event) => event.timing === 'not_in_effect') && (
               <p>
@@ -735,9 +730,6 @@ export function Planner({
 
 const NONE: readonly never[] = [];
 
-const busesOf = (answer: ToolState<'live_buses'>): readonly Bus[] => (answer.status === 'ready' ? answer.answer.buses : NONE);
-const NO_TRACKS: Tracks = {};
-const tracksOf = (answer: ToolState<'live_buses'>): Tracks => (answer.status === 'ready' ? answer.answer.tracks : NO_TRACKS);
 const has = (buses: readonly Bus[], { trip_id }: Bus) => buses.some((bus) => bus.trip_id === trip_id);
 
 /** OC Transpo's bus shapes step a few metres to the curb and back at many stops, which draws as a row of bumps. */
