@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.8.1...server-v0.9.0) (2026-12-22)
+
+
+### Features
+
+* **server:** flag buses that may be stuck or have not started (bus_notice) ([#231](https://github.com/henrylee746/ottawamcp/issues/231)) ([c643c89](https://github.com/henrylee746/ottawamcp/commit/c643c89ef09fc5ef4c6391c10139e521becd3279))
+
+
+### Bug Fixes
+
+* **server:** count stuck time from the trip start ([#237](https://github.com/henrylee746/ottawamcp/issues/237)) ([2c691e0](https://github.com/henrylee746/ottawamcp/commit/2c691e0dd3bea5bf190c18b146392dc283bc9377))
+
+
+### Performance Improvements
+
+* **server:** cache STO bus positions for 15 seconds ([#215](https://github.com/henrylee746/ottawamcp/issues/215)) ([efee5c4](https://github.com/henrylee746/ottawamcp/commit/efee5c4ff923aa7e57273d7084b9951cb12d3aa8))
+
 ## [0.8.1](https://github.com/henrylee746/ottawamcp/compare/server-v0.8.0...server-v0.8.1) (2026-12-21)
 
 
