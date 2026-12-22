@@ -2,15 +2,6 @@
 
 Maintained index of user-facing `ottawamcp` behaviors. Launch, health-check, driving, evidence, and cleanup commands live in [SKILL.md](../SKILL.md).
 
-## Feature entry contract
-
-Each feature file begins with an H1 title and one short user-facing paragraph, followed by four H2 sections in order.
-
-1. `Sub-features` lists short IDs and one-line descriptions.
-2. `How to get to it (user POV)` lists every user entry point.
-3. `Driving it with control-ottawamcp` starts with `Preconditions:` and pairs each user action with an exact command and observable result.
-4. `Gotchas` lists real traps that break or mislead verification runs.
-
 Keep implementation internals out of feature files. Name only user actions, ARIA handles, URLs, commands, and observable results.
 
 ## Features

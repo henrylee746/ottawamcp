@@ -22,7 +22,7 @@ Build the server and web app once before launching a verification run.
 bun run build
 ```
 
-Start an isolated verification run with `--run <id>`. The script looks for `gtfs.sqlite` in `OTTAWA_GTFS_DB`, `packages/server/data/gtfs.sqlite`, and `$XDG_DATA_HOME/ottawamcp/gtfs.sqlite` (default `~/.local/share/ottawamcp/gtfs.sqlite`), copies it into `/tmp/ottawamcp-verify-<id>/gtfs.sqlite`, resolves `streets.sqlite` the same way, allocates free localhost ports, starts `next start` with `OTTAWA_GTFS_AUTO_REFRESH=0`, waits until `/en` and `POST /api/tools` respond with HTTP `200`, and starts headless Chrome with WebGL 2 enabled.
+Start an isolated run. It works on a copy of the database, on free localhost ports.
 
 ```sh
 .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs launch --run <id>
@@ -30,15 +30,15 @@ Start an isolated verification run with `--run <id>`. The script looks for `gtfs
 
 Pick a database mode for `launch`:
 
-- Default copies the first existing `gtfs.sqlite` from `OTTAWA_GTFS_DB`, `packages/server/data/gtfs.sqlite`, or `~/.local/share/ottawamcp/gtfs.sqlite`. If none exist, it prints a warning on stderr and builds the small fixture database from `packages/server/test/fixtures/gtfs` (OC Transpo) and `packages/server/test/fixtures/sto-gtfs` (STO).
+- Default copies the first existing `gtfs.sqlite` from `OTTAWA_GTFS_DB`, `packages/server/data/gtfs.sqlite`, or `~/.local/share/ottawamcp/gtfs.sqlite`. With none, it warns and builds the small fixture database.
 - `--fixture` forces a disposable fixture database even when a local `gtfs.sqlite` exists (with no fallback warning).
 - `--no-db` sets `OTTAWA_GTFS_DB` to a nonexistent file so you can verify `NO_DATABASE` error handling and address search without a timetable.
-- `OTTAWA_STREETS_DB=<missing path>` in the environment checks trips without the street map. Set it on both `launch` and `mcp call` when overriding a run. Otherwise `launch` resolves `streets.sqlite` from `packages/server/data/streets.sqlite` or `~/.local/share/ottawamcp/streets.sqlite`, warns on stderr if it is missing or lacks the bike graph (`bike_lat`), and passes that path to both `next start` and `mcp call`.
+- `OTTAWA_STREETS_DB=<missing path>` in the environment checks trips without the street map. Set it on both `launch` and `mcp call` when overriding a run. Otherwise `launch` warns when the street map is missing or has no bike graph.
 - Live data needs `OC_TRANSPO_API_KEY` (OC Transpo) and `STO_PUBLIC_KEY` with `STO_PRIVATE_KEY` (STO), from the environment or `packages/server/data/oc-transpo.env` and `sto.env`. A new worktree has neither file. On Windows the keys may be user environment variables that an older shell did not inherit. Set a variable empty to turn that agency off, on both `launch` and `mcp call`. Never print a key or copy it into evidence.
 - `--db <path>` copies a specific SQLite file into the run directory.
-- `--no-browser` starts Next.js without launching headless Chrome, for HTTP, API, or stdio MCP checks (`check-ci.mjs` uses it so CI does not wait on browser startup).
+- `--no-browser` skips Chrome, for HTTP, API, or stdio MCP checks.
 
-Never launch two runs with the same `--run <id>`. The script refuses to overwrite a run whose PIDs are still alive. Use distinct `--run` IDs for parallel checks, and always run cleanup when finished.
+Use distinct `--run` IDs for parallel checks, and always run cleanup when finished.
 
 ## Doctor
 
@@ -48,7 +48,7 @@ Run the read-only health check before driving or whenever a page fails to load.
 .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs doctor --run <id>
 ```
 
-`doctor` checks that the Next.js and Chrome PIDs are alive, the compiled binaries match the current `HEAD` commit, `/en` returns `200` with `Plan an Ottawa trip`, `/api/tools` responds `200` JSON with the expected `dbMode` status, and Chrome CDP has an active page target. It also reports `dbSource`, `streetsPath`, `streetsExists`, and `hasBikeGraph` so runs can confirm they are not silently falling back to straight-line estimates. Exit code `0` means the run is ready to drive.
+Exit code `0` means the run is ready to drive. Check `dbSource`, `streetsExists` and `hasBikeGraph` so a run does not silently fall back to straight-line estimates.
 
 ## Drive
 
@@ -89,34 +89,14 @@ Save all proof under `/tmp/ottawamcp-evidence/<id>/` on macOS/Linux or `%TEMP%\o
 
 ## Cleanup
 
-Stop only the Next.js and Chrome PIDs owned by that run and delete its `/tmp/ottawamcp-verify-<id>` scratch directory. Never kill processes by name (`next`, `node`, or `chrome`).
+Cleanup stops only the processes that run owns. Never kill processes by name (`next`, `node`, or `chrome`).
 
 ```sh
 .agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs cleanup --run <id>
 ```
 
-Cleanup leaves `/tmp/ottawamcp-evidence/<id>/` intact so proof artifacts survive teardown. It also stops the processes of a `launch` that was interrupted. `launch` and `cleanup` refuse a run directory that has files but no `state.json`, so `OTTAWA_VERIFY_DIR` cannot point them at an existing folder. If they refuse a leftover `/tmp/ottawamcp-verify-<id>`, check that nothing is running from it, then remove it by hand.
+Evidence survives cleanup. If `launch` or `cleanup` refuses a leftover `/tmp/ottawamcp-verify-<id>`, check that nothing is running from it, then remove it by hand.
 
 ## Helpers
 
-All verification runs go through the executable Node 26 script [control-ottawamcp.mjs](./scripts/control-ottawamcp.mjs).
-
-| Subcommand | Purpose | Key flags |
-| --- | --- | --- |
-| `launch` | Start isolated Next.js (+ optional Chrome) | `--run`, `--port`, `--db`, `--fixture`, `--no-db`, `--no-browser`, `--evidence` |
-| `doctor` | Read-only readiness check | `--run` |
-| `browser` | Drive Chrome via CDP | `goto`, `viewport`, `click`, `fill`, `press`, `wait`, `snapshot`, `screenshot`, `url`, `eval` |
-| `mcp` | Drive stdio `packages/server/dist/bin.js` | `list`, `call <tool> '<json>'`, `--run`, `--db`, `--out` |
-| `cleanup` | Stop run PIDs and clear scratch dir | `--run` |
-
-Additional scripts in `./scripts/`:
-
-- `node .agents/skills/verify-ottawamcp/scripts/check-hosting.mjs <run url>`: verifies Streamable HTTP `/mcp` and the per-visitor rate limit.
-- `node .agents/skills/verify-ottawamcp/scripts/check-ci.mjs`: launches an isolated `--fixture` run, runs `doctor`, checks SSR HTML on `/en`, `/fr`, `/en/eval`, `/fr/eval`, `/en/mcp`, `/en/playground`, `/en/reliability`, `/en/departures`, `/en/routes?route=1`, `/en/report`, and `/fr/report`, checks `/api/health`, `/api/status`, and `/api/reliability/daily?date=bad`, runs `check-hosting.mjs`, and cleans up. Also run in CI.
-
-Environment overrides:
-
-- `CHROME_PATH` sets the Chrome or Chromium binary path when auto-detection does not find one.
-- `OTTAWA_VERIFY_RUN` sets the default `--run` value.
-- `OTTAWA_VERIFY_DIR` overrides `/tmp/ottawamcp-verify-<run>`.
-- `OTTAWA_VERIFY_EVIDENCE` overrides `/tmp/ottawamcp-evidence/<run>`.
+All runs go through [control-ottawamcp.mjs](./scripts/control-ottawamcp.mjs); run it with no arguments for usage. `node .agents/skills/verify-ottawamcp/scripts/check-hosting.mjs <run url>` checks `/mcp` and the rate limit. `check-ci.mjs` beside it is the fixture smoke check that CI runs.
