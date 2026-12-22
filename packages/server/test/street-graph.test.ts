@@ -208,3 +208,23 @@ test('bike routing detours around a one-way street instead of going the wrong wa
   assert.ok(forward !== null && backward !== null);
   assert.ok(backward > forward * 2, `expected detour ${backward} to exceed twice direct ${forward}`);
 });
+
+test('a search still gives its own distances and paths after another search', () => {
+  const line = osmFile(
+    [[1, 45.4, -75.704], [2, 45.4, -75.702], [3, 45.4, -75.7], [4, 45.4, -75.698]],
+    [{ refs: [1, 2, 3, 4], tags: { highway: 'residential' } }],
+  );
+  const walk = createStreets(readStreetGraph(line));
+  const [west, middle, east] = [-75.704, -75.7015, -75.698].map((lon) => walk.join({ lat: 45.4, lon })!);
+  const fromWest = walk.walksFrom([west!], 1000);
+  const alone = { metres: fromWest.metresTo(middle!), path: fromWest.pathTo(middle!) };
+  // 0.0025 degrees of longitude here is about 195 m, and 0.0035 is about 273 m.
+  assert.ok(Math.abs(alone.metres! - 195) < 2);
+
+  const fromEast = walk.walksFrom([east!], 250);
+  assert.equal(fromEast.metresTo(middle!), null);
+  assert.equal(fromEast.metresTo(west!), null);
+  assert.deepEqual(fromWest.pathTo(middle!), alone.path);
+  assert.equal(fromWest.metresTo(middle!), alone.metres);
+  assert.equal(fromEast.metresTo(middle!), null);
+});
