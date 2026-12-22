@@ -4,6 +4,18 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#251': {
+    en: 'On the trip planner, the data credits and the unofficial notice now sit in a Disclaimers section that you can open.',
+    fr: 'Dans le planificateur, les mentions des données et l’avis de non-affiliation sont maintenant dans une section Avertissements que vous pouvez ouvrir.',
+  },
+  '#250': {
+    en: 'AI assistants connected to the server can now plan a drive to an NCC Park and Cycle lot and a bike ride from it. The website uses the same planning. The drive is not timed.',
+    fr: 'Les assistants IA branchés au serveur peuvent maintenant planifier un trajet en voiture jusqu’à un parc-o-vélo de la CCN, puis à vélo. Le site utilise la même planification. Le trajet en voiture n’est pas chronométré.',
+  },
+  '#254': {
+    en: 'A new check keeps the list of installed software versions in step with the rest of the project. Nothing changes for riders.',
+    fr: 'Une nouvelle vérification garde la liste des versions des logiciels installés à jour avec le reste du projet. Rien ne change pour les usagers.',
+  },
   '#249': {
     en: 'Buses on the map no longer twitch as they turn, slide forward instead of jumping when their estimate moves ahead, and should appear sooner after you zoom in.',
     fr: 'Les autobus sur la carte ne tressautent plus dans les virages, glissent au lieu de sauter quand leur position estimée avance et devraient apparaître plus vite après un zoom.',
@@ -15,6 +27,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
   '#246': {
     en: 'The written instructions for the agents that work on the site are shorter, and some of them are now automatic checks. Nothing changes on the site itself.',
     fr: 'Les instructions écrites pour les agents qui travaillent sur le site sont plus courtes, et certaines sont maintenant des vérifications automatiques. Rien ne change sur le site lui-même.',
+  },
+  '#252': {
+    en: 'The page showing how often buses run late loads faster.',
+    fr: 'La page sur la fréquence des retards d’autobus se charge plus vite.',
   },
   '#245': {
     en: 'The map now shows city buses once you zoom in, and moves them along their routes between position reports. Clicking a bus no longer makes it jump.',

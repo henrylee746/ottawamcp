@@ -23,6 +23,7 @@ import { CityLists } from './city-lists.tsx';
 import { FeedStatusBar } from './feed-status-bar.tsx';
 import { LICENCE_URL, NccCredit, ReportBugLink } from './site-note.tsx';
 import { StoCredit } from './sto-credit.tsx';
+import { useOpenWhilePrinting } from './use-open-while-printing.ts';
 import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails, type NamedSpot } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
 import { useCopy } from './locale.tsx';
@@ -120,6 +121,8 @@ export function Planner({
   const [busView, setBusView] = useState<BusView>(null);
   const cameraRef = useRef(restored?.camera ?? null);
   const layersRef = useRef<HTMLDetailsElement>(null);
+  const creditsRef = useRef<HTMLDetailsElement>(null);
+  useOpenWhilePrinting(creditsRef);
   const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.parkAndCycle) + Number(layers.ocBuses) + Number(layers.stoBuses);
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>(restored?.sheetSnap ?? 'split');
@@ -265,12 +268,11 @@ export function Planner({
 
   const selected = commute ? Math.max(0, commute.options.findIndex((option) => optionKey(option) === trip.option)) : 0;
   const option = commute?.options[selected];
-  const spot = (position: [number, number] | null) => position && { longitude: position[0], latitude: position[1] };
   const cycleAsk =
     trip.driveThenBike && request
       ? { from: request.from, to: request.to, language, ...(when.kind !== 'now' && { [when.kind]: when.at }) }
       : null;
-  const cycle = useDriveThenBike(cycleAsk, parkAndCycle, spot(fromPosition), spot(toPosition), minutes);
+  const cycle = useDriveThenBike(cycleAsk, minutes + parkAndCycle.attempt);
   const [cycleShown, setCycleShown] = useState(false);
   const onMapCycle = cycleShown && cycle.status === 'ready' ? cycle : null;
   const transitLegs = useMemo(() => (commute ? mapLegs(commute, selected) : []), [commute, selected]);
@@ -294,7 +296,7 @@ export function Planner({
   // Events on the route stay visible when the others are turned off.
   const openEvent = inspected?.kind === 'event' ? inspected.id : null;
   const openLot = inspected?.kind === 'lot' ? inspected.id : null;
-  const openCycleLot = inspected?.kind === 'park-and-cycle' ? inspected.id : (onMapCycle?.lot.id ?? null);
+  const openCycleLot = inspected?.kind === 'park-and-cycle' ? inspected.id : (onMapCycle?.lot.lot_id ?? null);
   const shownEvents = useMemo(() => (layers.events ? allEvents : allEvents.filter((event) => onRoute.has(event.id) || event.id === openEvent)), [layers.events, allEvents, onRoute, openEvent]);
   const shownLots = useMemo(() => (layers.lots ? allLots : allLots.filter((lot) => lot.id === openLot)), [layers.lots, allLots, openLot]);
   const shownCycleLots = useMemo(() => (layers.parkAndCycle ? allParkAndCycle : allParkAndCycle.filter((lot) => lot.id === openCycleLot)), [layers.parkAndCycle, allParkAndCycle, openCycleLot]);
@@ -488,23 +490,26 @@ export function Planner({
           </Link>
           <p className="quiet">{copy.useWithAiSummary}</p>
         </aside>
-        <p className="credits">
-          {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. <NccCredit /> {copy.credits.disclaimer}
-        </p>
-        <StoCredit />
+        <ToolLog />
+        <details className="more more-quiet print-credits" ref={creditsRef}>
+          <summary>{copy.disclaimers}</summary>
+          <p className="credits">
+            {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. <NccCredit /> {copy.credits.disclaimer}
+          </p>
+          <StoCredit />
+        </details>
         <p className="credits credit-links">
           <Link className="language" href={`/${language}/changelog`}>
             {copy.changelogLink}
           </Link>
           <ReportBugLink className="language" />
         </p>
-        <ToolLog />
         </div>
       </main>
       <button type="button" className="panel-resize" aria-label={copy.panelWidth} {...panel.sliderProps} />
       <section className="map-area" aria-label={copy.map}>
         <TripMap
-          view={`${fromPosition} ${toPosition} ${onMapCycle ? `cycle${onMapCycle.lot.id}` : option ? optionKey(option) : ''}`}
+          view={`${fromPosition} ${toPosition} ${onMapCycle ? `cycle${onMapCycle.lot.lot_id}` : option ? optionKey(option) : ''}`}
           legs={legs}
           from={legs[0]?.path[0] ?? fromPosition}
           to={legs.at(-1)?.path.at(-1) ?? toPosition}

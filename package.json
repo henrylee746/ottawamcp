@@ -13,7 +13,7 @@
     "start": "bun run --filter @ottawamcp/web start",
     "build:gtfs": "bun run --filter @ottawamcp/server build:gtfs",
     "build:streets": "bun run --filter @ottawamcp/server build:streets",
-    "test": "bun run --filter @ottawamcp/server build && bun run --workspaces test && node --test .github/scripts/no-timers.test.mjs .github/scripts/no-fixed-paths.test.mjs .github/scripts/check-release-files.test.mjs .github/scripts/verify-map.test.mjs",
+    "test": "bun run --filter @ottawamcp/server build && bun run --workspaces test && node --test .github/scripts/no-timers.test.mjs .github/scripts/no-fixed-paths.test.mjs .github/scripts/check-release-files.test.mjs .github/scripts/verify-map.test.mjs .github/scripts/lockfile.test.mjs",
     "typecheck": "bun run --filter @ottawamcp/server build && bun run --workspaces typecheck"
   }
 }

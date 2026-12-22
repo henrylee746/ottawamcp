@@ -532,7 +532,7 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
     {
       name: 'commute_advice',
       summary:
-        'Transit trips between two stop codes or points (up to 3 transfers), leaving at or arriving by a time, with live bus times, 2026 adult single-ride fare estimates (card and cash), road events, and OC Transpo route, stop, station, and elevator alerts. Supports walk limit, bike-to-transit (or bike-only), travel modes, service exclusions (STO, school, special events), and Park & Ride.',
+        'Transit trips between two stop codes or points (up to 3 transfers), leaving at or arriving by a time, with live bus times, 2026 adult single-ride fare estimates (card and cash), road events, and OC Transpo route, stop, station, and elevator alerts. Supports walk limit, bike-to-transit (or bike-only), travel modes, service exclusions (STO, school, special events), Park & Ride, and driving to an NCC Park and Cycle lot to bike the rest.',
     },
     {
       name: 'live_buses',
@@ -588,7 +588,7 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
     {
       name: 'commute_advice',
       summary:
-        'Trajets entre deux arrêts ou points (jusqu’à 3 correspondances), départ à ou arrivée avant une heure, avec prévisions d’autobus, estimation du tarif adulte 2026 (carte et comptant), perturbations routières et avis d’OC Transpo (circuits, arrêts, stations et ascenseurs). Gère la distance de marche, le vélo vers le transport en commun (ou vélo seul), le mode, les exclusions (STO, scolaire, événements spéciaux) et Parc-O-Bus.',
+        'Trajets entre deux arrêts ou points (jusqu’à 3 correspondances), départ à ou arrivée avant une heure, avec prévisions d’autobus, estimation du tarif adulte 2026 (carte et comptant), perturbations routières et avis d’OC Transpo (circuits, arrêts, stations et ascenseurs). Gère la distance de marche, le vélo vers le transport en commun (ou vélo seul), le mode, les exclusions (STO, scolaire, événements spéciaux), le Parc-O-Bus et le trajet en voiture jusqu’à un parc-o-vélo de la CCN, puis à vélo.',
     },
     {
       name: 'live_buses',
@@ -616,19 +616,21 @@ const TOOLS: Readonly<Record<Language, readonly ToolDoc[]>> = {
 
 const LIMITS: Readonly<Record<Language, readonly string[]>> = {
   en: [
-    'Uses public OC Transpo and STO GTFS and GTFS-realtime feeds, OC Transpo’s Live Updates RSS feed, and City of Ottawa traffic feeds. When no API key is configured or an agency does not answer, times fall back to the timetable and say so. This project is not affiliated with OC Transpo, the STO, or the City of Ottawa.',
+    'Uses public OC Transpo and STO GTFS and GTFS-realtime feeds, OC Transpo’s Live Updates RSS feed, City of Ottawa traffic feeds, and National Capital Commission (NCC) parking data. When no API key is configured or an agency does not answer, times fall back to the timetable and say so. This project is not affiliated with OC Transpo, the STO, the NCC, or the City of Ottawa.',
     'OC Transpo’s public live feed covers buses only: O-Train times are always scheduled. Park & Ride data shows total capacity only, with no live count of free spaces.',
     'commute_advice matches road events within 40 m of a bus path during the scheduled ride, and attaches OC Transpo detour, stop, station, and elevator notices. Trip times and paths do not adjust for detours.',
     'Fare estimates use published 2026 adult single-ride rates (OC Transpo PRESTO/O-Payment $4.10, cash $4.15; STO Multi e-wallet $4.00, cash $4.75) with official transfer windows. Discounts, passes, and paper transfer quirks are not applied.',
     'With bike: true, commute_advice bikes to and from stops at about 15 km/h (up to 3 km around each end, or bike-only up to 8 km) and adds 60 seconds to lock or unlock. Transfers stay on foot, and car one-way restrictions are not enforced on bikes yet.',
+    'With drive_then_bike: true, commute_advice drives to an NCC Park and Cycle lot on the way and bikes from there. The drive is a straight-line distance, not routed or timed: the option starts at the lot. The NCC does not publish free spaces, so check the posted signs.',
     'find_place searches a local OpenStreetMap index of the urban area of Ottawa and Gatineau. It does not find postal codes, misspellings or rural addresses outside that area. Stop search and map coordinates still work.',
   ],
   fr: [
-    'Utilise les données publiques GTFS et GTFS-realtime d’OC Transpo et de la STO, le flux RSS Live Updates d’OC Transpo ainsi que les flux de circulation de la Ville d’Ottawa. Sans clé d’API ou si un organisme ne répond pas, les heures reviennent à l’horaire et l’indiquent. Ce projet n’est pas affilié à OC Transpo, à la STO ni à la Ville d’Ottawa.',
+    'Utilise les données publiques GTFS et GTFS-realtime d’OC Transpo et de la STO, le flux RSS Live Updates d’OC Transpo, les flux de circulation de la Ville d’Ottawa et les données de stationnement de la Commission de la capitale nationale (CCN). Sans clé d’API ou si un organisme ne répond pas, les heures reviennent à l’horaire et l’indiquent. Ce projet n’est pas affilié à OC Transpo, à la STO, à la CCN ni à la Ville d’Ottawa.',
     'Le flux en temps réel public d’OC Transpo couvre seulement les autobus : l’O-Train reste toujours à l’horaire. Les Parcs-O-Bus indiquent la capacité totale, sans nombre de places libres en direct.',
     'commute_advice associe les perturbations routières situées à moins de 40 m du parcours d’autobus pendant le trajet, et affiche les avis d’OC Transpo (détours, arrêts, stations et ascenseurs). Les heures et les tracés ne tiennent pas compte des détours.',
     'Les estimations tarifaires utilisent les tarifs adultes 2026 pour un passage (OC Transpo PRESTO/O-Paiement 4,10 $, comptant 4,15 $ ; STO porte-monnaie Multi 4,00 $, comptant 4,75 $) selon les fenêtres de correspondance officielles. Les rabais, laissez-passer et règles de billets papier ne sont pas appliqués.',
     'Avec bike: true, commute_advice roule à vélo vers et depuis les arrêts à environ 15 km/h (jusqu’à 3 km de chaque extrémité, ou vélo seul jusqu’à 8 km) et ajoute 60 secondes pour verrouiller ou déverrouiller. Les correspondances restent à pied, et les sens uniques pour autos ne sont pas encore appliqués aux vélos.',
+    'Avec drive_then_bike: true, commute_advice va en voiture jusqu’à un parc-o-vélo de la CCN sur le chemin, puis continue à vélo. Le trajet en voiture est une distance à vol d’oiseau, ni tracé ni chronométré : l’option part du stationnement. La CCN ne publie pas les places libres; vérifiez la signalisation sur place.',
     'find_place cherche dans un index OpenStreetMap local de la zone urbaine d’Ottawa et de Gatineau. Il ne trouve pas les codes postaux, les fautes d’orthographe ni les adresses rurales hors de cette zone. La recherche d’arrêts et les coordonnées fonctionnent toujours.',
   ],
 };

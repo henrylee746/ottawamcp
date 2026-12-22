@@ -1,6 +1,6 @@
 # @ottawamcp/server
 
-An MCP server for Ottawa transit. It answers from OC Transpo and STO timetables, OC Transpo's live feeds, and the City of Ottawa's road events and Park & Ride lots.
+An MCP server for Ottawa transit. It answers from OC Transpo and STO timetables, OC Transpo's live feeds, the City of Ottawa's road events and Park & Ride lots, and the NCC's Park and Cycle lots.
 
 ## Run it
 

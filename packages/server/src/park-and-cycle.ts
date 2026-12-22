@@ -1,5 +1,4 @@
-import type { Language } from './language.ts';
-import type { ToolFailure } from './tools/caller.ts';
+import type { Language } from './traffic/feeds.ts';
 
 export type Season = 'year-round' | 'summer' | 'unknown';
 export type SeasonStatus = 'year-round' | 'summer-open' | 'summer-closed' | 'unknown';
@@ -13,8 +12,6 @@ export type ParkAndCycleLot = {
   readonly season: Season;
   readonly paid: boolean | null;
 };
-
-export type ParkAndCycleReply = { readonly ok: true; readonly lots: readonly ParkAndCycleLot[] } | { readonly ok: false; readonly error: ToolFailure };
 
 const SUMMER_LOTS_CLOSE = '11-15';
 const SUMMER_LOTS_LAST_CLOSED = '04-30';

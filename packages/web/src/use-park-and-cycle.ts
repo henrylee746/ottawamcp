@@ -1,15 +1,17 @@
+import { type ParkAndCycleLot, type SeasonStatus, seasonStatus } from '@ottawamcp/server/park-and-cycle';
 import { useEffect, useMemo, useState } from 'react';
 import { ottawaNow } from './ottawa-time.ts';
-import { type ParkAndCycleLot, type ParkAndCycleReply, type SeasonStatus, seasonStatus } from './park-and-cycle.ts';
 import type { ToolFailure } from './tools/caller.ts';
+import type { ParkAndCycleReply } from './tools/park-and-cycle.ts';
 import { useNow } from './use-now.ts';
 
 export type LotWithStatus = ParkAndCycleLot & { readonly status: SeasonStatus };
 
-export type ParkAndCycleState =
+export type ParkAndCycleState = { /** How often the rider has asked to try again. */ readonly attempt: number } & (
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly lots: readonly LotWithStatus[] }
-  | { readonly status: 'failed'; readonly error: ToolFailure; readonly retry: () => void };
+  | { readonly status: 'failed'; readonly error: ToolFailure; readonly retry: () => void }
+);
 
 async function load(signal: AbortSignal): Promise<ParkAndCycleReply> {
   try {
@@ -33,12 +35,12 @@ export function useParkAndCycle(): ParkAndCycleState {
   }, [attempt]);
 
   return useMemo((): ParkAndCycleState => {
-    if (!reply) return { status: 'loading' };
-    if (reply.ok) return { status: 'ready', lots: reply.lots.map((lot) => ({ ...lot, status: seasonStatus(lot.season, today) })) };
+    if (!reply) return { status: 'loading', attempt };
+    if (reply.ok) return { status: 'ready', attempt, lots: reply.lots.map((lot) => ({ ...lot, status: seasonStatus(lot.season, today) })) };
     const retry = () => {
       setReply(null);
       setAttempt((count) => count + 1);
     };
-    return { status: 'failed', error: reply.error, retry };
-  }, [reply, today]);
+    return { status: 'failed', attempt, error: reply.error, retry };
+  }, [reply, today, attempt]);
 }

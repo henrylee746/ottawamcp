@@ -4,7 +4,7 @@ The MCP setup guide at `/en/mcp` and `/fr/mcp` shows riders and developers how t
 
 ## How to get to it (user POV)
 
-- Click `Use with AI` in the planner footer section above the disclaimer and `How this was answered` on `/en` (`Utiliser avec l’IA` on `/fr`).
+- Click `Use with AI` in the planner footer section above `How this was answered` and `Disclaimers` on `/en` (`Utiliser avec l’IA` on `/fr`).
 - Expand `How this was answered` in the planner footer and click `Connect Claude or other AI tools` (`Connecter Claude ou d’autres outils d’IA` on `/fr`).
 - Visit `/en/mcp` or `/fr/mcp` directly.
 - From the guide, click `Try the tools` (`Essayer les outils`) or `How well does it work?` (`Est-ce que ça marche?`). Those pages link back here.
