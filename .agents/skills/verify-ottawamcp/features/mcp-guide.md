@@ -2,16 +2,6 @@
 
 The MCP setup guide at `/en/mcp` and `/fr/mcp` shows riders and developers how to connect Claude, ChatGPT, Gemini, Claude Code, Cursor, or local stdio MCP clients to `ottawamcp`, lists 9 example Ottawa commuter questions (covering fares, bike-to-transit, mode/service exclusions, whole-day timetables, elevator outages, and reliability), documents all twelve tools, and links to the trip planner, the tool playground, and the eval page. A `Good to know` list states the feed limits (including 2026 fare estimate limits, bike-to-transit limits, and STO support), and the page footer includes the data credit and unofficial notice.
 
-## Sub-features
-
-- `mcp-guide-links` reaches `/en/mcp` and `/fr/mcp` from the planner `Use with AI` footer section (above the disclaimer and `How this was answered`) and from inside the tool log, returns to `/en` or `/fr`, and links to `/playground` and `/eval`. Those pages link back with `Connect Claude or other AI tools`.
-- `mcp-guide-endpoint` shows the resolved `/mcp` URL for the current host and displays the localhost note when running locally.
-- `mcp-guide-clients` switches between `Claude`, `ChatGPT`, `Gemini`, `Claude Code`, and `Other apps` (`Autres applis` on `/fr`) tabs. Each tab and panel heading has the product icon. On a hosted HTTPS URL, `Claude` offers a one-click `Add to Claude.ai` button with manual steps inside a closed drawer. `ChatGPT` and `Gemini` give the server URL and setup steps (noting neither offers a one-click link yet; personal ChatGPT plans cannot add a custom MCP server, and `Gemini` lists Google's limits). `Claude Code` gives a single copyable prompt plus the CLI command. `Other apps` offers a one-click `Add to Cursor` button, a coding agent prompt, and a closed drawer with the HTTP JSON and local stdio `npx` snippets.
-- `mcp-guide-drawers` keeps `Available tools (12)` (a stacked, no-horizontal-scroll list) and `Good to know` closed by default as `<details>` drawers.
-- `mcp-guide-copy` copies the endpoint URL, connect prompts, client snippets, and example prompts without throwing when clipboard permissions vary.
-- `mcp-guide-bilingual` switches between English (`/en/mcp`) and French (`/fr/mcp`) copy.
-- `mcp-guide-responsive` fits desktop (`1280x900`) and phone (`390x844`) viewports with zero horizontal overflow. The five tabs sit in one row on desktop and wrap to two columns on a phone, with `Other apps` across the last row.
-
 ## How to get to it (user POV)
 
 - Click `Use with AI` in the planner footer section above the disclaimer and `How this was answered` on `/en` (`Utiliser avec l’IA` on `/fr`).
@@ -36,5 +26,5 @@ Preconditions:
 ## Gotchas
 
 - `How this was answered` starts collapsed in the planner footer, so click it before clicking `Connect Claude or other AI tools`.
-- Every `Copy` button includes a visually hidden target label, so `--name "Copy"` matches all of them by substring and picks the first. The endpoint button's accessible name is `Copy MCP endpoint URL`. The connect prompt buttons are `Copy Custom connector` (Claude), `Copy Custom MCP server` (ChatGPT), `Copy Custom app` (Gemini), `Copy Terminal` (Claude Code), and `Copy MCP configuration (JSON)` (Other apps). Pass `--exact` when more than one is on the page.
+- Every `Copy` button includes a visually hidden target label, so `--name "Copy"` matches all of them by substring and picks the first. The endpoint button's accessible name is `Copy MCP endpoint URL`. The others are `Copy Server URL` (Claude, ChatGPT, Gemini), `Copy Prompt to paste into Claude Code` and `Copy Terminal` (Claude Code), `Copy Prompt for your coding agent` (Other apps), and in its drawer `Copy HTTP configuration (JSON)`, `Copy claude_desktop_config.json (stdio)` and `Copy Claude Code (stdio)`. Pass `--exact` when more than one is on the page. A clicked button reads `Copied` for two seconds.
 - On `127.0.0.1`, the guide displays the localhost note explaining that remote web AI apps (claude.ai, ChatGPT, Gemini) require a public HTTPS address while local tools can use `http://127.0.0.1:<port>/mcp`.
