@@ -7,23 +7,25 @@ import { ThemeToggle } from './theme-toggle.tsx';
 type GuidePageProps = {
   className?: string;
   navLabel: string;
-  backHref: string;
-  backLabel: string;
+  /** A way up to the parent page, for the pages that have no tab of their own. */
+  back?: { href: string; label: string };
   languageSwitch: ReactNode;
   title: string;
   intro: string;
   children: ReactNode;
 };
 
-export function GuidePage({ className, navLabel, backHref, backLabel, languageSwitch, title, intro, children }: GuidePageProps) {
+export function GuidePage({ className, navLabel, back, languageSwitch, title, intro, children }: GuidePageProps) {
   return (
     <main className={className ? `guide ${className}` : 'guide'}>
       <header className="guide-head">
         <nav className="guide-nav" aria-label={navLabel}>
-          <Link className="language guide-back" href={backHref}>
-            <span aria-hidden="true">←</span>
-            <span>{backLabel}</span>
-          </Link>
+          {back && (
+            <Link className="language guide-back" href={back.href}>
+              <span aria-hidden="true">←</span>
+              <span>{back.label}</span>
+            </Link>
+          )}
           <div className="header-controls">
             <ThemeToggle />
             {languageSwitch}

@@ -28,8 +28,7 @@ export default async function Page({ params }: Props) {
     <GuidePage
       className="playground-page"
       navLabel={copy.navLabel}
-      backHref={`/${lang}/mcp`}
-      backLabel={copy.backToGuide}
+      back={{ href: `/${lang}/mcp`, label: copy.backToGuide }}
       languageSwitch={<LanguageLink language={lang} path="/playground" label={copy.otherLanguage} />}
       title={copy.title}
       intro={copy.intro}

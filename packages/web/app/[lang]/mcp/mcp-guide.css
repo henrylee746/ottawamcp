@@ -28,6 +28,10 @@
   gap: 0.35em;
 }
 
+.guide-nav .header-controls {
+  margin-inline-start: auto;
+}
+
 .guide-hero {
   display: grid;
   gap: 8px;

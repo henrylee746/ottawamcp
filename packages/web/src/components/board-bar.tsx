@@ -9,10 +9,6 @@ export function BoardBar({ language, path, children }: { language: Language; pat
   const other = language === 'en' ? 'fr' : 'en';
   return (
     <header className="board-bar">
-      <Link className="language board-back" href={`/${language}`}>
-        <span aria-hidden="true">←</span>
-        <span>{copy.backToPlanner}</span>
-      </Link>
       {children}
       <div className="header-controls">
         <ThemeToggle />

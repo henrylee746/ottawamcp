@@ -220,13 +220,125 @@ h2:focus-visible {
   block-size: 1em;
 }
 
+/* Main pages: a tab bar along the bottom of a phone, a rail down the side of a wide screen. */
+
+:root {
+  --nav-block: 64px;
+  --nav-inline: 0px;
+}
+
+html {
+  scroll-padding-block-end: var(--nav-block);
+}
+
+body {
+  padding-block-end: var(--nav-block);
+  padding-inline-start: var(--nav-inline);
+}
+
+.site-nav {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 30;
+  display: flex;
+  block-size: var(--nav-block);
+  background: var(--paper);
+  border-block-start: 1px solid var(--line);
+}
+
+.site-nav a {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-inline-size: 0;
+  color: var(--quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.site-nav a:hover,
+.site-nav a[aria-current] {
+  color: var(--ink);
+}
+
+.site-nav a[aria-current] {
+  font-weight: 700;
+}
+
+.site-nav a:focus-visible {
+  outline-offset: -3px;
+}
+
+.site-nav-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 30px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+
+.site-nav a[aria-current] .site-nav-mark {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+/* Five tabs on the narrowest phones: "Departures" in bold is wider than its fifth at 12px. */
+@media (max-width: 359px) {
+  .site-nav a {
+    font-size: 0.6875rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .site-nav a[aria-current] .site-nav-mark {
+    border-color: LinkText;
+  }
+}
+
+@media (min-width: 900px) {
+  :root {
+    --nav-block: 0px;
+    --nav-inline: 84px;
+  }
+
+  .site-nav {
+    inset-block: 0;
+    inset-inline-end: auto;
+    flex-direction: column;
+    gap: 4px;
+    inline-size: var(--nav-inline);
+    block-size: auto;
+    padding-block: 8px;
+    overflow-y: auto;
+    border-block-start: 0;
+    border-inline-end: 1px solid var(--line);
+  }
+
+  .site-nav a {
+    flex: none;
+    min-block-size: 64px;
+  }
+}
+
+@media print {
+  :root {
+    --nav-block: 0px;
+    --nav-inline: 0px;
+  }
+}
+
 /* Layout: draggable bottom sheet over a full-screen map on a phone, side by side on a wide screen. */
 
 .app {
   position: relative;
   display: flex;
   flex-direction: column;
-  block-size: 100dvh;
+  block-size: calc(100dvh - var(--nav-block));
   overflow: hidden;
   overflow: clip;
 }
@@ -249,7 +361,7 @@ h2:focus-visible {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  block-size: var(--sheet-height, 50dvh);
+  block-size: var(--sheet-height, 50%);
   padding: 0;
   overflow: hidden;
   overflow: clip;
@@ -311,12 +423,12 @@ h2:focus-visible {
 /* An open list of stops needs almost the full screen of a phone. */
 @media screen and (max-width: 899px) {
   .app:has([role='combobox'][aria-expanded='true']) .panel {
-    block-size: 92dvh;
+    block-size: 92%;
   }
 
   .map-area .maplibregl-ctrl-bottom-left,
   .map-area .maplibregl-ctrl-bottom-right {
-    inset-block-end: var(--sheet-height, 50dvh);
+    inset-block-end: var(--sheet-height, 50%);
     transition: inset-block-end 0.22s ease, opacity 0.15s ease;
   }
 
@@ -503,13 +615,6 @@ header {
 
 :root[data-theme='dark'] .theme-icon-moon {
   display: none;
-}
-
-.header-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 14px;
 }
 
 /* Trip form */
@@ -1395,18 +1500,6 @@ dd {
   border-block-end: 1px solid var(--line);
 }
 
-.ai-footer {
-  display: grid;
-  justify-items: start;
-  gap: 2px;
-  padding-block: 6px 14px;
-  border-block-end: 1px solid var(--line);
-}
-
-.ai-footer .quiet {
-  font-size: 0.875rem;
-}
-
 .more {
   border-block-start: 1px solid var(--line);
 }
@@ -1720,12 +1813,12 @@ td + td code {
 @media (max-width: 899px) {
   .layers {
     max-inline-size: calc(100% - 72px);
-    max-block-size: max(46px, calc(100dvh - var(--sheet-height, 50dvh) - 20px));
+    max-block-size: max(46px, calc(100% - var(--sheet-height, 50%) - 20px));
     overflow-y: auto;
   }
 
   .zoom-note {
-    inset-block-end: calc(var(--sheet-height, 50dvh) + 44px);
+    inset-block-end: calc(var(--sheet-height, 50%) + 44px);
     transition: inset-block-end 0.22s ease;
   }
 
@@ -1857,7 +1950,7 @@ td + td code {
   .panel-resize,
   .sheet-handle,
   .trip-form,
-  .header-links,
+  .site-nav,
   .theme-toggle,
   .planner-title-row .header-controls,
   .planner-title-row .language,
@@ -1867,7 +1960,6 @@ td + td code {
   .print-trip,
   .back,
   .footer,
-  .ai-footer,
   .more-quiet:not(.print-credits),
   .print-credits > summary {
     display: none !important;

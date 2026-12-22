@@ -1,7 +1,7 @@
 .board-page {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--nav-block));
 }
 
 .board-bar {
@@ -16,8 +16,8 @@
   border-block-end: 1px solid var(--line);
 }
 
-.board-back {
-  gap: 0.35em;
+.board-bar .header-controls {
+  margin-inline-start: auto;
 }
 
 .stop-search {

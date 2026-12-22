@@ -45,7 +45,7 @@ test('French page copy gives the same keys as English for the board and its map'
   assert.deepEqual(Object.keys(COPY.fr).sort(), Object.keys(COPY.en).sort());
   assert.deepEqual(Object.keys(COPY.fr.mapControls).sort(), Object.keys(COPY.en.mapControls).sort());
   assert.ok(COPY.fr.boardToolUnavailable.length > 0);
-  for (const key of ['outsideServiceArea', 'useWithAiSummary'] as const) {
+  for (const key of ['outsideServiceArea', 'navPlan', 'navAi'] as const) {
     assert.ok(COPY.en[key].length > 0, `en.${key}`);
     assert.ok(COPY.fr[key].length > 0, `fr.${key}`);
   }

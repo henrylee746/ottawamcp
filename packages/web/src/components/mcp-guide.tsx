@@ -170,10 +170,6 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
     <main className="guide">
       <header className="guide-head">
         <nav className="guide-nav" aria-label={guide.navLabel}>
-          <Link className="language guide-back" href={`/${language}`}>
-            <span aria-hidden="true">←</span>
-            <span>{guide.backToPlanner}</span>
-          </Link>
           <Link className="language" href={`/${language}/playground`}>
             {guide.playgroundLink}
           </Link>
