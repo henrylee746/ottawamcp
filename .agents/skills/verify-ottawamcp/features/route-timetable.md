@@ -1,6 +1,6 @@
 # Route timetable
 
-`/en/routes` and `/fr/routes` show every trip of one OC Transpo or STO route on one service day, grouped by direction, with the time each trip leaves its first stop. Times are the timetable's, not live. Without `?route=`, the page redirects to route `7`.
+`/en/routes` and `/fr/routes` show every trip of one OC Transpo or STO route on one service day, grouped by direction, with the time each trip leaves its first stop. Times are the timetable's, not live. For today's date, a bus route's map also shows the selected direction's buses at their last GPS report, with a `Smooth bus movement (experimental)` checkbox shared with the planner. Without `?route=`, the page redirects to route `7`.
 
 ## How to get to it (user POV)
 
@@ -19,6 +19,7 @@ Preconditions:
 - **Open from the planner.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`, `browser click --role link --name "Routes" --run <id>`, and `browser wait --url "/en/routes?route=7" --text "Route map" --run <id>`.
 - **Read route 7.** Run `browser wait --url "route=7" --text "Times are the timetable’s, not live." --run <id>`. Each direction starts as a collapsible drawer whose summary shows first/last times, typical frequency (`Every ~...`), and trip count; expand a drawer to inspect departure times grouped by hour. Capture `browser screenshot --path route-timetable/en.png --run <id>`.
 - **Map direction.** Run `browser click --role button --name "→" --index 1 --run <id>`. The second `.route-map-directions` button has `aria-pressed="true"`.
+- **Live buses.** On a run with the live feed keys, on today's date, run `browser wait --url "route=7" --text "Bus positions from" --run <id>` and click a bus to see when it was there. Without keys the line reads `Bus positions are not available right now.` Another date and route 1 show neither the line nor the checkbox.
 - **Search and date.** Run `browser fill --role combobox --name "Route" --value "95" --run <id>`, `browser wait --role option --name "95 " --run <id>`, click that option, and `browser wait --url "route=95" --text "Route map" --run <id>`. Then `browser fill --role Date --name "Date" --value "<a date in the feed>" --run <id>` and `browser wait --url "date=" --run <id>`.
 - **French.** Run `browser click --role link --name "Français" --run <id>` and `browser wait --url "/fr/routes?route=" --text "Les heures sont celles de l’horaire, pas en temps réel." --run <id>`. Capture `browser screenshot --path route-timetable/fr.png --run <id>`.
 
