@@ -1488,6 +1488,8 @@ td + td code {
   position: absolute;
   inset-block-start: 10px;
   inset-inline-start: 10px;
+  /* Above the map credits, which an open box of layers reaches on a short screen. */
+  z-index: 3;
   border: 1px solid var(--edge);
   border-radius: 6px;
   background: var(--paper);
