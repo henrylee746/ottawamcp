@@ -12,7 +12,8 @@ import { type Exclusion, ExclusionSchema, excluding } from '../planner/exclusion
 import { type Option, type Plan, planJourneys, type When } from '../planner/plan.ts';
 import { RULES, walkLimits } from '../planner/rules.ts';
 import { filterServiceDay } from '../planner/service-day.ts';
-import type { Walk } from '../planner/walking.ts';
+import type { Route, Walk } from '../planner/walking.ts';
+import { type ParkAndCycleLot, type SeasonStatus, seasonStatus } from '../park-and-cycle.ts';
 import { encodePolyline } from '../polyline.ts';
 import { type Agency, AgencySchema } from '../schedule/agency.ts';
 import { type Mode, ModeSchema } from '../schedule/mode.ts';
@@ -73,6 +74,14 @@ export const commuteAdviceInput = z.object({
     .describe(
       'Also return one option that drives to a Park & Ride lot and takes transit from there. The drive is a straight-line ' +
         'distance, not a route, and its time is not counted: that option leaves from the lot.',
+    ),
+  drive_then_bike: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Also return one option for driving part way and cycling the rest: it drives to a National Capital Commission (NCC) Park and Cycle lot on the way, ' +
+        'then rides a bike from there to the destination, with no transit. The rider brings the bike. The drive is a straight-line distance, not routed or timed: ' +
+        'that option leaves from the lot, at depart_at or in time for arrive_by. Lots the NCC closes in winter are left out on winter dates.',
     ),
   bike: z
     .boolean()
@@ -173,10 +182,28 @@ const parkAndRideOutput = z.object({
   notes: z.string().nullable().describe('The City’s note for this lot, in the requested language.'),
 });
 
+const parkAndCycleOutput = z.object({
+  lot_id: z.number().int(),
+  name: z.string().describe('In the requested language.'),
+  latitude: z.number(),
+  longitude: z.number(),
+  straight_line_m: z.number().int().describe('From the trip start to the lot in a straight line. Driving is longer, and its time is not known.'),
+  season: z
+    .enum(['year-round', 'summer-open', 'unknown'])
+    .describe('On the trip date. summer-open: open then, but the NCC closes the lot from mid-November until spring. unknown: NCC data does not say when it is open.'),
+  capacity: z.number().nullable().describe('Total spaces, not free spaces. null when NCC data does not say.'),
+  paid: z.boolean().nullable().describe('Whether NCC data lists a parking fee. null when it does not say.'),
+});
+
 const optionOutput = z.object({
   park_and_ride: parkAndRideOutput
     .nullable()
     .describe('The lot this option drives to first, or null for the others. Its leave_at, duration and legs start at the lot.'),
+  park_and_cycle: parkAndCycleOutput
+    .optional()
+    .describe(
+      'Only on the drive_then_bike option: the NCC Park and Cycle lot to drive to first. Its leave_at, duration and legs are the bike ride from the lot, and leave out the drive.',
+    ),
   fare: FareEstimateSchema.nullable().describe('Estimated adult single-ride fare in CAD for the transit legs, or null for a walk-only option.'),
   leave_at: z.string(),
   arrive_at: z.string(),
@@ -187,7 +214,7 @@ const optionOutput = z.object({
   labels: z
     .array(LabelSchema)
     .describe(
-      'How this option compares with the others returned, leaving out the Park & Ride one, whose drive is not timed. ' +
+      'How this option compares with the others returned, leaving out the Park & Ride and drive_then_bike ones, whose drives are not timed. ' +
         'no_road_events: none were found on its bus legs.',
     ),
   legs: z.array(z.discriminatedUnion('kind', [walkLegOutput, bikeLegOutput, rideLegOutput])),
@@ -238,6 +265,7 @@ export const commuteAdviceReply = commuteAdviceOutput.extend({
 
 /**
  * Sent as the tool result's `_meta`: what a client needs to draw and phrase the answer, and a model does not.
+ * `no_drive_then_bike` is there only when that option was asked for and there is none.
  * `paths[o][l]` is the encoded polyline of `options[o].legs[l]`, in the direction of travel. A walk follows the streets, or is a straight line where none are mapped.
  */
 export const commuteAdviceMeta = z.object({
@@ -245,6 +273,7 @@ export const commuteAdviceMeta = z.object({
   'ottawamcp/search': z.object({
     no_transit: z.enum(['no_stop_near_origin', 'no_stop_near_destination', 'no_service']).nullable(),
     widened: z.boolean(),
+    no_drive_then_bike: z.enum(['no_lot', 'lots_unavailable']).optional(),
   }),
 });
 
@@ -261,7 +290,8 @@ export const commuteAdviceDescription =
   'find_stop first for a stop or station name, or find_place for a street address or landmark. Buses in the next few hours run at ' +
   'OC Transpo and STO live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train and later ' +
   'trips use the timetable. A feed that did not answer leaves that agency on the timetable. Stops and rides say whether they take a wheelchair when the feed publishes it. Set ' +
-  'walk_limit_m for a shorter or longer walk, modes to keep only "o-train" or "bus", exclude to leave out STO, school routes or special event routes, bike to ride a bike to and from stops, and park_and_ride for one option that drives to a lot first. Each ride lists ' +
+  'walk_limit_m for a shorter or longer walk, modes to keep only "o-train" or "bus", exclude to leave out STO, school routes or special event routes, bike to ride a bike to and from stops, park_and_ride for one option that drives to a lot and takes transit from there, and drive_then_bike for one that ' +
+  'drives part way to an NCC Park and Cycle lot and cycles the rest. Neither drive is routed or timed. Each ride lists ' +
   'the OC Transpo alerts that name its route or stops, but trip times do not account for them. A road event on the route does not say whether or how long a bus will be held up. ' +
   'A ride’s bus_notice says when its bus has not left the first stop, no bus reports running it yet, or the bus may be stuck.';
 
@@ -288,12 +318,13 @@ export async function commuteAdvice(
     throw new ToolError('INVALID_INPUT', 'from and to are the same place.');
   }
 
-  const [live, buses, alertFeed, roads, lots] = await Promise.all([
+  const [live, buses, alertFeed, roads, lots, cycleLots] = await Promise.all([
     deps.live.trips(),
     deps.live.buses(),
     deps.alerts.alerts(input.language),
     readRoadEvents(deps.traffic, input.language),
-    input.park_and_ride ? readLots(deps.traffic) : null,
+    input.park_and_ride ? readLots(async () => (await deps.traffic.parkAndRides()).lots) : null,
+    input.drive_then_bike ? readLots(() => deps.traffic.parkAndCycle()) : null,
   ]);
   const alerts = alertFeed.status === 'checked' ? alertFeed.feed.alerts : [];
   const trips = live.status === 'checked' ? live.feed : null;
@@ -327,6 +358,12 @@ export async function commuteAdvice(
   const parked = lots?.status === 'read' ? parkAndRideOption(lots.lots, from.origin, to.origin, fromLot) : null;
   // Last, because its times leave out the drive and so cannot be compared with the others.
   if (parked) planned.push(describe(parked.option, [parked.lot.location], parked.lot, walkNetwork));
+  const rideFromLot = (lot: LatLon) => timetable.network.biking().directWalk([lot], to.points);
+  const cycled = cycleLots?.status === 'read' ? driveThenBikeOption(cycleLots.lots, from.origin, to.origin, date, rideFromLot) : null;
+  if (cycled) {
+    const ride = describeWalkOnly(cycled.ride.walk, when, iso, 'bike');
+    planned.push({ option: { ...ride, park_and_cycle: cycleLotOutput(cycled, from.origin, input.language) }, paths: [cycled.ride.path()] });
+  }
   const options = withLabels(
     planned.map(({ option }) => option),
     roads.check.status === 'checked',
@@ -350,6 +387,7 @@ export async function commuteAdvice(
         ...exclusionNotes(input.exclude, options),
         ...notesFor(plan, network, when, live, alertFeed.status === 'checked', schedule, deps.now, filterModes),
         ...parkAndRideNotes(lots, parked, input.language, filterModes),
+        ...driveThenBikeNotes(cycleLots, cycled, input.language),
         ...wheelchairNotes(options),
         ...stoNotes(options, input.language, schedule, live),
       ],
@@ -358,7 +396,11 @@ export async function commuteAdvice(
     result: input.brief ? briefly(result) : result,
     meta: {
       'ottawamcp/paths': planned.map(({ paths }) => paths.map(encodePolyline)),
-      'ottawamcp/search': { no_transit: plan.noTransit, widened: plan.widened },
+      'ottawamcp/search': {
+        no_transit: plan.noTransit,
+        widened: plan.widened,
+        ...(cycleLots && !cycled && { no_drive_then_bike: cycleLots.status === 'read' ? 'no_lot' : 'lots_unavailable' }),
+      },
     },
   };
 }
@@ -402,15 +444,13 @@ function legPath(leg: Leg, timetable: Timetable, network: Network, from: Path, t
   return network.walkPath(leg.fromStop ?? from, leg.toStop ?? to);
 }
 
-/** Lots tried, nearest the start first, before saying none has a trip. */
-const PARK_AND_RIDE_TRIES = 3;
-
-type Lots = { readonly status: 'read'; readonly lots: readonly ParkAndRide[] } | { readonly status: 'unavailable'; readonly reason: string };
+type Lots<L> = { readonly status: 'read'; readonly lots: readonly L[] } | { readonly status: 'unavailable'; readonly reason: string };
 type Parked = { readonly lot: ParkAndRide; readonly option: Option };
+type Cycled = { readonly lot: ParkAndCycleLot; readonly season: Exclude<SeasonStatus, 'summer-closed'>; readonly ride: Route };
 
-async function readLots(traffic: TrafficFeeds): Promise<Lots> {
+async function readLots<L>(read: () => Promise<readonly L[]>): Promise<Lots<L>> {
   try {
-    return { status: 'read', lots: (await traffic.parkAndRides()).lots };
+    return { status: 'read', lots: await read() };
   } catch (error) {
     if (!(error instanceof ToolError)) throw error;
     return { status: 'unavailable', reason: error.message };
@@ -427,9 +467,35 @@ function parkAndRideOption(lots: readonly ParkAndRide[], from: Place['origin'], 
   const onTheWay = lots
     .filter((lot) => onTheTrip(lot.location, start, end))
     .sort((a, b) => distanceMeters(start, a.location) - distanceMeters(start, b.location));
-  for (const lot of onTheWay.slice(0, PARK_AND_RIDE_TRIES)) {
+  for (const lot of onTheWay.slice(0, RULES.lotTries)) {
     const option = planFrom(lot).options[0];
     if (option) return { lot, option };
+  }
+  return null;
+}
+
+/** The nearest open lot to the start, among those on the straight trip, that leaves a bike ride of a sensible length. */
+function driveThenBikeOption(
+  lots: readonly ParkAndCycleLot[],
+  from: Place['origin'],
+  to: Place['origin'],
+  date: Temporal.PlainDate,
+  rideFrom: (lot: LatLon) => Route | null,
+): Cycled | null {
+  const start = originPoint(from);
+  const end = originPoint(to);
+  const candidates = lots
+    .flatMap((lot) => {
+      const season = seasonStatus(lot.season, date.toString());
+      const location = { lat: lot.latitude, lon: lot.longitude };
+      const rest = distanceMeters(location, end);
+      const fits = rest >= RULES.parkAndCycleMinRide && rest <= RULES.parkAndCycleMaxRide && onTheTrip(location, start, end);
+      return fits && season !== 'summer-closed' ? [{ lot, season, location }] : [];
+    })
+    .sort((a, b) => distanceMeters(start, a.location) - distanceMeters(start, b.location));
+  for (const { lot, season, location } of candidates.slice(0, RULES.lotTries)) {
+    const ride = rideFrom(location);
+    if (ride && ride.walk.metres <= RULES.parkAndCycleMaxStreetRide) return { lot, season, ride };
   }
   return null;
 }
@@ -467,12 +533,46 @@ function lotOutput(lot: ParkAndRide, from: Place['origin'], language: Language):
   };
 }
 
-function parkAndRideNotes(lots: Lots | null, parked: Parked | null, language: Language, filterModes: ReadonlySet<Mode> | null): string[] {
+function cycleLotOutput({ lot, season }: Cycled, from: Place['origin'], language: Language): z.infer<typeof parkAndCycleOutput> {
+  const { latitude, longitude, capacity, paid } = lot;
+  return {
+    lot_id: lot.id,
+    name: lot.name[language],
+    latitude,
+    longitude,
+    straight_line_m: Math.round(distanceMeters(originPoint(from), { lat: latitude, lon: longitude })),
+    season,
+    capacity,
+    paid,
+  };
+}
+
+function driveThenBikeNotes(lots: Lots<ParkAndCycleLot> | null, cycled: Cycled | null, language: Language): string[] {
+  if (lots === null) return [];
+  if (lots.status === 'unavailable') return [`No drive-then-bike option: the NCC Park and Cycle lots could not be read. ${lots.reason}`];
+  if (cycled === null) {
+    return [
+      `No drive-then-bike option: none of the ${RULES.lotTries} NCC Park and Cycle lots nearest the start, on the way and open on that date, leaves a bike ride of ` +
+        `${RULES.parkAndCycleMinRide} to ${RULES.parkAndCycleMaxRide} m in a straight line and at most ${RULES.parkAndCycleMaxStreetRide} m of street.`,
+    ];
+  }
+  const { lot, season, ride } = cycled;
+  return [
+    `The drive-then-bike option drives to ${lot.name[language]} first, then rides a bike the rest of the way. The distance to the lot is a straight line, not a route, ` +
+      'and the drive is not timed: its leave_at is when to leave the lot, so set off earlier by however long the drive takes. ' +
+      `The bike ride ${ride.walk.estimated ? 'is estimated from straight-line distance' : 'follows bike-friendly streets and paths from OpenStreetMap, at an average cycling speed'}. ` +
+      'The lot may be full or closed: the NCC data has no live count of free spaces, so check the posted signs.',
+    ...(season === 'summer-open' ? ['That lot is a summer lot. The NCC closes these from mid-November until spring.'] : []),
+    ...(season === 'unknown' ? ['NCC data does not say when that lot is open.'] : []),
+  ];
+}
+
+function parkAndRideNotes(lots: Lots<ParkAndRide> | null, parked: Parked | null, language: Language, filterModes: ReadonlySet<Mode> | null): string[] {
   if (lots === null) return [];
   if (lots.status === 'unavailable') return [`Park & Ride lots could not be read: ${lots.reason}`];
   if (parked === null) {
     const trip = filterModes?.has('o-train') ? 'an O-Train trip' : filterModes?.has('bus') ? 'a bus trip' : 'a transit trip';
-    return [`No Park & Ride option: none of the ${PARK_AND_RIDE_TRIES} lots nearest the start, on the way to the destination, has ${trip} then.`];
+    return [`No Park & Ride option: none of the ${RULES.lotTries} lots nearest the start, on the way to the destination, has ${trip} then.`];
   }
   const published = lotNote(parked.lot, language);
   return [
@@ -669,14 +769,15 @@ function describeWalkOnly(walk: Walk, when: When, iso: Iso, mode: 'walk' | 'bike
 }
 
 function withLabels(options: readonly OptionResult[], roadsChecked: boolean): OptionResult[] {
-  const comparable = options.filter((option) => option.park_and_ride === null);
+  const isTimed = (option: OptionResult) => option.park_and_ride === null && !option.park_and_cycle;
+  const comparable = options.filter(isTimed);
   const earliest = comparable.map((option) => option.arrive_at).sort(compareTimes)[0];
   const latest = comparable.map((option) => option.leave_at).sort(compareTimes).at(-1);
   const fewest = Math.min(...comparable.map((option) => option.transfers));
   return options.map((option) => {
     const rides = option.legs.filter((leg) => leg.kind === 'ride');
     const labels: OptionResult['labels'] = [];
-    if (option.park_and_ride === null) {
+    if (isTimed(option)) {
       if (option.arrive_at === earliest) labels.push('earliest_arrival');
       if (option.leave_at === latest) labels.push('latest_departure');
       if (option.transfers === fewest) labels.push('fewest_transfers');
@@ -777,11 +878,11 @@ export function commuteAdviceText(result: CommuteAdviceReply): string {
   const lines = [`${placeName(result.from)} to ${placeName(result.to)}, ${asked}:`];
   for (const [i, option] of result.options.entries()) {
     const rides = option.legs.filter((leg) => leg.kind === 'ride').length;
-    const onlyKind = option.legs.some((leg) => leg.kind === 'bike') ? 'bike only' : 'walk only';
+    const onlyKind = option.park_and_cycle ? 'bike from the lot' : option.legs.some((leg) => leg.kind === 'bike') ? 'bike only' : 'walk only';
     const changes = rides === 0 ? onlyKind : option.transfers === 0 ? 'direct' : `${option.transfers} transfer${option.transfers > 1 ? 's' : ''}`;
     const labels = option.labels.length > 0 ? ` [${option.labels.join(', ').replaceAll('_', ' ')}]` : '';
-    const lot = option.park_and_ride;
-    const drive = lot ? `Park & Ride: drive ${(lot.straight_line_m / 1000).toFixed(1)} km in a straight line to ${lot.name} (not timed), then ` : '';
+    const lot = option.park_and_ride ?? option.park_and_cycle;
+    const drive = lot ? `${option.park_and_ride ? 'Park & Ride' : 'Drive then bike'}: drive ${(lot.straight_line_m / 1000).toFixed(1)} km in a straight line to ${lot.name} (not timed), then ` : '';
     const fare = option.fare ? `, $${option.fare.amount.toFixed(2)} CAD (cash $${option.fare.cash_amount.toFixed(2)})` : '';
     const move =
       option.bike_metres && option.bike_metres > 0
