@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#253': {
+    en: 'One of the automatic tests no longer fails on a computer that happens to have a certain folder. Nothing changes on the site itself.',
+    fr: 'Un des tests automatiques n’échoue plus sur un ordinateur qui contient par hasard un certain dossier. Rien ne change sur le site lui-même.',
+  },
   '#246': {
     en: 'The written instructions for the agents that work on the site are shorter, and some of them are now automatic checks. Nothing changes on the site itself.',
     fr: 'Les instructions écrites pour les agents qui travaillent sur le site sont plus courtes, et certaines sont maintenant des vérifications automatiques. Rien ne change sur le site lui-même.',
