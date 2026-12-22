@@ -70,10 +70,10 @@ test('answers a brief commute_advice call, which leaves out fields of the full a
   const body = { tool: 'commute_advice', arguments: { from: { stop_code: '3009' }, to: { stop_code: '1234' }, depart_at: '2027-03-09T07:30', brief: true } };
   const response = await handleToolRequest(new Request('http://localhost/api/tools', { method: 'POST', body: JSON.stringify(body) }), planner);
   const reply: { ok: boolean; answer?: { options: object[]; paths: string[][] } } = await response.json();
-  assert.ok(reply.ok, JSON.stringify(reply));
-  const [option] = reply.answer!.options;
-  assert.ok(option && !('park_and_ride' in option));
-  assert.equal(reply.answer!.paths.length, reply.answer!.options.length);
+  assert.ok(reply.ok && reply.answer, JSON.stringify(reply));
+  const { options, paths } = reply.answer;
+  assert.ok(options[0] && !('park_and_ride' in options[0]));
+  assert.equal(paths.length, options.length);
 });
 
 test('an unexpected failure is reported without its details', async (t) => {
