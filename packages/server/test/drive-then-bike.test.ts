@@ -133,7 +133,7 @@ describe('commute_advice drive_then_bike', () => {
     assert.equal(none.option, undefined);
     assert.equal(none.reply.options.length, 1);
     assert.equal(none.meta['ottawamcp/search'].no_drive_then_bike, 'no_lot');
-    assert.match(none.reply.notes.join(), /No drive-then-bike option: none of the 3/);
+    assert.match(none.reply.notes.join(), /No drive-then-bike option\. .*The 3 such lots nearest the start are tried/);
 
     const down = await ask(null);
     assert.equal(down.reply.options.length, 1);
