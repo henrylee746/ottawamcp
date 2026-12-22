@@ -8,6 +8,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'A new check keeps the list of installed software versions in step with the rest of the project. Nothing changes for riders.',
     fr: 'Une nouvelle vérification garde la liste des versions des logiciels installés à jour avec le reste du projet. Rien ne change pour les usagers.',
   },
+  '#253': {
+    en: 'One of the automatic tests no longer fails on a computer that happens to have a certain folder. Nothing changes on the site itself.',
+    fr: 'Un des tests automatiques n’échoue plus sur un ordinateur qui contient par hasard un certain dossier. Rien ne change sur le site lui-même.',
+  },
   '#246': {
     en: 'The written instructions for the agents that work on the site are shorter, and some of them are now automatic checks. Nothing changes on the site itself.',
     fr: 'Les instructions écrites pour les agents qui travaillent sur le site sont plus courtes, et certaines sont maintenant des vérifications automatiques. Rien ne change sur le site lui-même.',
