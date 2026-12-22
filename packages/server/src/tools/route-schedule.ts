@@ -1,11 +1,12 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
+import { getOrSet } from '../get-or-set.ts';
 import { AgencySchema } from '../schedule/agency.ts';
 import { encodePolyline } from '../polyline.ts';
 import { ModeSchema } from '../schedule/mode.ts';
 import { numberOrder, type Schedule, type TripEnd } from '../schedule/schedule.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
-import { stoCredit, stoUpdated } from '../sto-credit.ts';
+import { stoCreditFor } from '../sto-credit.ts';
 import { type DeparturesLanguage, fill } from './next-departures-copy.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { clockTime, requireServiceDate, serviceDateInput } from './time.ts';
@@ -120,8 +121,7 @@ export function routeSchedule(
   const trips = schedule.routeTrips({ route, agency, serviceDate: date });
   for (const trip of trips) {
     const key = [trip.headsign, trip.from.name, trip.from.code, trip.to.name, trip.to.code].join('\0');
-    let entry = directions.get(key);
-    if (!entry) directions.set(key, (entry = { direction: { headsign: trip.headsign, from: end(trip.from), to: end(trip.to), times: [] }, patterns: new Map() }));
+    const entry = getOrSet(directions, key, () => ({ direction: { headsign: trip.headsign, from: end(trip.from), to: end(trip.to), times: [] }, patterns: new Map() }));
     entry.direction.times.push(clockTime(origin, trip.secs, schedule.timezone));
     entry.patterns.set(trip.pattern, (entry.patterns.get(trip.pattern) ?? 0) + 1);
   }
@@ -129,7 +129,7 @@ export function routeSchedule(
     (a, b) => numberOrder.compare(a.direction.headsign, b.direction.headsign) || b.direction.times.length - a.direction.times.length,
   );
   const copy = COPY[input.language];
-  const credit = agency === 'sto' ? [stoCredit(input.language, stoUpdated(null, schedule.importedOn(), schedule.feedEnd.toString()))] : [];
+  const credit = agency === 'sto' ? [stoCreditFor(input.language, schedule)] : [];
   const directionMaps = ordered.map(({ patterns }) => {
     const [topPattern] = [...patterns.entries()].sort((a, b) => b[1] - a[1])[0]!;
     const mapped = schedule.patternMap(topPattern);

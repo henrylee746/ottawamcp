@@ -18,17 +18,14 @@ export function useToolCalls(): readonly ToolCall[] {
   return useSyncExternalStore(subscribe, () => calls, () => NONE);
 }
 
+export function postTool(tool: string, input: unknown, signal: AbortSignal): Promise<Response> {
+  return fetch('/api/tools', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tool, arguments: input }), signal });
+}
+
 async function callTool<T extends ToolName>(tool: T, input: ToolArguments<T>, signal: AbortSignal): Promise<ToolReply<T>> {
   let reply: ToolReply<T>;
   try {
-    const response = await fetch('/api/tools', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ tool, arguments: input }),
-      signal,
-    });
-    // This page's own route, which has already checked the answer against the tool's schema.
-    reply = await response.json();
+    reply = await (await postTool(tool, input, signal)).json();
   } catch (error) {
     reply = { ok: false, error: { code: 'NETWORK', message: String(error) }, ms: 0 };
   }

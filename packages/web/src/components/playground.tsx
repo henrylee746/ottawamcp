@@ -6,6 +6,7 @@ import type { PlaygroundTool } from '../playground-tools.ts';
 import { PLAYGROUND_COPY } from '../playground-copy.ts';
 import { useCopy } from './locale.tsx';
 import type { ToolName, ToolReply } from '../tools/caller.ts';
+import { postTool } from '../tools/client.ts';
 
 type ToolDoc = { readonly name: ToolName; readonly summary: string };
 type Outcome = { readonly ok: boolean; readonly ms: number; readonly sent: unknown; readonly text: string };
@@ -60,13 +61,7 @@ export function Playground({ tools, docs }: { tools: readonly PlaygroundTool[]; 
     setRunning(true);
     const started = performance.now();
     try {
-      const response = await fetch('/api/tools', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ tool: name, arguments: built.arguments }),
-        signal: controller.signal,
-      });
-      const reply = (await response.json()) as ToolReply;
+      const reply = (await (await postTool(name, built.arguments, controller.signal)).json()) as ToolReply;
       if (runId !== runIdRef.current) return;
       setOutcome({ ok: reply.ok, ms: reply.ms, sent: built.arguments, text: reply.ok ? JSON.stringify(reply.answer, null, 2) : failureText(reply) });
     } catch {

@@ -99,7 +99,7 @@ export function buildNetwork(
   let maxStopId = 0;
   for (const id of stops.keys()) if (id > maxStopId) maxStopId = id;
   const stopIdLimit = maxStopId + 1;
-  // Only the default walk and bike networks are kept: riders' own limits are too varied to be worth caching.
+  let lastCustom: Network | null = null;
   const standard = createView(DEFAULT_WALK_LIMITS, 'walk');
   const bikeView = createView({ access: RULES.bikeAccessRadius, change: RULES.changeRadius }, 'bike');
   return standard;
@@ -115,8 +115,10 @@ export function buildNetwork(
       patterns,
       limits,
       accessMode,
-      walkingUpTo: (next) =>
-        next.access === standard.limits.access && next.change === standard.limits.change ? standard : createView(next, 'walk'),
+      walkingUpTo(next) {
+        const known = [standard, lastCustom].find((view) => view?.limits.access === next.access && view.limits.change === next.change);
+        return known ?? (lastCustom = createView(next, 'walk'));
+      },
       biking: () => bikeView,
       stopsNear(points) {
         const near = new Map(points.flatMap((point) => within(point, access)).map(({ stop, point }) => [stop, point]));

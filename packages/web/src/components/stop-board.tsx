@@ -1,14 +1,18 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
-import { BoardMap, type BoardBus, type BoardPlace } from './board-map.tsx';
+import type { BoardBus, BoardPlace } from './board-map.tsx';
 import { boardInput, isBoardTool, toBoardResult } from '../departures-board.ts';
 import type { Language } from '../language.ts';
 import { COPY } from '../copy.ts';
 import { parseTheme } from '../theme.ts';
 import type { ToolReply } from '../tools/caller.ts';
+import { postTool } from '../tools/client.ts';
 import { useTheme } from './theme.tsx';
 import { useResizablePanel } from './use-resizable-panel.ts';
+
+const BoardMap = dynamic(() => import('./board-map.tsx').then((mod) => mod.BoardMap), { ssr: false, loading: () => <div /> });
 
 const PANEL_WIDTH_KEY = 'ottawamcp-board-panel-width';
 const WIDE_SCREEN = '(min-width: 900px)';
@@ -29,13 +33,7 @@ async function callBoardTool(
     return { isError: true, content: [{ type: 'text', text: COPY[language].boardToolUnavailable }] };
   }
   try {
-    const response = await fetch('/api/tools', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ tool: name, arguments: args }),
-      signal,
-    });
-    const reply = (await response.json()) as ToolReply;
+    const reply = (await (await postTool(name, args, signal)).json()) as ToolReply;
     return toBoardResult(reply, language === 'en' ? { RATE_LIMITED: COPY.en.errors.RATE_LIMITED } : COPY[language].errors);
   } catch {
     return { isError: true, content: [{ type: 'text', text: COPY[language].boardToolUnavailable }] };
@@ -141,7 +139,10 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
     <div className="board-stage" ref={stageRef} style={panel.style}>
       <iframe ref={iframe} title={copy.departures} />
       <button type="button" className="panel-resize" aria-label={copy.boardPanelWidth} {...panel.sliderProps} />
-      <BoardMap place={place} buses={buses} label={copy.whereBuses} controls={copy.mapControls} unsupportedLabel={copy.mapUnsupported} />
+      <section className="board-map" aria-label={copy.whereBuses}>
+        <h2>{copy.whereBuses}</h2>
+        <BoardMap place={place} buses={buses} controls={copy.mapControls} unsupportedLabel={copy.mapUnsupported} />
+      </section>
     </div>
   );
 }

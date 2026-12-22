@@ -6,19 +6,18 @@ import { GuidePage } from '../../../src/components/guide-page.tsx';
 import { Problem } from '../../../src/components/problem.tsx';
 import { ReliabilityExplorer, ReliabilityLanguageLink, type StopFailure } from '../../../src/components/reliability-explorer.tsx';
 import { COPY } from '../../../src/copy.ts';
-import { isLanguage, type Language } from '../../../src/language.ts';
+import { firstParam, isLanguage, type Language, type Param, stopCodeParam } from '../../../src/language.ts';
 import { RELIABILITY_COPY } from '../../../src/reliability-copy.ts';
 import { type RecordingBanner, recordingBannerState, type ReliabilityAgency, selectInitialRoute } from '../../../src/reliability-view.ts';
 import type { ToolFailure } from '../../../src/tools/caller.ts';
 import { toolFailure } from '../../../src/tools/reliability-grid.ts';
-import { sharedReliabilityGrid, sharedReliabilityRoutes } from '../../../src/tools/shared.ts';
+import { shared } from '../../../src/tools/shared.ts';
 import '../mcp/mcp-guide.css';
 import './reliability.css';
 
 // The history grows as buses run, so every visit reads it.
 export const dynamic = 'force-dynamic';
 
-type Param = string | string[] | undefined;
 type Props = { params: Promise<{ lang: string }>; searchParams: Promise<{ agency?: Param; route?: Param; stop?: Param }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -27,7 +26,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: RELIABILITY_COPY[lang].title, description: RELIABILITY_COPY[lang].description };
 }
 
-const first = (value: Param) => (Array.isArray(value) ? value[0] : value);
 
 type InitialView = { grid: ReliabilityGridResult | null; failure: ToolFailure | null; stopFailure: StopFailure | null };
 
@@ -36,13 +34,13 @@ async function loadInitialView(agency: ReliabilityAgency, route: string, stop: s
   let stopFailure: StopFailure | null = null;
   if (stop !== null && agency === 'oc-transpo') {
     try {
-      return { grid: await sharedReliabilityGrid(reliabilityGridInput.parse({ agency, route, stop_code: stop })), failure: null, stopFailure };
+      return { grid: await shared().reliabilityGrid(reliabilityGridInput.parse({ agency, route, stop_code: stop })), failure: null, stopFailure };
     } catch (error) {
       stopFailure = { stop, code: toolFailure(error).code };
     }
   }
   try {
-    return { grid: await sharedReliabilityGrid(reliabilityGridInput.parse({ agency, route })), failure: null, stopFailure };
+    return { grid: await shared().reliabilityGrid(reliabilityGridInput.parse({ agency, route })), failure: null, stopFailure };
   } catch (error) {
     return { grid: null, failure: toolFailure(error), stopFailure };
   }
@@ -84,12 +82,12 @@ export default async function Page({ params, searchParams }: Props) {
 
   let routes;
   try {
-    routes = await sharedReliabilityRoutes();
+    routes = await shared().reliabilityRoutes();
   } catch (error) {
     return frame(<Problem error={toolFailure(error)} />);
   }
   const banner = recordingBannerState(routes.recording, routes.problem);
-  const selected = selectInitialRoute(routes.routes, first(query.agency), first(query.route));
+  const selected = selectInitialRoute(routes.routes, firstParam(query.agency), firstParam(query.route));
   const credit = routes.sto_updated !== null ? <p className="credits">{COPY[language].credits.sto(routes.sto_updated)}</p> : null;
   const methodology = (
     <details className="guide-drawer">
@@ -112,8 +110,7 @@ export default async function Page({ params, searchParams }: Props) {
     );
   }
 
-  const stop = first(query.stop);
-  const initial = await loadInitialView(selected.agency, selected.route, selected.agency === 'oc-transpo' && stop !== undefined && /^\d{4}$/.test(stop) ? stop : null);
+  const initial = await loadInitialView(selected.agency, selected.route, stopCodeParam(query.stop));
   if (initial.grid?.problem) {
     return frame(
       <>

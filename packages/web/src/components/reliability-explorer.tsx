@@ -3,7 +3,7 @@
 import type { ReliabilityCellResult, ReliabilityGridResult, ReliabilityRoute } from '@ottawamcp/server';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { type KeyboardEvent, useId, useRef, useState } from 'react';
+import { Fragment, type KeyboardEvent, useId, useRef, useState } from 'react';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { RELIABILITY_COPY, type ReliabilityCopy } from '../reliability-copy.ts';
@@ -354,58 +354,44 @@ function Legend({ copy }: { copy: ReliabilityCopy }) {
   );
 }
 
+type Fact = [name: string, value: string | number];
+
 function CellDetail({ cell, grid, language, copy }: { cell: ReliabilityCellResult; grid: ReliabilityGridResult; language: Language; copy: ReliabilityCopy }) {
   const percent = (share: number) => formatPercent(share, language);
-  const cancelled = cell.cancelled_share === null ? null : percent(cell.cancelled_share);
+  const cancelled: Fact[] = cell.cancelled_share === null ? [] : [[copy.cancelled, percent(cell.cancelled_share)]];
+  const facts: Fact[] =
+    cell.status === 'ok'
+      ? [
+          [copy.onTime, percent(cell.on_time_share)],
+          [copy.late, percent(cell.late_share)],
+          [copy.early, percent(cell.early_share)],
+          [copy.median, formatDelay(cell.median_delay_seconds, language)],
+          [copy.p90, formatDelay(cell.p90_delay_seconds, language)],
+          ...cancelled,
+          [copy.trips, cell.trips],
+          [copy.daysCovered, cell.days_covered],
+          [copy.observations, cell.n],
+        ]
+      : [
+          [copy.observations, copy.progress(cell.n, grid.min_observations)],
+          [copy.trips, copy.progress(cell.trips, grid.min_trips)],
+          [copy.daysCovered, copy.progress(cell.days_covered, grid.min_days)],
+          ...cancelled,
+        ];
   return (
     <section className="guide-card heat-detail" aria-live="polite">
       <h3>
         {copy.dayTypes[cell.day_type]}, {formatHourRange(cell.hour, language)}
       </h3>
-      {cell.status === 'ok' ? (
-        <dl>
-          <dt>{copy.onTime}</dt>
-          <dd>{percent(cell.on_time_share)}</dd>
-          <dt>{copy.late}</dt>
-          <dd>{percent(cell.late_share)}</dd>
-          <dt>{copy.early}</dt>
-          <dd>{percent(cell.early_share)}</dd>
-          <dt>{copy.median}</dt>
-          <dd>{formatDelay(cell.median_delay_seconds, language)}</dd>
-          <dt>{copy.p90}</dt>
-          <dd>{formatDelay(cell.p90_delay_seconds, language)}</dd>
-          {cancelled !== null && (
-            <>
-              <dt>{copy.cancelled}</dt>
-              <dd>{cancelled}</dd>
-            </>
-          )}
-          <dt>{copy.trips}</dt>
-          <dd>{cell.trips}</dd>
-          <dt>{copy.daysCovered}</dt>
-          <dd>{cell.days_covered}</dd>
-          <dt>{copy.observations}</dt>
-          <dd>{cell.n}</dd>
-        </dl>
-      ) : (
-        <>
-          <p>{copy.detailNotEnough}</p>
-          <dl>
-            <dt>{copy.observations}</dt>
-            <dd>{copy.progress(cell.n, grid.min_observations)}</dd>
-            <dt>{copy.trips}</dt>
-            <dd>{copy.progress(cell.trips, grid.min_trips)}</dd>
-            <dt>{copy.daysCovered}</dt>
-            <dd>{copy.progress(cell.days_covered, grid.min_days)}</dd>
-            {cancelled !== null && (
-              <>
-                <dt>{copy.cancelled}</dt>
-                <dd>{cancelled}</dd>
-              </>
-            )}
-          </dl>
-        </>
-      )}
+      {cell.status !== 'ok' && <p>{copy.detailNotEnough}</p>}
+      <dl>
+        {facts.map(([name, value]) => (
+          <Fragment key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
     </section>
   );
 }
@@ -420,14 +406,9 @@ function ReliabilityTable({ grid, language, copy }: { grid: ReliabilityGridResul
           <tr>
             <th scope="col">{copy.tableDay}</th>
             <th scope="col">{copy.hour}</th>
-            <th scope="col" className="number">{copy.tableOnTime}</th>
-            <th scope="col" className="number">{copy.tableLate}</th>
-            <th scope="col" className="number">{copy.tableMedian}</th>
-            <th scope="col" className="number">{copy.tableP90}</th>
-            <th scope="col" className="number">{copy.tableCancelled}</th>
-            <th scope="col" className="number">{copy.tableTrips}</th>
-            <th scope="col" className="number">{copy.tableDays}</th>
-            <th scope="col" className="number">{copy.observations}</th>
+            {[copy.tableOnTime, copy.tableLate, copy.tableMedian, copy.tableP90, copy.tableCancelled, copy.tableTrips, copy.tableDays, copy.observations].map((name) => (
+              <th key={name} scope="col" className="number">{name}</th>
+            ))}
           </tr>
         </thead>
         <tbody>

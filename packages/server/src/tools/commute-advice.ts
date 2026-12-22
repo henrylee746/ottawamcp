@@ -2,6 +2,7 @@ import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import { estimateFare, FareEstimateSchema } from '../fares.ts';
 import { distanceMeters, type LatLon } from '../geo.ts';
+import { getOrSet } from '../get-or-set.ts';
 import { type BusNotices, busNotices } from '../live/bus-notice.ts';
 import { tripRun } from '../live/feed-message.ts';
 import type { LiveFeed, LiveReading } from '../live/live-feed.ts';
@@ -17,13 +18,13 @@ import { type ParkAndCycleLot, type SeasonStatus, seasonStatus } from '../park-a
 import { encodePolyline } from '../polyline.ts';
 import { type Agency, AgencySchema } from '../schedule/agency.ts';
 import { type Mode, ModeSchema } from '../schedule/mode.ts';
-import { hourOf, resolveDayType, type DayType, type ReliabilityHistory } from '../reliability/history.ts';
-import { serviceDayOrigin } from '../schedule/service-day.ts';
+import { hourOf, resolveDayType, type DayType, type DelayQuery, type ReliabilityHistory } from '../reliability/history.ts';
+import { fromGtfsDate, serviceDayOrigin } from '../schedule/service-day.ts';
 import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../reliability/stats.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 import type { Timetable } from '../schedule/timetable.ts';
 import { WheelchairSchema } from '../schedule/wheelchair.ts';
-import { stoCredit, stoUpdated } from '../sto-credit.ts';
+import { stoCreditFor } from '../sto-credit.ts';
 import { eventsAlongPath } from '../traffic/along-path.ts';
 import { EventTypeSchema, PrioritySchema, type RoadEvent } from '../traffic/events.ts';
 import type { Language, TrafficFeeds } from '../traffic/feeds.ts';
@@ -108,23 +109,17 @@ const stopOutput = z.object({
   wheelchair_boarding: WheelchairSchema.describe('Whether a wheelchair user can board here, as OC Transpo publishes it. unknown when it does not say.'),
 });
 
-const walkLegOutput = z.object({
-  kind: z.literal('walk'),
-  from: stopOutput.nullable().describe('null when the walk starts at the trip start.'),
-  to: stopOutput.nullable().describe('null when the walk ends at the destination.'),
-  depart: z.string(),
-  arrive: z.string(),
-  metres: z.number().int(),
-});
-
-const bikeLegOutput = z.object({
-  kind: z.literal('bike'),
-  from: stopOutput.nullable().describe('null when the bike ride starts at the trip start.'),
-  to: stopOutput.nullable().describe('null when the bike ride ends at the destination.'),
-  depart: z.string(),
-  arrive: z.string(),
-  metres: z.number().int(),
-});
+const ownLegOutput = <K extends 'walk' | 'bike'>(kind: K, name: string) =>
+  z.object({
+    kind: z.literal(kind),
+    from: stopOutput.nullable().describe(`null when the ${name} starts at the trip start.`),
+    to: stopOutput.nullable().describe(`null when the ${name} ends at the destination.`),
+    depart: z.string(),
+    arrive: z.string(),
+    metres: z.number().int(),
+  });
+const walkLegOutput = ownLegOutput('walk', 'walk');
+const bikeLegOutput = ownLegOutput('bike', 'bike ride');
 
 const roadEventOutput = z.object({
   id: z.number().int(),
@@ -705,48 +700,31 @@ function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone
       trip.agency === 'oc-transpo'
         ? alertsFor(alerts, [trip.route], codes, [from.name, to.name]).map((alert) => serviceAlertResult(alert, timezone))
         : [],
-    ...legReliability(
-      reliability,
-      cache,
-      trip.agency,
-      trip.mode,
-      trip.route,
-      stopKey,
-      hourOf(serviceSeconds(leg.trip.date, leg.trip.start + leg.trip.timing.depart[fromPosition]!, timezone)),
-      dayType(leg.trip.date, trip.agency),
-    ),
+    ...(reliability && trip.mode === 'bus' && stopKey !== null
+      ? lateShare(reliability, cache, {
+          agency: trip.agency,
+          route: trip.route,
+          stop: stopKey,
+          hour: hourOf(serviceSeconds(leg.trip.date, leg.trip.start + leg.trip.timing.depart[fromPosition]!, timezone)),
+          dayType: dayType(leg.trip.date, trip.agency),
+        })
+      : null),
     bus_notice: notices.forRun(leg.trip.date, trip.gtfs_id),
   };
 }
 
-function legReliability(
-  history: ReliabilityHistory | undefined,
-  cache: Map<string, { late_share: number; trips: number } | null>,
-  agency: Agency,
-  mode: string,
-  route: string,
-  stop: string | null,
-  hour: number,
-  dayType: DayType,
-): { late_share: number; trips: number } | Record<string, never> {
-  if (!history || mode !== 'bus' || stop === null) return {};
-  const key = `${agency}\0${route}\0${stop}\0${hour}\0${dayType}`;
-  let found = cache.get(key);
-  if (found === undefined) {
-    const sample = history.delays({ agency, route, stop, dayType, hour });
+function lateShare(history: ReliabilityHistory, cache: LegContext['cache'], query: DelayQuery): { late_share: number; trips: number } | null {
+  return getOrSet(cache, [query.agency, query.route, query.stop, query.hour, query.dayType].join('\0'), () => {
+    const sample = history.delays(query);
     const summary = summariseDelays(sample.delays);
-    found =
-      summary && summary.n >= MIN_OBSERVATIONS && sample.trips >= MIN_TRIPS && sample.days >= MIN_DAYS
-        ? { late_share: Math.round(summary.late * 1000) / 1000, trips: sample.trips }
-        : null;
-    cache.set(key, found);
-  }
-  return found ?? {};
+    return summary && summary.n >= MIN_OBSERVATIONS && sample.trips >= MIN_TRIPS && sample.days >= MIN_DAYS
+      ? { late_share: Math.round(summary.late * 1000) / 1000, trips: sample.trips }
+      : null;
+  });
 }
 
 function serviceSeconds(date: number, unix: number, timezone: string): number {
-  const day = Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
-  return unix - serviceDayOrigin(day, timezone).epochMilliseconds / 1000;
+  return unix - serviceDayOrigin(fromGtfsDate(date), timezone).epochMilliseconds / 1000;
 }
 
 function describeWalkOnly(walk: Walk, when: When, iso: Iso, mode: 'walk' | 'bike'): OptionResult {
@@ -805,11 +783,11 @@ function notesFor(
   const fasterThan = network.accessMode === 'bike' ? 'faster than biking ' : 'faster than walking ';
   switch (plan.noTransit) {
     case 'no_stop_near_origin':
-      notes.unshift(`No transit trip: no OC Transpo or STO stop with service within ${network.limits.access} m of the start can be reached ${byMode}.`);
+    case 'no_stop_near_destination': {
+      const end = plan.noTransit === 'no_stop_near_origin' ? 'start' : 'destination';
+      notes.unshift(`No transit trip: no OC Transpo or STO stop with service within ${network.limits.access} m of the ${end} can be reached ${byMode}.`);
       break;
-    case 'no_stop_near_destination':
-      notes.unshift(`No transit trip: no OC Transpo or STO stop with service within ${network.limits.access} m of the destination can be reached ${byMode}.`);
-      break;
+    }
     case 'no_service':
       notes.unshift(
         `No ${tripLabel}: nothing ${plan.walkOnly ? fasterThan : ''}is scheduled in the ` +
@@ -848,10 +826,7 @@ function notesFor(
 
 function stoNotes(options: readonly OptionResult[], language: Language, schedule: Schedule, live: LiveReading): string[] {
   if (!options.some((option) => option.legs.some((leg) => leg.kind === 'ride' && leg.agency === 'sto'))) return [];
-  const liveAsOf = live.status === 'checked'
-    ? Temporal.Instant.fromEpochMilliseconds(live.feed.at * 1000).toZonedDateTimeISO(schedule.timezone).toPlainDate().toString()
-    : null;
-  return [stoCredit(language, stoUpdated(liveAsOf, schedule.importedOn(), schedule.feedEnd.toString()))];
+  return [stoCreditFor(language, schedule, live)];
 }
 
 function exclusionNotes(exclude: readonly Exclusion[], options: readonly OptionResult[]): string[] {
@@ -903,11 +878,9 @@ function legLines(leg: CommuteAdviceReply['options'][number]['legs'][number], cl
     return [`   ${clock(leg.depart)} ${leg.kind} ${leg.metres} m to ${leg.to ? stopName(leg.to) : 'the destination'}`];
   }
   const route = leg.mode === 'o-train' ? `O-Train ${leg.route}` : leg.agency === 'sto' ? `STO Route ${leg.route}` : `Route ${leg.route}`;
-  const wheelchair = [
-    ...(leg.wheelchair_accessible === undefined || leg.wheelchair_accessible === 'unknown' ? [] : [`vehicle ${leg.wheelchair_accessible}`]),
-    ...(leg.from.wheelchair_boarding === undefined || leg.from.wheelchair_boarding === 'unknown' ? [] : [`boarding stop ${leg.from.wheelchair_boarding}`]),
-    ...(leg.to.wheelchair_boarding === undefined || leg.to.wheelchair_boarding === 'unknown' ? [] : [`exit stop ${leg.to.wheelchair_boarding}`]),
-  ];
+  const wheelchair = Object.entries({ vehicle: leg.wheelchair_accessible, 'boarding stop': leg.from.wheelchair_boarding, 'exit stop': leg.to.wheelchair_boarding })
+    .filter(([, access]) => access !== undefined && access !== 'unknown')
+    .map(([what, access]) => `${what} ${access}`);
   return [
     `   ${clock(leg.depart)} ${route} to ${leg.headsign} from ${stopName(leg.from)}, off at ${stopName(leg.to)} ${clock(leg.arrive)} ` +
       `(${withBusNotice(lateness(leg.status, leg.scheduled_depart ?? leg.depart, leg.depart), leg.bus_notice)})${wheelchair.length > 0 ? `, wheelchair: ${wheelchair.join(', ')}` : ''}${leg.late_share === undefined ? '' : `, late ${Math.round(leg.late_share * 100)}% of ${leg.trips} trips`}`,

@@ -70,13 +70,7 @@ function toPoint(node: unknown): LatLon | null {
 }
 
 function toLine(node: unknown): LatLon[] {
-  if (!Array.isArray(node)) return [];
-  const line: LatLon[] = [];
-  for (const item of node) {
-    const point = toPoint(item);
-    if (point !== null) line.push(point);
-  }
-  return line;
+  return Array.isArray(node) ? node.map(toPoint).filter((point) => point !== null) : [];
 }
 
 /** Collects disconnected geometry parts from GeoJSON coordinates without bridging across separate parts. */
@@ -236,11 +230,8 @@ function clockFit(hours: DailyHours, from: Temporal.Instant, to: Temporal.Instan
     const endMinute = Temporal.PlainDate.compare(cursor.toPlainDate(), sliceEnd.toPlainDate()) === 0 ? minuteOf(sliceEnd) : 24 * 60;
     const covered = hourRanges(hours).some(([start, finish]) => startMinute >= start && endMinute <= finish);
     const meets = hourRanges(hours).some(([start, finish]) => startMinute <= finish && endMinute >= start);
-    if (covered) sawInside = true;
-    else if (meets) {
-      sawInside = true;
-      sawOutside = true;
-    } else sawOutside = true;
+    if (covered || meets) sawInside = true;
+    if (!covered) sawOutside = true;
     cursor = sliceEnd;
   }
   if (sawInside && sawOutside) return 'partial';

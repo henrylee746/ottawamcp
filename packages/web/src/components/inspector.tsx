@@ -57,24 +57,31 @@ export function Panel({ title, backLabel, onClose, picked, children }: Shared & 
 type Shared = { backLabel: string; onClose: (() => void) | null; picked?: unknown };
 export type { Shared as PanelProps };
 
+export function StartAndEnd({ onStart, onEnd }: { onStart: (() => void) | null; onEnd: (() => void) | null }) {
+  const { copy } = useCopy();
+  return (
+    <div className="buttons">
+      {onStart && (
+        <button type="button" onClick={onStart}>
+          {copy.startHere}
+        </button>
+      )}
+      {onEnd && (
+        <button type="button" onClick={onEnd}>
+          {copy.goHere}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop: Extract<Inspected, { kind: 'stop' }>; onStart: (() => void) | null; onEnd: (() => void) | null }) {
   const { language, copy } = useCopy();
   const board = useTool('next_departures', { stop_code: stop.code, limit: 10, language, ...(stop.at && { at: stop.at }) }, useMinutes(true));
   return (
     <Panel title={stopName(stop.name, language)} {...shared}>
       <p className="quiet">{copy.stopNumber(stop.code)}</p>
-      <div className="buttons">
-        {onStart && (
-          <button type="button" onClick={onStart}>
-            {copy.startHere}
-          </button>
-        )}
-        {onEnd && (
-          <button type="button" onClick={onEnd}>
-            {copy.goHere}
-          </button>
-        )}
-      </div>
+      <StartAndEnd onStart={onStart} onEnd={onEnd} />
       {/^\d{4}$/.test(stop.code) && (
         <p className="quick-links">
           <a className="quick-link" href={`sms:560560?body=${encodeURIComponent(stop.code)}`}>
@@ -203,14 +210,7 @@ export function LotDetails({ lot, onStart, onEnd, ...shared }: Shared & { lot: L
   return (
     <Panel title={lot.name} {...shared}>
       <p className="quiet">{copy.parkAndRide}</p>
-      <div className="buttons">
-        <button type="button" onClick={() => onStart(lot)}>
-          {copy.startHere}
-        </button>
-        <button type="button" onClick={() => onEnd(lot)}>
-          {copy.goHere}
-        </button>
-      </div>
+      <StartAndEnd onStart={() => onStart(lot)} onEnd={() => onEnd(lot)} />
       {lot.details && <p>{lot.details}</p>}
       <dl>
         <div>

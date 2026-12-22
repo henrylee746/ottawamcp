@@ -93,9 +93,19 @@ export function mergeLiveFeeds(feeds: readonly LiveFeed[]): LiveFeed {
     }
     return { status: 'checked', feed: checked.length === 1 ? checked[0]! : merge(checked) };
   };
+  const tripsOnce = keepLast(mergeTrips);
+  const busesOnce = keepLast(mergeBuses);
   return {
-    trips: () => reading((feed) => feed.trips(), mergeTrips),
-    buses: () => reading((feed) => feed.buses(), mergeBuses),
+    trips: () => reading((feed) => feed.trips(), tripsOnce),
+    buses: () => reading((feed) => feed.buses(), busesOnce),
+  };
+}
+
+function keepLast<T>(merge: (feeds: readonly T[]) => T): (feeds: readonly T[]) => T {
+  let last: { readonly feeds: readonly T[]; readonly merged: T } | null = null;
+  return (feeds) => {
+    if (last?.feeds.length !== feeds.length || last.feeds.some((feed, i) => feed !== feeds[i])) last = { feeds, merged: merge(feeds) };
+    return last.merged;
   };
 }
 

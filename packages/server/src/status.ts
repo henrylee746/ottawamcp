@@ -6,6 +6,7 @@ import type { LiveFeed, LiveReading } from './live/live-feed.ts';
 import type { ServiceAlertFeed } from './live/service-alerts.ts';
 import { lastCheckedAt } from './schedule/refresh.ts';
 import { SCHEMA_VERSION } from './schedule/schema.ts';
+import { fromGtfsDate } from './schedule/service-day.ts';
 import type { TrafficFeeds } from './traffic/feeds.ts';
 import type { RecorderHealth } from './reliability/recorder.ts';
 import { type UsageMeter, usageSchema } from './usage.ts';
@@ -93,10 +94,7 @@ function timetableStatus(dbPath: string, now: Temporal.Instant): FeedStatus['tim
       return { status: 'outdated', reason: 'The timetable file was built by another version and needs a rebuild.' };
     }
     const meta = new Map(db.prepare('SELECT key, value FROM meta').all().map((row) => [String(row['key']), String(row['value'])]));
-    const date = (key: string) => {
-      const n = Number(meta.get(key));
-      return Temporal.PlainDate.from({ year: Math.floor(n / 10_000), month: Math.floor(n / 100) % 100, day: n % 100 });
-    };
+    const date = (key: string) => fromGtfsDate(Number(meta.get(key)));
     const timezone = meta.get('timezone') ?? 'America/Toronto';
     const today = now.toZonedDateTimeISO(timezone).toPlainDate();
     const feedStart = date('feed_start');

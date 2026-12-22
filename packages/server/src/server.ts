@@ -65,7 +65,10 @@ function languageOf(input: unknown): 'en' | 'fr' {
 }
 
 /** Makes a fresh MCP server on each call. */
-export type ServerFactory = () => McpServer;
+export type ServerFactory = (() => McpServer) & {
+  /** A server whose calls are left out of `usage`, for calls nobody asked for. */
+  unmetered(): McpServer;
+};
 
 /** Makes an MCP server per connection or request. All of them share one open timetable and streets file. */
 export function createServerFactory({
@@ -88,9 +91,9 @@ export function createServerFactory({
   const withScheduleFor = <T>(input: { stop_code?: string | undefined }, run: (schedule: Schedule | null) => Promise<T>) =>
     input.stop_code === undefined ? run(null) : store.withSchedule(run);
 
-  return () => {
+  const build = (metered: boolean) => {
     const server = new McpServer({ name: 'ottawamcp', version: '0.9.0' }); // x-release-please-version
-    if (usage) meterTools(server, usage);
+    if (usage && metered) meterTools(server, usage);
 
     const register = <I extends z.ZodType, O extends z.ZodType, R extends Record<string, unknown>>(
       name: string,
@@ -258,4 +261,5 @@ export function createServerFactory({
     );
     return server;
   };
+  return Object.assign(() => build(true), { unmetered: () => build(false) });
 }

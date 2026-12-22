@@ -1,4 +1,4 @@
-import type { ExpressionSpecification, GeoJSONSource, Map as MapLibre, MapGeoJSONFeature } from 'maplibre-gl';
+import type { ExpressionSpecification, GeoJSONSource, LineLayerSpecification, Map as MapLibre, MapGeoJSONFeature, SymbolLayerSpecification } from 'maplibre-gl';
 import { CYCLE_MARK_SIZE, paintCycleMark } from '../park-and-cycle-mark.ts';
 import { BUS_BLUE } from '../route-colour.ts';
 import type { Theme } from '../theme.ts';
@@ -53,88 +53,32 @@ export function addOverlay(map: MapLibre, theme: Theme = 'light') {
   addImage(map, 'event-outlined', 22, (draw, size) => diamond(draw, size, palette.surface, ORANGE, 2.5));
   addImage(map, 'event-on-route', 32, (draw, size) => diamond(draw, size, ORANGE, palette.ink, 2.5));
   addImage(map, 'lot', 20, (draw, size) => {
-    draw.fillStyle = palette.ink;
-    draw.strokeStyle = palette.surface;
-    draw.lineWidth = 1.5;
     draw.beginPath();
     draw.roundRect(1, 1, size - 2, size - 2, 3);
-    draw.fill();
-    draw.stroke();
+    fillAndStroke(draw, palette.ink, palette.surface, 1.5);
     letter(draw, size, 'P', '700 13px sans-serif', palette.surface);
   });
   addImage(map, 'park-and-cycle', CYCLE_MARK_SIZE, (draw) => paintCycleMark(draw, { fill: palette.bike, edge: palette.surface, bicycle: palette.surface }));
   addImage(map, 'park-and-cycle-outlined', CYCLE_MARK_SIZE, (draw) => paintCycleMark(draw, { fill: palette.surface, edge: palette.bike, bicycle: palette.bike }));
   addImage(map, 'start', 22, (draw, size) => disc(draw, size, palette.surface, palette.ink, 5));
   addImage(map, 'end', 22, (draw, size) => disc(draw, size, palette.ink, palette.surface, 2.5));
-  addImage(
-    map,
-    'bus-body',
-    28,
-    (draw) => {
-      draw.scale(28 / 40, 56 / 80);
-      bus(draw);
-    },
-    56,
-  );
-  addImage(
-    map,
-    'sto-bus-body',
-    28,
-    (draw) => {
-      draw.scale(28 / 40, 56 / 80);
-      stoBus(draw);
-    },
-    56,
-  );
+  addImage(map, 'bus-body', 28, ocTranspoBus, 56);
+  addImage(map, 'sto-bus-body', 28, stoBus, 56);
 
   // The arrow sits at the top of an image that is as tall again as the bus, and the bus is at its centre. Both turn about that centre, so the arrow stays ahead of the nose.
   addImage(map, 'bus-arrow', 32, (draw) => arrowHead(draw, 16, 1, 15, 8, palette.ink, palette.casing), 96);
   addImage(map, 'dot-arrow', 20, (draw) => arrowHead(draw, 10, 3, 14, 6, palette.ink, palette.casing), 44);
 
   for (const source of SOURCES) map.addSource(source, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
   map.addLayer({ id: 'lots', type: 'symbol', source: 'lots', layout: { 'icon-image': 'lot', 'icon-allow-overlap': true } });
   map.addLayer({ id: 'park-and-cycle', type: 'symbol', source: 'park-and-cycle', layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true } });
-  map.addLayer({
-    id: 'ride-casing',
-    type: 'line',
-    source: 'legs',
-    filter: ['==', ['get', 'kind'], 'ride'],
-    layout: round,
-    paint: { 'line-color': palette.casing, 'line-width': 10 },
-  });
-  map.addLayer({
-    id: 'rides',
-    type: 'line',
-    source: 'legs',
-    filter: ['==', ['get', 'kind'], 'ride'],
-    layout: round,
-    paint: { 'line-color': ['get', 'colour'], 'line-width': 6 },
-  });
-  map.addLayer({
-    id: 'drives',
-    type: 'line',
-    source: 'legs',
-    filter: ['==', ['get', 'kind'], 'drive'],
-    layout: round,
-    paint: { 'line-color': palette.ink, 'line-width': 3, 'line-opacity': 0.6, 'line-dasharray': [2, 2] },
-  });
-  map.addLayer({
-    id: 'walks',
-    type: 'line',
-    source: 'legs',
-    filter: ['==', ['get', 'kind'], 'walk'],
-    layout: round,
-    paint: { 'line-color': palette.ink, 'line-width': 5, 'line-dasharray': [0.01, 1.8] },
-  });
-  map.addLayer({
-    id: 'bikes',
-    type: 'line',
-    source: 'legs',
-    filter: ['==', ['get', 'kind'], 'bike'],
-    layout: round,
-    paint: { 'line-color': palette.bike, 'line-width': 5, 'line-dasharray': [2.5, 1.5] },
-  });
+  const line = (id: string, kind: string, paint: LineLayerSpecification['paint']) =>
+    map.addLayer({ id, type: 'line', source: 'legs', filter: ['==', ['get', 'kind'], kind], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: paint! });
+  line('ride-casing', 'ride', { 'line-color': palette.casing, 'line-width': 10 });
+  line('rides', 'ride', { 'line-color': ['get', 'colour'], 'line-width': 6 });
+  line('drives', 'drive', { 'line-color': palette.ink, 'line-width': 3, 'line-opacity': 0.6, 'line-dasharray': [2, 2] });
+  line('walks', 'walk', { 'line-color': palette.ink, 'line-width': 5, 'line-dasharray': [0.01, 1.8] });
+  line('bikes', 'bike', { 'line-color': palette.bike, 'line-width': 5, 'line-dasharray': [2.5, 1.5] });
   map.addLayer({
     id: 'stops',
     type: 'circle',
@@ -204,74 +148,33 @@ function addStuckRings(map: MapLibre, source: 'buses' | 'own-buses', radius: num
 
 /** The layer that takes clicks has the name of its source. The bus picture points the way the bus is going, an arrow ahead of it says so when the feed gave a bearing, and the route number sits on top. */
 function addBuses(map: MapLibre, source: 'buses' | 'own-buses', minzoom = 0) {
-  map.addLayer({
-    id: `${source}-bodies`,
-    type: 'symbol',
-    source,
-    minzoom,
-    layout: {
-      'icon-image': ['coalesce', ['get', 'body'], 'bus-body'],
-      'icon-size': ['get', 'scale'],
-      'icon-rotate': ['coalesce', ['get', 'bearing'], 0],
-      'icon-rotation-alignment': 'map',
-      'icon-allow-overlap': true,
-      'icon-ignore-placement': true,
-    },
-  });
-  map.addLayer({
-    id: `${source}-arrows`,
-    type: 'symbol',
-    source,
-    minzoom,
-    filter: ['has', 'bearing'],
-    layout: {
-      'icon-image': 'bus-arrow',
-      'icon-size': ['get', 'scale'],
-      'icon-rotate': ['get', 'bearing'],
-      'icon-rotation-alignment': 'map',
-      'icon-allow-overlap': true,
-      'icon-ignore-placement': true,
-    },
-  });
+  const turned = { 'icon-size': ['get', 'scale'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } satisfies SymbolLayerSpecification['layout'];
+  map.addLayer({ id: `${source}-bodies`, type: 'symbol', source, minzoom, layout: { ...turned, 'icon-image': ['coalesce', ['get', 'body'], 'bus-body'], 'icon-rotate': ['coalesce', ['get', 'bearing'], 0] } });
+  map.addLayer({ id: `${source}-arrows`, type: 'symbol', source, minzoom, filter: ['has', 'bearing'], layout: { ...turned, 'icon-image': 'bus-arrow', 'icon-rotate': ['get', 'bearing'] } });
   map.addLayer({ id: source, type: 'symbol', source, minzoom, layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
 }
 
-/** Draws a bus's route number on a small pill, and returns the image's name. The bus picture itself is a separate layer, so it can turn. */
-export function busImage(map: MapLibre, route: string, own: boolean, fontFamily: string, theme: Theme = 'light'): string {
-  const palette = OVERLAY_PALETTE[theme];
-  const name = `${own ? 'own ' : ''}${theme} bus ${route}`;
-  const width = Math.max(22, route.length * 8 + 10);
+function numberImage(map: MapLibre, name: string, route: string, box: { width: number; height: number; radius: number; fill: string; stroke: string; lineWidth: number; font: string }): string {
+  const { width, height, radius, fill, stroke, lineWidth, font } = box;
   addImage(map, name, width, (draw) => {
-    draw.fillStyle = BUS_BLUE;
-    draw.strokeStyle = own ? palette.ink : palette.casing;
-    draw.lineWidth = own ? 2 : 1.5;
     draw.beginPath();
-    draw.roundRect(1, 1, width - 2, 16, 4);
-    draw.fill();
-    draw.stroke();
-    draw.translate(width / 2 - 9, 0);
-    letter(draw, 18, route, `700 11px ${fontFamily}`, '#fff');
-  }, 18);
+    draw.roundRect(1, 1, width - 2, height - 2, radius);
+    fillAndStroke(draw, fill, stroke, lineWidth);
+    draw.translate((width - height) / 2, 0);
+    letter(draw, height, route, font);
+  }, height);
   return name;
 }
 
-/** Draws a route number the way the time ruler shows it, and returns the image's name. */
+export function busImage(map: MapLibre, route: string, own: boolean, fontFamily: string, theme: Theme = 'light'): string {
+  const { ink, casing } = OVERLAY_PALETTE[theme];
+  const width = Math.max(22, route.length * 8 + 10);
+  return numberImage(map, `${own ? 'own ' : ''}${theme} bus ${route}`, route, { width, height: 18, radius: 4, fill: BUS_BLUE, stroke: own ? ink : casing, lineWidth: own ? 2 : 1.5, font: `700 11px ${fontFamily}` });
+}
+
 export function badgeImage(map: MapLibre, route: string, colour: string, fontFamily: string, theme: Theme = 'light'): string {
-  const palette = OVERLAY_PALETTE[theme];
-  const name = `${theme} badge ${colour} ${route}`;
   const width = Math.max(24, route.length * 9 + 12);
-  addImage(map, name, width, (draw) => {
-    draw.fillStyle = colour;
-    draw.strokeStyle = palette.casing;
-    draw.lineWidth = 2;
-    draw.beginPath();
-    draw.roundRect(1, 1, width - 2, 20, 3);
-    draw.fill();
-    draw.stroke();
-    draw.translate(width / 2 - 11, 0);
-    letter(draw, 22, route, `700 14px ${fontFamily}`, '#fff');
-  }, 22);
-  return name;
+  return numberImage(map, `${theme} badge ${colour} ${route}`, route, { width, height: 22, radius: 3, fill: colour, stroke: OVERLAY_PALETTE[theme].casing, lineWidth: 2, font: `700 14px ${fontFamily}` });
 }
 
 function addImage(map: MapLibre, name: string, width: number, paint: (draw: CanvasRenderingContext2D, size: number) => void, height = width) {
@@ -286,15 +189,7 @@ function addImage(map: MapLibre, name: string, width: number, paint: (draw: Canv
   map.addImage(name, draw.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: PIXEL_RATIO });
 }
 
-function diamond(draw: CanvasRenderingContext2D, size: number, fill: string, stroke: string, lineWidth: number) {
-  const middle = size / 2;
-  const reach = middle - lineWidth;
-  draw.beginPath();
-  draw.moveTo(middle, middle - reach);
-  draw.lineTo(middle + reach, middle);
-  draw.lineTo(middle, middle + reach);
-  draw.lineTo(middle - reach, middle);
-  draw.closePath();
+function fillAndStroke(draw: CanvasRenderingContext2D, fill: string, stroke: string, lineWidth: number) {
   draw.fillStyle = fill;
   draw.fill();
   draw.strokeStyle = stroke;
@@ -302,24 +197,32 @@ function diamond(draw: CanvasRenderingContext2D, size: number, fill: string, str
   draw.stroke();
 }
 
-/** Top-down OC Transpo bus in a 40x80 space, nose pointing up. */
-function bus(draw: CanvasRenderingContext2D) {
-  const body = () => {
+function polygon(draw: CanvasRenderingContext2D, corners: readonly (readonly [x: number, y: number])[]) {
+  draw.beginPath();
+  for (const [x, y] of corners) draw.lineTo(x, y);
+  draw.closePath();
+}
+
+function diamond(draw: CanvasRenderingContext2D, size: number, fill: string, stroke: string, lineWidth: number) {
+  const reach = size / 2 - lineWidth;
+  const [near, middle, far] = [size / 2 - reach, size / 2, size / 2 + reach];
+  polygon(draw, [[middle, near], [far, middle], [middle, far], [near, middle]]);
+  fillAndStroke(draw, fill, stroke, lineWidth);
+}
+
+function bus(draw: CanvasRenderingContext2D, noseColour: string, livery: () => void, emblem?: () => void) {
+  const box = (x: number, y: number, width: number, height: number, radius: number, fill?: string) => {
     draw.beginPath();
-    draw.roundRect(7, 4, 26, 72, 9);
-  };
-  const pane = (x: number, y: number) => {
-    draw.beginPath();
-    draw.roundRect(x, y, 2.7, 7, 0.4);
+    draw.roundRect(x, y, width, height, radius);
+    if (!fill) return;
+    draw.fillStyle = fill;
     draw.fill();
   };
-  body();
-  draw.fillStyle = BUS_WHITE;
-  draw.fill();
+  draw.scale(28 / 40, 56 / 80);
+  box(7, 4, 26, 72, 9, BUS_WHITE);
   draw.save();
-  body();
   draw.clip();
-  draw.fillStyle = BUS_RED;
+  draw.fillStyle = noseColour;
   draw.beginPath();
   draw.moveTo(7, 22);
   draw.lineTo(7, 13);
@@ -328,157 +231,57 @@ function bus(draw: CanvasRenderingContext2D) {
   draw.lineTo(33, 22);
   draw.closePath();
   draw.fill();
-  draw.beginPath();
-  draw.roundRect(11, 8, 18, 12, 3.5);
-  draw.fillStyle = BUS_GLASS;
-  draw.fill();
-  draw.strokeStyle = INK;
-  draw.lineWidth = 1.2;
-  draw.stroke();
-  draw.beginPath();
-  draw.roundRect(7, 64, 26, 12, 6);
-  draw.fillStyle = BUS_RED;
-  draw.fill();
-  draw.beginPath();
-  draw.roundRect(11, 70, 18, 4, 1);
-  draw.fillStyle = BUS_BUMPER;
-  draw.fill();
-  draw.fillStyle = BUS_GREY;
-  draw.beginPath();
-  draw.roundRect(11, 26, 3.5, 34, 1);
-  draw.fill();
-  draw.beginPath();
-  draw.roundRect(25.5, 26, 3.5, 34, 1);
-  draw.fill();
-  draw.fillStyle = BUS_GLASS;
-  for (const y of [30, 40, 50]) {
-    pane(11.4, y);
-    pane(25.9, y);
-  }
-  draw.fillStyle = BUS_RED;
-  draw.beginPath();
-  draw.moveTo(20, 62);
-  draw.lineTo(23.2, 59.8);
-  draw.lineTo(26.4, 62);
-  draw.lineTo(25.2, 65.2);
-  draw.lineTo(23.2, 64.1);
-  draw.lineTo(21.2, 65.2);
-  draw.closePath();
-  draw.fill();
+  livery();
+  box(11, 8, 18, 12, 3.5);
+  fillAndStroke(draw, BUS_GLASS, INK, 1.2);
+  box(11, 70, 18, 4, 1, BUS_BUMPER);
+  box(11, 26, 3.5, 34, 1, BUS_GREY);
+  box(25.5, 26, 3.5, 34, 1, BUS_GREY);
+  for (const y of [30, 40, 50]) for (const x of [11.4, 25.9]) box(x, y, 2.7, 7, 0.4, BUS_GLASS);
+  emblem?.();
   draw.restore();
-  body();
+  box(7, 4, 26, 72, 9);
   draw.strokeStyle = INK;
   draw.lineWidth = 2.2;
   draw.stroke();
 }
 
-/** Top-down STO electric bus in a 40x80 space, nose pointing up, matching the blue/teal/lime chevron livery. */
+function ocTranspoBus(draw: CanvasRenderingContext2D) {
+  const rear = () => {
+    draw.beginPath();
+    draw.roundRect(7, 64, 26, 12, 6);
+    draw.fillStyle = BUS_RED;
+    draw.fill();
+  };
+  const emblem = () => {
+    draw.fillStyle = BUS_RED;
+    polygon(draw, [[20, 62], [23.2, 59.8], [26.4, 62], [25.2, 65.2], [23.2, 64.1], [21.2, 65.2]]);
+    draw.fill();
+  };
+  bus(draw, BUS_RED, rear, emblem);
+}
+
 function stoBus(draw: CanvasRenderingContext2D) {
-  const body = () => {
-    draw.beginPath();
-    draw.roundRect(7, 4, 26, 72, 9);
-  };
-  const pane = (x: number, y: number) => {
-    draw.beginPath();
-    draw.roundRect(x, y, 2.7, 7, 0.4);
-    draw.fill();
-  };
-  const chevron = (topY: number, band: number, fill: string) => {
-    draw.fillStyle = fill;
-    draw.beginPath();
-    draw.moveTo(20, topY);
-    draw.lineTo(33, topY + 13);
-    draw.lineTo(33, topY + 13 + band);
-    draw.lineTo(20, topY + band);
-    draw.lineTo(7, topY + 13 + band);
-    draw.lineTo(7, topY + 13);
-    draw.closePath();
-    draw.fill();
-  };
-  body();
-  draw.fillStyle = BUS_WHITE;
-  draw.fill();
-  draw.save();
-  body();
-  draw.clip();
-  // Royal blue nose cap, matching the OC Transpo windshield framing.
-  draw.fillStyle = STO_BLUE;
-  draw.beginPath();
-  draw.moveTo(7, 22);
-  draw.lineTo(7, 13);
-  draw.arcTo(7, 4, 20, 4, 9);
-  draw.arcTo(33, 4, 33, 13, 9);
-  draw.lineTo(33, 22);
-  draw.closePath();
-  draw.fill();
-  // Forward-pointing lime green, teal, and royal blue chevrons with even white gaps.
-  chevron(25, 10, STO_GREEN);
-  chevron(38, 10, STO_TEAL);
-  draw.fillStyle = STO_BLUE;
-  draw.beginPath();
-  draw.moveTo(20, 51);
-  draw.lineTo(33, 64);
-  draw.lineTo(33, 76);
-  draw.lineTo(7, 76);
-  draw.lineTo(7, 64);
-  draw.closePath();
-  draw.fill();
-  // Windshield and rear bumper.
-  draw.beginPath();
-  draw.roundRect(11, 8, 18, 12, 3.5);
-  draw.fillStyle = BUS_GLASS;
-  draw.fill();
-  draw.strokeStyle = INK;
-  draw.lineWidth = 1.2;
-  draw.stroke();
-  draw.beginPath();
-  draw.roundRect(11, 70, 18, 4, 1);
-  draw.fillStyle = BUS_BUMPER;
-  draw.fill();
-  // Side window frames and glass panes, matching the OC Transpo bus icon.
-  draw.fillStyle = BUS_GREY;
-  draw.beginPath();
-  draw.roundRect(11, 26, 3.5, 34, 1);
-  draw.fill();
-  draw.beginPath();
-  draw.roundRect(25.5, 26, 3.5, 34, 1);
-  draw.fill();
-  draw.fillStyle = BUS_GLASS;
-  for (const y of [30, 40, 50]) {
-    pane(11.4, y);
-    pane(25.9, y);
-  }
-  draw.restore();
-  body();
-  draw.strokeStyle = INK;
-  draw.lineWidth = 2.2;
-  draw.stroke();
+  bus(draw, STO_BLUE, () => {
+    for (const [top, end, middle, colour] of [[25, 48, 35, STO_GREEN], [38, 61, 48, STO_TEAL], [51, 76, 76, STO_BLUE]] as const) {
+      draw.fillStyle = colour;
+      polygon(draw, [[20, top], [33, top + 13], [33, end], [20, middle], [7, end], [7, top + 13]]);
+      draw.fill();
+    }
+  });
 }
 
 /** A triangle with its tip at (x, tipY) and its base at baseY, pointing up. */
 function arrowHead(draw: CanvasRenderingContext2D, x: number, tipY: number, baseY: number, halfWidth: number, fill = INK, stroke = '#fff') {
-  draw.beginPath();
-  draw.moveTo(x, tipY);
-  draw.lineTo(x + halfWidth, baseY);
-  draw.lineTo(x, baseY - 2.5);
-  draw.lineTo(x - halfWidth, baseY);
-  draw.closePath();
-  draw.fillStyle = fill;
-  draw.fill();
-  draw.strokeStyle = stroke;
-  draw.lineWidth = 1.5;
+  polygon(draw, [[x, tipY], [x + halfWidth, baseY], [x, baseY - 2.5], [x - halfWidth, baseY]]);
   draw.lineJoin = 'round';
-  draw.stroke();
+  fillAndStroke(draw, fill, stroke, 1.5);
 }
 
 function disc(draw: CanvasRenderingContext2D, size: number, fill: string, stroke: string, lineWidth: number) {
   draw.beginPath();
   draw.arc(size / 2, size / 2, size / 2 - lineWidth / 2 - 1, 0, 2 * Math.PI);
-  draw.fillStyle = fill;
-  draw.fill();
-  draw.strokeStyle = stroke;
-  draw.lineWidth = lineWidth;
-  draw.stroke();
+  fillAndStroke(draw, fill, stroke, lineWidth);
 }
 
 function letter(draw: CanvasRenderingContext2D, size: number, text: string, font: string, fill = '#fff') {
