@@ -1127,6 +1127,36 @@ progress {
   line-height: 1;
 }
 
+.cycle-mark {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  vertical-align: middle;
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cycle-mark circle {
+  fill: var(--bike);
+  stroke: var(--bike);
+  stroke-width: 2;
+}
+
+.cycle-mark-outlined {
+  stroke: var(--bike);
+}
+
+.cycle-mark-outlined circle {
+  fill: var(--paper);
+}
+
+.things .cycle-mark {
+  align-self: center;
+}
+
 .badge {
   display: inline-block;
   min-inline-size: 1.75rem;

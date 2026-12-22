@@ -1,4 +1,5 @@
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibre } from 'maplibre-gl';
+import { CYCLE_MARK_SIZE, paintCycleMark } from '../park-and-cycle-mark.ts';
 import { BUS_BLUE } from '../route-colour.ts';
 import type { Theme } from '../theme.ts';
 
@@ -31,7 +32,7 @@ export type Feature = {
   properties: Record<string, string | number | boolean>;
 };
 
-const SOURCES = ['legs', 'badges', 'stops', 'lots', 'events', 'buses', 'inspected', 'ends', 'own-buses'] as const;
+const SOURCES = ['legs', 'badges', 'stops', 'lots', 'park-and-cycle', 'events', 'buses', 'inspected', 'ends', 'own-buses'] as const;
 export type SourceName = (typeof SOURCES)[number];
 
 export function busBody(tripId: string): 'sto-bus-body' | 'bus-body' {
@@ -61,6 +62,8 @@ export function addOverlay(map: MapLibre, theme: Theme = 'light') {
     draw.stroke();
     letter(draw, size, 'P', '700 13px sans-serif', palette.surface);
   });
+  addImage(map, 'park-and-cycle', CYCLE_MARK_SIZE, (draw) => paintCycleMark(draw, { fill: palette.bike, edge: palette.surface, bicycle: palette.surface }));
+  addImage(map, 'park-and-cycle-outlined', CYCLE_MARK_SIZE, (draw) => paintCycleMark(draw, { fill: palette.surface, edge: palette.bike, bicycle: palette.bike }));
   addImage(map, 'start', 22, (draw, size) => disc(draw, size, palette.surface, palette.ink, 5));
   addImage(map, 'end', 22, (draw, size) => disc(draw, size, palette.ink, palette.surface, 2.5));
   addImage(
@@ -91,6 +94,7 @@ export function addOverlay(map: MapLibre, theme: Theme = 'light') {
   for (const source of SOURCES) map.addSource(source, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
   map.addLayer({ id: 'lots', type: 'symbol', source: 'lots', layout: { 'icon-image': 'lot', 'icon-allow-overlap': true } });
+  map.addLayer({ id: 'park-and-cycle', type: 'symbol', source: 'park-and-cycle', layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true } });
   map.addLayer({
     id: 'ride-casing',
     type: 'line',

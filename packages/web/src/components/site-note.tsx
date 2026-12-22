@@ -7,6 +7,21 @@ import { useCopy } from './locale.tsx';
 
 export const LICENCE_URL = 'https://ottawa.ca/en/city-hall/get-know-your-city/open-data/open-data-licence-version-20';
 
+const NCC_LICENCE_URL = {
+  en: 'https://open.canada.ca/en/open-government-licence-canada',
+  fr: 'https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada',
+} as const;
+
+/** The credit the licence asks for with the NCC's Park and Cycle lots. */
+export function NccCredit() {
+  const { language, copy } = useCopy();
+  return (
+    <>
+      {copy.credits.ncc} <a href={NCC_LICENCE_URL[language]}>{copy.credits.nccLicence}</a>.
+    </>
+  );
+}
+
 /** Links to the bug report form with the current path and query string attached when available. */
 export function ReportBugLink({ className }: { className?: string }) {
   const { language, copy } = useCopy();
