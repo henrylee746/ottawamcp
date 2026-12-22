@@ -8,6 +8,14 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'On a phone, the map now keeps your trip and the lot you picked above the bottom panel. Lot details scroll into view, map layers stay as you left them, parking space counts follow the NCC winter page, and “Go here” keeps the lot’s name.',
     fr: 'Sur un téléphone, la carte garde maintenant votre trajet et le stationnement choisi au-dessus du panneau du bas. La fiche d’un stationnement défile à l’écran, les couches de la carte restent comme vous les avez laissées, le nombre de places suit la page d’hiver de la CCN, et « Aller ici » conserve le nom du stationnement.',
   },
+  '#239': {
+    en: 'Departures and Routes now open straight on a map, starting with Rideau station and route 7, without a search page first. Search for another stop or route at the top of the page: clicking the field selects its text, so you can type right away.',
+    fr: 'Départs et Lignes s’ouvrent maintenant directement sur une carte, avec la station Rideau et la ligne 7, sans page de recherche au préalable. Cherchez un autre arrêt ou une autre ligne en haut de la page : un clic dans le champ sélectionne son texte, vous pouvez donc taper tout de suite.',
+  },
+  '#236': {
+    en: 'On a planned trip, the map now moves your bus along its route between position reports, and says that its place is an estimate. City-wide buses and the O-Train are unchanged.',
+    fr: 'Pour un trajet planifié, la carte déplace maintenant votre autobus le long de son circuit entre deux signalements et précise que sa position est estimée. Les autobus de toute la ville et l’O-Train ne changent pas.',
+  },
   '#217': {
     en: 'The MCP server was released as version 0.9.0.',
     fr: 'Le serveur MCP a été publié en version 0.9.0.',

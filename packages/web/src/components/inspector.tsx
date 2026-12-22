@@ -174,8 +174,8 @@ export function EventDetails({ event, ...shared }: Shared & { event: CityEvent }
   );
 }
 
-/** `bus` is as it was when chosen, and `now` is its latest position, if it still has one. */
-export function BusDetails({ bus, now, ...shared }: Shared & { bus: Bus; now: Bus | undefined }) {
+/** `bus` is as it was when chosen, and `now` is its latest position, if it still has one. `estimated` when the map moves it past that. */
+export function BusDetails({ bus, now, estimated, ...shared }: Shared & { bus: Bus; now: Bus | undefined; estimated: boolean }) {
   const { language, copy } = useCopy();
   const nowMs = useNow();
   return (
@@ -186,6 +186,7 @@ export function BusDetails({ bus, now, ...shared }: Shared & { bus: Bus; now: Bu
           <>
             {now.near_stop && `${copy.busNearStop(stopName(now.near_stop, language))} `}
             {copy.busSeen(clock(now.seen_at, language), ageText(secondsSince(now.seen_at, nowMs), language), isStoBus(now.trip_id) ? 'sto' : 'oc-transpo')}
+            {estimated && ` ${copy.busEstimated}`}
             {now.bus_notice && <strong className="live live-off">{busNoticeText(now.bus_notice, copy)}</strong>}
           </>
         ) : (

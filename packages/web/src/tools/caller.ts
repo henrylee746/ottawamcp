@@ -10,6 +10,7 @@ import {
   findStopInput,
   findStopOutput,
   liveBusesInput,
+  liveBusesMeta,
   liveBusesOutput,
   nextDeparturesInput,
   nextDeparturesOutput,
@@ -61,7 +62,10 @@ const readAnswer = {
     const meta = routeScheduleMeta.parse(_meta);
     return { ...routeScheduleOutput.parse(structuredContent), mapDirections: meta['ottawamcp/directions'] };
   },
-  live_buses: ({ structuredContent }: CallToolResult) => liveBusesOutput.parse(structuredContent),
+  live_buses: ({ structuredContent, _meta }: CallToolResult) => {
+    const meta = liveBusesMeta.parse(_meta);
+    return { ...liveBusesOutput.parse(structuredContent), tracks: meta['ottawamcp/tracks'] };
+  },
   service_status: ({ structuredContent }: CallToolResult) => serviceStatusOutput.parse(structuredContent),
   reliability: ({ structuredContent }: CallToolResult) => reliabilityOutput.parse(structuredContent),
   road_events: ({ structuredContent }: CallToolResult) => roadEventsOutput.parse(structuredContent),
