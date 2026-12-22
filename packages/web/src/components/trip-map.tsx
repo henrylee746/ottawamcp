@@ -11,7 +11,7 @@ import { blankMapStyle, mapStyleUrl, parseTheme } from '../theme.ts';
 import type { LotWithStatus } from '../use-park-and-cycle.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
-import { addOverlay, badgeImage, busBody, busImage, CITY_BUSES_ZOOM, type Feature, middleOf, nearestHit, point, type Position, setFeatures, type SourceName } from './map-overlay.ts';
+import { addOverlay, badgeImage, busBody, busImage, CITY_BUSES_ZOOM, type Feature, middleOf, nearestHit, point, type Position, setFeatures, showFarBuses, type SourceName } from './map-overlay.ts';
 import { useTheme } from './theme.tsx';
 
 setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
@@ -23,7 +23,7 @@ const SYMBOL_MARGIN = 16;
 const CREDITS_CLEARANCE = 64;
 /** How often a bus with an estimated position moves on the map. */
 const MOVE_MS = 250;
-const CLICKABLE = ['events', 'lots', 'park-and-cycle', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
+const CLICKABLE = ['events', 'lots', 'park-and-cycle', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
 
 export type Camera = { readonly center: Position; readonly zoom: number };
 
@@ -44,6 +44,8 @@ type Props = {
   /** The estimated movement of `ownBuses` and `otherBuses`. One without a track stays at its report. */
   tracks: Tracks;
   otherBuses: readonly Bus[];
+  /** Draws `otherBuses` as dots when zoomed out, instead of leaving them off. */
+  farBuses: boolean;
   inspected: Inspected | null;
   onInspect: (thing: Inspected) => void;
   onPick: (end: 'from' | 'to', latitude: number, longitude: number) => void;
@@ -62,7 +64,7 @@ type Trouble = 'unsupported' | 'no-background' | null;
 
 const busKey = (bus: Bus) => `${bus.trip_id} ${bus.bus_number}`;
 
-export default function TripMap({ view, legs, from, to, events, onRoute, lots, parkAndCycle, ownBuses, tracks, otherBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, onView, settled, sheetShare }: Props) {
+export default function TripMap({ view, legs, from, to, events, onRoute, lots, parkAndCycle, ownBuses, tracks, otherBuses, farBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, onView, settled, sheetShare }: Props) {
   const { copy } = useCopy();
   const { theme } = useTheme();
   const themeRef = useRef(theme);
@@ -260,6 +262,10 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     const at = inspectedAt();
     paint(shown, 'inspected', at ? [point(at)] : [], onlyIfMoved);
   });
+
+  useEffect(() => {
+    if (map) showFarBuses(map, farBuses);
+  }, [map, farBuses, styleVersion]);
 
   useEffect(() => {
     const tracked = new Set([...ownBuses, ...otherBuses].filter((bus) => trackOf(tracks, bus)).map(busKey));

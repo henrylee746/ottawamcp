@@ -1567,6 +1567,11 @@ td + td code {
   margin: 0;
 }
 
+/* A setting for how buses are drawn, set apart from the layers above it. */
+.layers-body .layers-experiment {
+  border-block-start: 1px solid var(--line);
+}
+
 .layers-body p:not(:empty) {
   padding-block: 2px 8px;
 }
