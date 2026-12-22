@@ -86,7 +86,7 @@
 }
 
 .endpoint-value code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -168,7 +168,7 @@
 .segment:focus-visible {
   position: relative;
   z-index: 1;
-  outline: 3px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: -3px;
 }
 
@@ -226,7 +226,7 @@
   gap: 8px;
   min-block-size: 40px;
   font-weight: 600;
-  color: var(--blue);
+  color: var(--accent);
   cursor: pointer;
   list-style: none;
 }
@@ -291,7 +291,7 @@
   border-radius: 4px;
   background: var(--code-bg);
   color: var(--code-ink);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.875rem;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -339,7 +339,7 @@
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--ground);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.8125rem;
 }
 
@@ -409,7 +409,7 @@
 }
 
 .tool-dl-row dt code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.875rem;
   font-weight: 700;
   overflow-wrap: anywhere;

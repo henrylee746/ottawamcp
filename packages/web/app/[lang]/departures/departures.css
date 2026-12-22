@@ -90,7 +90,7 @@
   inline-size: 44px;
   block-size: 44px;
   border: 1px solid var(--edge);
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .board-stage {

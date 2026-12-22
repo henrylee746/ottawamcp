@@ -82,7 +82,7 @@
 }
 
 .schedule-drawer-summary:focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: -3px;
 }
 
@@ -210,7 +210,7 @@
   align-items: center;
   justify-self: start;
   min-block-size: 44px;
-  color: var(--blue);
+  color: var(--accent);
   font-weight: 600;
   text-decoration: none;
 }
@@ -220,7 +220,7 @@
 }
 
 .schedule-route-link:focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -273,7 +273,7 @@
 }
 
 .route-map-directions button:focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -293,7 +293,7 @@
 }
 
 .route-stop-popup a {
-  color: var(--blue);
+  color: var(--accent);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 0.2em;

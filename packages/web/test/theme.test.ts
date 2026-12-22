@@ -83,12 +83,12 @@ test('mapStyleUrl and blankMapStyle return theme-specific map styles', () => {
   assert.deepEqual(blankMapStyle('light'), {
     version: 8,
     sources: {},
-    layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#E4EAEF' } }],
+    layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#F2F2F2' } }],
   });
   assert.deepEqual(blankMapStyle('dark'), {
     version: 8,
     sources: {},
-    layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#0F161E' } }],
+    layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#0A0A0A' } }],
   });
 });
 
