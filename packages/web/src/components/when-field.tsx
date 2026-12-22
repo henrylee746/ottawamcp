@@ -1,15 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useId, useRef, useState } from 'react';
-import { DayPicker, TZDate } from 'react-day-picker';
-import { enCA, frCA } from 'react-day-picker/locale';
 import { dateAndClock, ottawaNow } from '../ottawa-time.ts';
 import type { When } from '../trip-url.ts';
 import { useCopy } from './locale.tsx';
 
+const Calendar = dynamic(() => import('./calendar.tsx').then((mod) => mod.Calendar), { loading: () => <div className="calendar-loading" /> });
+
 const COMMIT_MS = 600;
-const OTTAWA = 'America/Toronto';
-const CALENDAR_LOCALE = { en: enCA, fr: frCA } as const;
 
 export function WhenField({ when, onChange }: { when: When; onChange: (when: When) => void }) {
   const { copy } = useCopy();
@@ -55,8 +54,6 @@ function DateTimePicker({ value, onCommit }: { value: string; onCommit: (value: 
     const timer = setTimeout(() => commitRef.current(draft), COMMIT_MS);
     return () => clearTimeout(timer);
   }, [draft, value]);
-  const [year, month, day] = draft.slice(0, 10).split('-').map(Number);
-  const selected = new TZDate(year!, month! - 1, day!, OTTAWA);
   const date = draft.slice(0, 10);
   const time = draft.slice(11, 16);
 
@@ -69,15 +66,7 @@ function DateTimePicker({ value, onCommit }: { value: string; onCommit: (value: 
         {dateAndClock(draft, language)}
       </button>
       <div id={`${id}-popover`} popover="auto" role="dialog" aria-labelledby={`${id}-label`} className="date-time-popover">
-        <DayPicker
-          mode="single"
-          required
-          timeZone={OTTAWA}
-          locale={CALENDAR_LOCALE[language]}
-          selected={selected}
-          defaultMonth={selected}
-          onSelect={(picked) => setDraft(`${ottawaNow(picked.getTime()).slice(0, 10)}T${time}`)}
-        />
+        <Calendar language={language} date={date} onPick={(picked) => setDraft(`${picked}T${time}`)} />
         <label className="time-field">
           {copy.time}
           <input type="time" value={time} onChange={(event) => event.target.value && setDraft(`${date}T${event.target.value}`)} />
