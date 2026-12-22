@@ -51,7 +51,7 @@
   overflow: auto;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .stop-search li button {
@@ -73,15 +73,17 @@
   font: inherit;
   width: 6em;
   padding: 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .board-bar button {
   font: inherit;
   padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
   background: var(--paper);
 }
 

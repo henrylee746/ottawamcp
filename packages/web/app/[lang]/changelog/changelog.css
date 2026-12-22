@@ -3,7 +3,7 @@
   padding: 0;
   list-style: none;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--paper);
 }
 
