@@ -394,6 +394,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   const timezone = metaValue('timezone');
   let timetable: Timetable | null = null;
   const dayTypeCache = new Map<string, DayType | null>();
+  const headsignCache = new Map<string, string | null>();
   const stopNameCache = new Map<string, string | null>();
   const activeKeyCache = new Map<number, string>();
   const scheduledCountCache = new Map<string, number>();
@@ -543,8 +544,13 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       return new Map((platformsQuery.all(code) as PlatformRow[]).map(({ gtfs_id: gtfsId, platform }) => [gtfsId, platform] as const));
     },
     headsign(gtfsId) {
-      const row = headsignQuery.get(gtfsId) as { headsign: string } | undefined;
-      return row ? row.headsign : null;
+      let headsign = headsignCache.get(gtfsId);
+      if (headsign === undefined) {
+        const row = headsignQuery.get(gtfsId) as { headsign: string } | undefined;
+        headsign = row ? row.headsign : null;
+        headsignCache.set(gtfsId, headsign);
+      }
+      return headsign;
     },
     stopName(gtfsId, agency) {
       const cacheKey = `${agency ?? ''}\0${gtfsId}`;
