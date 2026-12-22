@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#239': {
+    en: 'Departures and Routes now open straight on a map, starting with Rideau station and route 7, without a search page first. Search for another stop or route at the top of the page.',
+    fr: 'Départs et Lignes s’ouvrent maintenant directement sur une carte, avec la station Rideau et la ligne 7, sans page de recherche au préalable. Cherchez un autre arrêt ou une autre ligne en haut de la page.',
+  },
   '#217': {
     en: 'The MCP server was released as version 0.9.0.',
     fr: 'Le serveur MCP a été publié en version 0.9.0.',
