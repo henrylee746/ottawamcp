@@ -9,7 +9,7 @@ import { blankMapStyle, mapStyleUrl, parseTheme } from '../theme.ts';
 import type { LotWithStatus } from '../use-park-and-cycle.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
-import { addOverlay, badgeImage, busBody, busImage, type Feature, middleOf, nearestHit, point, type Position, setFeatures } from './map-overlay.ts';
+import { addOverlay, badgeImage, busBody, busImage, type Feature, middleOf, nearestHit, point, type Position, setFeatures, type SourceName } from './map-overlay.ts';
 import { useTheme } from './theme.tsx';
 
 setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
@@ -231,12 +231,20 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
   const drawOtherBuses = useEffectEvent((shown: MapLibre, fontFamily: string) => {
     setFeatures(shown, 'buses', otherBuses.map((bus) => busFeature(shown, bus, false, fontFamily)));
   });
-  const drawOwnBuses = useEffectEvent((shown: MapLibre, fontFamily: string) => {
-    setFeatures(shown, 'own-buses', ownBuses.map((bus) => busFeature(shown, bus, true, fontFamily)));
+  /** The places last given to the map for each source that moves. */
+  const paintedRef = useRef(new Map<SourceName, string>());
+  function paint(shown: MapLibre, source: SourceName, features: Feature[], onlyIfMoved: boolean) {
+    const places = JSON.stringify(features.map(({ geometry }) => geometry.coordinates));
+    if (onlyIfMoved && places === paintedRef.current.get(source)) return;
+    paintedRef.current.set(source, places);
+    setFeatures(shown, source, features);
+  }
+  const drawOwnBuses = useEffectEvent((shown: MapLibre, fontFamily: string, onlyIfMoved = false) => {
+    paint(shown, 'own-buses', ownBuses.map((bus) => busFeature(shown, bus, true, fontFamily)), onlyIfMoved);
   });
-  const drawRing = useEffectEvent((shown: MapLibre) => {
+  const drawRing = useEffectEvent((shown: MapLibre, onlyIfMoved = false) => {
     const at = inspectedAt();
-    setFeatures(shown, 'inspected', at ? [point(at)] : []);
+    paint(shown, 'inspected', at ? [point(at)] : [], onlyIfMoved);
   });
 
   useEffect(() => {
@@ -263,8 +271,8 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
       drawOwnBuses(map, fontFamily);
       if (tracked.size === 0) return;
       timer = setInterval(() => {
-        drawOwnBuses(map, fontFamily);
-        if (inspected?.kind === 'bus') drawRing(map);
+        drawOwnBuses(map, fontFamily, true);
+        if (inspected?.kind === 'bus') drawRing(map, true);
       }, MOVE_MS);
     });
     return () => {
