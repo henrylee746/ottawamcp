@@ -273,7 +273,9 @@ export function Planner({
   const watchedNow = useTool('live_buses', watched ? { trip_ids: [watched.trip_id] } : null, busMinutes);
   const cityBuses = useTool('live_buses', anyBuses ? { limit: 2000 } : null, busMinutes);
   const allBuses = busesOf(cityBuses);
-  const inView = useMemo(() => tripsInView(allBuses, busView, layers), [allBuses, busView, layers]);
+  /** The tracks of the last answer for the view, which choose what the next one asks for. */
+  const [heldTracks, setHeldTracks] = useState<Tracks>(NO_TRACKS);
+  const inView = useMemo(() => tripsInView(allBuses, busView, layers, heldTracks), [allBuses, busView, layers, heldTracks]);
   const inViewNow = useToolKeepingLast('live_buses', inView.length > 0 ? { trip_ids: inView, limit: 2000 } : null, busMinutes);
   const viewBuses = busesOf(inViewNow);
   // The answer that already draws the bus goes first, because `watchedNow` can hold a newer report, which would move the bus on a click.
@@ -285,6 +287,7 @@ export function Planner({
   const rideTracks = tracksOf(ridesNow);
   const watchedTracks = tracksOf(watchedFrom);
   const viewTracks = tracksOf(inViewNow);
+  if (viewTracks !== heldTracks) setHeldTracks(viewTracks);
   const tracks = useMemo(() => ({ ...viewTracks, ...watchedTracks, ...rideTracks }), [viewTracks, watchedTracks, rideTracks]);
   const otherBuses = useMemo(() => filterOtherBuses(viewBuses, ownBuses, layers), [viewBuses, ownBuses, layers]);
 

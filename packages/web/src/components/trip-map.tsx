@@ -329,7 +329,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     const { clientWidth, clientHeight } = shown.getContainer();
     const covered = underSheet(shown);
     // Any part of a bus showing is enough, because moving for a bus refits the trip and changes the zoom.
-    const margin = inspected?.kind === 'bus' ? 0 : SYMBOL_MARGIN;
+    const margin = inspected?.kind === 'bus' ? -SYMBOL_MARGIN : SYMBOL_MARGIN;
     if (x >= margin && x <= clientWidth - margin && y >= margin && y <= clientHeight - covered - margin) return;
     // How far the bus is from the trip is what the rider wants to see.
     if (inspected?.kind === 'bus') show(shown, [at]);

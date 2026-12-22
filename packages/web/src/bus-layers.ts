@@ -1,3 +1,5 @@
+import type { Tracks } from './bus-track.ts';
+
 export type BusLayerChoice = { readonly ocBuses: boolean; readonly stoBuses: boolean };
 
 /** What the map shows, or null while it is too far out for city buses or not ready. */
@@ -5,8 +7,8 @@ export type BusView = { readonly west: number; readonly south: number; readonly 
 
 /** The most `trip_ids` that `live_buses` takes. */
 const MAX_TRIPS = 500;
-/** Degrees. A bus is drawn up to about 1 km ahead of its report, so one reported just outside the view can be in it. */
-const VIEW_EDGE = 0.015;
+/** Degrees, about 2 km. A bus is drawn ahead of its report, so one reported just outside the view can be in it. */
+const VIEW_EDGE = 0.025;
 
 export function isStoBus(tripId: string): boolean {
   return tripId.includes(':sto:');
@@ -24,16 +26,23 @@ export function filterOtherBuses<B extends { readonly trip_id: string }>(
   });
 }
 
-/** The trips to ask positions for: those with a bus of a checked agency in `view`. It does not depend on which bus is open, so a click never changes the request. */
+/**
+ * The trips to ask positions for: those with a bus of a checked agency reported in `view`, or whose track in `held`
+ * crosses it, because a fast bus is drawn far ahead of its report. It does not depend on which bus is open, so a
+ * click never changes the request.
+ */
 export function tripsInView(
   allBuses: readonly { readonly trip_id: string; readonly latitude: number; readonly longitude: number }[],
   view: BusView,
   layers: BusLayerChoice,
+  held: Tracks,
 ): string[] {
   if (!view) return [];
+  const within = (longitude: number, latitude: number, edge: number) =>
+    longitude >= view.west - edge && longitude <= view.east + edge && latitude >= view.south - edge && latitude <= view.north + edge;
   const inside = filterOtherBuses(allBuses, [], layers).filter(
-    ({ latitude, longitude }) =>
-      longitude >= view.west - VIEW_EDGE && longitude <= view.east + VIEW_EDGE && latitude >= view.south - VIEW_EDGE && latitude <= view.north + VIEW_EDGE,
+    ({ trip_id, latitude, longitude }) =>
+      within(longitude, latitude, VIEW_EDGE) || Object.values(held[trip_id] ?? {}).some((track) => track.some(([, , lon, lat]) => within(lon, lat, 0))),
   );
   return [...new Set(inside.map((bus) => bus.trip_id))].sort().slice(0, MAX_TRIPS);
 }

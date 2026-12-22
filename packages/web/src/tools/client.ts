@@ -48,13 +48,15 @@ export type ToolState<T extends ToolName> =
 type Settled<T extends ToolName> = { readonly key: string; readonly reply: ToolReply<T>; readonly stale: boolean };
 
 /**
- * The answer of `tool` for `input`, or idle while `input` is null. An answer for an earlier input is never
- * shown. Changing `refresh` asks again and keeps the current answer until the new one arrives.
+ * The answer of `tool` for `input`, or idle while `input` is null, which forgets the answer. An answer for an
+ * earlier input is never shown. Changing `refresh` asks again and keeps the current answer until the new one arrives.
  */
 export function useTool<T extends ToolName>(tool: T, input: ToolArguments<T> | null, refresh = 0): ToolState<T> {
   const key = input && JSON.stringify(input);
   const [settled, setSettled] = useState<Settled<T> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Asking again after a pause must not show what was true before it.
+  if (key === null && settled !== null) setSettled(null);
 
   useEffect(() => {
     if (key === null) return;
