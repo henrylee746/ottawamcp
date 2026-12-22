@@ -36,7 +36,7 @@ const HTML_CHECKS = [
   ['/en/playground', ['Try the tools', 'Is the data fresh?']],
   ['/en/reliability', ['How often OC Transpo and STO buses run late', 'Recording has only just started on this server']],
   ['/en/departures', ['Stop code']],
-  ['/en/routes', ['Route timetable']],
+  ['/en/routes?route=1', ['Route timetable']],
   ['/en/report', ['Report a bug']],
   ['/fr/report', ['Signaler un bogue']],
 ];
