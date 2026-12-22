@@ -89,6 +89,9 @@ export function assignLanguage(trip: Trip, language: Language): Trip {
   return { ...trip, from: own(trip.from), to: own(trip.to) };
 }
 
+/** The trip behind the home page's example button, Carleton to Parliament, which offers O-Train and bus options. */
+export const EXAMPLE_TRIP = { from: { kind: 'stop', code: '3062' }, to: { kind: 'stop', code: '3052' } } as const;
+
 /** A point from the device, rounded to about 100 m because it ends up in a URL people share. */
 export function devicePoint(latitude: number, longitude: number): Place {
   return { kind: 'point', latitude: Number(latitude.toFixed(3)), longitude: Number(longitude.toFixed(3)) };

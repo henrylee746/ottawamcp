@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#229': {
+    en: 'Switching between English and French on the trip planner now keeps your map layers, map position, open stop or event panel, and panel height on phones. The home page example now shows Carleton to Parliament, which offers both O-Train and bus options.',
+    fr: 'Passer de l’anglais au français dans le planificateur conserve maintenant les couches de la carte, la position de la carte, le panneau d’arrêt ou de perturbation ouvert et la hauteur du panneau sur mobile. L’exemple de la page d’accueil montre maintenant Carleton à Parlement, qui offre des trajets en O-Train et en autobus.',
+  },
   '#228': {
     en: 'The trip detail panel now keeps its day-ahead road-event check updated automatically, shares one timer across its ride legs, and notes in the bus panel that STO positions typically run about a minute behind real time.',
     fr: 'Le panneau de détail du trajet met maintenant automatiquement à jour sa vérification des perturbations routières au-delà de 24 heures, partage une seule minuterie entre les tronçons, et précise dans le panneau d’autobus que les positions de la STO ont généralement environ 1 min de retard.',
