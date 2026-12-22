@@ -21,7 +21,7 @@ import { CityLists } from './city-lists.tsx';
 import { FeedStatusBar } from './feed-status-bar.tsx';
 import { LICENCE_URL, NccCredit, ReportBugLink } from './site-note.tsx';
 import { StoCredit } from './sto-credit.tsx';
-import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails } from './inspector.tsx';
+import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails, type NamedSpot } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
 import { useCopy } from './locale.tsx';
 import { type Commute, Options } from './options.tsx';
@@ -47,7 +47,6 @@ const rememberedStops = new Map<string, KnownStop>();
 
 type Layers = { readonly events: boolean; readonly lots: boolean; readonly parkAndCycle: boolean; readonly ocBuses: boolean; readonly stoBuses: boolean };
 type Carried = {
-  readonly layers: Layers;
   readonly layersOpen: boolean;
   readonly inspected: Inspected | null;
   readonly sheetSnap: SheetSnap;
@@ -55,6 +54,9 @@ type Carried = {
 };
 
 const DEFAULT_LAYERS: Layers = { events: true, lots: false, parkAndCycle: false, ocBuses: false, stoBuses: false };
+
+// Outlives the planner, so that a visit to another page does not reset the layers.
+let chosenLayers = DEFAULT_LAYERS;
 
 // Switching language remounts the whole page. The language link leaves what the rider was looking at here for the next one.
 let carried: Carried | null = null;
@@ -109,7 +111,10 @@ export function Planner({
     carried = null;
   }, []);
   const [inspected, setInspected] = useState<Inspected | null>(restored?.inspected ?? null);
-  const [layers, setLayers] = useState(restored?.layers ?? DEFAULT_LAYERS);
+  const [layers, setLayers] = useState(() => chosenLayers);
+  useEffect(() => {
+    chosenLayers = layers;
+  }, [layers]);
   const [layersOpen, setLayersOpen] = useState(restored?.layersOpen ?? false);
   const cameraRef = useRef(restored?.camera ?? null);
   const layersRef = useRef<HTMLDetailsElement>(null);
@@ -379,7 +384,7 @@ export function Planner({
             <h1>{copy.title}</h1>
             <div className="header-controls">
               <ThemeToggle />
-              <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false} onNavigate={() => (carried = { layers, layersOpen, inspected, sheetSnap, camera: cameraRef.current })}>
+              <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false} onNavigate={() => (carried = { layersOpen, inspected, sheetSnap, camera: cameraRef.current })}>
                 {copy.otherLanguage}
               </Link>
             </div>
@@ -463,6 +468,8 @@ export function Planner({
           onUserZoom={() => setSheetSnap(snapOnUserZoom)}
           initialCamera={restored?.camera ?? null}
           onCamera={(camera) => (cameraRef.current = camera)}
+          // A sheet raised past half leaves too little map to aim at, so it counts as half.
+          sheetShare={Math.min(sheetHeight, SHEET_HEIGHTS.split) / 100}
           settled={plan.status !== 'loading'}
         />
         <details
@@ -558,8 +565,9 @@ export function Planner({
 
   function inspector(thing: Inspected, onClose: (() => void) | null) {
     const shared = { onClose, backLabel: request ? copy.back : copy.close };
-    const startAt = ({ latitude, longitude }: { latitude: number; longitude: number }) => setTrip({ from: chosenPoint(latitude, longitude) });
-    const endAt = ({ latitude, longitude }: { latitude: number; longitude: number }) => setTrip({ to: chosenPoint(latitude, longitude) });
+    const lotPoint = ({ latitude, longitude, name }: NamedSpot) => namedPoint(latitude, longitude, name);
+    const startAt = (lot: NamedSpot) => setTrip({ from: lotPoint(lot) });
+    const endAt = (lot: NamedSpot) => setTrip({ to: lotPoint(lot) });
     switch (thing.kind) {
       case 'stop': {
         const place: Place = { kind: 'stop', code: thing.code };

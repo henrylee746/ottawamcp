@@ -1,7 +1,7 @@
 import * as z from 'zod/v4';
 import type { ParkAndCycleLot, ParkAndCycleReply, Season } from '../park-and-cycle.ts';
 import type { ToolFailure } from './caller.ts';
-import { parseWinterPage, WINTER_PAGE_URL, type WinterPage, winterPageSeason } from './ncc-winter-page.ts';
+import { parseWinterPage, WINTER_PAGE_URL, type WinterPage, winterPageLot } from './ncc-winter-page.ts';
 import { waitSeconds } from './rate-limit.ts';
 import { createTtlCache, type TtlCache } from './ttl-cache.ts';
 
@@ -33,7 +33,7 @@ const row = z.object({
 
 /**
  * Throws when the body is not a feature list, such as the error ArcGIS sends with HTTP 200.
- * Where the NCC winter parking page and the feed's season disagree, the page wins.
+ * Where the NCC winter parking page and the feed disagree, the page wins.
  */
 export function parseParkAndCycle(body: unknown, winterPage: WinterPage | null = null): ParkAndCycleLot[] {
   const { features } = z.object({ features: z.array(z.unknown()) }).parse(body);
@@ -49,7 +49,7 @@ export function parseParkAndCycle(body: unknown, winterPage: WinterPage | null =
     // Some names, such as "Visitor Centre", only make sense inside the park.
     const inGatineauPark = properties.PORTFOLIO === 'GATINEAU PARK';
     const [longitude, latitude] = geometry.coordinates;
-    const pageSeason = winterPage && winterPageSeason(winterPage, { name: en, number: properties.NUMBER_, portfolio: properties.PORTFOLIO });
+    const onPage = winterPage && winterPageLot(winterPage, { name: en, number: properties.NUMBER_, portfolio: properties.PORTFOLIO });
     return [
       {
         id: properties.OBJECTID,
@@ -59,9 +59,10 @@ export function parseParkAndCycle(body: unknown, winterPage: WinterPage | null =
         },
         latitude,
         longitude,
-        capacity: properties.CAPACITY && properties.CAPACITY > 0 ? properties.CAPACITY : null,
-        season: pageSeason ?? SEASONS[properties.SEASON] ?? 'unknown',
-        paid: FEES[properties.FEE] ?? null,
+        capacity: onPage?.capacity || (properties.CAPACITY && properties.CAPACITY > 0 ? properties.CAPACITY : null),
+        season: onPage?.season ?? SEASONS[properties.SEASON] ?? 'unknown',
+        // The page marks paid lots, but says nothing by leaving the mark out.
+        paid: onPage?.paid || (FEES[properties.FEE] ?? null),
       },
     ];
   });

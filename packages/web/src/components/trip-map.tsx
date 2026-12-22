@@ -16,6 +16,8 @@ setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url)
 const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 /** How far from a symbol a click still counts as on it. */
 const CLICK_REACH = 12;
+/** A symbol nearer than this to the edge of what shows is only partly on screen. */
+const EDGE = 32;
 const CLICKABLE = ['events', 'lots', 'park-and-cycle', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
 
 export type Camera = { readonly center: Position; readonly zoom: number };
@@ -45,11 +47,13 @@ type Props = {
   onCamera: (camera: Camera) => void;
   /** False while the trip is still being planned, so its legs are not drawn yet. */
   settled: boolean;
+  /** How much of the map's height the bottom sheet covers on a phone. */
+  sheetShare: number;
 };
 
 type Trouble = 'unsupported' | 'no-background' | null;
 
-export default function TripMap({ view, legs, from, to, events, onRoute, lots, parkAndCycle, ownBuses, otherBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, settled }: Props) {
+export default function TripMap({ view, legs, from, to, events, onRoute, lots, parkAndCycle, ownBuses, otherBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, settled, sheetShare }: Props) {
   const { copy } = useCopy();
   const { theme } = useTheme();
   const themeRef = useRef(theme);
@@ -235,15 +239,17 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     setFeatures(map, 'inspected', inspectedAt ? [point(inspectedAt)] : []);
   }, [map, inspectedAt, styleVersion]);
 
+  const wideScreen = () => window.matchMedia('(min-width: 900px)').matches;
+  const underSheet = (shown: MapLibre) => (wideScreen() ? 0 : Math.round(shown.getContainer().clientHeight * sheetShare));
+
   const show = useEffectEvent((shown: MapLibre, also: readonly Position[] = []) => {
     const positions = [...also, ...legs.flatMap((leg) => leg.path), ...(from ? [from] : []), ...(to ? [to] : [])];
     if (positions.length === 0) return;
     const bounds = positions.reduce((all, position) => all.extend(position), new LngLatBounds());
-    const containerEl = shown.getContainer();
-    const mobile = containerEl.clientWidth < 900;
-    const padding = mobile
-      ? { top: 76, right: 64, bottom: Math.round(containerEl.clientHeight * 0.54), left: 32 }
-      : { top: 152, right: 72, bottom: 64, left: 64 };
+    // The map credits sit on top of the sheet, so the phone needs room for them too.
+    const padding = wideScreen()
+      ? { top: 152, right: 72, bottom: 64, left: 64 }
+      : { top: 76, right: 64, bottom: underSheet(shown) + 64, left: 32 };
     shown.fitBounds(bounds, { padding, maxZoom: 15 });
   });
   useEffect(() => {
@@ -260,10 +266,14 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
 
   // Not when the thing itself moves, so a bus does not pull the map back after the rider has looked elsewhere.
   const bringIntoView = useEffectEvent((shown: MapLibre) => {
-    if (!inspectedAt || shown.getBounds().contains(inspectedAt)) return;
+    if (!inspectedAt) return;
+    const { x, y } = shown.project(inspectedAt);
+    const { clientWidth, clientHeight } = shown.getContainer();
+    const covered = underSheet(shown);
+    if (x >= EDGE && x <= clientWidth - EDGE && y >= EDGE && y <= clientHeight - covered - EDGE) return;
     // How far the bus is from the trip is what the rider wants to see.
     if (inspected?.kind === 'bus') show(shown, [inspectedAt]);
-    else shown.easeTo({ center: inspectedAt });
+    else shown.easeTo({ center: inspectedAt, offset: [0, -covered / 2] });
   });
   useEffect(() => {
     if (map && (inspected === null || inspected !== restoredInspected.current)) bringIntoView(map);
