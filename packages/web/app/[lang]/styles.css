@@ -1411,6 +1411,14 @@ dd {
   margin-block-end: 8px;
 }
 
+.more-quiet > .credits {
+  margin-block-start: 0;
+}
+
+.more-quiet + .more-quiet {
+  margin-block-start: 0;
+}
+
 .tool-log-list {
   display: grid;
   gap: 8px;
@@ -1817,8 +1825,18 @@ td + td code {
   .back,
   .footer,
   .ai-footer,
-  .more-quiet {
+  .more-quiet:not(.print-credits),
+  .print-credits > summary {
     display: none !important;
+  }
+
+  .more-quiet.print-credits {
+    margin-block-start: 16px;
+  }
+
+  .print-credits::details-content {
+    content-visibility: visible;
+    block-size: auto;
   }
 
   .print-summary {
