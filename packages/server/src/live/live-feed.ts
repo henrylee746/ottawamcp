@@ -1,5 +1,6 @@
 import { cached } from '../cached.ts';
 import { type LiveTrip, type LiveTrips, readTripUpdates } from './trip-updates.ts';
+import { stillBuses } from './still-buses.ts';
 import { type LiveBuses, readVehicles } from './vehicles.ts';
 
 export type LiveReading<T = LiveTrips> =
@@ -74,9 +75,10 @@ function publicDetail(error: unknown): string | null {
 /** One copy of each OC Transpo feed, shared by every request and fetched at most twice a minute. */
 export function createLiveFeed(apiKey: string | undefined, fetchFeed: FetchLive = fetchLive, clock: () => number = Date.now): LiveFeed {
   const absent = apiKey ? null : 'No OC Transpo API key is set up on this server.';
+  const still = stillBuses(MAX_AGE_SECONDS);
   return {
     trips: cachedLiveReading('OC Transpo', absent, () => fetchFeed('trips', apiKey!).then(readTripUpdates), clock),
-    buses: cachedLiveReading('OC Transpo', absent, () => fetchFeed('buses', apiKey!).then(readVehicles), clock),
+    buses: cachedLiveReading('OC Transpo', absent, () => fetchFeed('buses', apiKey!).then(readVehicles).then(still), clock),
   };
 }
 

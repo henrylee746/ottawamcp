@@ -2,6 +2,7 @@ import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import { estimateFare, FareEstimateSchema } from '../fares.ts';
 import { distanceMeters, type LatLon } from '../geo.ts';
+import { type BusNotices, busNotices } from '../live/bus-notice.ts';
 import { tripRun } from '../live/feed-message.ts';
 import type { LiveFeed, LiveReading } from '../live/live-feed.ts';
 import { alertsFor, type ServiceAlert, type ServiceAlertFeed } from '../live/service-alerts.ts';
@@ -26,7 +27,8 @@ import { eventsAlongPath } from '../traffic/along-path.ts';
 import { EventTypeSchema, PrioritySchema, type RoadEvent } from '../traffic/events.ts';
 import type { Language, TrafficFeeds } from '../traffic/feeds.ts';
 import type { ParkAndRide } from '../traffic/park-and-ride.ts';
-import { alertCheckOutput, alertLine, LIVE_NOTES, lateness, liveCheck, liveCheckOutput, serviceAlertOutput, serviceAlertResult } from './live-check.ts';
+import { alertCheckOutput, alertLine, busNoticeOutput, LIVE_NOTES, lateness, liveCheck, liveCheckOutput, serviceAlertOutput, serviceAlertResult } from './live-check.ts';
+import { withBusNotice } from './next-departures-copy.ts';
 import { type Origin, originOutput, originPoint, placeInput, resolveOrigin } from './place.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime, parseTime, requireFeedDate } from './time.ts';
@@ -85,7 +87,7 @@ export const commuteAdviceInput = z.object({
     .describe(
       'Return a shorter answer. Use it when you only need when to leave and which bus to take. ' +
         'Road events keep their headline but lose the message and lanes. Alerts keep their header but lose the description and link. ' +
-        'Fields that say nothing are left out: unknown wheelchair access, a missing platform, empty lists, and the scheduled time of a ride that is not live. ' +
+        'Fields that say nothing are left out: unknown wheelchair access, a missing platform, empty lists, a null bus_notice, and the scheduled time of a ride that is not live. ' +
         'For the shortest answer, also set limit to 1. Leave it off to read the full text of road events and alerts.',
     ),
 });
@@ -152,6 +154,7 @@ const rideLegOutput = z.object({
     .describe('OC Transpo notices (detours, stop moves, O-Train disruptions, replacement buses) that name this route or the stop where you get on or off.'),
   late_share: z.number().optional().describe('Share of recorded trips more than 5 minutes late at this boarding stop, hour and day type. Left out when there is not enough history.'),
   trips: z.number().int().optional().describe('Distinct trips behind late_share. Left out with late_share.'),
+  bus_notice: busNoticeOutput,
 });
 
 const LabelSchema = z.enum(['earliest_arrival', 'latest_departure', 'fewest_transfers', 'no_road_events']);
@@ -222,7 +225,7 @@ const rideLegReply = rideLegOutput
     road_events: z.array(roadEventOutput.partial({ message: true, lanes: true })),
     service_alerts: z.array(serviceAlertOutput.partial({ description: true, url: true })),
   })
-  .partial({ scheduled_depart: true, scheduled_arrive: true, wheelchair_accessible: true, road_events: true, service_alerts: true, late_share: true, trips: true });
+  .partial({ scheduled_depart: true, scheduled_arrive: true, wheelchair_accessible: true, road_events: true, service_alerts: true, late_share: true, trips: true, bus_notice: true });
 const walkLegReply = walkLegOutput.extend({ from: stopReply.nullable(), to: stopReply.nullable() });
 const bikeLegReply = bikeLegOutput.extend({ from: stopReply.nullable(), to: stopReply.nullable() });
 export const commuteAdviceReply = commuteAdviceOutput.extend({
@@ -259,7 +262,8 @@ export const commuteAdviceDescription =
   'OC Transpo and STO live predicted times, and cancelled ones are left out, when live_check is "checked". The O-Train and later ' +
   'trips use the timetable. A feed that did not answer leaves that agency on the timetable. Stops and rides say whether they take a wheelchair when the feed publishes it. Set ' +
   'walk_limit_m for a shorter or longer walk, modes to keep only "o-train" or "bus", exclude to leave out STO, school routes or special event routes, bike to ride a bike to and from stops, and park_and_ride for one option that drives to a lot first. Each ride lists ' +
-  'the OC Transpo alerts that name its route or stops, but trip times do not account for them. A road event on the route does not say whether or how long a bus will be held up.';
+  'the OC Transpo alerts that name its route or stops, but trip times do not account for them. A road event on the route does not say whether or how long a bus will be held up. ' +
+  'A ride’s bus_notice says when its bus has not left the first stop, no bus reports running it yet, or the bus may be stuck.';
 
 type Place = { readonly origin: NonNullable<Origin>; readonly points: readonly LatLon[] };
 type RoadFeed = { readonly check: CommuteAdviceResult['road_check']; readonly events: readonly RoadEvent[] };
@@ -284,8 +288,9 @@ export async function commuteAdvice(
     throw new ToolError('INVALID_INPUT', 'from and to are the same place.');
   }
 
-  const [live, alertFeed, roads, lots] = await Promise.all([
+  const [live, buses, alertFeed, roads, lots] = await Promise.all([
     deps.live.trips(),
+    deps.live.buses(),
     deps.alerts.alerts(input.language),
     readRoadEvents(deps.traffic, input.language),
     input.park_and_ride ? readLots(deps.traffic) : null,
@@ -308,7 +313,7 @@ export async function commuteAdvice(
   const plan = planJourneys({ network, days, from: from.points, to: to.points, when, limit: input.limit });
 
   const iso = (seconds: number) => isoTime(instantOf(seconds), timezone);
-  const context: LegContext = { timetable, events: roads.events, alerts, timezone, language: input.language, iso, reliability: deps.reliability, dayType: (d, agency) => resolveDayType(d, schedule, agency), cache: new Map() };
+  const context: LegContext = { timetable, events: roads.events, alerts, timezone, language: input.language, iso, reliability: deps.reliability, dayType: (d, agency) => resolveDayType(d, schedule, agency), cache: new Map(), notices: busNotices(schedule, buses) };
   const describe = (option: Option, start: Path, lot: ParkAndRide | null, net: Network = network) => {
     const paths = option.legs.map((leg) => legPath(leg, timetable, net, start, to.points));
     return { option: describeOption(option, paths, context, lot && lotOutput(lot, from.origin, input.language)), paths };
@@ -369,13 +374,14 @@ function briefly(result: CommuteAdviceResult): CommuteAdviceReply {
   });
   const leg = (item: LegResult): CommuteAdviceReply['options'][number]['legs'][number] => {
     if (item.kind === 'walk' || item.kind === 'bike') return { ...item, from: item.from && stop(item.from), to: item.to && stop(item.to) };
-    const { scheduled_depart, scheduled_arrive, wheelchair_accessible, road_events, service_alerts, late_share, trips, ...rest } = item;
+    const { scheduled_depart, scheduled_arrive, wheelchair_accessible, road_events, service_alerts, late_share, trips, bus_notice, ...rest } = item;
     return {
       ...rest,
       from: stop(item.from),
       to: stop(item.to),
       ...(item.status === 'scheduled' ? {} : { scheduled_depart, scheduled_arrive }),
       ...(wheelchair_accessible === 'unknown' ? {} : { wheelchair_accessible }),
+      ...(bus_notice === null ? {} : { bus_notice }),
       ...(road_events.length === 0 ? {} : { road_events: road_events.map(({ message, lanes, ...event }) => event) }),
       ...(service_alerts.length === 0 ? {} : { service_alerts: service_alerts.map(({ description, url, ...alert }) => alert) }),
     };
@@ -518,6 +524,7 @@ type LegContext = {
   readonly reliability: ReliabilityHistory | undefined;
   readonly dayType: (date: number, agency?: Agency) => DayType;
   readonly cache: Map<string, { late_share: number; trips: number } | null>;
+  readonly notices: BusNotices;
 };
 
 function describeOption(
@@ -545,7 +552,7 @@ function describeOption(
   };
 }
 
-function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone, iso, reliability, dayType, cache }: LegContext): LegResult {
+function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone, iso, reliability, dayType, cache, notices }: LegContext): LegResult {
   const stop = (id: number) => {
     const { code, name, platform, wheelchair } = timetable.platform(id);
     return { stop_code: code, name, platform, wheelchair_boarding: wheelchair };
@@ -610,6 +617,7 @@ function describeLeg(leg: Leg, path: Path, { timetable, events, alerts, timezone
       hourOf(serviceSeconds(leg.trip.date, leg.trip.start + leg.trip.timing.depart[fromPosition]!, timezone)),
       dayType(leg.trip.date, trip.agency),
     ),
+    bus_notice: notices.forRun(leg.trip.date, trip.gtfs_id),
   };
 }
 
@@ -803,7 +811,7 @@ function legLines(leg: CommuteAdviceReply['options'][number]['legs'][number], cl
   ];
   return [
     `   ${clock(leg.depart)} ${route} to ${leg.headsign} from ${stopName(leg.from)}, off at ${stopName(leg.to)} ${clock(leg.arrive)} ` +
-      `(${lateness(leg.status, leg.scheduled_depart ?? leg.depart, leg.depart)})${wheelchair.length > 0 ? `, wheelchair: ${wheelchair.join(', ')}` : ''}${leg.late_share === undefined ? '' : `, late ${Math.round(leg.late_share * 100)}% of ${leg.trips} trips`}`,
+      `(${withBusNotice(lateness(leg.status, leg.scheduled_depart ?? leg.depart, leg.depart), leg.bus_notice)})${wheelchair.length > 0 ? `, wheelchair: ${wheelchair.join(', ')}` : ''}${leg.late_share === undefined ? '' : `, late ${Math.round(leg.late_share * 100)}% of ${leg.trips} trips`}`,
     ...(leg.road_events ?? []).map((event) => {
       const timing = {
         in_effect: 'scheduled during this ride',

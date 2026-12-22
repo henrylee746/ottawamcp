@@ -110,6 +110,7 @@ describe('commute_advice trips', () => {
             wheelchair_accessible: 'unknown',
             road_events: [],
             service_alerts: [],
+            bus_notice: null,
           },
         ],
       },

@@ -346,6 +346,55 @@ test('a locale change from the host switches the board to French', async () => {
   }
 });
 
+test('a bus that has not started shows its state and the clock time instead of a countdown, and a stuck bus is marked', async () => {
+  const rows = [
+    departure({ route: '95', status: 'predicted', trip_id: 't-95', minutes_away: 7, bus_notice: { state: 'waiting_to_start' } }),
+    departure({ route: '44', status: 'scheduled', trip_id: 't-44', minutes_away: 8, bus_notice: { state: 'no_bus_yet' } }),
+    departure({ route: '11', status: 'predicted', trip_id: 't-11', minutes_away: 9, bus_notice: { state: 'stuck', stopped_minutes: 6 } }),
+  ];
+  const shown = async (input: Record<string, unknown>) => {
+    const page = await loadPage();
+    deliver(page.frame, { jsonrpc: '2.0', id: 1, result: { hostCapabilities: {} } });
+    deliver(page.frame, { jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: input } });
+    deliver(page.frame, { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: board(rows) } });
+    await page.host.happyDOM.waitUntilComplete();
+    const text = (route: string) => [...page.frame.document.querySelectorAll(`tr[data-trip="t-${route}"] td`)].map((cell) => cell.textContent);
+    const result = { waiting: text('95'), none: text('44'), stuck: text('11') };
+    await page.host.happyDOM.abort();
+    return result;
+  };
+  const english = await shown(INPUT);
+  assert.deepEqual(english.waiting.slice(2), ['08:04', 'Waiting for bus to start']);
+  assert.deepEqual(english.none.slice(2), ['08:04', 'No bus reporting yet']);
+  assert.deepEqual(english.stuck.slice(2), ['9 min08:04', 'Live, on timeMay be stuck, not moved in 6 min']);
+  const french = await shown({ ...INPUT, language: 'fr' });
+  assert.deepEqual([french.waiting[3], french.none[3], french.stuck[3]], [
+    'En attente du départ du bus',
+    'Aucun bus signalé pour l’instant',
+    'En temps réel, à l’heurePeut-être coincé, immobile depuis 6 min',
+  ]);
+});
+
+test('a trip with no bus yet says so once, not also that it is not on the road', async () => {
+  const page = await loadPage();
+  try {
+    const rows = [departure({ route: '44', status: 'scheduled', trip_id: 't-44', bus_notice: { state: 'no_bus_yet' } })];
+    deliver(page.frame, { jsonrpc: '2.0', id: 1, result: { hostCapabilities: { serverTools: {} } } });
+    deliver(page.frame, { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: board(rows) } });
+    await page.host.happyDOM.waitUntilComplete();
+    const [find, live] = [toolCalls(page.messages, 'find_stop')[0], toolCalls(page.messages, 'live_buses')[0]];
+    assert.ok(find && live);
+    const stops = [{ stop_code: '1234', name: 'BANK / RIDEAU', latitude: 45.42, longitude: -75.7 }];
+    deliver(page.frame, { jsonrpc: '2.0', id: find.id, result: { structuredContent: { stops } } });
+    deliver(page.frame, { jsonrpc: '2.0', id: live.id, result: { structuredContent: { buses: [] } } });
+    const text = routeRow(page.frame, '44')?.textContent ?? '';
+    assert.match(text, /No bus reporting yet/);
+    assert.doesNotMatch(text, /Not on the road/);
+  } finally {
+    await page.host.happyDOM.abort();
+  }
+});
+
 test('the French dictionary has every English key, every placeholder, and no blank value', () => {
   assert.deepEqual(Object.keys(BOARD_COPY.fr).sort(), Object.keys(BOARD_COPY.en).sort());
   const placeholders = (text: string) => (text.match(/\{[A-Za-z]+\}/g) ?? []).sort().join();

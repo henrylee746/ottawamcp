@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#231': {
+    en: 'The transit tools now say when a bus may be stuck in traffic, is still waiting to start its trip, or has not reported yet, so you do not rely on a countdown that has stopped updating.',
+    fr: 'Les outils de transport signalent maintenant un bus peut-être coincé dans la circulation, un bus qui attend encore de commencer son voyage ou un bus qui n’a pas encore été signalé, pour que vous ne vous fiiez pas à un compte à rebours figé.',
+  },
   '#230': {
     en: 'The Open in Transit link now uses Transit’s web trip planner URL so it works on both desktop browsers and mobile apps, the bus panel now shows OC Transpo or STO update wording only for the selected bus’s agency, and the status bar now reuses the shared visibility-aware timer.',
     fr: 'Le lien Ouvrir dans Transit utilise maintenant l’adresse du planificateur Web de Transit afin de fonctionner sur ordinateur comme dans l’application mobile, le panneau d’autobus affiche uniquement la cadence et le délai de l’agence de l’autobus sélectionné, et la barre d’état réutilise maintenant la minuterie partagée.',

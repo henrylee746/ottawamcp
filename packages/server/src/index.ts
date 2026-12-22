@@ -8,6 +8,8 @@ export { ocTranspoApiKey, stoApiKeys } from './live/api-key.ts';
 export { createLiveFeed, mergeLiveFeeds } from './live/live-feed.ts';
 export { ottawaLiveFeed, ottawaLiveFeeds } from './live/sources.ts';
 export { createStoLiveFeed, stoRequestUrl } from './live/sto-feed.ts';
+export { type BusNotice } from './live/bus-notice.ts';
+export { watchBuses } from './live/still-buses.ts';
 export { createServiceAlertFeed } from './live/service-alerts.ts';
 export { createLocalPlaceSearch, type GeocodedPlace, type PlaceSearch } from './places/place-index.ts';
 export { type Exclusion, ExclusionSchema } from './planner/exclusions.ts';
