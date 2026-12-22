@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { isBugReportTokenConfigured, sanitizePagePath } from '../../../src/bug-report.ts';
+import { sanitizePagePath } from '../../../src/bug-report.ts';
+import { isBugReportTokenConfigured } from '../../../src/bug-report-submit.ts';
 import { BUG_REPORT_COPY } from '../../../src/bug-report-copy.ts';
 import { BugReportForm } from '../../../src/components/bug-report-form.tsx';
 import { GuidePage, LanguageLink } from '../../../src/components/guide-page.tsx';

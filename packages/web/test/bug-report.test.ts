@@ -4,12 +4,11 @@ import { GET as getBugReport, POST as postBugReport } from '../app/api/bug-repor
 import {
   BUG_REPORT_CATEGORIES,
   BUG_REPORT_LABELS,
-  bugReportSchema,
   buildGitHubIssueUrl,
   buildIssuePayload,
   sanitizePagePath,
-  submitBugReportToGitHub,
 } from '../src/bug-report.ts';
+import { bugReportSchema, submitBugReportToGitHub } from '../src/bug-report-submit.ts';
 import { BUG_REPORT_COPY } from '../src/bug-report-copy.ts';
 import { BUG_REPORT_REQUESTS_PER_MINUTE, waitSecondsForBugReport } from '../src/tools/rate-limit.ts';
 

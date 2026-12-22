@@ -1,11 +1,5 @@
-import {
-  bugReportSchema,
-  buildGitHubIssueUrl,
-  isBugReportTokenConfigured,
-  MAX_BODY_BYTES,
-  MAX_USER_AGENT_LENGTH,
-  submitBugReportToGitHub,
-} from '../../../src/bug-report.ts';
+import { buildGitHubIssueUrl, MAX_BODY_BYTES, MAX_USER_AGENT_LENGTH } from '../../../src/bug-report.ts';
+import { bugReportSchema, isBugReportTokenConfigured, submitBugReportToGitHub } from '../../../src/bug-report-submit.ts';
 import { waitSecondsForBugReport } from '../../../src/tools/rate-limit.ts';
 
 const NO_STORE = { 'cache-control': 'no-store' };
