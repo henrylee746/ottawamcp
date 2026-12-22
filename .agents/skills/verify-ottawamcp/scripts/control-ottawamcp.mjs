@@ -961,6 +961,8 @@ async function cmdBrowser(argv) {
         return;
       }
       case 'screenshot': {
+        // The holder keeps the layout size, but a capture from another session can come out at window size.
+        if (state.viewport) await applyViewportOverride(cdp, state.viewport);
         const { data } = await cdp.send('Page.captureScreenshot', {
           format: 'png',
           captureBeyondViewport: Boolean(values.full),
