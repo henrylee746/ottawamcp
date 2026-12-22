@@ -12,7 +12,7 @@ export function trackOf(tracks: Tracks, bus: { readonly trip_id: string; readonl
 export type Drawn = {
   readonly metres: number;
   readonly position: [longitude: number, latitude: number];
-  /** Degrees clockwise from north, or null when the track never moves. */
+  /** Degrees clockwise from north, or null when no road it has been on goes anywhere. */
   readonly bearing: number | null;
   /** When it was drawn, in Unix seconds. */
   readonly at: number;
@@ -20,11 +20,13 @@ export type Drawn = {
   readonly road: Track;
 };
 
-/** A bus behind its track slides up to it: in about this long, and never slower than the speed below. */
+/** A bus behind its track slides up to it, closing about a third of the gap each second, and never slower than the speed below. */
 const CATCH_UP_SECONDS = 3;
 const CATCH_UP_METRES_PER_SECOND = 40;
 /** A bus further behind than this jumps, because sliding that far would look like driving. */
 const JUMP_METRES = 1000;
+/** A bus jumps too when the road it was on stops further than this short of the track, as a straight line would cross blocks. */
+const BRIDGE_METRES = 30;
 /**
  * A bus points from this far behind it to this far ahead. A road's line has kinks a few metres long, and a bus
  * pointing along each one twitches.
@@ -33,10 +35,11 @@ const HEADING_BEHIND_METRES = 10;
 const HEADING_AHEAD_METRES = 20;
 
 /**
- * Where to draw a bus at `now`, in Unix seconds. A bus behind the track slides forward to it. A bus ahead of it
- * waits while the track will catch up, and otherwise goes back to the track.
+ * Where to draw a bus at `now`, in Unix seconds. A bus behind the track slides forward to it, or jumps when it is too
+ * far behind to slide. A bus ahead of it waits while the track will catch up, and otherwise goes back to the track.
  */
-export function play(track: Track, now: number, last: Drawn | undefined): Drawn {
+export function play(track: Track, now: number, drawn: Drawn | undefined): Drawn {
+  const last = drawn && drawn.road.at(-1)![1] >= track[0]![1] - BRIDGE_METRES ? drawn : undefined;
   const next = track.findIndex(([at]) => at > now);
   const [from, to] = next === -1 ? [track.at(-1)!, track.at(-1)!] : [track[Math.max(0, next - 1)]!, track[next]!];
   const share = to[0] > from[0] ? Math.min(1, Math.max(0, (now - from[0]) / (to[0] - from[0]))) : 1;

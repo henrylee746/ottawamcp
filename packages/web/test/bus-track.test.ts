@@ -86,3 +86,14 @@ test('keeps pointing along the road past a kink in its line', () => {
     assert.ok(Math.min(bearing!, 360 - bearing!) < 10, `${now}: ${bearing}`);
   }
 });
+
+test('jumps, facing no old direction, when the road it was on stops short of the new track', () => {
+  const drawn = play(track, 1060, undefined);
+  // A bus standing 800 m past the end of everything the first track knew.
+  const parked: Track = [
+    [1060, 3300, -75.68, 45.41],
+    [1240, 3300, -75.68, 45.41],
+  ];
+  const jumped = play(parked, 1060.25, drawn);
+  assert.deepEqual([jumped.metres, jumped.position, jumped.bearing], [3300, [-75.68, 45.41], null]);
+});
