@@ -15,7 +15,7 @@ export function place([east, north]: Spot) {
   return { latitude, longitude: -75.7 + east / (111_195 * Math.cos((45.4 * Math.PI) / 180)) };
 }
 
-/** "A 08:00" is a call at stop A. Add "board only" or "alight only" to restrict it. */
+/** "A 08:00" is a call at stop A, and "A 08:00-08:02" one that waits there. Add "board only" or "alight only" to restrict it. */
 type Call = string;
 
 type City = {
@@ -99,8 +99,8 @@ export async function tinyCity({ stops, uncoded = [], platformOf = {}, wheelchai
     ...trips.flatMap(({ calls }, t) =>
       calls.map((call, i) => {
         const [stop = '', time = ''] = call.split(' ');
-        const full = time.length === 5 ? `${time}:00` : time;
-        return [`trip${t}`, full, full, stop, i, call.includes('alight only') ? 1 : 0, call.includes('board only') ? 1 : 0];
+        const [arrive = '', depart = arrive] = time.split('-').map((clock) => (clock.length === 5 ? `${clock}:00` : clock));
+        return [`trip${t}`, arrive, depart, stop, i, call.includes('alight only') ? 1 : 0, call.includes('board only') ? 1 : 0];
       }),
     ),
   ]);

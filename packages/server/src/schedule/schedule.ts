@@ -50,8 +50,8 @@ export type ScheduledDeparture = {
 /** A stop at one end of a trip, by its rider-facing name. `code` is null for an STO stop and for one without a 4-digit code. */
 export type TripEnd = { readonly name: string; readonly code: StopCode | null };
 
-/** A trip of one service day. It leaves `from` `secs` after the start of the service day and ends at `to`. */
-export type RouteTrip = { readonly secs: number; readonly pattern: number; readonly headsign: string; readonly from: TripEnd; readonly to: TripEnd };
+/** A trip of one service day, with its id in live data. It leaves `from` `secs` after the start of the service day and ends at `to`. */
+export type RouteTrip = { readonly gtfsId: string; readonly secs: number; readonly pattern: number; readonly headsign: string; readonly from: TripEnd; readonly to: TripEnd };
 
 /** Ordered stops and polyline path of one timetable pattern. */
 export type PatternMap = {
@@ -155,7 +155,7 @@ type DepartureRow = {
   start: number;
   position: number;
 };
-type RouteTripRow = { secs: number; pattern: number; headsign: string; from_name: string; from_code: StopCode | null; to_name: string; to_code: StopCode | null };
+type RouteTripRow = { gtfs_id: string; secs: number; pattern: number; headsign: string; from_name: string; from_code: StopCode | null; to_name: string; to_code: StopCode | null };
 type PatternStopMapRow = { name: string; code: StopCode | null; lat: number; lon: number; shape_metres: number | null };
 type RouteRow = { id: number; agency: Agency; route: string; mode: Mode; name: string };
 type RouteHeadsignRow = { route: number; headsign: string };
@@ -188,7 +188,7 @@ LIMIT :limit
 const ROUTE_TRIPS_SQL = `
 WITH ${ACTIVE_SERVICES},
 day AS MATERIALIZED (
-  SELECT t.start AS secs, t.headsign, tm.pattern
+  SELECT t.gtfs_id, t.start AS secs, t.headsign, tm.pattern
   FROM routes r
   JOIN trips t ON t.route = r.id AND t.service IN (SELECT service FROM active)
   JOIN timings tm ON tm.id = t.timing
@@ -206,7 +206,7 @@ ends AS MATERIALIZED (
   JOIN stops sl ON sl.id = pl.stop
   LEFT JOIN stop_codes cl ON cl.code = sl.code
 )
-SELECT day.secs, day.pattern, coalesce(ends.headsign, day.headsign) AS headsign, ends.from_name, ends.from_code, ends.to_name, ends.to_code
+SELECT day.gtfs_id, day.secs, day.pattern, coalesce(ends.headsign, day.headsign) AS headsign, ends.from_name, ends.from_code, ends.to_name, ends.to_code
 FROM day JOIN ends ON ends.pattern = day.pattern
 ORDER BY day.secs
 `;
@@ -425,6 +425,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     routeTrips({ route, agency, serviceDate }) {
       const rows = routeTripsQuery.all({ ...serviceDateParams(serviceDate), route, agency }) as RouteTripRow[];
       return rows.map((row) => ({
+        gtfsId: row.gtfs_id,
         secs: row.secs,
         pattern: row.pattern,
         headsign: row.headsign,
