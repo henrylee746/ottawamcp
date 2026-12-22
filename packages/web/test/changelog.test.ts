@@ -130,7 +130,7 @@ function checkNotes(title: string, pullRequest: { PULL_REQUEST?: string; PULL_RE
     execFileSync('git', ['init', '-q'], { cwd });
     execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '-q', '--no-gpg-sign', '--allow-empty', '-m', title], { cwd });
     const script = join(import.meta.dirname, '../scripts/check-changelog-notes.ts');
-    return spawnSync(process.execPath, [script], { cwd, encoding: 'utf8', env: { ...process.env, PULL_REQUEST: '', PULL_REQUEST_TITLE: '', ...pullRequest } });
+    return spawnSync(process.execPath, [script], { cwd, encoding: 'utf8', env: { ...process.env, PULL_REQUEST: '', PULL_REQUEST_TITLE: undefined, ...pullRequest } });
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -149,4 +149,5 @@ test('a pull request needs a note under its own number when its title is public'
   assert.equal(own.status, 1);
   assert.match(own.stderr, /#99999/);
   assert.equal(checkNotes('docs: start', { PULL_REQUEST: '99999', PULL_REQUEST_TITLE: 'refactor(web): share a hook' }).status, 0);
+  assert.equal(checkNotes('docs: start', { PULL_REQUEST: '99999' }).status, 1);
 });

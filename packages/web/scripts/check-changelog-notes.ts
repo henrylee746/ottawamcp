@@ -13,7 +13,8 @@ try {
 
 // CI sets these on pull request runs. The squash commit that lands on main is `title (#N)`, so a public pull
 // request without a note under its own number would pass here and then fail on main.
-const { PULL_REQUEST: number, PULL_REQUEST_TITLE: title } = process.env;
+// Without a title the pull request counts as public, so a missing variable cannot switch the check off.
+const { PULL_REQUEST: number, PULL_REQUEST_TITLE: title = 'feat: this pull request' } = process.env;
 const squashed = number ? `0\t1970-01-01\t${title} (#${number})\n` : '';
 
 const missing = parseChangelog(squashed + git(['log', '--no-merges', '--format=%H%x09%cs%x09%s']))
