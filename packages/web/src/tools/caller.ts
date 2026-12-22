@@ -99,7 +99,6 @@ export async function connectTools(createServer: ServerFactory): Promise<ToolCal
     try {
       const result = await client.callTool({ name: tool, arguments: input });
       if (!result.isError) {
-        // A brief answer leaves out fields that `commuteAdviceOutput` requires. The server has already checked it against the schema it publishes.
         const brief = tool === 'commute_advice' && input.brief;
         const answer = brief ? { ...z.looseObject({}).parse(result.structuredContent), ...tripMeta(result) } : readAnswer[tool](result);
         return { ok: true, answer, ms: elapsed() };
