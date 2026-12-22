@@ -51,6 +51,7 @@ jobs:
         run: npm run changelog:check
         env:
           PULL_REQUEST: ${{ github.event.pull_request.number }}
+          PULL_REQUEST_TITLE: ${{ github.event.pull_request.title }}
 
       - name: Build
         run: bun run build
