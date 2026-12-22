@@ -12,13 +12,14 @@
  */
 import { parseArgs } from 'node:util';
 import { ocTranspoApiKey, stoApiKeys } from '../src/live/api-key.ts';
-import { busServiceDate } from '../src/live/bus-notice.ts';
+import { type BusNotices, busNotices, busServiceDate } from '../src/live/bus-notice.ts';
+import { placeReport } from '../src/live/bus-track.ts';
 import { createLiveFeed, MAX_AGE_SECONDS, type LiveFeed } from '../src/live/live-feed.ts';
-import { type Fix, scheduledCalls, timeline } from '../src/live/position-estimate.ts';
+import { type Fix, metresAt, scheduledCalls, timeline } from '../src/live/position-estimate.ts';
 import { createStoLiveFeed } from '../src/live/sto-feed.ts';
 import type { LiveTrips } from '../src/live/trip-updates.ts';
 import type { LiveBus } from '../src/live/vehicles.ts';
-import { MAX_OFF_SHAPE_METRES, projectOntoShape, shapeSegmentStarts } from '../src/reliability/validate.ts';
+import { shapeSegmentStarts } from '../src/reliability/validate.ts';
 import { gtfsDbPath } from '../src/schedule/db-path.ts';
 import { openSchedule } from '../src/schedule/schedule.ts';
 import { type Case, estimates, summarize } from './position-estimate.ts';
@@ -48,22 +49,26 @@ type Agency = {
   readonly name: string;
   readonly live: LiveFeed;
   readonly tripFeeds: TripFeed[];
-  /** Reports of each bus on each run of a trip, oldest first. */
+  /** When each bus on each run of a trip was last seen, placed on its route or not. */
+  readonly lastSeen: Map<string, number>;
+  /** Placed reports of each bus on each run of a trip, oldest first. */
   readonly fixes: Map<string, Seen[]>;
   readonly cases: Case[];
   /** Seconds from when each bus was somewhere to when its report was first fetched. */
   readonly delays: number[];
-  readonly skipped: { notInTimetable: number; offRoute: number; noEarlierReport: number; noPrediction: number };
+  /** Like the server, `notPlaced` is off the route or too far along it from where the bus was expected. */
+  readonly skipped: { notInTimetable: number; hasNotice: number; notPlaced: number; noEarlierReport: number; noPrediction: number };
 };
 
 const agency = (name: string, live: LiveFeed): Agency => ({
   name,
   live,
   tripFeeds: [],
+  lastSeen: new Map(),
   fixes: new Map(),
   cases: [],
   delays: [],
-  skipped: { notInTimetable: 0, offRoute: 0, noEarlierReport: 0, noPrediction: 0 },
+  skipped: { notInTimetable: 0, hasNotice: 0, notPlaced: 0, noEarlierReport: 0, noPrediction: 0 },
 });
 
 const ocKey = ocTranspoApiKey();
@@ -85,31 +90,37 @@ function load(tripId: string) {
   return { times, shape, starts: shapeSegmentStarts(shape.points), stops: [...shape.stopMetres.values()] };
 }
 
-function record(of: Agency, bus: LiveBus, fetchedAt: number): void {
+function record(of: Agency, bus: LiveBus, notices: BusNotices, fetchedAt: number): void {
   let trip = loaded.get(bus.trip.id);
   if (trip === undefined) loaded.set(bus.trip.id, (trip = load(bus.trip.id)));
   const date = busServiceDate(schedule!, bus);
   const key = `${date}:${bus.trip.id}:${bus.number}`;
-  const fixes = of.fixes.get(key) ?? [];
-  const last = fixes.at(-1);
-  if (last && bus.seenAt <= last.seenAt) return;
+  if (bus.seenAt <= (of.lastSeen.get(key) ?? 0)) return;
+  of.lastSeen.set(key, bus.seenAt);
   if (!trip) return void (of.skipped.notInTimetable += 1);
-  const place = projectOntoShape(bus.location, trip.shape.points, trip.starts, last?.metres);
-  if (!place || place.distance > MAX_OFF_SHAPE_METRES) return void (of.skipped.offRoute += 1);
-  of.fixes.set(key, [...fixes, { seenAt: bus.seenAt, metres: place.metres, fetchedAt }]);
+  if (notices.forBus(bus)) return void (of.skipped.hasNotice += 1);
+
+  const { times, shape } = trip;
+  const expectedFrom = (feed: LiveTrips | undefined) => {
+    const update = feed?.byDate.get(date)?.get(bus.trip.id) ?? feed?.byDate.get(0)?.get(bus.trip.id);
+    if (!feed || update?.kind !== 'running') return null;
+    return timeline(scheduledCalls(times, date, schedule!.timezone), update, update.feedAt ?? feed.at, shape.stopMetres);
+  };
+  const expected = expectedFrom(of.tripFeeds.at(-1)?.feed);
+  if (!expected) return void (of.skipped.noPrediction += 1);
+  const metres = placeReport(shape.points, trip.starts, bus.location, metresAt(expected, bus.seenAt));
+  if (metres === null) return void (of.skipped.notPlaced += 1);
+  const fixes = of.fixes.get(key) ?? [];
+  of.fixes.set(key, [...fixes, { seenAt: bus.seenAt, metres, fetchedAt }]);
   of.delays.push(fetchedAt - bus.seenAt);
 
   // What had been fetched at the moment this report describes.
   const before = fixes.findLast((fix) => fix.fetchedAt <= bus.seenAt);
   if (!before || bus.seenAt - before.seenAt > MAX_AGE_SECONDS) return void (of.skipped.noEarlierReport += 1);
   const known = of.tripFeeds.findLast(({ fetchedAt: at, feed }) => at <= bus.seenAt && feed.at <= bus.seenAt);
-  const update = known && (known.feed.byDate.get(date)?.get(bus.trip.id) ?? known.feed.byDate.get(0)?.get(bus.trip.id));
-  if (update?.kind !== 'running') return void (of.skipped.noPrediction += 1);
-
-  const scheduled = scheduledCalls(trip.times, date, schedule!.timezone);
-  const points = timeline(scheduled, update, update.feedAt ?? known!.feed.at, trip.shape.stopMetres);
+  const points = expectedFrom(known?.feed);
   if (!points) return void (of.skipped.noPrediction += 1);
-  of.cases.push({ truth: place.metres, shown: estimates(points, before, bus.seenAt), stops: trip.stops, age: bus.seenAt - before.seenAt });
+  of.cases.push({ truth: metres, shown: estimates(points, before, bus.seenAt), stops: trip.stops, age: bus.seenAt - before.seenAt });
 }
 
 const problems = new Map<string, string>();
@@ -126,7 +137,9 @@ async function poll(of: Agency): Promise<void> {
     of.tripFeeds.push({ fetchedAt, feed: trips.feed });
     if (of.tripFeeds.length > KEPT_TRIP_FEEDS) of.tripFeeds.shift();
   }
-  if (buses.status === 'checked') for (const bus of buses.feed.buses) record(of, bus, fetchedAt);
+  if (buses.status !== 'checked') return;
+  const notices = busNotices(schedule!, buses);
+  for (const bus of buses.feed.buses) record(of, bus, notices, fetchedAt);
 }
 
 const startedAt = new Date();
