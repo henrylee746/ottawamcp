@@ -319,9 +319,16 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     WHERE t.gtfs_id = ? AND ps.shape_metres IS NOT NULL
     ORDER BY ps.seq
   `);
-  const scheduledCalls = `
+  const tripsJoinRoutes = `
     FROM trips t
-    JOIN routes r ON r.id = t.route
+    JOIN routes r ON r.id = t.route`;
+  // CROSS JOIN makes SQLite start from the route, because its planner otherwise scans every timing to count a route's trips.
+  const hasTripsByRouteIndex = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'trips_by_route'").get() !== undefined;
+  const countFrom = hasTripsByRouteIndex
+    ? 'FROM routes r CROSS JOIN trips t ON t.route = r.id'
+    : tripsJoinRoutes;
+  const scheduledCalls = (from: string) => `
+    ${from}
     JOIN timings tm ON tm.id = t.timing
     JOIN timing_stops ts ON ts.timing = tm.id
     JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
@@ -333,13 +340,13 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   const scheduledTripsQuery = db.prepare(`
     WITH ${ACTIVE_SERVICES}
     SELECT count(DISTINCT t.id) AS n
-    ${scheduledCalls}
+    ${scheduledCalls(countFrom)}
       AND (:hour IS NULL OR ((t.start + ts.depart) / 3600) % 24 = :hour)
   `);
   const scheduledTripsByHourQuery = db.prepare(`
     WITH ${ACTIVE_SERVICES}
     SELECT ((t.start + ts.depart) / 3600) % 24 AS hour, count(DISTINCT t.id) AS n
-    ${scheduledCalls}
+    ${scheduledCalls(tripsJoinRoutes)}
     GROUP BY ((t.start + ts.depart) / 3600) % 24
   `);
   const dayTypeTripsQuery = db.prepare(`
