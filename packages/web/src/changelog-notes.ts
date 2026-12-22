@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#237': {
+    en: 'A bus that waits on the road before its trip starts is no longer flagged as maybe stuck just because the trip has started. Stuck time now counts from the start time.',
+    fr: 'Un bus qui attend sur la route avant le début de son voyage n’est plus signalé comme peut-être coincé dès que le voyage commence. La durée d’immobilité se compte maintenant à partir de l’heure de départ.',
+  },
   '#235': {
     en: 'A test for the bus position watcher no longer depends on the speed of the machine running it. Nothing changes for riders.',
     fr: 'Un test de la surveillance de la position des bus ne dépend plus de la vitesse de la machine qui l’exécute. Rien ne change pour les usagers.',

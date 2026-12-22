@@ -177,7 +177,6 @@ export function addOverlay(map: MapLibre, theme: Theme = 'light') {
   addBuses(map, 'own-buses');
 }
 
-/** An orange ring on a casing, around each bus with `stuck` set, at dot and picture zooms alike. */
 function addStuckRings(map: MapLibre, source: 'buses' | 'own-buses', radius: number | ExpressionSpecification, casing: string) {
   const ring = (id: string, colour: string, width: number) =>
     map.addLayer({

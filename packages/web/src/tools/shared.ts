@@ -121,7 +121,6 @@ function startServer(): SharedServer {
   const alerts = createServiceAlertFeed();
   const usage = createUsageMeter();
   const reliability = startReliability({ dbPath, trips: [ocTranspo.trips, sto.trips], enabledByDefault: true });
-  // So a bus that stands still is noticed between visitors, not only while someone asks.
   const watcher = watchBuses([ocTranspo, sto]);
   const store = createScheduleStore(dbPath);
   const history = reliability.history;
