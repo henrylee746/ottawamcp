@@ -4,12 +4,13 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import type { BusView } from '../bus-layers.ts';
 import { type Drawn, play, trackOf, type Tracks } from '../bus-track.ts';
 import { blankMapStyle, mapStyleUrl, parseTheme } from '../theme.ts';
 import type { LotWithStatus } from '../use-park-and-cycle.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
-import { addOverlay, badgeImage, busBody, busImage, type Feature, middleOf, nearestHit, point, type Position, setFeatures, type SourceName } from './map-overlay.ts';
+import { addOverlay, badgeImage, busBody, busImage, CITY_BUSES_ZOOM, type Feature, middleOf, nearestHit, point, type Position, setFeatures, type SourceName } from './map-overlay.ts';
 import { useTheme } from './theme.tsx';
 
 setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
@@ -19,7 +20,7 @@ const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 const CLICK_REACH = 12;
 /** How often a bus with an estimated position moves on the map. */
 const MOVE_MS = 250;
-const CLICKABLE = ['events', 'lots', 'park-and-cycle', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
+const CLICKABLE = ['events', 'lots', 'park-and-cycle', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
 
 export type Camera = { readonly center: Position; readonly zoom: number };
 
@@ -37,7 +38,7 @@ type Props = {
   parkAndCycle: readonly LotWithStatus[];
   /** The ones the shown trip rides and the one the rider is looking at, drawn larger. */
   ownBuses: readonly Bus[];
-  /** The estimated movement of `ownBuses`. One without a track stays at its report. */
+  /** The estimated movement of `ownBuses` and `otherBuses`. One without a track stays at its report. */
   tracks: Tracks;
   otherBuses: readonly Bus[];
   inspected: Inspected | null;
@@ -48,6 +49,7 @@ type Props = {
   /** Where the map was before a language switch. It stays there instead of fitting the trip. */
   initialCamera: Camera | null;
   onCamera: (camera: Camera) => void;
+  onView: (view: BusView) => void;
   /** False while the trip is still being planned, so its legs are not drawn yet. */
   settled: boolean;
 };
@@ -56,7 +58,7 @@ type Trouble = 'unsupported' | 'no-background' | null;
 
 const busKey = (bus: Bus) => `${bus.trip_id} ${bus.bus_number}`;
 
-export default function TripMap({ view, legs, from, to, events, onRoute, lots, parkAndCycle, ownBuses, tracks, otherBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, settled }: Props) {
+export default function TripMap({ view, legs, from, to, events, onRoute, lots, parkAndCycle, ownBuses, tracks, otherBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, onView, settled }: Props) {
   const { copy } = useCopy();
   const { theme } = useTheme();
   const themeRef = useRef(theme);
@@ -102,6 +104,10 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     const { lng, lat } = moved.getCenter();
     onCamera({ center: [lng, lat], zoom: moved.getZoom() });
   });
+  const reportView = useEffectEvent((shown: MapLibre) => {
+    const bounds = shown.getBounds();
+    onView(shown.getZoom() < CITY_BUSES_ZOOM ? null : { west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth() });
+  });
   const holdCamera = useRef(initialCamera !== null);
   const fittedView = useRef<string | null>(null);
   const restoredInspected = useRef(initialCamera === null ? null : inspected);
@@ -146,6 +152,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
       styledRef.current = true;
       addOverlay(created, themeRef.current);
       setMap(created);
+      reportView(created);
       setStyleVersion((version) => version + 1);
     });
     created.on('error', (event) => {
@@ -156,7 +163,10 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
       if (!styledRef.current || 'sourceId' in event) setTrouble('no-background');
     });
     created.on('click', ({ point: { x, y }, lngLat: { lng, lat } }) => onClick(created, x, y, lng, lat));
-    created.on('moveend', () => onMoved(created));
+    created.on('moveend', () => {
+      onMoved(created);
+      reportView(created);
+    });
     created.on('zoomstart', (event) => {
       if ('originalEvent' in event && event.originalEvent) onZoomByUser();
     });
@@ -218,7 +228,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
   }, [map, events, onRoute, hasTrip, styleVersion]);
 
   const busFeature = (shown: MapLibre, bus: Bus, own: boolean, fontFamily: string) => {
-    const { position, bearing } = own ? drawnBus(bus) : { position: [bus.longitude, bus.latitude] satisfies Position, bearing: bus.bearing };
+    const { position, bearing } = drawnBus(bus);
     return point(position, {
       id: bus.trip_id,
       body: busBody(bus.trip_id),
@@ -228,9 +238,6 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
       ...(bus.bus_notice?.state === 'stuck' && { stuck: true }),
     });
   };
-  const drawOtherBuses = useEffectEvent((shown: MapLibre, fontFamily: string) => {
-    setFeatures(shown, 'buses', otherBuses.map((bus) => busFeature(shown, bus, false, fontFamily)));
-  });
   /** The places last given to the map for each source that moves. */
   const paintedRef = useRef(new Map<SourceName, string>());
   function paint(shown: MapLibre, source: SourceName, features: Feature[], onlyIfMoved: boolean) {
@@ -239,7 +246,8 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     paintedRef.current.set(source, places);
     setFeatures(shown, source, features);
   }
-  const drawOwnBuses = useEffectEvent((shown: MapLibre, fontFamily: string, onlyIfMoved = false) => {
+  const drawBuses = useEffectEvent((shown: MapLibre, fontFamily: string, onlyIfMoved = false) => {
+    paint(shown, 'buses', otherBuses.map((bus) => busFeature(shown, bus, false, fontFamily)), onlyIfMoved);
     paint(shown, 'own-buses', ownBuses.map((bus) => busFeature(shown, bus, true, fontFamily)), onlyIfMoved);
   });
   const drawRing = useEffectEvent((shown: MapLibre, onlyIfMoved = false) => {
@@ -248,19 +256,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
   });
 
   useEffect(() => {
-    if (!map) return;
-    const { fontFamily } = getComputedStyle(map.getContainer());
-    let current = true;
-    void document.fonts.load(`700 14px ${fontFamily}`).then(() => {
-      if (current) drawOtherBuses(map, fontFamily);
-    });
-    return () => {
-      current = false;
-    };
-  }, [map, otherBuses, styleVersion, theme]);
-
-  useEffect(() => {
-    const tracked = new Set(ownBuses.filter((bus) => trackOf(tracks, bus)).map(busKey));
+    const tracked = new Set([...ownBuses, ...otherBuses].filter((bus) => trackOf(tracks, bus)).map(busKey));
     for (const key of drawnRef.current.keys()) if (!tracked.has(key)) drawnRef.current.delete(key);
     if (!map) return;
     const { fontFamily } = getComputedStyle(map.getContainer());
@@ -268,10 +264,10 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     let timer: ReturnType<typeof setInterval> | undefined;
     void document.fonts.load(`700 14px ${fontFamily}`).then(() => {
       if (!current) return;
-      drawOwnBuses(map, fontFamily);
+      drawBuses(map, fontFamily);
       if (tracked.size === 0) return;
       timer = setInterval(() => {
-        drawOwnBuses(map, fontFamily, true);
+        drawBuses(map, fontFamily, true);
         if (inspected?.kind === 'bus') drawRing(map, true);
       }, MOVE_MS);
     });
@@ -279,7 +275,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
       current = false;
       clearInterval(timer);
     };
-  }, [map, ownBuses, tracks, inspected, styleVersion, theme]);
+  }, [map, ownBuses, otherBuses, tracks, inspected, styleVersion, theme]);
 
   useEffect(() => {
     if (map) setFeatures(map, 'lots', lots.map((lot) => point([lot.longitude, lot.latitude], { id: lot.id })));

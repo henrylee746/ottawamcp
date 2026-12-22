@@ -1497,7 +1497,7 @@ td + td code {
   box-shadow: 0 1px 4px var(--shadow);
 }
 
-.map-area:has([data-trouble='unsupported']) .layers {
+.map-area:has([data-trouble='unsupported']) :is(.layers, .zoom-note) {
   display: none;
 }
 
@@ -1578,6 +1578,20 @@ td + td code {
   border: 1px solid var(--ink);
   border-radius: 4px;
   background: var(--paper);
+}
+
+/* Above the map credits. The zoom buttons and an open box of layers stay on top of it. */
+.zoom-note {
+  position: absolute;
+  inset-block-end: 44px;
+  inset-inline-end: 10px;
+  z-index: 1;
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--paper);
+  font-size: 0.875rem;
+  pointer-events: none;
 }
 
 .map-area .maplibregl-popup-content {
@@ -1666,6 +1680,20 @@ td + td code {
     max-inline-size: calc(100% - 72px);
     max-block-size: max(46px, calc(100dvh - var(--sheet-height, 50dvh) - 20px));
     overflow-y: auto;
+  }
+
+  .zoom-note {
+    inset-block-end: calc(var(--sheet-height, 50dvh) + 44px);
+    transition: inset-block-end 0.22s ease;
+  }
+
+  .app[data-dragging='true'] .zoom-note {
+    transition: none;
+  }
+
+  .app[data-sheet='details'] .zoom-note,
+  .app:has([role='combobox'][aria-expanded='true']) .zoom-note {
+    display: none;
   }
 }
 

@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { filterOtherBuses } from '../bus-layers.ts';
+import { type BusView, filterOtherBuses, tripsInView } from '../bus-layers.ts';
 import { trackOf, type Tracks } from '../bus-track.ts';
 import { clampSheetPercent, nextSnap, SHEET_HEIGHTS, type SheetSnap, snapAfterDrag, snapOnUserZoom, stepSnap } from '../sheet-snap.ts';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
@@ -14,7 +14,7 @@ import { routeColour } from '../route-colour.ts';
 import { hasPointOutsideServiceArea } from '../service-area.ts';
 import { stopName } from '../stop-name.ts';
 import type { ToolArguments, ToolFailure } from '../tools/caller.ts';
-import { type ToolState, useTool } from '../tools/client.ts';
+import { type ToolState, useTool, useToolKeepingLast } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
 import { useParkAndCycle } from '../use-park-and-cycle.ts';
 import { assignLanguage, chosenPoint, devicePoint, EXAMPLE_TRIP, namedPoint, optionKey, pointLabel, type Place, readTrip, samePlace, type Trip, writeTrip } from '../trip-url.ts';
@@ -112,6 +112,7 @@ export function Planner({
   const [inspected, setInspected] = useState<Inspected | null>(restored?.inspected ?? null);
   const [layers, setLayers] = useState(restored?.layers ?? DEFAULT_LAYERS);
   const [layersOpen, setLayersOpen] = useState(restored?.layersOpen ?? false);
+  const [busView, setBusView] = useState<BusView>(null);
   const cameraRef = useRef(restored?.camera ?? null);
   const layersRef = useRef<HTMLDetailsElement>(null);
   const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.parkAndCycle) + Number(layers.ocBuses) + Number(layers.stoBuses);
@@ -266,14 +267,22 @@ export function Planner({
   const rideBuses = busesOf(ridesNow);
   // Asked for by itself, because the trip moves on to the next bus once this one has passed.
   const watchedNow = useTool('live_buses', watched ? { trip_ids: [watched.trip_id] } : null, busMinutes);
-  const watchedBuses = busesOf(watchedNow);
   const cityBuses = useTool('live_buses', anyBuses ? { limit: 2000 } : null, busMinutes);
   const allBuses = busesOf(cityBuses);
+  const inView = useMemo(() => tripsInView(allBuses, busView, layers), [allBuses, busView, layers]);
+  const inViewNow = useToolKeepingLast('live_buses', inView.length > 0 ? { trip_ids: inView, limit: 2000 } : null, busMinutes);
+  const viewBuses = busesOf(inViewNow);
+  // The answer that already draws the bus goes first, because `watchedNow` can hold a newer report, which would move the bus on a click.
+  const watchedFrom = [ridesNow, inViewNow].find((answer) => watched && has(busesOf(answer), watched)) ?? watchedNow;
+  const watchedAnswer = busesOf(watchedFrom);
+  const watchedTrip = watched?.trip_id;
+  const watchedBuses = useMemo(() => watchedAnswer.filter((bus) => bus.trip_id === watchedTrip), [watchedAnswer, watchedTrip]);
   const ownBuses = useMemo(() => [...rideBuses, ...watchedBuses.filter((bus) => !has(rideBuses, bus))], [rideBuses, watchedBuses]);
   const rideTracks = tracksOf(ridesNow);
-  const watchedTracks = tracksOf(watchedNow);
-  const tracks = useMemo(() => ({ ...watchedTracks, ...rideTracks }), [rideTracks, watchedTracks]);
-  const otherBuses = useMemo(() => filterOtherBuses(allBuses, ownBuses, layers), [allBuses, ownBuses, layers]);
+  const watchedTracks = tracksOf(watchedFrom);
+  const viewTracks = tracksOf(inViewNow);
+  const tracks = useMemo(() => ({ ...viewTracks, ...watchedTracks, ...rideTracks }), [viewTracks, watchedTracks, rideTracks]);
+  const otherBuses = useMemo(() => filterOtherBuses(viewBuses, ownBuses, layers), [viewBuses, ownBuses, layers]);
 
   function locate() {
     if (!navigator.geolocation) {
@@ -469,6 +478,7 @@ export function Planner({
           onUserZoom={() => setSheetSnap(snapOnUserZoom)}
           initialCamera={restored?.camera ?? null}
           onCamera={(camera) => (cameraRef.current = camera)}
+          onView={setBusView}
           settled={plan.status !== 'loading'}
         />
         <details
@@ -523,6 +533,11 @@ export function Planner({
             )}
           </div>
         </details>
+        {anyBuses && !busView && (
+          <p className="zoom-note" role="status">
+            {copy.zoomForBuses}
+          </p>
+        )}
       </section>
     </div>
   );
@@ -592,7 +607,7 @@ export function Planner({
       }
       case 'bus': {
         // Only a live answer without the bus means it is gone. Until then its last position still holds.
-        const answered = watchedNow.status === 'ready' && watchedNow.answer.live_check.status === 'checked';
+        const answered = watchedFrom.status === 'ready' && watchedFrom.answer.live_check.status === 'checked';
         const now = answered ? watchedBuses[0] : thing.bus;
         return <BusDetails bus={thing.bus} now={now} estimated={now !== undefined && trackOf(tracks, now) !== undefined} {...shared} />;
       }

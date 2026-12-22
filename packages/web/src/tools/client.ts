@@ -75,3 +75,12 @@ export function useTool<T extends ToolName>(tool: T, input: ToolArguments<T> | n
   };
   return { status: 'failed', error: settled.reply.error, retry };
 }
+
+/** `useTool` for an input that changes often: its last answer stays, as `stale`, until the one for the new input arrives. A null input clears it. */
+export function useToolKeepingLast<T extends ToolName>(tool: T, input: ToolArguments<T> | null, refresh = 0): ToolState<T> {
+  const state = useTool(tool, input, refresh);
+  const [last, setLast] = useState<ToolAnswer<T> | null>(null);
+  const kept = state.status === 'ready' ? state.answer : state.status === 'idle' ? null : last;
+  if (kept !== last) setLast(() => kept);
+  return state.status === 'ready' || kept === null ? state : { status: 'ready', answer: kept, stale: true };
+}
