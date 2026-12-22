@@ -356,7 +356,6 @@ export async function commuteAdvice(
   );
   const fromLot = (lot: ParkAndRide) => planJourneys({ network: walkNetwork, days, from: [lot.location], to: to.points, when, limit: 1 });
   const parked = lots?.status === 'read' ? parkAndRideOption(lots.lots, from.origin, to.origin, fromLot) : null;
-  // Last, because its times leave out the drive and so cannot be compared with the others.
   if (parked) planned.push(describe(parked.option, [parked.lot.location], parked.lot, walkNetwork));
   const rideFromLot = (lot: LatLon) => timetable.network.biking().directWalk([lot], to.points);
   const cycled = cycleLots?.status === 'read' ? driveThenBikeOption(cycleLots.lots, from.origin, to.origin, date, rideFromLot) : null;
@@ -474,7 +473,6 @@ function parkAndRideOption(lots: readonly ParkAndRide[], from: Place['origin'], 
   return null;
 }
 
-/** The nearest open lot to the start, among those on the straight trip, that leaves a bike ride of a sensible length. */
 function driveThenBikeOption(
   lots: readonly ParkAndCycleLot[],
   from: Place['origin'],
@@ -552,8 +550,8 @@ function driveThenBikeNotes(lots: Lots<ParkAndCycleLot> | null, cycled: Cycled |
   if (lots.status === 'unavailable') return [`No drive-then-bike option: the NCC Park and Cycle lots could not be read. ${lots.reason}`];
   if (cycled === null) {
     return [
-      `No drive-then-bike option: none of the ${RULES.lotTries} NCC Park and Cycle lots nearest the start, on the way and open on that date, leaves a bike ride of ` +
-        `${RULES.parkAndCycleMinRide} to ${RULES.parkAndCycleMaxRide} m in a straight line and at most ${RULES.parkAndCycleMaxStreetRide} m of street.`,
+      `No drive-then-bike option. It needs an NCC Park and Cycle lot on the way and open on that date, ${RULES.parkAndCycleMinRide} to ${RULES.parkAndCycleMaxRide} m ` +
+        `from the destination in a straight line, with at most ${RULES.parkAndCycleMaxStreetRide} m to ride. The ${RULES.lotTries} such lots nearest the start are tried.`,
     ];
   }
   const { lot, season, ride } = cycled;

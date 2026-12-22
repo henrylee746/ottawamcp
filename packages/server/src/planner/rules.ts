@@ -23,12 +23,9 @@ export const RULES = {
   bikeOnlyRadius: 8000,
   /** Extra seconds added when locking or racking a bike at a stop. Not charged on bike-only trips. */
   bikeLockSeconds: 60,
-  /** Park & Ride or Park and Cycle lots tried, nearest the start first, before saying none has a trip. */
   lotTries: 3,
-  /** A ride from a Park and Cycle lot to the destination, in a straight line. Shorter is not worth unloading a bike for. */
   parkAndCycleMinRide: 1000,
   parkAndCycleMaxRide: 6500,
-  /** The same ride along streets. */
   parkAndCycleMaxStreetRide: 8000,
   windowSeconds: 90 * 60,
   /** How far the window may move away from the asked time when it holds no journey. */

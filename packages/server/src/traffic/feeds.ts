@@ -11,7 +11,6 @@ export type Language = 'en' | 'fr';
 export type TrafficFeeds = {
   roadEvents(language: Language): Promise<RoadEventFeed>;
   parkAndRides(): Promise<ParkAndRideFeed>;
-  /** The NCC's Park and Cycle lots, with the seasons its winter parking page gives. */
   parkAndCycle(): Promise<readonly ParkAndCycleLot[]>;
 };
 

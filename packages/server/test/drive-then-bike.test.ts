@@ -112,11 +112,10 @@ describe('commute_advice drive_then_bike', () => {
   });
 
   test('passes over a lot whose streets run too long, and gives up after three', async () => {
-    // Without mapped streets a ride is 1.3 times the straight line, so 6.2 km and more is over 8 km of street.
-    const long = [lot(1, [3600, 0]), lot(2, [3700, 0]), lot(3, [3800, 0])];
+    const overStreetCap = [lot(1, [3600, 0]), lot(2, [3700, 0]), lot(3, [3800, 0])];
     const good = lot(4, [6000, 0]);
-    assert.equal(await pickedLot([good, ...long.slice(1)]), 4);
-    assert.equal(await pickedLot([good, ...long]), null);
+    assert.equal(await pickedLot([good, ...overStreetCap.slice(1)]), 4);
+    assert.equal(await pickedLot([good, ...overStreetCap]), null);
   });
 
   test('uses a summer lot only on dates when it is open', async () => {

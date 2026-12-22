@@ -91,7 +91,6 @@ export function sharedStatus(): Promise<FeedStatus> {
   return (globalThis.ottawaServer ??= startServer()).status();
 }
 
-/** The NCC lots `commute_advice` picks from, for the map. Throws a ToolError when they cannot be read. */
 export function sharedParkAndCycle(): Promise<readonly ParkAndCycleLot[]> {
   return (globalThis.ottawaServer ??= startServer()).parkAndCycle();
 }
