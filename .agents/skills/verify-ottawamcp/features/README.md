@@ -15,10 +15,10 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 
 ## Features
 
-- [Plan a transit trip](./plan-trip.md) covers stop selection, example trip, time modes, travel mode, leaving out STO, school and special-event routes, Park & Ride, swapping, map clicks, device location, URL reload, panel width, More map, and phone layout.
+- [Plan a transit trip](./plan-trip.md) covers stop selection, example trip, time modes, travel mode, leaving out STO, school and special-event routes, Park & Ride, swapping, map clicks, device location, URL reload, panel width, and the phone bottom sheet.
 - [Street address and place search](./address-search.md) covers Ottawa and Gatineau address lookup, landmark formatting, bilingual place-name URLs, French direction words, and stdio `find_place`.
 - [Stop departures inspector](./stop-departures.md) covers inspecting stops from itinerary buttons, a start-only or destination-only trip, and setting trip ends from the departure board.
-- [City road events, Park & Ride, and bilingual UI](./city-feeds-and-bilingual.md) covers map layer toggles, live buses, event and lot inspection, footer tool logs, light/dark theme switching, and `/fr` switching.
+- [City road events, Park & Ride, and bilingual UI](./city-feeds-and-bilingual.md) covers map layer toggles, live buses, event, Park & Ride and NCC Park and Cycle lot inspection, footer tool logs, light/dark theme switching, and `/fr` switching.
 - [Use with AI / MCP setup guide](./mcp-guide.md) covers `/en/mcp` and `/fr/mcp`, planner links, the playground and eval links, client setup tabs, copy buttons, bilingual toggle, and mobile layout.
 - [Changelog](./changelog.md) covers `/en/changelog` and `/fr/changelog`, the planner footer link, the public plain-language bullets, the commit drawer, and the link back to the trip planner.
 - [Eval results](./eval-results.md) covers `/en/eval` and `/fr/eval`, the side-by-side model comparison, per-model with-server and without-server scores, and the link back to the setup guide.

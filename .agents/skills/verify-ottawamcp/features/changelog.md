@@ -23,11 +23,12 @@ Preconditions:
 - The filled list needs `bun run changelog` inside `packages/web` before that build. The page is static, so a changelog written after the build does not appear until the next build.
 
 - **Open from the planner.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`, `browser click --role link --name "Changelog" --run <id>`, and `browser wait --url "/en/changelog" --text "Changelog" --run <id>`. With a generated history the intro says to open an entry for the commit message, a public row such as the `service_status` change reads `You can ask which OC Transpo routes have detours or disruptions`, and a docs row such as the README screenshots is absent. Capture `browser screenshot --path changelog/en.png --run <id>`.
-- **Open a drawer.** Click the `service_status` bullet and wait for `feat(server): add service_status tool for live alerts by route` and `#75`. Capture `browser screenshot --path changelog/en-open.png --run <id>`.
+- **Open a drawer.** Each row is a disclosure, so run `browser click --role button --name "which OC Transpo routes have detours or disruptions" --run <id>` and wait for `feat(server): add service_status tool for live alerts by route` and `#75`. Capture `browser screenshot --path changelog/en-open.png --run <id>`.
 - **Return to the planner.** Run `browser click --role link --name "Back to trip planner" --run <id>` and `browser wait --url "/en" --text "Plan an Ottawa trip" --run <id>`.
-- **French.** Run `browser goto /fr/changelog --run <id>` and `browser wait --text "Journal des modifications" --run <id>`. The same `service_status` row reads `Vous pouvez demander quelles lignes d’OC Transpo ont des détours ou des perturbations`. The commit message stays in English. The back link reads `Retour au planificateur`.
+- **French.** Run `browser click --role link --name "Français" --run <id>` and `browser wait --url "/fr/changelog" --text "Vous pouvez demander quelles lignes d’OC Transpo" --run <id>`. The heading is `Journal des modifications`, the commit message stays in English, and the back link reads `Retour au planificateur`.
 
 ## Gotchas
 
 - A build without `changelog.txt` shows `This copy of the site was built without its commit history` and no commit rows. That is the empty state, not a failed page.
+- A row with no plain-language note shows its English commit title, on `/fr` too.
 - Commit messages stay English on both languages. The heading, the intro, and the plain-language notes follow the page language.

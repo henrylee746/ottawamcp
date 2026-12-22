@@ -34,7 +34,7 @@ Pick a database mode for `launch`:
 - `--fixture` forces a disposable fixture database even when a local `gtfs.sqlite` exists (with no fallback warning).
 - `--no-db` sets `OTTAWA_GTFS_DB` to a nonexistent file so you can verify `NO_DATABASE` error handling and address search without a timetable.
 - `OTTAWA_STREETS_DB=<missing path>` in the environment checks trips without the street map. Set it on both `launch` and `mcp call` when overriding a run. Otherwise `launch` resolves `streets.sqlite` from `packages/server/data/streets.sqlite` or `~/.local/share/ottawamcp/streets.sqlite`, warns on stderr if it is missing or lacks the bike graph (`bike_lat`), and passes that path to both `next start` and `mcp call`.
-- `OC_TRANSPO_API_KEY=` (empty) in the environment turns live data off, again on both `launch` and `mcp call`. Otherwise runs use the key in `packages/server/data/oc-transpo.env` when it exists, and call OC Transpo. Never print that file or copy it into evidence.
+- Live data needs `OC_TRANSPO_API_KEY` (OC Transpo) and `STO_PUBLIC_KEY` with `STO_PRIVATE_KEY` (STO), from the environment or `packages/server/data/oc-transpo.env` and `sto.env`. A new worktree has neither file. On Windows the keys may be user environment variables that an older shell did not inherit. Set a variable empty to turn that agency off, on both `launch` and `mcp call`. Never print a key or copy it into evidence.
 - `--db <path>` copies a specific SQLite file into the run directory.
 - `--no-browser` starts Next.js without launching headless Chrome, for HTTP, API, or stdio MCP checks (`check-ci.mjs` uses it so CI does not wait on browser startup).
 
@@ -73,7 +73,7 @@ Stdio MCP example:
 
 If a browser `click` or `fill` needs a specific match among several options, pass `--index <n>` or `--exact`. `Date and time in Ottawa` is a button that opens a calendar popover. Click a day button by its full name, then pass `HH:mm` like `"08:30"` to `browser fill --role InputTime --name "Time"`. Chrome does not expose date and time inputs as `textbox`.
 
-The map is a canvas with no accessible elements. Click it with `browser click --at <x>,<y>` in viewport pixels, after taking a screenshot to choose the point.
+The map is a canvas with no accessible elements. Click it with `browser click --at <x>,<y>` in viewport pixels, after taking a screenshot to choose the point. `goto` returns before the map has drawn, so wait a few seconds first. A click made too early does nothing.
 
 `browser viewport <width> <height>` starts a background process that holds the size until `cleanup` or the next `viewport`. Set the size before `goto`, so the page and map lay out at that width. Run `browser viewport 1280 900` to return to desktop.
 

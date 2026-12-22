@@ -750,6 +750,13 @@ function resolveArtifactPath(evidenceDir, filePath, defaultName) {
   return full;
 }
 
+/** Git Bash on Windows rewrites an argument such as `/en` to `C:/Git/en` before Node sees it. Undo that. */
+function urlArg(value) {
+  if (!process.env['MSYSTEM'] || !/^[A-Za-z]:\//.test(value ?? '')) return value;
+  const root = execFileSync('cygpath', ['-m', '/'], { encoding: 'utf8' }).trim().replace(/\/$/, '');
+  return value.startsWith(`${root}/`) ? value.slice(root.length) : value;
+}
+
 async function pageMeta(cdp) {
   const res = await cdp.send('Runtime.evaluate', {
     expression: '({ url: window.location.href, title: document.title })',
@@ -789,11 +796,12 @@ async function cmdBrowser(argv) {
   if (state.noBrowser) {
     throw new Error(`Run "${runId}" was launched with --no-browser. Relaunch without --no-browser to drive Chrome.`);
   }
+  const wantedUrl = urlArg(values.url);
   const cdp = await connectCdp(state);
   try {
     switch (action) {
       case 'goto': {
-        const rawTarget = positionals[0] ?? '/';
+        const rawTarget = urlArg(positionals[0] ?? '/');
         const targetUrl = rawTarget.startsWith('http://') || rawTarget.startsWith('https://')
           ? rawTarget
           : new URL(rawTarget, state.url).href;
@@ -801,7 +809,7 @@ async function cmdBrowser(argv) {
         const deadline = Date.now() + 15_000;
         while (Date.now() < deadline) {
           const ready = await cdp.send('Runtime.evaluate', {
-            expression: `document.readyState === 'complete' && Boolean(document.querySelector('h1'))`,
+            expression: `document.readyState === 'complete' && Boolean(document.querySelector('h1, main, header'))`,
             returnByValue: true,
           });
           if (ready.result?.value) break;
@@ -852,7 +860,8 @@ async function cmdBrowser(argv) {
               if ((r0.width <= 2 || r0.height <= 2) && el.closest('label')) el = el.closest('label');
             }
             el.scrollIntoView({ block: 'center', inline: 'center' });
-            const r = el.getBoundingClientRect();
+            // A link that wraps has one rect per line, and the centre of their union can miss both.
+            const r = [...el.getClientRects()].find((line) => line.width > 0 && line.height > 0) ?? el.getBoundingClientRect();
             return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height };
           }`,
         );
@@ -911,7 +920,7 @@ async function cmdBrowser(argv) {
       case 'wait': {
         const timeoutMs = values.timeout ? Number(values.timeout) : 10_000;
         const deadline = Date.now() + timeoutMs;
-        if (!values.text && !values.role && !values.name && !values.url) {
+        if (!values.text && !values.role && !values.name && !wantedUrl) {
           throw new Error('Specify --text, --url, or --role/--name to wait for.');
         }
         while (Date.now() < deadline) {
@@ -920,7 +929,7 @@ async function cmdBrowser(argv) {
             returnByValue: true,
           });
           const { href = '', text = '' } = check.result?.value ?? {};
-          const urlOk = !values.url || href.includes(values.url);
+          const urlOk = !wantedUrl || href.includes(wantedUrl);
           const textOk = !values.text || text.includes(values.text);
           let axOk = true;
           if (values.role || values.name) {
