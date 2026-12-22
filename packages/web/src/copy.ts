@@ -156,7 +156,7 @@ const en = {
   text560560: (stop: string) => `Text 560560 (${stop})`,
   myAlertsLink: 'Get OC Transpo alerts',
   ocTranspoAlertsLink: 'Current OC Transpo alerts',
-  openInTransit: 'Open in Transit app',
+  openInTransit: 'Open in Transit',
   fareSummary: (card: string, cash: string) => `Estimated adult fare: ${card} (cash ${cash}).`,
   eventsPublishedNow: 'This trip is more than a day away. Only events the City has published so far are checked.',
   timingOfRide: {
@@ -228,7 +228,10 @@ const en = {
   busNear: (stop: string, time: string, age: string) => `Bus near ${stop} at ${time} (${age} ago)`,
   busOnMap: (time: string, age: string) => `See the bus on the map, from ${time} (${age} ago)`,
   busNumber: (number: string) => `Bus number ${number}`,
-  busSeen: (time: string, age: string) => `It was here at ${time}, ${age} ago. OC Transpo sends new bus positions about once a minute, and the STO about every 40 seconds (typically ~1 min behind real time).`,
+  busSeen: (time: string, age: string, agency: 'oc-transpo' | 'sto') =>
+    agency === 'sto'
+      ? `It was here at ${time}, ${age} ago. The STO sends new bus positions about every 40 seconds, typically ~1 min behind real time.`
+      : `It was here at ${time}, ${age} ago. OC Transpo sends new bus positions about once a minute.`,
   busNearStop: (stop: string) => `Near ${stop}.`,
   busGone: 'OC Transpo is not reporting this bus any more. It may have finished its trip.',
   extraTrip: 'Extra trip, not in the timetable',
@@ -457,7 +460,7 @@ const fr: Copy = {
   text560560: (stop) => `Texter au 560560 (${stop})`,
   myAlertsLink: 'S’abonner aux alertes d’OC Transpo',
   ocTranspoAlertsLink: 'Alertes actuelles d’OC Transpo',
-  openInTransit: 'Ouvrir dans l’appli Transit',
+  openInTransit: 'Ouvrir dans Transit',
   fareSummary: (card, cash) => `Tarif adulte estimé : ${card} (comptant ${cash}).`,
   eventsPublishedNow: 'Ce trajet a lieu dans plus d’une journée. Seules les perturbations déjà publiées par la Ville sont vérifiées.',
   timingOfRide: {
@@ -529,7 +532,10 @@ const fr: Copy = {
   busNear: (stop, time, age) => `Autobus près de ${stop} à ${time} (il y a ${age})`,
   busOnMap: (time, age) => `Voir l’autobus sur la carte, position de ${time} (il y a ${age})`,
   busNumber: (number) => `Autobus numéro ${number}`,
-  busSeen: (time, age) => `Il était ici à ${time}, il y a ${age}. OC Transpo envoie de nouvelles positions environ une fois par minute, et la STO environ toutes les 40 secondes (avec environ 1 min de retard).`,
+  busSeen: (time, age, agency) =>
+    agency === 'sto'
+      ? `Il était ici à ${time}, il y a ${age}. La STO envoie de nouvelles positions environ toutes les 40 secondes, avec environ 1 min de retard.`
+      : `Il était ici à ${time}, il y a ${age}. OC Transpo envoie de nouvelles positions environ une fois par minute.`,
   busNearStop: (stop) => `Près de ${stop}.`,
   busGone: 'OC Transpo ne signale plus cet autobus. Il a peut-être terminé son trajet.',
   extraTrip: 'Trajet supplémentaire, hors horaire',

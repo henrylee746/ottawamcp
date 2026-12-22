@@ -22,8 +22,8 @@ function coord(value: number): string {
   return String(Number(value.toFixed(6)));
 }
 
-function transitDirectionsUrl(from: Commute['from'], to: Commute['to']): string {
-  return `transit://directions?from=${coord(from.latitude)},${coord(from.longitude)}&to=${coord(to.latitude)},${coord(to.longitude)}`;
+function transitDirectionsUrl(from: Commute['from'], to: Commute['to'], language: 'en' | 'fr'): string {
+  return `https://transitapp.com/${language}/trip?origin=${coord(from.latitude)},${coord(from.longitude)}&destination=${coord(to.latitude)},${coord(to.longitude)}`;
 }
 
 type Props = {
@@ -97,7 +97,7 @@ export function Itinerary({ option, commute, destination, buses, onOpenStop, onO
       </ol>
       {rides.length > 0 && (
         <p className="quick-links">
-          <a className="quick-link" href={transitDirectionsUrl(commute.from, commute.to)}>
+          <a className="quick-link" href={transitDirectionsUrl(commute.from, commute.to, language)} target="_blank" rel="noreferrer">
             {copy.openInTransit}
           </a>
         </p>
