@@ -70,8 +70,6 @@ export default async function Page({ params, searchParams }: Props) {
     <GuidePage
       className="reliability"
       navLabel={copy.navLabel}
-      backHref={`/${language}`}
-      backLabel={COPY[language].backToPlanner}
       languageSwitch={<ReliabilityLanguageLink language={language} />}
       title={copy.title}
       intro={copy.intro}

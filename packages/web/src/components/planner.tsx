@@ -378,7 +378,7 @@ export function Planner({
   function drawSheet(percent: number, dragging: boolean) {
     const app = appRef.current;
     if (!app) return;
-    app.style.setProperty('--sheet-height', `${percent}dvh`);
+    app.style.setProperty('--sheet-height', `${percent}%`);
     if (dragging) app.dataset.dragging = 'true';
     else delete app.dataset.dragging;
   }
@@ -438,7 +438,7 @@ export function Planner({
     ['ocBuses', <span className="bus-mark" aria-hidden="true" />, copy.ocTranspoBuses],
     ['stoBuses', <span className="bus-mark bus-mark-sto" aria-hidden="true" />, copy.stoBuses],
   ];
-  const appStyle = { ...panel.style, '--sheet-height': `${SHEET_HEIGHTS[sheetSnap]}dvh` } as CSSProperties;
+  const appStyle = { ...panel.style, '--sheet-height': `${SHEET_HEIGHTS[sheetSnap]}%` } as CSSProperties;
 
   return (
     <div className="app" ref={appRef} style={appStyle} data-sheet={sheetSnap}>
@@ -466,17 +466,6 @@ export function Planner({
               </Link>
             </div>
           </div>
-          <nav className="header-links" aria-label={copy.headerNav}>
-            <Link className="language" href={`/${language}/departures`}>
-              {copy.departuresLink}
-            </Link>
-            <Link className="language" href={`/${language}/routes`}>
-              {copy.routesLink}
-            </Link>
-            <Link className="language" href={`/${language}/reliability`}>
-              {copy.reliabilityLink}
-            </Link>
-          </nav>
         </header>
         <FeedStatusBar />
         {databaseProblem && <Problem error={databaseProblem} />}
@@ -507,12 +496,6 @@ export function Planner({
         <div className="footer">
           <CityLists events={events} lots={lots} parkAndCycle={parkAndCycle} onInspect={setInspected} />
         </div>
-        <aside className="ai-footer" aria-label={copy.useWithAi}>
-          <Link className="language" href={`/${language}/mcp`}>
-            {copy.useWithAi}
-          </Link>
-          <p className="quiet">{copy.useWithAiSummary}</p>
-        </aside>
         <ToolLog />
         <details className="more more-quiet print-credits" ref={creditsRef}>
           <summary>{copy.disclaimers}</summary>

@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CHANGELOG_COPY } from '../../../src/changelog-copy.ts';
 import { noteFor } from '../../../src/changelog-notes.ts';
@@ -77,10 +76,6 @@ export default async function Page({ params }: Props) {
     <div className="cl-page">
       <header className="cl-topbar">
         <nav className="cl-topbar-inner" aria-label={copy.navLabel}>
-          <Link className="cl-back" href={`/${lang}`}>
-            <span aria-hidden="true">←</span>
-            <span>{copy.backToPlanner}</span>
-          </Link>
           <div className="cl-topbar-controls">
             <ThemeToggle />
             <LanguageLink language={lang} path="/changelog" label={copy.otherLanguage} />

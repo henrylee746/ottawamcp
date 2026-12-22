@@ -25,8 +25,7 @@ export function EvalDashboard({ reports, language }: { reports: EvalReport[]; la
     <GuidePage
       className="eval"
       navLabel={copy.navLabel}
-      backHref={`/${language}/mcp`}
-      backLabel={copy.backToGuide}
+      back={{ href: `/${language}/mcp`, label: copy.backToGuide }}
       languageSwitch={<LanguageLink language={language} path="/eval" label={copy.otherLanguage} />}
       title={copy.title}
       intro={reports.length > 0 ? copy.overview(reports[0]!.rows.length, reports.length) : copy.noResults}

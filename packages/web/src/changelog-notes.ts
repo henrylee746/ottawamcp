@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#267': {
+    en: 'Trip planner, departures, routes, reliability and AI tools are now one tap apart: in a bar along the bottom on a phone, and down the left side on a computer. Coming back to the planner keeps your trip.',
+    fr: 'Le planificateur, les départs, les lignes, la fiabilité et les outils IA sont maintenant à un seul geste : dans une barre au bas de l’écran sur un téléphone, et sur le côté gauche sur un ordinateur. En revenant au planificateur, votre trajet est conservé.',
+  },
   '#266': {
     en: 'The departures board now matches the minimalist black-and-white theme instead of the old navy colours, the OC Transpo/STO and Heatmap/Table toggles on the reliability page stay side by side on every screen size, and rounded corners and input backgrounds match across pages.',
     fr: 'Le tableau des départs reprend maintenant le thème minimaliste noir et blanc au lieu des anciennes couleurs bleu marine, les boutons OC Transpo/STO et Carte thermique/Tableau de la page de fiabilité restent côte à côte sur toutes les tailles d’écran, et les coins arrondis et fonds de champs sont harmonisés sur tout le site.',

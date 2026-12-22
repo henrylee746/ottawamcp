@@ -3,6 +3,7 @@ import { Geist_Mono, Inter } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { LanguageProvider } from '../../src/components/locale.tsx';
+import { SiteNav } from '../../src/components/site-nav.tsx';
 import { ThemeProvider } from '../../src/components/theme.tsx';
 import { COPY } from '../../src/copy.ts';
 import { isLanguage } from '../../src/language.ts';
@@ -39,7 +40,10 @@ export default async function Layout({ params, children }: Props & { children: R
       </head>
       <body>
         <LanguageProvider language={lang}>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider>
+            {children}
+            <SiteNav />
+          </ThemeProvider>
         </LanguageProvider>
       </body>
     </html>
