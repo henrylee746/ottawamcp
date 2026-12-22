@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#236': {
+    en: 'On a planned trip, the map now moves your bus along its route between position reports, and says that its place is an estimate. City-wide buses and the O-Train are unchanged.',
+    fr: 'Pour un trajet planifié, la carte déplace maintenant votre autobus le long de son circuit entre deux signalements et précise que sa position est estimée. Les autobus de toute la ville et l’O-Train ne changent pas.',
+  },
   '#235': {
     en: 'A test for the bus position watcher no longer depends on the speed of the machine running it. Nothing changes for riders.',
     fr: 'Un test de la surveillance de la position des bus ne dépend plus de la vitesse de la machine qui l’exécute. Rien ne change pour les usagers.',
