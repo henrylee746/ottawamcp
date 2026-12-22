@@ -244,6 +244,17 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
 
         {guide.clients.map((client) => {
           const selected = client.id === activeId;
+          const prompt = renderSnippet(`client-${client.id}-prompt`, client.connectPrompt);
+          const steps = (
+            <>
+              <ol className="step-list">
+                {client.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+              {client.snippets.map((snippet, index) => renderSnippet(`client-${client.id}-${index}`, snippet))}
+            </>
+          );
           return (
             <div
               key={client.id}
@@ -266,37 +277,22 @@ export function McpGuide({ endpoint }: { endpoint: McpEndpoint }) {
                     href={client.installAction.href}
                     {...(client.installAction.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                   >
-                    <ClientIcon id={client.installAction.client} />
+                    <ClientIcon id={client.id} />
                     <span>{client.installAction.label}</span>
                   </a>
                 </div>
               )}
+              {!(client.collapseDetails && client.id === 'claude') && prompt}
               {!client.collapseDetails ? (
-                <>
-                  {renderSnippet(`client-${client.id}-prompt`, client.connectPrompt)}
-                  <ol className="step-list">
-                    {client.steps.map((step) => (
-                      <li key={step}>{step}</li>
-                    ))}
-                  </ol>
-                  {client.snippets.map((snippet, index) => renderSnippet(`client-${client.id}-${index}`, snippet))}
-                </>
+                steps
               ) : (
-                <>
-                  {client.id !== 'claude' && renderSnippet(`client-${client.id}-prompt`, client.connectPrompt)}
-                  <details className="client-details">
-                    <summary>{client.stepsHeading}</summary>
-                    <div className="client-details-body">
-                      {client.id === 'claude' && renderSnippet(`client-${client.id}-prompt`, client.connectPrompt)}
-                      <ol className="step-list">
-                        {client.steps.map((step) => (
-                          <li key={step}>{step}</li>
-                        ))}
-                      </ol>
-                      {client.snippets.map((snippet, index) => renderSnippet(`client-${client.id}-${index}`, snippet))}
-                    </div>
-                  </details>
-                </>
+                <details className="client-details">
+                  <summary>{client.stepsHeading}</summary>
+                  <div className="client-details-body">
+                    {client.id === 'claude' && prompt}
+                    {steps}
+                  </div>
+                </details>
               )}
             </div>
           );
