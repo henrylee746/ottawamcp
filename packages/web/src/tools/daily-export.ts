@@ -1,15 +1,11 @@
 import { exportFileName, formatGtfsDate, parseIsoDate, yesterdayIn } from '@ottawamcp/server';
+import { fail } from './cached-json.ts';
 import { waitSecondsForDailyExport } from './rate-limit.ts';
 
 /** The CSV of one service date, as YYYYMMDD, or null when nothing was recorded. */
 export type DailyCsv = (date: number) => string | null;
 
-type ExportFailure = { readonly code: 'RATE_LIMITED' | 'INVALID_INPUT' | 'NOT_FOUND' | 'INTERNAL'; readonly message: string };
-
 const TIMEZONE = 'America/Toronto';
-
-const fail = (status: number, error: ExportFailure, headers: Record<string, string> = {}) =>
-  Response.json({ error }, { status, headers: { 'cache-control': 'no-store', ...headers } });
 
 /** Answers `?date=YYYY-MM-DD`, yesterday in Ottawa when left out, with that day's route-by-hour CSV, or `{ error: { code, message } }`. */
 export function handleDailyReliability(request: Request, csvOf: DailyCsv, now = Temporal.Now.instant()): Response {

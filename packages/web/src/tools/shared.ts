@@ -35,15 +35,22 @@ type KnownStop = { readonly name: string; readonly latitude: number; readonly lo
 type SharedServer = {
   readonly tools: Promise<ToolCaller>;
   unmeteredTools(): Promise<ToolCaller>;
+  /** The same tools for MCP clients over HTTP. */
   readonly mcp: McpHandler;
+  /** For `/api/reliability/grid` and the reliability page. */
   readonly gridCache: TtlCache<ReliabilityGridResult>;
   databaseProblem(): Promise<ToolFailure | null>;
+  /** The stops with these 4-digit codes, or `{}` when the timetable is missing or unreadable. */
   knownStops(codes: readonly string[]): Promise<Readonly<Record<string, KnownStop>>>;
+  /** How fresh the data behind the tools is. It reads the same cached feeds the tools do. */
   status(): Promise<FeedStatus>;
   parkAndCycle(): Promise<readonly ParkAndCycleLot[]>;
+  /** The bus routes with recorded history. Throws a ToolError when the timetable is missing. */
   reliabilityRoutes(): Promise<ReliabilityRoutes>;
+  /** Every day type and hour of a route, or one stop of it. Throws a ToolError for a route or stop with no history. */
   reliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
   uncachedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult>;
+  /** The route-by-hour summary CSV of one service date, as YYYYMMDD, or null when nothing was recorded. Throws when the history cannot be read. */
   dailyReliabilityCsv(date: number): string | null;
   stop(): void;
 };
@@ -68,60 +75,9 @@ function logRefresh(event: RefreshEvent): void {
   }
 }
 
-export function sharedUnmeteredTools(): Promise<ToolCaller> {
-  return (globalThis.ottawaServer ??= startServer()).unmeteredTools();
-}
-
-export function sharedTools(): Promise<ToolCaller> {
-  return (globalThis.ottawaServer ??= startServer()).tools;
-}
-
-/** The same tools for MCP clients over HTTP. */
-export function sharedMcp(): McpHandler {
-  return (globalThis.ottawaServer ??= startServer()).mcp;
-}
-
-export function sharedDatabaseProblem(): Promise<ToolFailure | null> {
-  return (globalThis.ottawaServer ??= startServer()).databaseProblem();
-}
-
-/** Resolves 4-digit stop codes from the loaded timetable for SSR, returning `{}` when missing or unreadable. */
-export function sharedKnownStops(codes: readonly string[]): Promise<Readonly<Record<string, KnownStop>>> {
-  if (codes.length === 0) return Promise.resolve({});
-  return (globalThis.ottawaServer ??= startServer()).knownStops(codes);
-}
-
-/** How fresh the data behind the tools is. It reads the same cached feeds the tools do. */
-export function sharedStatus(): Promise<FeedStatus> {
-  return (globalThis.ottawaServer ??= startServer()).status();
-}
-
-export function sharedParkAndCycle(): Promise<readonly ParkAndCycleLot[]> {
-  return (globalThis.ottawaServer ??= startServer()).parkAndCycle();
-}
-
-/** The OC Transpo bus routes with recorded history, for the reliability page. Throws a ToolError when the timetable is missing. */
-export function sharedReliabilityRoutes(): Promise<ReliabilityRoutes> {
-  return (globalThis.ottawaServer ??= startServer()).reliabilityRoutes();
-}
-
-/** Every day type and hour of a route, or one stop of it. Throws a ToolError for a route or stop with no history. */
-export function sharedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult> {
-  return (globalThis.ottawaServer ??= startServer()).reliabilityGrid(input);
-}
-
-export function uncachedReliabilityGrid(input: GridInput): Promise<ReliabilityGridResult> {
-  return (globalThis.ottawaServer ??= startServer()).uncachedReliabilityGrid(input);
-}
-
-/** Shared in-memory cache for `/api/reliability/grid` and SSR reliability pages. */
-export function sharedReliabilityGridCache(): TtlCache<ReliabilityGridResult> {
-  return (globalThis.ottawaServer ??= startServer()).gridCache;
-}
-
-/** The route-by-hour summary CSV of one service date, as YYYYMMDD, or null when nothing was recorded. Throws when the history cannot be read. */
-export function sharedDailyReliabilityCsv(date: number): string | null {
-  return (globalThis.ottawaServer ??= startServer()).dailyReliabilityCsv(date);
+/** The one server in this process, started by the first page or request that needs it. */
+export function shared(): SharedServer {
+  return (globalThis.ottawaServer ??= startServer());
 }
 
 function startServer(): SharedServer {
