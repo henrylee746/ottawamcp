@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#242': {
+    en: 'New option: drive to an NCC Park and Cycle lot, then bike to your destination. The planner picks a lot on your way and shows the bike ride. The drive is not timed.',
+    fr: 'Nouvelle option : aller en voiture à un parc-o-vélo de la CCN, puis continuer à vélo jusqu’à destination. Le planificateur choisit un stationnement sur votre chemin et montre le trajet à vélo. Le temps en voiture n’est pas calculé.',
+  },
   '#243': {
     en: 'A lot you pick now shows on the map even with its layer off, raising the phone panel brings it back into view, layer choices survive a reload, and on a computer new trip results scroll into view.',
     fr: 'Un stationnement choisi s’affiche maintenant sur la carte même si sa couche est désactivée, remonter le panneau du téléphone le ramène à l’écran, les couches choisies survivent à un rechargement et, sur ordinateur, les nouveaux trajets défilent à l’écran.',
