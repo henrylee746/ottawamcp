@@ -201,6 +201,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
         icon: busImage(map, bus.route, own, fontFamily, theme),
         scale: own ? 1.1 : 0.85,
         ...(bus.bearing !== null && { bearing: bus.bearing }),
+        ...(bus.bus_notice?.state === 'stuck' && { stuck: true }),
       });
     let current = true;
     void document.fonts.load(`700 14px ${fontFamily}`).then(() => {

@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#232': {
+    en: 'Departures, planned trips, the bus panel and the map now show “Waiting for bus to start”, “No bus reporting yet” or “May be stuck” when a countdown may be wrong. A stuck bus has an orange ring on the map.',
+    fr: 'Les départs, les trajets planifiés, la fiche du bus et la carte affichent maintenant « En attente du départ du bus », « Aucun bus signalé pour l’instant » ou « Peut-être coincé » quand un compte à rebours risque d’être faux. Un bus coincé est entouré d’orange sur la carte.',
+  },
   '#231': {
     en: 'The transit tools now say when a bus may be stuck in traffic, is still waiting to start its trip, or has not reported yet, so you do not rely on a countdown that has stopped updating.',
     fr: 'Les outils de transport signalent maintenant un bus peut-être coincé dans la circulation, un bus qui attend encore de commencer son voyage ou un bus qui n’a pas encore été signalé, pour que vous ne vous fiiez pas à un compte à rebours figé.',

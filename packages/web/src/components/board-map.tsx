@@ -2,6 +2,7 @@
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { GPUInitializationError, LngLatBounds, Map as MapLibre, NavigationControl, setWorkerUrl } from 'maplibre-gl';
+import type { BusNotice } from '@ottawamcp/server';
 import { useEffect, useRef, useState } from 'react';
 import { mapStyleUrl, parseTheme } from '../theme.ts';
 import { addOverlay, busBody, busImage, point, setFeatures } from './map-overlay.ts';
@@ -16,6 +17,7 @@ export type BoardBus = {
   readonly latitude: number;
   readonly longitude: number;
   readonly bearing: number | null;
+  readonly bus_notice?: BusNotice | null;
 };
 
 /** Street map of one stop and the buses from the departures board. */
@@ -95,6 +97,7 @@ export function BoardMap({
           icon: busImage(map, bus.route, true, fontFamily, theme),
           scale: 1,
           ...(bus.bearing !== null && { bearing: bus.bearing }),
+          ...(bus.bus_notice?.state === 'stuck' && { stuck: true }),
         }),
       ),
     );

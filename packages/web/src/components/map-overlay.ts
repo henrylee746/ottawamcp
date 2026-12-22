@@ -1,4 +1,4 @@
-import type { GeoJSONSource, Map as MapLibre } from 'maplibre-gl';
+import type { ExpressionSpecification, GeoJSONSource, Map as MapLibre } from 'maplibre-gl';
 import { BUS_BLUE } from '../route-colour.ts';
 import type { Theme } from '../theme.ts';
 
@@ -143,6 +143,7 @@ export function addOverlay(map: MapLibre, theme: Theme = 'light') {
     source: 'events',
     layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['get', 'size'], 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 'rank'] },
   });
+  addStuckRings(map, 'buses', ['step', ['zoom'], 9, BUS_NUMBERS_ZOOM, 28], palette.casing);
   map.addLayer({
     id: 'bus-dots',
     type: 'circle',
@@ -172,7 +173,22 @@ export function addOverlay(map: MapLibre, theme: Theme = 'light') {
   });
   map.addLayer({ id: 'ends', type: 'symbol', source: 'ends', layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true } });
   map.addLayer({ id: 'badges', type: 'symbol', source: 'badges', layout: { 'icon-image': ['get', 'icon'] } });
+  addStuckRings(map, 'own-buses', 32, palette.casing);
   addBuses(map, 'own-buses');
+}
+
+/** An orange ring on a casing, around each bus with `stuck` set, at dot and picture zooms alike. */
+function addStuckRings(map: MapLibre, source: 'buses' | 'own-buses', radius: number | ExpressionSpecification, casing: string) {
+  const ring = (id: string, colour: string, width: number) =>
+    map.addLayer({
+      id,
+      type: 'circle',
+      source,
+      filter: ['==', ['get', 'stuck'], true],
+      paint: { 'circle-radius': radius, 'circle-opacity': 0, 'circle-stroke-color': colour, 'circle-stroke-width': width },
+    });
+  ring(`${source}-stuck-casing`, casing, 7);
+  ring(`${source}-stuck`, ORANGE, 3.5);
 }
 
 /** The layer that takes clicks has the name of its source. The bus picture points the way the bus is going, an arrow ahead of it says so when the feed gave a bearing, and the route number sits on top. */

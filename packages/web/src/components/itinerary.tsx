@@ -165,6 +165,7 @@ function RideLeg({
           expected={ride.depart}
           mode={ride.mode}
           liveChecked={liveChecked}
+          notice={ride.bus_notice}
         />
         <p className="quiet">{copy.vehicleAccess[ride.wheelchair_accessible]}</p>
         {bus && (

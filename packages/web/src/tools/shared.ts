@@ -20,6 +20,7 @@ import {
   startGtfsRefresh,
   startReliability,
   streetsDbPath,
+  watchBuses,
 } from '@ottawamcp/server';
 import type * as z from 'zod/v4';
 import { connectTools, type ToolCaller, type ToolFailure } from './caller.ts';
@@ -120,6 +121,8 @@ function startServer(): SharedServer {
   const alerts = createServiceAlertFeed();
   const usage = createUsageMeter();
   const reliability = startReliability({ dbPath, trips: [ocTranspo.trips, sto.trips], enabledByDefault: true });
+  // So a bus that stands still is noticed between visitors, not only while someone asks.
+  const watcher = watchBuses([ocTranspo, sto]);
   const store = createScheduleStore(dbPath);
   const history = reliability.history;
   const createServer = createServerFactory({ dbPath, streetsPath: streetsDbPath(), traffic, live, alerts, usage, reliability: history });
@@ -183,6 +186,7 @@ function startServer(): SharedServer {
     stop() {
       refresh?.stop();
       reliability.stop();
+      watcher.stop();
       store.close();
     },
   };
