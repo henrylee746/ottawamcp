@@ -96,3 +96,57 @@ export function parseChangelog(log: string): ChangelogDay[] {
   }
   return [...days].map(([date, commits]) => ({ date, commits }));
 }
+
+export type ChangeGroup = 'new' | 'improved' | 'fixed';
+export type ChangeScope = 'all' | 'web' | 'server';
+export type ChangelogGroup<T extends Pick<Commit, 'type'> = Commit> = { group: ChangeGroup; commits: T[] };
+export type ChangelogMonth<T extends { date: string; commits: readonly unknown[] } = ChangelogDay> = {
+  month: string;
+  days: T[];
+  updateCount: number;
+};
+
+const GROUP_ORDER: readonly ChangeGroup[] = ['new', 'improved', 'fixed'];
+const CHANGE_GROUP_BY_TYPE = new Map<string, ChangeGroup>([
+  ['fix', 'fixed'],
+  ['perf', 'improved'],
+  ['feat', 'new'],
+]);
+
+export function changeGroup(commit: Pick<Commit, 'type'>): ChangeGroup {
+  return (commit.type ? CHANGE_GROUP_BY_TYPE.get(commit.type) : undefined) ?? 'new';
+}
+
+export function matchesScope(commit: Pick<Commit, 'scope'>, scope: ChangeScope): boolean {
+  if (scope === 'all') return true;
+  return (commit.scope ?? '').split(',').includes(scope);
+}
+
+export function groupDayCommits<T extends Pick<Commit, 'type'>>(commits: T[]): ChangelogGroup<T>[] {
+  const buckets = new Map<ChangeGroup, T[]>();
+  for (const commit of commits) {
+    const group = changeGroup(commit);
+    const list = buckets.get(group);
+    if (list) list.push(commit);
+    else buckets.set(group, [commit]);
+  }
+  return GROUP_ORDER.flatMap((group) => {
+    const list = buckets.get(group);
+    return list ? [{ group, commits: list }] : [];
+  });
+}
+
+export function groupChangelogByMonth<T extends { date: string; commits: readonly unknown[] }>(days: T[]): ChangelogMonth<T>[] {
+  const months = new Map<string, { days: T[]; updateCount: number }>();
+  for (const day of days) {
+    const month = day.date.slice(0, 7);
+    const existing = months.get(month);
+    if (existing) {
+      existing.days.push(day);
+      existing.updateCount += day.commits.length;
+    } else {
+      months.set(month, { days: [day], updateCount: day.commits.length });
+    }
+  }
+  return [...months].map(([month, { days: monthDays, updateCount }]) => ({ month, days: monthDays, updateCount }));
+}
