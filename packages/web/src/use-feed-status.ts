@@ -40,6 +40,7 @@ function subscribe(listener: () => void) {
   return () => {
     listeners.delete(listener);
     if (listeners.size > 0) return;
+    latest = NOTHING;
     clearInterval(timer);
     document.removeEventListener('visibilitychange', readWhenDue);
   };

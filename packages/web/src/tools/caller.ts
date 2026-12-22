@@ -87,7 +87,7 @@ export type ToolReply<T extends ToolName = ToolName> =
 export type ToolCaller = <T extends ToolName>(request: Extract<ToolRequest, { tool: T }>) => Promise<ToolReply<T>>;
 
 /** Starts an MCP server from `createServer` in this process and returns a way to call its tools as an MCP client. */
-export async function connectTools(createServer: ServerFactory): Promise<ToolCaller> {
+export async function connectTools(createServer: () => ReturnType<ServerFactory>): Promise<ToolCaller> {
   const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'ottawamcp-web', version: '0.1.0' });
   await createServer().connect(serverEnd);

@@ -34,6 +34,7 @@ type GridInput = z.output<typeof reliabilityGridInput>;
 type KnownStop = { readonly name: string; readonly latitude: number; readonly longitude: number };
 type SharedServer = {
   readonly tools: Promise<ToolCaller>;
+  unmeteredTools(): Promise<ToolCaller>;
   readonly mcp: McpHandler;
   readonly gridCache: TtlCache<ReliabilityGridResult>;
   databaseProblem(): Promise<ToolFailure | null>;
@@ -65,6 +66,10 @@ function logRefresh(event: RefreshEvent): void {
   } else if (event.kind === 'error') {
     console.error('ottawamcp timetable refresh failed:', event.error);
   }
+}
+
+export function sharedUnmeteredTools(): Promise<ToolCaller> {
+  return (globalThis.ottawaServer ??= startServer()).unmeteredTools();
 }
 
 export function sharedTools(): Promise<ToolCaller> {
@@ -138,6 +143,7 @@ function startServer(): SharedServer {
     store.withSchedule((schedule) => reliabilityGrid({ schedule, history, now: Temporal.Now.instant() }, input));
   return {
     tools,
+    unmeteredTools: () => connectTools(() => createServer.unmetered()),
     mcp: createMcpHandler(createServer),
     gridCache,
     async databaseProblem() {
