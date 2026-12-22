@@ -132,7 +132,6 @@ export function Planner({
   const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.parkAndCycle) + Number(layers.ocBuses) + Number(layers.stoBuses);
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>(restored?.sheetSnap ?? 'split');
-  const [sheetDragPct, setSheetDragPct] = useState<number | null>(null);
   const dragRef = useRef<{ startY: number; startHeight: number; startSnap: SheetSnap; moved: boolean } | null>(null);
   const appRef = useRef<HTMLDivElement>(null);
   const tripRef = useRef(trip);
@@ -377,6 +376,20 @@ export function Planner({
     />
   );
 
+  /** Straight to the page, because drawing the whole planner again for every pointer move makes a drag stutter. */
+  function drawSheet(percent: number, dragging: boolean) {
+    const app = appRef.current;
+    if (!app) return;
+    app.style.setProperty('--sheet-height', `${percent}dvh`);
+    if (dragging) app.dataset.dragging = 'true';
+    else delete app.dataset.dragging;
+  }
+
+  function settleSheet(snap: SheetSnap) {
+    drawSheet(SHEET_HEIGHTS[snap], false);
+    setSheetSnap(snap);
+  }
+
   function onSheetPointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
     const appHeight = appRef.current?.clientHeight ?? window.innerHeight;
     const startHeight = (SHEET_HEIGHTS[sheetSnap] / 100) * appHeight;
@@ -390,7 +403,7 @@ export function Planner({
     const deltaY = drag.startY - event.clientY;
     if (Math.abs(deltaY) > 6) drag.moved = true;
     const appHeight = appRef.current?.clientHeight || window.innerHeight;
-    setSheetDragPct(clampSheetPercent(((drag.startHeight + deltaY) / appHeight) * 100));
+    drawSheet(clampSheetPercent(((drag.startHeight + deltaY) / appHeight) * 100), true);
   }
 
   function onSheetPointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -398,15 +411,13 @@ export function Planner({
     if (!drag) return;
     dragRef.current = null;
     if (!drag.moved) {
-      setSheetDragPct(null);
-      setSheetSnap((current) => nextSnap(current));
+      settleSheet(nextSnap(sheetSnap));
       return;
     }
     const deltaY = drag.startY - event.clientY;
     const appHeight = appRef.current?.clientHeight || window.innerHeight;
     const currentPct = clampSheetPercent(((drag.startHeight + deltaY) / appHeight) * 100);
-    setSheetDragPct(null);
-    setSheetSnap(snapAfterDrag(drag.startSnap, currentPct, deltaY));
+    settleSheet(snapAfterDrag(drag.startSnap, currentPct, deltaY));
   }
 
   function onSheetKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -422,11 +433,10 @@ export function Planner({
     }
   }
 
-  const sheetHeight = sheetDragPct ?? SHEET_HEIGHTS[sheetSnap];
-  const appStyle = { ...panel.style, '--sheet-height': `${sheetHeight}dvh` } as CSSProperties;
+  const appStyle = { ...panel.style, '--sheet-height': `${SHEET_HEIGHTS[sheetSnap]}dvh` } as CSSProperties;
 
   return (
-    <div className="app" ref={appRef} style={appStyle} data-sheet={sheetSnap} data-dragging={sheetDragPct !== null ? 'true' : undefined}>
+    <div className="app" ref={appRef} style={appStyle} data-sheet={sheetSnap}>
       <main className="panel">
         <button
           type="button"
