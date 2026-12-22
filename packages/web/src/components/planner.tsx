@@ -28,6 +28,7 @@ import { Itinerary } from './itinerary.tsx';
 import { useCopy } from './locale.tsx';
 import { type Commute, Options } from './options.tsx';
 import { CycleMark, ParkAndCycleDetails } from './park-and-cycle.tsx';
+import { DriveThenBikeCard, useDriveThenBike } from './drive-then-bike.tsx';
 import { Problem } from './problem.tsx';
 import { StopField } from './stop-field.tsx';
 import { ThemeToggle } from './theme-toggle.tsx';
@@ -182,6 +183,8 @@ export function Planner({
   const formRef = useRef<HTMLFormElement>(null);
   const ends = request ? JSON.stringify([request.from, request.to]) : null;
   const shownEnds = useRef(ends);
+  // A new trip, or the box unticked, goes back to drawing the selected option.
+  useEffect(() => setCycleShown(false), [ends, trip.driveThenBike]);
   useEffect(() => {
     if (ends === shownEnds.current || (ends !== null && plan.status !== 'ready')) return;
     shownEnds.current = ends;
@@ -262,7 +265,25 @@ export function Planner({
 
   const selected = commute ? Math.max(0, commute.options.findIndex((option) => optionKey(option) === trip.option)) : 0;
   const option = commute?.options[selected];
-  const legs = useMemo(() => (commute ? mapLegs(commute, selected) : []), [commute, selected]);
+  const spot = (position: [number, number] | null) => position && { longitude: position[0], latitude: position[1] };
+  const cycleAsk =
+    trip.driveThenBike && request
+      ? { from: request.from, to: request.to, language, ...(when.kind !== 'now' && { [when.kind]: when.at }) }
+      : null;
+  const cycle = useDriveThenBike(cycleAsk, parkAndCycle, spot(fromPosition), spot(toPosition), minutes);
+  const [cycleShown, setCycleShown] = useState(false);
+  const onMapCycle = cycleShown && cycle.status === 'ready' ? cycle : null;
+  const transitLegs = useMemo(() => (commute ? mapLegs(commute, selected) : []), [commute, selected]);
+  const legs = useMemo(
+    (): MapLeg[] =>
+      onMapCycle
+        ? [
+            { kind: 'drive', route: '', colour: '', path: onMapCycle.driveStraightLine },
+            { kind: 'bike', route: '', colour: '', path: onMapCycle.ride },
+          ]
+        : transitLegs,
+    [onMapCycle, transitLegs],
+  );
   const onRoute = useMemo(
     () => new Set(option?.legs.flatMap((leg) => (leg.kind === 'ride' ? leg.road_events.map((event) => event.id) : []))),
     [option],
@@ -273,7 +294,7 @@ export function Planner({
   // Events on the route stay visible when the others are turned off.
   const openEvent = inspected?.kind === 'event' ? inspected.id : null;
   const openLot = inspected?.kind === 'lot' ? inspected.id : null;
-  const openCycleLot = inspected?.kind === 'park-and-cycle' ? inspected.id : null;
+  const openCycleLot = inspected?.kind === 'park-and-cycle' ? inspected.id : (onMapCycle?.lot.id ?? null);
   const shownEvents = useMemo(() => (layers.events ? allEvents : allEvents.filter((event) => onRoute.has(event.id) || event.id === openEvent)), [layers.events, allEvents, onRoute, openEvent]);
   const shownLots = useMemo(() => (layers.lots ? allLots : allLots.filter((lot) => lot.id === openLot)), [layers.lots, allLots, openLot]);
   const shownCycleLots = useMemo(() => (layers.parkAndCycle ? allParkAndCycle : allParkAndCycle.filter((lot) => lot.id === openCycleLot)), [layers.parkAndCycle, allParkAndCycle, openCycleLot]);
@@ -455,7 +476,7 @@ export function Planner({
             </button>,
           )}
           <WhenField when={when} onChange={(next) => setTrip({ when: next })} />
-          <WalkField mode={trip.mode} exclude={trip.exclude} bike={trip.bike} parkAndRide={trip.parkAndRide} onChange={setTrip} />
+          <WalkField mode={trip.mode} exclude={trip.exclude} bike={trip.bike} parkAndRide={trip.parkAndRide} driveThenBike={trip.driveThenBike} onChange={setTrip} />
         </form>
         <div className="answer">{answer()}</div>
         <div className="footer">
@@ -483,7 +504,7 @@ export function Planner({
       <button type="button" className="panel-resize" aria-label={copy.panelWidth} {...panel.sliderProps} />
       <section className="map-area" aria-label={copy.map}>
         <TripMap
-          view={`${fromPosition} ${toPosition} ${option ? optionKey(option) : ''}`}
+          view={`${fromPosition} ${toPosition} ${onMapCycle ? `cycle${onMapCycle.lot.id}` : option ? optionKey(option) : ''}`}
           legs={legs}
           from={legs[0]?.path[0] ?? fromPosition}
           to={legs.at(-1)?.path.at(-1) ?? toPosition}
@@ -691,7 +712,7 @@ export function Planner({
         {trip.parkAndRide && !commute.options.some((option) => option.park_and_ride) && <p className="note">{copy.noParkAndRide}</p>}
         {commute.options.length > 0 && (
           <>
-            <Options commute={commute} isNow={when.kind === 'now'} selected={selected} onSelect={(key) => go({ option: key }, 'replaceState')} />
+            <Options commute={commute} isNow={when.kind === 'now'} selected={selected} onSelect={(key) => { setCycleShown(false); go({ option: key }, 'replaceState'); }} />
             <p className="quiet">
               {commute.live_check.status === 'checked' ? copy.live(clock(commute.live_check.as_of, language)) : copy.scheduled}
               {(() => {
@@ -710,6 +731,7 @@ export function Planner({
             </button>
           </>
         )}
+        <DriveThenBikeCard trip={cycle} shown={cycleShown} onShow={() => setCycleShown(!cycleShown)} />
         {option && (
           <Itinerary
             option={option}
