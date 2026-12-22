@@ -4,6 +4,10 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#248': {
+    en: 'The map can now show O-Train trains moving along their lines, placed by the timetable. Turn on the O-Train layer. The positions are not live.',
+    fr: 'La carte peut maintenant montrer les trains de l’O-Train en mouvement sur leurs lignes, selon l’horaire. Activez la couche O-Train. Les positions ne sont pas en direct.',
+  },
   '#245': {
     en: 'The map now shows city buses once you zoom in, and moves them along their routes between position reports. Clicking a bus no longer makes it jump.',
     fr: 'La carte affiche maintenant les autobus de la ville une fois que vous zoomez, et les déplace le long de leur circuit entre deux signalements. Cliquer sur un autobus ne le fait plus sauter.',
