@@ -91,7 +91,8 @@ function withBus(trip: Run, bus: LiveBus, at: number): BusNotice | null {
 
 const agencyOf = (tripId: string): Agency => (tripId.startsWith('sto:') ? 'sto' : 'oc-transpo');
 
-const plainDate = (date: number) => Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
+/** Reads a date that `toGtfsDate` wrote. */
+export const plainDate = (date: number) => Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
 
 /**
  * The service date of the trip a bus runs, as `toGtfsDate` writes it. STO sends no date, so it is the day, of the three

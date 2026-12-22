@@ -16,7 +16,7 @@ import { commuteAdvice, commuteAdviceDescription, commuteAdviceInput, commuteAdv
 import { findPlace, findPlaceDescription, findPlaceInput, findPlaceOutput, findPlaceText } from './tools/find-place.ts';
 import { findRoute, findRouteDescription, findRouteInput, findRouteOutput, findRouteText } from './tools/find-route.ts';
 import { findStop, findStopDescription, findStopInput, findStopOutput, findStopText } from './tools/find-stop.ts';
-import { liveBuses, liveBusesDescription, liveBusesInput, liveBusesOutput, liveBusesText } from './tools/live-buses.ts';
+import { liveBuses, liveBusesDescription, liveBusesInput, liveBusesOutput, liveBusesText, liveBusTracks } from './tools/live-buses.ts';
 import { nextDepartures, nextDeparturesDescription, nextDeparturesInput, nextDeparturesOutput, nextDeparturesText } from './tools/next-departures.ts';
 import { NEXT_DEPARTURES_APP_URI, nextDeparturesAppHtml } from './tools/next-departures-app.ts';
 import { parkAndRide, parkAndRideDescription, parkAndRideInput, parkAndRideOutput, parkAndRideText } from './tools/park-and-ride.ts';
@@ -189,16 +189,25 @@ export function createServerFactory({
       (input) => store.withSchedule((schedule) => stopSchedule({ schedule, now: Temporal.Now.instant() }, input)),
       (result, input) => stopScheduleText(result, input.language),
     );
-    register(
+    server.registerTool(
       'live_buses',
-      { title: 'Live bus positions', description: liveBusesDescription, inputSchema: liveBusesInput, outputSchema: liveBusesOutput, openWorldHint: true },
+      {
+        title: 'Live bus positions',
+        description: liveBusesDescription,
+        inputSchema: liveBusesInput,
+        outputSchema: liveBusesOutput,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
       (input) =>
-        store.withSchedule(async (schedule) => {
-          const [buses, trips] = await Promise.all([live.buses(), live.trips()]);
-          const extras = trips.status === 'checked' ? trips.feed.extras : [];
-          return liveBuses({ schedule, live: buses, extras }, input);
-        }),
-      liveBusesText,
+        answer(() =>
+          store.withSchedule(async (schedule) => {
+            const [buses, trips] = await Promise.all([live.buses(), live.trips()]);
+            const extras = trips.status === 'checked' ? trips.feed.extras : [];
+            const result = liveBuses({ schedule, live: buses, extras }, input);
+            const meta = liveBusTracks({ schedule, live: buses, trips }, input);
+            return { ...reply(result, liveBusesText), _meta: meta };
+          }),
+        ),
     );
     register(
       'road_events',

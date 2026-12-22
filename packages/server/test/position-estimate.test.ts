@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { estimate, metresAt, summarize, timeline } from '../scripts/position-estimate.ts';
+import { estimates, summarize } from '../scripts/position-estimate.ts';
+import { metresAt, timeline } from '../src/live/position-estimate.ts';
 import type { LiveCall } from '../src/live/trip-updates.ts';
 
 // Four stops 500 m apart, due a minute apart from 1000.
@@ -30,16 +31,16 @@ describe('position estimate', () => {
 
   test('anchors on the report and uses the predicted speed from there', () => {
     // At 1180 the timeline says 500 m, but the bus reported 250 m. It runs 500 m a minute.
-    const shown = estimate(late, { seenAt: 1180, metres: 250 }, 1210);
+    const shown = estimates(late, { seenAt: 1180, metres: 250 }, 1210);
     assert.deepEqual(shown, { dot: 250, predicted: 750, anchored: 500 });
   });
 
   test('never draws a bus behind its report', () => {
-    assert.deepEqual(estimate(late, { seenAt: 1180, metres: 900 }, 1190), { dot: 900, predicted: 900, anchored: 983.3333333333333 });
+    assert.deepEqual(estimates(late, { seenAt: 1180, metres: 900 }, 1190), { dot: 900, predicted: 900, anchored: 983.3333333333333 });
   });
 
   test('keeps a bus at the first stop until it is due to leave', () => {
-    assert.equal(estimate(late, { seenAt: 1000, metres: 0 }, 1100).anchored, 0);
+    assert.equal(estimates(late, { seenAt: 1000, metres: 0 }, 1100).anchored, 0);
   });
 
   test('summarizes errors and stops crossed', () => {

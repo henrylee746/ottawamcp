@@ -11,17 +11,17 @@
  * early and still prints the results. It shares each key's rate limit with any server using the same key.
  */
 import { parseArgs } from 'node:util';
-import { busServiceDate } from '../src/live/bus-notice.ts';
 import { ocTranspoApiKey, stoApiKeys } from '../src/live/api-key.ts';
+import { busServiceDate } from '../src/live/bus-notice.ts';
 import { createLiveFeed, MAX_AGE_SECONDS, type LiveFeed } from '../src/live/live-feed.ts';
+import { type Fix, scheduledCalls, timeline } from '../src/live/position-estimate.ts';
 import { createStoLiveFeed } from '../src/live/sto-feed.ts';
 import type { LiveTrips } from '../src/live/trip-updates.ts';
 import type { LiveBus } from '../src/live/vehicles.ts';
 import { MAX_OFF_SHAPE_METRES, projectOntoShape, shapeSegmentStarts } from '../src/reliability/validate.ts';
 import { gtfsDbPath } from '../src/schedule/db-path.ts';
 import { openSchedule } from '../src/schedule/schedule.ts';
-import { serviceDayOrigin } from '../src/schedule/service-day.ts';
-import { estimate, summarize, timeline, type Case, type Fix } from './position-estimate.ts';
+import { type Case, estimates, summarize } from './position-estimate.ts';
 
 /** With the feeds' own caches, this asks STO about 45 times per 10 minutes, of its 120. */
 const POLL_MS = 20_000;
@@ -106,18 +106,10 @@ function record(of: Agency, bus: LiveBus, fetchedAt: number): void {
   const update = known && (known.feed.byDate.get(date)?.get(bus.trip.id) ?? known.feed.byDate.get(0)?.get(bus.trip.id));
   if (update?.kind !== 'running') return void (of.skipped.noPrediction += 1);
 
-  const day = Temporal.PlainDate.from({ year: Math.floor(date / 10_000), month: Math.floor(date / 100) % 100, day: date % 100 });
-  const origin = serviceDayOrigin(day, schedule!.timezone).epochMilliseconds / 1000;
-  const calls = [...trip.times.calls];
-  const scheduled = {
-    sequence: calls.map(([sequence]) => sequence),
-    stopId: calls.map(([, call]) => call.stopId ?? ''),
-    arrive: calls.map(([, call]) => origin + call.arrive),
-    depart: calls.map(([, call]) => origin + call.depart),
-  };
+  const scheduled = scheduledCalls(trip.times, date, schedule!.timezone);
   const points = timeline(scheduled, update, update.feedAt ?? known!.feed.at, trip.shape.stopMetres);
   if (!points) return void (of.skipped.noPrediction += 1);
-  of.cases.push({ truth: place.metres, shown: estimate(points, before, bus.seenAt), stops: trip.stops, age: bus.seenAt - before.seenAt });
+  of.cases.push({ truth: place.metres, shown: estimates(points, before, bus.seenAt), stops: trip.stops, age: bus.seenAt - before.seenAt });
 }
 
 const problems = new Map<string, string>();
