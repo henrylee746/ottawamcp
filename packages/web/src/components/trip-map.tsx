@@ -17,6 +17,8 @@ const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 const CLICK_REACH = 12;
 const CLICKABLE = ['events', 'lots', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
 
+export type Camera = { readonly center: Position; readonly zoom: number };
+
 export type MapLeg = { readonly kind: 'walk' | 'bike' | 'ride' | 'drive'; readonly route: string; readonly colour: string; readonly path: readonly Position[] };
 
 type Props = {
@@ -36,11 +38,16 @@ type Props = {
   onPick: (end: 'from' | 'to', latitude: number, longitude: number) => void;
   /** Fires when the user physically zooms in or out (not on pan or programmatic fitBounds). */
   onUserZoom?: () => void;
+  /** Where the map was before a language switch. It stays there instead of fitting the trip. */
+  initialCamera: Camera | null;
+  onCamera: (camera: Camera) => void;
+  /** False while the trip is still being planned, so its legs are not drawn yet. */
+  settled: boolean;
 };
 
 type Trouble = 'unsupported' | 'no-background' | null;
 
-export default function TripMap({ view, legs, from, to, events, onRoute, lots, ownBuses, otherBuses, inspected, onInspect, onPick, onUserZoom }: Props) {
+export default function TripMap({ view, legs, from, to, events, onRoute, lots, ownBuses, otherBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, settled }: Props) {
   const { copy } = useCopy();
   const { theme } = useTheme();
   const themeRef = useRef(theme);
@@ -67,6 +74,13 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
   }, [inspected, events, lots, ownBuses, otherBuses]);
 
   const onZoomByUser = useEffectEvent(() => onUserZoom?.());
+  const onMoved = useEffectEvent((moved: MapLibre) => {
+    const { lng, lat } = moved.getCenter();
+    onCamera({ center: [lng, lat], zoom: moved.getZoom() });
+  });
+  const holdCamera = useRef(initialCamera !== null);
+  const fittedView = useRef<string | null>(null);
+  const restoredInspected = useRef(initialCamera === null ? null : inspected);
 
   const onClick = useEffectEvent((clicked: MapLibre, x: number, y: number, longitude: number, latitude: number) => {
     const [hit] = clicked.queryRenderedFeatures([[x - CLICK_REACH, y - CLICK_REACH], [x + CLICK_REACH, y + CLICK_REACH]], { layers: CLICKABLE });
@@ -94,7 +108,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     fallbackRef.current = false;
     let created: MapLibre;
     try {
-      created = new MapLibre({ container: container.current!, style: mapStyleUrl(initialTheme), ...OTTAWA, locale: copy.mapControls, dragRotate: false, pitchWithRotate: false });
+      created = new MapLibre({ container: container.current!, style: mapStyleUrl(initialTheme), ...(initialCamera ?? OTTAWA), locale: copy.mapControls, dragRotate: false, pitchWithRotate: false });
     } catch (error) {
       if (!(error instanceof GPUInitializationError)) throw error;
       setTrouble('unsupported');
@@ -116,6 +130,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
       if (!styledRef.current || 'sourceId' in event) setTrouble('no-background');
     });
     created.on('click', ({ point: { x, y }, lngLat: { lng, lat } }) => onClick(created, x, y, lng, lat));
+    created.on('moveend', () => onMoved(created));
     created.on('zoomstart', (event) => {
       if ('originalEvent' in event && event.originalEvent) onZoomByUser();
     });
@@ -219,8 +234,16 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     shown.fitBounds(bounds, { padding, maxZoom: 15 });
   });
   useEffect(() => {
-    if (map) show(map);
-  }, [map, view]);
+    if (!map) return;
+    if (holdCamera.current) {
+      if (!settled) return;
+      holdCamera.current = false;
+      fittedView.current = view;
+    }
+    if (fittedView.current === view) return;
+    fittedView.current = view;
+    show(map);
+  }, [map, view, settled]);
 
   // Not when the thing itself moves, so a bus does not pull the map back after the rider has looked elsewhere.
   const bringIntoView = useEffectEvent((shown: MapLibre) => {
@@ -230,7 +253,7 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, o
     else shown.easeTo({ center: inspectedAt });
   });
   useEffect(() => {
-    if (map) bringIntoView(map);
+    if (map && (inspected === null || inspected !== restoredInspected.current)) bringIntoView(map);
   }, [map, inspected]);
 
   useEffect(() => {

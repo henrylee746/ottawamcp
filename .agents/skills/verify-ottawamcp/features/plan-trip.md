@@ -4,7 +4,7 @@ Plan a transit trip lets a rider pick a start and destination stop or map point,
 
 ## Sub-features
 
-- `plan-example` loads the built-in Tunney's Pasture to Rideau trip.
+- `plan-example` loads the built-in Carleton to Parliament trip.
 - `plan-stops` searches and selects start and destination stops by name or 4-digit code.
 - `plan-recent` remembers the last 6 picked stops and addresses in `localStorage` under a `Recent` group when focusing either field before typing, with a `Clear recent places` button.
 - `plan-time-modes` switches between `Leave now`, `Leave at`, and `Arrive by` in Ottawa local time.
@@ -22,7 +22,7 @@ Plan a transit trip lets a rider pick a start and destination stop or map point,
 
 ## How to get to it (user POV)
 
-- Click `Show Tunney's Pasture to Rideau` on the empty `/en` home view.
+- Click `Show Carleton to Parliament` on the empty `/en` home view.
 - Type stop names, 4-digit codes, or a street address in `From (stop or address)` and `To (stop or address)`. Address suggestions are covered in [address-search.md](./address-search.md).
 - Choose `Leave now`, `Leave at`, or `Arrive by`, open `Date and time in Ottawa`, pick a day in the calendar, and type a time in `Time`.
 - Click `Swap` (up/down icon) to reverse start and destination.
@@ -41,8 +41,8 @@ Preconditions:
 - Run is healthy (`doctor --run <id>` reports `"healthy": true` with `"dbMode": "copy"`).
 - `gtfs.sqlite` feed covers the current or chosen test date.
 
-- **Open home page.** Go to `/en`. Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>` and `browser wait --role button --name "Show Tunney's Pasture to Rideau" --run <id>`. The heading `Plan an Ottawa trip` and the example button are visible.
-- **Trigger example trip.** Click the example button. Run `browser click --role button --name "Show Tunney's Pasture to Rideau" --run <id>` and `browser wait --text "Trip in detail" --run <id>`. Both fields populate with `Tunney's Pasture (3011)` and `Rideau (3009)`, the URL updates with `from=3011&to=3009`, and options plus the `Trip in detail` section render.
+- **Open home page.** Go to `/en`. Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>` and `browser wait --role button --name "Show Carleton to Parliament" --run <id>`. The heading `Plan an Ottawa trip` and the example button are visible.
+- **Trigger example trip.** Click the example button. Run `browser click --role button --name "Show Carleton to Parliament" --run <id>` and `browser wait --text "Trip in detail" --run <id>`. Both fields populate with `Carleton (3062)` and `Parliament (3052)`, the URL updates with `from=3062&to=3052`, and options plus the `Trip in detail` section render.
 - **Switch to Arrive by.** Choose `Arrive by` and set a timetable date. Run `browser click --role radio --name "Arrive by" --run <id>`, `browser click --role button --name "Date and time in Ottawa" --run <id>`, `browser click --role button --name "Friday, December 18th, 2026" --run <id>`, `browser fill --role InputTime --name "Time" --value "09:00" --run <id>`, and `browser wait --url "arrive=2026-12-18T09:00" --run <id>`. The button then reads `Dec 18, 2026, 09:00`. On Ottawa's current day the heading is `Trips arriving by 09:00`. On any other Ottawa day it is `Trips arriving by 09:00, Friday, December 18`. No option arrives after `09:00`.
 - **Compare options.** Choose the second option. Run `browser click --role radio --name " to " --index 1 --run <id>` and `browser wait --url "option=" --run <id>`. `Trip in detail` shows that option.
 - **Leave out school routes.** After a trip is planned, expand `Leave out` and check `School routes`. Run `browser click --role button --name "Leave out" --run <id>` (or click the summary), `browser click --role checkbox --name "School routes" --run <id>`, and `browser wait --url "exclude=school" --run <id>`. Options no longer ride an OC Transpo route numbered 600 to 699.
@@ -63,7 +63,7 @@ Preconditions:
 - With an API key, buses in the next few hours run at live times, so two reads a minute apart can differ. Test fixed expectations on a later day, where every time is scheduled.
 - `Date and time in Ottawa` is a button that opens a popover with a month calendar and a `Time` field. Escape closes it. Day buttons are named like `Friday, December 18th, 2026` (`vendredi 18 décembre 2026` on `/fr`). Use `Go to the Next Month` for a later month. The picker debounces date and time edits for 600 ms. Wait for the URL parameter (`arrive=` or `depart=`) before reading results.
 - A date outside `feedRange` (shown by `doctor`) replaces the options with `The loaded timetable covers … Pick a date in that range.`
-- `Show Tunney's Pasture to Rideau` fills the two ends and keeps the current time mode, travel mode, and Park & Ride checkbox. Late at night, switch to `Leave at` on a weekday morning.
+- `Show Carleton to Parliament` fills the two ends and keeps the current time mode, travel mode, and Park & Ride checkbox. Late at night, switch to `Leave at` on a weekday morning.
 - `browser click` cannot drag the panel. Use `ArrowLeft` and `ArrowRight` on `Trip panel width`. Below 900px the handle is hidden and a drag does nothing.
 - On a phone, opening either combobox unpins the map and stretches the panel to at least 150dvh.
 - `O-Train` and `Bus` write `mode=o-train` and `mode=bus`. `All` stays out of the URL. The Park & Ride checkbox writes `park=1`. Changing either clears `option=`.

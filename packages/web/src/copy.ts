@@ -72,7 +72,7 @@ const en = {
   invitation: 'Choose where you start and where you are going. Type a stop, station or street address, or click the map.',
   chooseEnd: 'Now choose where you are going, by stop, address or clicking the map.',
   chooseStart: 'Now choose where you start, by stop, address or clicking the map.',
-  example: "Show Tunney's Pasture to Rideau",
+  example: 'Show Carleton to Parliament',
   samePlace: 'You start and finish at the same place. Change one of them.',
 
   planning: 'Looking for trips',
@@ -373,7 +373,7 @@ const fr: Copy = {
   invitation: 'Choisissez un départ et une arrivée. Entrez un arrêt, une station ou une adresse, ou cliquez sur la carte.',
   chooseEnd: 'Choisissez maintenant une arrivée, par arrêt, adresse ou en cliquant sur la carte.',
   chooseStart: 'Choisissez maintenant un départ, par arrêt, adresse ou en cliquant sur la carte.',
-  example: 'Afficher Tunney’s Pasture à Rideau',
+  example: 'Afficher Carleton à Parlement',
   samePlace: 'Le départ et l’arrivée sont au même endroit. Changez l’un des deux.',
 
   planning: 'Recherche de trajets',

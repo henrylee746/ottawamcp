@@ -1,5 +1,6 @@
 import { Planner } from '../../src/components/planner.tsx';
 import { sharedDatabaseProblem, sharedKnownStops } from '../../src/tools/shared.ts';
+import { EXAMPLE_TRIP } from '../../src/trip-url.ts';
 
 // The page answers for the trip in its URL and for the state of the database right now.
 export const dynamic = 'force-dynamic';
@@ -13,8 +14,8 @@ function stopCode(value: Param): string | null {
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ from?: Param; to?: Param }> }) {
   const asked = await searchParams;
-  // Always seed the example trip stops (Tunney's Pasture 3011 -> Rideau 3009) so clicking the example button never flashes Stop ####.
-  const codes = [stopCode(asked.from), stopCode(asked.to), '3011', '3009'].filter((code): code is string => code !== null);
+  // Always seed the example trip stops so clicking the example button never flashes Stop ####.
+  const codes = [stopCode(asked.from), stopCode(asked.to), EXAMPLE_TRIP.from.code, EXAMPLE_TRIP.to.code].filter((code): code is string => code !== null);
   const [databaseProblem, initialStops] = await Promise.all([sharedDatabaseProblem(), sharedKnownStops(codes)]);
   return <Planner databaseProblem={databaseProblem} initialStops={initialStops} />;
 }
