@@ -275,7 +275,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     wheelchair: wheelchairOf(wheelchair),
   }));
   const byCode = new Map(stops.map((stop) => [stop.code, stop]));
-  const routes = readRoutes(db);
+  let routes: readonly RouteSummary[] | null = null;
   const departuresQuery = db.prepare(DEPARTURES_SQL);
   const routeTripsQuery = db.prepare(ROUTE_TRIPS_SQL);
   const callsQuery = db.prepare(`
@@ -415,7 +415,9 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     feedStart: fromGtfsDate(metaValue('feed_start')),
     feedEnd: fromGtfsDate(metaValue('feed_end')),
     stops,
-    routes,
+    get routes() {
+      return (routes ??= readRoutes(db));
+    },
     stop: (code) => byCode.get(code),
     departures({ code, serviceDate, fromSecs, toSecs = Number.MAX_SAFE_INTEGER, limit, route }) {
       const rows = departuresQuery.all({
