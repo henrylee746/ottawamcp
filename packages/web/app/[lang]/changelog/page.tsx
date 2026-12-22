@@ -8,7 +8,7 @@ import { parseChangelog, publicChangelog } from '../../../src/changelog.ts';
 import { ChangelogView, type ChangelogViewDay } from '../../../src/components/changelog-view.tsx';
 import { LanguageLink } from '../../../src/components/guide-page.tsx';
 import { SiteNote } from '../../../src/components/site-note.tsx';
-import { ThemeToggle } from '../../../src/components/theme-toggle.tsx';
+import { TopBar } from '../../../src/components/page-controls.tsx';
 import { isLanguage, LANGUAGES, type Language } from '../../../src/language.ts';
 import './changelog.css';
 
@@ -74,14 +74,9 @@ export default async function Page({ params }: Props) {
 
   return (
     <div className="cl-page">
-      <header className="cl-topbar">
-        <nav className="cl-topbar-inner" aria-label={copy.navLabel}>
-          <div className="cl-topbar-controls">
-            <ThemeToggle />
-            <LanguageLink language={lang} path="/changelog" label={copy.otherLanguage} />
-          </div>
-        </nav>
-      </header>
+      <TopBar className="cl-topbar">
+        <LanguageLink language={lang} path="/changelog" label={copy.otherLanguage} />
+      </TopBar>
 
       <main className="cl-main">
         <section className="cl-hero">

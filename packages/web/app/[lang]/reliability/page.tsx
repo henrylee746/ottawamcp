@@ -69,7 +69,6 @@ export default async function Page({ params, searchParams }: Props) {
   const frame = (content: ReactNode) => (
     <GuidePage
       className="reliability"
-      navLabel={copy.navLabel}
       languageSwitch={<ReliabilityLanguageLink language={language} />}
       title={copy.title}
       intro={copy.intro}

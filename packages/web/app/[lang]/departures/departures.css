@@ -16,8 +16,8 @@
   border-block-end: 1px solid var(--line);
 }
 
-.board-bar .header-controls {
-  margin-inline-start: auto;
+.board-page .top-bar {
+  background: var(--paper);
 }
 
 .stop-search {
@@ -85,14 +85,6 @@
   border: 1px solid var(--edge);
   border-radius: 8px;
   background: var(--paper);
-}
-
-.board-bar button.theme-toggle {
-  padding: 0;
-  inline-size: 44px;
-  block-size: 44px;
-  border: 1px solid var(--edge);
-  border-radius: 8px;
 }
 
 .board-stage {

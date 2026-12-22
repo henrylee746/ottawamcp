@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#268': {
+    en: 'The theme and language buttons are now together in the top-right corner, in the same spot on every page.',
+    fr: 'Les boutons de thème et de langue sont maintenant réunis dans le coin supérieur droit, au même endroit sur chaque page.',
+  },
   '#267': {
     en: 'Trip planner, departures, routes, reliability and AI tools are now one tap apart: in a bar along the bottom on a phone, and down the left side on a computer. Coming back to the planner keeps your trip.',
     fr: 'Le planificateur, les départs, les lignes, la fiabilité et les outils IA sont maintenant à un seul geste : dans une barre au bas de l’écran sur un téléphone, et sur le côté gauche sur un ordinateur. En revenant au planificateur, votre trajet est conservé.',

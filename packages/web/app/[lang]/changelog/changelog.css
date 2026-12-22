@@ -1,5 +1,5 @@
 .cl-page {
-  --cl-topbar-h: 60px;
+  --cl-topbar-h: 66px;
   min-block-size: calc(100dvh - var(--nav-block));
   background: var(--ground);
   color: var(--ink);
@@ -9,29 +9,11 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 20;
+  padding-block-end: 10px;
   border-block-end: 1px solid var(--line);
   background: color-mix(in srgb, var(--ground) 92%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-}
-
-.cl-topbar-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  inline-size: min(100%, 1200px);
-  min-block-size: var(--cl-topbar-h);
-  margin-inline: auto;
-  padding: 8px 24px;
-}
-
-.cl-topbar-controls {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-inline-start: auto;
 }
 
 .cl-main,
@@ -395,7 +377,6 @@
 }
 
 @media (min-width: 640px) {
-  .cl-topbar-inner,
   .cl-main,
   .cl-footer {
     padding-inline: 32px;

@@ -3,7 +3,6 @@ import type { Language } from './language.ts';
 const en = {
   title: 'Report a bug',
   description: 'Report a problem with the Ottawa trip planner or live transit data without needing a GitHub account.',
-  navLabel: 'Page navigation',
   otherLanguage: 'Français',
   intro: 'Tell us what went wrong so we can investigate and fix it.',
   introNoAccount: 'No GitHub account required — reports are sent straight to the project issue tracker for triage.',
@@ -59,7 +58,6 @@ export type BugReportCopy = typeof en;
 const fr: BugReportCopy = {
   title: 'Signaler un bogue',
   description: 'Signalez un problème avec le planificateur de trajets d’Ottawa ou les données en temps réel sans compte GitHub.',
-  navLabel: 'Navigation de la page',
   otherLanguage: 'English',
   intro: 'Dites-nous ce qui n’a pas fonctionné afin que nous puissions enquêter et corriger le problème.',
   introNoAccount: 'Aucun compte GitHub requis : votre signalement est transmis directement au suivi des problèmes du projet.',

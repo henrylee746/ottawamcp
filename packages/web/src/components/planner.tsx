@@ -32,7 +32,7 @@ import { CycleMark, ParkAndCycleDetails } from './park-and-cycle.tsx';
 import { DriveThenBikeCard, useDriveThenBike } from './drive-then-bike.tsx';
 import { Problem } from './problem.tsx';
 import { StopField } from './stop-field.tsx';
-import { ThemeToggle } from './theme-toggle.tsx';
+import { PageControls } from './page-controls.tsx';
 import { ToolLog } from './tool-log.tsx';
 import type { Camera, MapLeg } from './trip-map.tsx';
 import { useResizablePanel } from './use-resizable-panel.ts';
@@ -442,6 +442,12 @@ export function Planner({
 
   return (
     <div className="app" ref={appRef} style={appStyle} data-sheet={sheetSnap}>
+      {/* First in the page, and before the panel, so that the sheet slides over it. */}
+      <PageControls>
+        <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false} onNavigate={() => (carried = { layersOpen, inspected, sheetSnap, camera: cameraRef.current })}>
+          {copy.otherLanguage}
+        </Link>
+      </PageControls>
       <main className="panel">
         <button
           type="button"
@@ -459,12 +465,6 @@ export function Planner({
         <header className="planner-header">
           <div className="planner-title-row">
             <h1>{copy.title}</h1>
-            <div className="header-controls">
-              <ThemeToggle />
-              <Link className="language" href={`/${language === 'en' ? 'fr' : 'en'}${writeTrip(assignLanguage(trip, language))}`} lang={language === 'en' ? 'fr' : 'en'} replace prefetch={false} onNavigate={() => (carried = { layersOpen, inspected, sheetSnap, camera: cameraRef.current })}>
-                {copy.otherLanguage}
-              </Link>
-            </div>
           </div>
         </header>
         <FeedStatusBar />
