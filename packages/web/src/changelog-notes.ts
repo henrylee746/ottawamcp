@@ -4,6 +4,14 @@ export type ChangelogNote = { en: string; fr: string };
 
 /** Plain-language notes keyed by `#<pr>` or, when a commit has no pull request, by its full hash. */
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#256': {
+    en: 'Smooth bus movement is now an experimental setting under Layers, off by default. Without it, buses stay at their last GPS report and show at every zoom.',
+    fr: 'Le mouvement fluide des autobus est maintenant un réglage expérimental sous Couches, désactivé par défaut. Sans lui, les autobus restent à leur dernier signalement GPS et s’affichent à tous les niveaux de zoom.',
+  },
+  '#251': {
+    en: 'On the trip planner, the data credits and the unofficial notice now sit in a Disclaimers section that you can open.',
+    fr: 'Dans le planificateur, les mentions des données et l’avis de non-affiliation sont maintenant dans une section Avertissements que vous pouvez ouvrir.',
+  },
   '#250': {
     en: 'AI assistants connected to the server can now plan a drive to an NCC Park and Cycle lot and a bike ride from it. The website uses the same planning. The drive is not timed.',
     fr: 'Les assistants IA branchés au serveur peuvent maintenant planifier un trajet en voiture jusqu’à un parc-o-vélo de la CCN, puis à vélo. Le site utilise la même planification. Le trajet en voiture n’est pas chronométré.',
@@ -39,6 +47,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
   '#242': {
     en: 'New option: drive to an NCC Park and Cycle lot, then bike to your destination. The planner picks a lot on your way and shows the bike ride. The drive is not timed.',
     fr: 'Nouvelle option : aller en voiture à un parc-o-vélo de la CCN, puis continuer à vélo jusqu’à destination. Le planificateur choisit un stationnement sur votre chemin et montre le trajet à vélo. Le temps en voiture n’est pas calculé.',
+  },
+  '#255': {
+    en: 'Printing a trip on upright paper now prints the trip instead of a blank page.',
+    fr: 'Imprimer un trajet en format portrait imprime maintenant le trajet au lieu d’une page blanche.',
   },
   '#243': {
     en: 'A lot you pick now shows on the map even with its layer off, raising the phone panel brings it back into view, layer choices survive a reload, and on a computer new trip results scroll into view.',

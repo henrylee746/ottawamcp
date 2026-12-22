@@ -296,7 +296,7 @@ h2:focus-visible {
 }
 
 /* An open list of stops needs almost the full screen of a phone. */
-@media (max-width: 899px) {
+@media screen and (max-width: 899px) {
   .app:has([role='combobox'][aria-expanded='true']) .panel {
     block-size: 92dvh;
   }
@@ -1411,6 +1411,14 @@ dd {
   margin-block-end: 8px;
 }
 
+.more-quiet > .credits {
+  margin-block-start: 0;
+}
+
+.more-quiet + .more-quiet {
+  margin-block-start: 0;
+}
+
 .tool-log-list {
   display: grid;
   gap: 8px;
@@ -1565,6 +1573,10 @@ td + td code {
   inline-size: 18px;
   block-size: 18px;
   margin: 0;
+}
+
+.layers-body .layers-experiment {
+  border-block-start: 1px solid var(--line);
 }
 
 .layers-body p:not(:empty) {
@@ -1797,9 +1809,19 @@ td + td code {
   }
 
   .panel {
+    position: static;
+    display: block;
+    block-size: auto;
     padding: 0;
     overflow: visible;
     border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .panel-body {
+    padding: 0;
+    overflow: visible;
   }
 
   .map-area,
@@ -1817,8 +1839,18 @@ td + td code {
   .back,
   .footer,
   .ai-footer,
-  .more-quiet {
+  .more-quiet:not(.print-credits),
+  .print-credits > summary {
     display: none !important;
+  }
+
+  .more-quiet.print-credits {
+    margin-block-start: 16px;
+  }
+
+  .print-credits::details-content {
+    content-visibility: visible;
+    block-size: auto;
   }
 
   .print-summary {

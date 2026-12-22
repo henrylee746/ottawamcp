@@ -31,3 +31,23 @@ export function writeLayers(layers: Layers): void {
     window.sessionStorage.setItem(LAYERS_KEY, JSON.stringify(layers));
   } catch {}
 }
+
+export const SMOOTH_BUSES_KEY = 'ottawamcp-smooth-buses';
+
+let smoothWritten = false;
+
+/** Off until the rider turns it on. It is kept on the device, unlike the layers, which last as long as the tab. */
+export function readSmoothBuses(): boolean {
+  try {
+    return window.localStorage.getItem(SMOOTH_BUSES_KEY) === 'on';
+  } catch {
+    return smoothWritten;
+  }
+}
+
+export function writeSmoothBuses(on: boolean): void {
+  smoothWritten = on;
+  try {
+    window.localStorage.setItem(SMOOTH_BUSES_KEY, on ? 'on' : 'off');
+  } catch {}
+}

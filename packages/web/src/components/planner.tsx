@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { type BusView, filterOtherBuses, tripsInView } from '../bus-layers.ts';
-import { DEFAULT_LAYERS, type Layers, readLayers, writeLayers } from '../map-layers.ts';
+import { DEFAULT_LAYERS, type Layers, readLayers, readSmoothBuses, writeLayers, writeSmoothBuses } from '../map-layers.ts';
 import { trackOf, type Tracks } from '../bus-track.ts';
 import { clampSheetPercent, nextSnap, SHEET_HEIGHTS, type SheetSnap, snapAfterDrag, snapOnUserZoom, stepSnap } from '../sheet-snap.ts';
 import { clock, day, ottawaNow } from '../ottawa-time.ts';
@@ -23,6 +23,7 @@ import { CityLists } from './city-lists.tsx';
 import { FeedStatusBar } from './feed-status-bar.tsx';
 import { LICENCE_URL, NccCredit, ReportBugLink } from './site-note.tsx';
 import { StoCredit } from './sto-credit.tsx';
+import { useOpenWhilePrinting } from './use-open-while-printing.ts';
 import { type Bus, BusDetails, Departures, EventDetails, type Inspected, Loading, LotDetails, type NamedSpot } from './inspector.tsx';
 import { Itinerary } from './itinerary.tsx';
 import { useCopy } from './locale.tsx';
@@ -116,10 +117,18 @@ export function Planner({
     setLayers(next);
     writeLayers(next);
   }
+  const [smooth, setSmooth] = useState(false);
+  useEffect(() => setSmooth(readSmoothBuses()), []);
+  function toggleSmooth() {
+    setSmooth(!smooth);
+    writeSmoothBuses(!smooth);
+  }
   const [layersOpen, setLayersOpen] = useState(restored?.layersOpen ?? false);
   const [busView, setBusView] = useState<BusView>(null);
   const cameraRef = useRef(restored?.camera ?? null);
   const layersRef = useRef<HTMLDetailsElement>(null);
+  const creditsRef = useRef<HTMLDetailsElement>(null);
+  useOpenWhilePrinting(creditsRef);
   const activeLayers = Number(layers.events) + Number(layers.lots) + Number(layers.parkAndCycle) + Number(layers.ocBuses) + Number(layers.stoBuses);
   const [locating, setLocating] = useState<'idle' | 'locating' | 'refused'>('idle');
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>(restored?.sheetSnap ?? 'split');
@@ -310,20 +319,22 @@ export function Planner({
   const allBuses = busesOf(cityBuses);
   /** The tracks of the last answer for the view, which choose what the next one asks for. */
   const [heldTracks, setHeldTracks] = useState<Tracks>(NO_TRACKS);
-  const inView = useMemo(() => tripsInView(allBuses, busView, layers, heldTracks), [allBuses, busView, layers, heldTracks]);
+  const inView = useMemo(() => (smooth ? tripsInView(allBuses, busView, layers, heldTracks) : []), [smooth, allBuses, busView, layers, heldTracks]);
   const inViewNow = useToolKeepingLast('live_buses', inView.length > 0 ? { trip_ids: inView, limit: 2000 } : null, busMinutes);
-  const viewBuses = busesOf(inViewNow);
+  // Without smooth movement the city's buses stay at their reports, so the answer for the whole city draws them.
+  const drawnFrom = smooth ? inViewNow : cityBuses;
+  const viewBuses = busesOf(drawnFrom);
   // The answer that already draws the bus goes first, because `watchedNow` can hold a newer report, which would move the bus on a click.
-  const watchedFrom = [ridesNow, inViewNow].find((answer) => watched && has(busesOf(answer), watched)) ?? watchedNow;
+  const watchedFrom = [ridesNow, drawnFrom].find((answer) => watched && has(busesOf(answer), watched)) ?? watchedNow;
   const watchedAnswer = busesOf(watchedFrom);
   const watchedTrip = watched?.trip_id;
   const watchedBuses = useMemo(() => watchedAnswer.filter((bus) => bus.trip_id === watchedTrip), [watchedAnswer, watchedTrip]);
   const ownBuses = useMemo(() => [...rideBuses, ...watchedBuses.filter((bus) => !has(rideBuses, bus))], [rideBuses, watchedBuses]);
   const rideTracks = tracksOf(ridesNow);
   const watchedTracks = tracksOf(watchedFrom);
-  const viewTracks = tracksOf(inViewNow);
+  const viewTracks = tracksOf(drawnFrom);
   if (viewTracks !== heldTracks) setHeldTracks(viewTracks);
-  const tracks = useMemo(() => ({ ...viewTracks, ...watchedTracks, ...rideTracks }), [viewTracks, watchedTracks, rideTracks]);
+  const tracks = useMemo(() => (smooth ? { ...viewTracks, ...watchedTracks, ...rideTracks } : NO_TRACKS), [smooth, viewTracks, watchedTracks, rideTracks]);
   const otherBuses = useMemo(() => filterOtherBuses(viewBuses, ownBuses, layers), [viewBuses, ownBuses, layers]);
 
   function locate() {
@@ -487,17 +498,20 @@ export function Planner({
           </Link>
           <p className="quiet">{copy.useWithAiSummary}</p>
         </aside>
-        <p className="credits">
-          {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. <NccCredit /> {copy.credits.disclaimer}
-        </p>
-        <StoCredit />
+        <ToolLog />
+        <details className="more more-quiet print-credits" ref={creditsRef}>
+          <summary>{copy.disclaimers}</summary>
+          <p className="credits">
+            {copy.credits.data} <a href={LICENCE_URL}>{copy.credits.licence}</a>. {copy.credits.addresses} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. <NccCredit /> {copy.credits.disclaimer}
+          </p>
+          <StoCredit />
+        </details>
         <p className="credits credit-links">
           <Link className="language" href={`/${language}/changelog`}>
             {copy.changelogLink}
           </Link>
           <ReportBugLink className="language" />
         </p>
-        <ToolLog />
         </div>
       </main>
       <button type="button" className="panel-resize" aria-label={copy.panelWidth} {...panel.sliderProps} />
@@ -521,6 +535,7 @@ export function Planner({
           initialCamera={restored?.camera ?? null}
           onCamera={(camera) => (cameraRef.current = camera)}
           onView={setBusView}
+          farBuses={!smooth}
           sheetShare={Math.min(SHEET_HEIGHTS[sheetSnap], SHEET_HEIGHTS.split) / 100}
           settled={plan.status !== 'loading'}
         />
@@ -558,6 +573,9 @@ export function Planner({
               <input type="checkbox" checked={layers.stoBuses} onChange={() => toggleLayer('stoBuses')} />
               <span className="bus-mark bus-mark-sto" aria-hidden="true" /> {copy.stoBuses}
             </label>
+            <label className="layers-experiment">
+              <input type="checkbox" checked={smooth} onChange={toggleSmooth} /> {copy.smoothBuses}
+            </label>
             <p className="bus-note" role="status">
               {cityBuses.status === 'failed' && copy.errors[cityBuses.error.code]}
               {cityBuses.status === 'ready' &&
@@ -576,7 +594,7 @@ export function Planner({
             )}
           </div>
         </details>
-        {anyBuses && !busView && (
+        {smooth && anyBuses && !busView && (
           <p className="zoom-note" role="status">
             {copy.zoomForBuses}
           </p>
