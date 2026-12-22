@@ -72,6 +72,16 @@ export type TripTimes = {
   readonly start: number;
 };
 
+/** When and where a trip starts and ends. `start` and `end` are seconds after the start of its service day. */
+export type TripEnds = {
+  readonly agency: Agency;
+  readonly mode: Mode;
+  readonly start: number;
+  readonly end: number;
+  readonly first: LatLon;
+  readonly last: LatLon;
+};
+
 /** Decoded trip polyline and distance along it (in metres) for each GTFS stop_sequence. */
 export type TripShape = {
   readonly points: readonly LatLon[];
@@ -101,6 +111,8 @@ export type Schedule = {
   calls(trip: ScheduledTrip): Calls;
   /** A trip by its id in live data, or null when the timetable does not have it. */
   tripTimes(gtfsId: string): TripTimes | null;
+  /** A trip's first and last call by its id in live data, or null when the timetable does not have it. Cached. */
+  tripEnds(gtfsId: string): TripEnds | null;
   /** The trip's shape and stop distances along it, or null when the timetable has no shape for it. */
   tripShape(gtfsId: string): TripShape | null;
   /** The ordered stops and path (from shape when present, else stop-to-stop) of a timetable pattern. */
@@ -150,6 +162,7 @@ type RouteHeadsignRow = { route: number; headsign: string };
 type PlatformRow = { gtfs_id: string; platform: string | null };
 type CallRow = { sequence: number; arrive: number; depart: number };
 type TripCallRow = CallRow & { route: string; agency: Agency; mode: Mode; code: StopCode | null; stop_id: string };
+type TripEndRow = { agency: Agency; mode: Mode; arrive: number; depart: number; lat: number; lon: number };
 type TripShapeRow = { points: Uint8Array; sequence: number; shape_metres: number };
 type HourCountRow = { hour: number; n: number };
 type DayTypeRow = { days: number | null; trips: number };
@@ -277,6 +290,15 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     JOIN stops s ON s.id = ps.stop
     WHERE t.gtfs_id = ? ORDER BY ts.seq
   `);
+  const tripEndsQuery = db.prepare(`
+    SELECT r.agency, r.mode, t.start + ts.arrive AS arrive, t.start + ts.depart AS depart, s.lat, s.lon
+    FROM trips t JOIN routes r ON r.id = t.route JOIN timing_stops ts ON ts.timing = t.timing
+    JOIN timings tm ON tm.id = t.timing JOIN pattern_stops ps ON ps.pattern = tm.pattern AND ps.seq = ts.seq
+    JOIN stops s ON s.id = ps.stop
+    WHERE t.gtfs_id = ? AND ts.seq IN ((SELECT min(seq) FROM timing_stops WHERE timing = t.timing), (SELECT max(seq) FROM timing_stops WHERE timing = t.timing))
+    ORDER BY ts.seq
+  `);
+  const tripEndsCache = new Map<string, TripEnds | null>();
   const patternStopsQuery = db.prepare(`
     SELECT coalesce(c.name, s.name) AS name, s.code, s.lat, s.lon, ps.shape_metres
     FROM pattern_stops ps
@@ -425,6 +447,19 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
       const calls = new Map<number, { readonly stop: StopCode | null; readonly stopId: string; readonly arrive: number; readonly depart: number }>();
       for (const row of rows) calls.set(row.sequence, { stop: row.code, stopId: row.stop_id, arrive: row.arrive, depart: row.depart });
       return { route: first.route, agency: first.agency, mode: first.mode, calls, start: first.depart };
+    },
+    tripEnds(gtfsId) {
+      let ends = tripEndsCache.get(gtfsId);
+      if (ends === undefined) {
+        const rows = tripEndsQuery.all(gtfsId) as TripEndRow[];
+        const first = rows[0];
+        const last = rows.at(-1);
+        ends = first && last
+          ? { agency: first.agency, mode: first.mode, start: first.depart, end: last.arrive, first: { lat: first.lat, lon: first.lon }, last: { lat: last.lat, lon: last.lon } }
+          : null;
+        tripEndsCache.set(gtfsId, ends);
+      }
+      return ends;
     },
     tripShape(gtfsId) {
       const rows = tripShapeQuery.all(gtfsId) as TripShapeRow[];

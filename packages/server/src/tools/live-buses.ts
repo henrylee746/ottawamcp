@@ -1,14 +1,15 @@
 import * as z from 'zod/v4';
 import { distanceMeters, type LatLon } from '../geo.ts';
 import { extraDestination } from '../live/extra-destination.ts';
+import { busNotices, busServiceDate } from '../live/bus-notice.ts';
 import { tripRun } from '../live/feed-message.ts';
 import type { ExtraTrip } from '../live/trip-updates.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
 import type { LiveBuses } from '../live/vehicles.ts';
 import type { Schedule, StopSummary } from '../schedule/schedule.ts';
-import { serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
 import { stoCredit, stoUpdated } from '../sto-credit.ts';
-import { liveCheck, liveCheckOutput } from './live-check.ts';
+import { busNoticeOutput, liveCheck, liveCheckOutput } from './live-check.ts';
+import { busNoticeText } from './next-departures-copy.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime } from './time.ts';
 
@@ -37,6 +38,7 @@ export const liveBusesOutput = z.object({
       bearing: z.number().int().nullable().describe('Direction of travel in degrees clockwise from north.'),
       near_stop: z.string().nullable().describe('The closest stop to the bus, on its route or not. null when none is within 500 m.'),
       seen_at: z.string().describe('When the bus was there.'),
+      bus_notice: busNoticeOutput,
     }),
   ),
   sto_credit: z.string().nullable().describe('STO\'s required attribution when a returned bus is theirs. Null otherwise.'),
@@ -48,31 +50,10 @@ export const liveBusesDescription =
   'Where OC Transpo and STO buses are right now, from their GPS. Use it for "where is my bus": get the trip_id of a departure from ' +
   'next_departures or of a ride from commute_advice, then ask for that trip. Or give a route for all of its buses. Positions are ' +
   'usually 1 to 2 minutes old, so say when the bus was seen. A trip that has not started often has no bus yet. The O-Train is not included. ' +
+  'bus_notice says when a bus waits at its first stop to start or may be stuck: not moved for some minutes away from the ends of its trip. ' +
   'For when a bus will arrive, use next_departures.';
 
 const NEAR_METRES = 500;
-
-function resolveServiceDate(schedule: Schedule, tripId: string, seenAt: number): number {
-  const calDate = Temporal.Instant.fromEpochMilliseconds(seenAt * 1000).toZonedDateTimeISO(schedule.timezone).toPlainDate();
-  const times = schedule.tripTimes(tripId);
-  if (!times) return toGtfsDate(calDate);
-  let lastSec = times.start;
-  for (const call of times.calls.values()) {
-    if (call.depart > lastSec) lastSec = call.depart;
-  }
-  const midOffset = (times.start + lastSec) / 2;
-  let bestDate = calDate;
-  let bestDiff = Number.POSITIVE_INFINITY;
-  for (const candidate of [calDate.subtract({ days: 1 }), calDate, calDate.add({ days: 1 })]) {
-    const midEpoch = serviceDayOrigin(candidate, schedule.timezone).epochMilliseconds / 1000 + midOffset;
-    const diff = Math.abs(seenAt - midEpoch);
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      bestDate = candidate;
-    }
-  }
-  return toGtfsDate(bestDate);
-}
 
 export function liveBuses(
   deps: { schedule: Schedule | null; live: LiveReading<LiveBuses>; extras?: readonly ExtraTrip[] },
@@ -84,12 +65,10 @@ export function liveBuses(
   const check = liveCheck(live, schedule.timezone);
   if (live.status === 'unavailable') return { live_check: check, total: 0, buses: [], sto_credit: null };
   const wanted = input.trip_ids && new Set(input.trip_ids);
+  const notices = busNotices(schedule, live);
   const found = live.feed.buses
     .filter((bus) => (bus.feedAt ?? live.feed.at) - bus.seenAt <= MAX_AGE_SECONDS)
-    .map((bus) => {
-      const date = bus.trip.date === 0 ? resolveServiceDate(schedule, bus.trip.id, bus.seenAt) : bus.trip.date;
-      return { ...bus, run: tripRun(date, bus.trip.id) };
-    })
+    .map((bus) => ({ ...bus, run: tripRun(busServiceDate(schedule, bus), bus.trip.id) }))
     .filter(({ run, trip }) => (!wanted || wanted.has(run)) && (input.route === undefined || trip.route === input.route));
   const listed = found.slice(0, input.limit);
   const sto = listed.some(({ trip }) => trip.id.startsWith('sto:'));
@@ -100,16 +79,17 @@ export function liveBuses(
     live_check: check,
     total: found.length,
     sto_credit: sto ? stoCredit('en', stoUpdated(liveAsOf, schedule.importedOn(), schedule.feedEnd.toString())) : null,
-    buses: listed.map(({ run, trip, number, location, bearing, seenAt }) => ({
-      trip_id: run,
-      bus_number: number,
-      route: trip.route,
-      headsign: schedule.headsign(trip.id) ?? extraDestination(schedule, extras, trip.id),
-      latitude: degrees(location.lat),
-      longitude: degrees(location.lon),
-      bearing: bearing === null ? null : Math.round(bearing),
-      near_stop: closestStop(schedule.stops, location),
-      seen_at: isoTime(Temporal.Instant.fromEpochMilliseconds(seenAt * 1000), schedule.timezone),
+    buses: listed.map((bus) => ({
+      trip_id: bus.run,
+      bus_number: bus.number,
+      route: bus.trip.route,
+      headsign: schedule.headsign(bus.trip.id) ?? extraDestination(schedule, extras, bus.trip.id),
+      latitude: degrees(bus.location.lat),
+      longitude: degrees(bus.location.lon),
+      bearing: bus.bearing === null ? null : Math.round(bus.bearing),
+      near_stop: closestStop(schedule.stops, bus.location),
+      seen_at: isoTime(Temporal.Instant.fromEpochMilliseconds(bus.seenAt * 1000), schedule.timezone),
+      bus_notice: notices.forBus(bus),
     })),
   };
 }
@@ -139,7 +119,8 @@ export function liveBusesText(result: LiveBusesResult): string {
   const lines = result.buses.map((bus) => {
     const name = `Route ${bus.route}${bus.headsign ? ` to ${bus.headsign}` : ' (extra trip)'}, bus ${bus.bus_number}`;
     const place = bus.near_stop ? `near ${bus.near_stop}` : 'not near a stop';
-    return `${name}: ${place} (${bus.latitude}, ${bus.longitude}) at ${bus.seen_at.slice(11, 19)}`;
+    const notice = bus.bus_notice ? `, ${busNoticeText(bus.bus_notice)}` : '';
+    return `${name}: ${place} (${bus.latitude}, ${bus.longitude}) at ${bus.seen_at.slice(11, 19)}${notice}`;
   });
   const more = result.total > result.buses.length ? [`${result.total - result.buses.length} more not shown.`] : [];
   return [...lines, ...more, ...(result.sto_credit ? [result.sto_credit] : [])].join('\n');

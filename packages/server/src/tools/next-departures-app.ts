@@ -61,6 +61,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
   .cancelled s { color: var(--quiet); }
   .cancelled .route s { color: inherit; }
   .off { color: var(--off); font-weight: 700; }
+  .notice { color: var(--off); font-weight: 600; }
   .road { display: block; }
   details { border-block-end: 1px solid var(--line); padding-block: 8px; }
   details p { margin-block-start: 6px; }
@@ -150,8 +151,15 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     return Math.floor(minutes / 1440) + ' ' + (minutes < 2880 ? t('oneDay') : t('manyDays'));
   }
 
+  // A bus that has not started its trip makes the live time unsure, so its state replaces the label and the countdown.
+  function unstarted(departure) {
+    var notice = departure.bus_notice;
+    return !!notice && (notice.state === 'waiting_to_start' || notice.state === 'no_bus_yet');
+  }
+
   function status(departure) {
     if (departure.status === 'cancelled') return element('span', 'off', [t('cancelled')]);
+    if (unstarted(departure)) return element('span', 'notice', [t(departure.bus_notice.state === 'waiting_to_start' ? 'busWaiting' : 'busNone')]);
     if (departure.status === 'scheduled') return element('span', '', [t('scheduled')]);
     if (departure.status === 'extra') return element('span', 'live', [t('liveExtra')]);
     var minute = function (time) { return Math.floor(Date.parse(time) / 60000); };
@@ -166,10 +174,13 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     var cells = [
       element('td', '', [element('span', 'route' + line, [text(departure.route)])]),
       element('td', '', [text(departure.headsign === null ? t('notGiven') : departure.headsign)]),
-      element('td', '', [element('span', 'wait', [text(wait(departure.minutes_away))]), element('span', 'quiet', [text(clock(departure.departure_time, reference))])]),
+      element('td', '', (unstarted(departure) ? [] : [element('span', 'wait', [text(wait(departure.minutes_away))])]).concat([element('span', 'quiet', [text(clock(departure.departure_time, reference))])])),
       element('td', '', [status(departure)])
     ];
-    if (missing) cells[3].appendChild(element('span', 'quiet road', [t('notOnRoad')]));
+    var notice = departure.bus_notice;
+    if (!cancelled && notice && notice.state === 'stuck') cells[3].appendChild(element('span', 'notice road', [t('busStuck', { minutes: notice.stopped_minutes })]));
+    var noBus = notice && notice.state === 'no_bus_yet';
+    if (missing && !noBus) cells[3].appendChild(element('span', 'quiet road', [t('notOnRoad')]));
     if (platforms) cells.push(element('td', '', [departure.platform === null ? '' : text(departure.platform)]));
     var node = element('tr', cancelled ? 'cancelled' : '', cells);
     if (typeof departure.trip_id === 'string' && departure.trip_id) {

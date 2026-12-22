@@ -1,3 +1,4 @@
+import type { BusNotice } from '../live/bus-notice.ts';
 import { LIVE_NOTES } from './live-check.ts';
 
 export const DEPARTURES_LANGUAGES = ['en', 'fr'] as const;
@@ -37,6 +38,9 @@ const en = {
   liveOnTime: 'Live, on time',
   liveLate: 'Live, {minutes} min late',
   liveEarly: 'Live, {minutes} min early',
+  busWaiting: 'Waiting for bus to start',
+  busNone: 'No bus reporting yet',
+  busStuck: 'May be stuck, not moved in {minutes} min',
   notGiven: 'Not given',
   notOnRoad: 'Not on the road',
   alert: 'Alert: {header}',
@@ -85,6 +89,9 @@ const fr: BoardCopy = {
   liveOnTime: 'En temps réel, à l’heure',
   liveLate: 'En temps réel, {minutes} min de retard',
   liveEarly: 'En temps réel, {minutes} min d’avance',
+  busWaiting: 'En attente du départ du bus',
+  busNone: 'Aucun bus signalé pour l’instant',
+  busStuck: 'Peut-être coincé, immobile depuis {minutes} min',
   notGiven: 'Non indiquée',
   notOnRoad: 'Pas sur la route',
   alert: 'Alerte : {header}',
@@ -121,6 +128,9 @@ const textEn = {
   liveOnTime: 'live, on time',
   liveLate: 'live, {minutes} min late',
   liveEarly: 'live, {minutes} min early',
+  busWaiting: 'waiting for bus to start',
+  busNone: 'no bus reporting yet',
+  busStuck: 'may be stuck, not moved in {minutes} min',
   alert: 'OC Transpo alert: {header}. {description} {url}',
   alertsUnchecked: 'OC Transpo alerts could not be checked: {reason}',
   nextPage: 'More departures from {at}.',
@@ -142,6 +152,9 @@ const textFr: DeparturesTextCopy = {
   liveOnTime: 'en temps réel, à l’heure',
   liveLate: 'en temps réel, {minutes} min de retard',
   liveEarly: 'en temps réel, {minutes} min d’avance',
+  busWaiting: 'en attente du départ du bus',
+  busNone: 'aucun bus signalé pour l’instant',
+  busStuck: 'peut-être coincé, immobile depuis {minutes} min',
   alert: 'Alerte d’OC Transpo : {header}. {description} {url}',
   alertsUnchecked: 'Les alertes d’OC Transpo n’ont pas pu être vérifiées : {reason}',
   nextPage: 'Autres départs à partir de {at}.',
@@ -152,6 +165,19 @@ export const TEXT_COPY: Record<DeparturesLanguage, DeparturesTextCopy> = { en: t
 /** Replaces each `{name}` in `template` with its value. A name with no value is left as written. */
 export function fill(template: string, values: Readonly<Record<string, string | number>>): string {
   return template.replace(/\{(\w+)\}/g, (marker, name: string) => (name in values ? String(values[name]) : marker));
+}
+
+/** "waiting for bus to start", "no bus reporting yet" or "may be stuck, not moved in 7 min". */
+export function busNoticeText(notice: BusNotice, copy: DeparturesTextCopy = TEXT_COPY.en): string {
+  if (notice.state === 'waiting_to_start') return copy.busWaiting;
+  if (notice.state === 'no_bus_yet') return copy.busNone;
+  return fill(copy.busStuck, { minutes: notice.stopped_minutes });
+}
+
+/** A status label such as "live, 4 min late" with the bus notice: one about a bus that has not started replaces it, a stuck one follows it. */
+export function withBusNotice(label: string, notice: BusNotice | null | undefined, copy: DeparturesTextCopy = TEXT_COPY.en): string {
+  if (!notice) return label;
+  return notice.state === 'stuck' ? `${label} - ${busNoticeText(notice, copy)}` : busNoticeText(notice, copy);
 }
 
 /** The sentences the server writes into a `next_departures` result. */

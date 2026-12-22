@@ -1,4 +1,5 @@
 import * as z from 'zod/v4';
+import type { BusNotice } from '../live/bus-notice.ts';
 import type { LiveReading } from '../live/live-feed.ts';
 import type { AlertKind, ServiceAlert } from '../live/service-alerts.ts';
 import { isoTime } from './time.ts';
@@ -33,6 +34,20 @@ export function lateness(status: 'predicted' | 'scheduled', scheduled: string, e
   if (late === 0) return 'live, on time';
   return `live, ${Math.abs(late)} min ${late > 0 ? 'late' : 'early'}`;
 }
+
+export const busNoticeOutput = z
+  .discriminatedUnion('state', [
+    z.object({ state: z.literal('waiting_to_start') }),
+    z.object({ state: z.literal('no_bus_yet') }),
+    z.object({ state: z.literal('stuck'), stopped_minutes: z.number().int().describe('How long the bus has reported the same spot.') }),
+  ])
+  .nullable()
+  .describe(
+    'What the live times do not say about the bus. waiting_to_start: its bus is at the first stop and has not left, so the time can slip. ' +
+      'no_bus_yet: the trip should have started and no bus reports running it. stuck: the bus has not moved for stopped_minutes away from ' +
+      'the ends of its trip, maybe in traffic, while its prediction may not show it. null when there is nothing to say, the bus feed is down, ' +
+      'or the trip is not a timetable bus trip.',
+  ) satisfies z.ZodType<BusNotice | null>;
 
 export const alertCheckOutput = liveCheckOutput.describe('Whether OC Transpo’s alerts feed was read for this answer. as_of is when it was read.');
 

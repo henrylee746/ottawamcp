@@ -49,6 +49,7 @@ describe('next_departures', () => {
         minutes_away: 5,
         platform: 'A',
         trip_id: '20270309:wk-0800',
+        bus_notice: null,
       },
       {
         route: '1',
@@ -60,6 +61,7 @@ describe('next_departures', () => {
         minutes_away: 10,
         platform: '1',
         trip_id: '20270309:wk-0805',
+        bus_notice: null,
       },
     ]);
   });

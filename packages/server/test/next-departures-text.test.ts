@@ -22,6 +22,7 @@ const departure = (overrides: Partial<Departure>): Departure => ({
   minutes_away: 9,
   platform: null,
   trip_id: 'trip',
+  bus_notice: null,
   ...overrides,
 });
 
@@ -89,6 +90,31 @@ describe('next_departures text', () => {
     ]);
     assert.deepEqual(text({ departures: [departure({ mode: 'o-train', route: '1', headsign: 'Blair', platform: '2' })] }, 'fr'), [
       'O-Train 1 vers Blair: 08:04 (9 min, quai 2, à l’horaire)',
+    ]);
+  });
+
+  test('a bus that has not started replaces the live label, and a stuck one follows it', () => {
+    const live = { status: 'predicted', departure_time: '2027-03-09T08:08:00-05:00' } as const;
+    const lines = (language: 'en' | 'fr') =>
+      text(
+        {
+          departures: [
+            departure({ ...live, bus_notice: { state: 'waiting_to_start' } }),
+            departure({ bus_notice: { state: 'no_bus_yet' } }),
+            departure({ ...live, bus_notice: { state: 'stuck', stopped_minutes: 7 } }),
+          ],
+        },
+        language,
+      );
+    assert.deepEqual(lines('en'), [
+      'Route 7 to Rideau: 08:08 (9 min, waiting for bus to start)',
+      'Route 7 to Rideau: 08:04 (9 min, no bus reporting yet)',
+      'Route 7 to Rideau: 08:08 (9 min, live, 4 min late - may be stuck, not moved in 7 min)',
+    ]);
+    assert.deepEqual(lines('fr'), [
+      'Ligne 7 vers Rideau: 08:08 (9 min, en attente du départ du bus)',
+      'Ligne 7 vers Rideau: 08:04 (9 min, aucun bus signalé pour l’instant)',
+      'Ligne 7 vers Rideau: 08:08 (9 min, en temps réel, 4 min de retard - peut-être coincé, immobile depuis 7 min)',
     ]);
   });
 
