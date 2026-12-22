@@ -215,6 +215,7 @@ h2:focus-visible {
   flex-direction: column;
   block-size: 100dvh;
   overflow: hidden;
+  overflow: clip;
 }
 
 .map-area {
@@ -238,6 +239,7 @@ h2:focus-visible {
   block-size: var(--sheet-height, 50dvh);
   padding: 0;
   overflow: hidden;
+  overflow: clip;
   background: var(--ground);
   border-block-start: 1px solid var(--edge);
   border-radius: 14px 14px 0 0;
