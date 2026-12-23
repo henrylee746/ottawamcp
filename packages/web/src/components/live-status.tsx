@@ -9,7 +9,7 @@ import { useCopy } from './locale.tsx';
 
 const LIVE_HORIZON_MS = 45 * 60_000;
 
-type Ride = { status: string; scheduled: string; expected: string; mode?: string; liveChecked?: boolean; notStarted?: boolean };
+type Ride = { status: string; scheduled: string; expected: string; mode?: string; liveChecked?: boolean; beforeStartTime?: boolean };
 
 export function busNoticeText(notice: BusNotice, copy: Copy): string {
   if (notice.state === 'waiting_to_start') return copy.busWaiting;
@@ -43,7 +43,7 @@ function Timing(ride: Ride) {
   const nowMs = useServerNow();
   const late = lateMinutes(ride);
   if (late !== null) {
-    if (late === 0 && ride.notStarted) return <span className="live-note">{copy.notStarted}</span>;
+    if (late === 0 && ride.beforeStartTime) return <span className="live-note">{copy.notStarted}</span>;
     return <span className={late === 0 ? 'live' : 'live live-off'}>{late === 0 ? copy.onTime : late > 0 ? copy.late(late) : copy.early(-late)}</span>;
   }
   if (ride.mode === 'o-train') return <span className="live-note">{copy.oTrainScheduled}</span>;

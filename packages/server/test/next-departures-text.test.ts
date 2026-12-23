@@ -23,7 +23,7 @@ const departure = (overrides: Partial<Departure>): Departure => ({
   platform: null,
   trip_id: 'trip',
   bus_notice: null,
-  not_started: false,
+  before_start_time: false,
   ...overrides,
 });
 
@@ -120,10 +120,10 @@ describe('next_departures text', () => {
   });
 
   test('an on-time prediction for a trip not due to start yet reads as not started, and a predicted delay still shows', () => {
-    const onTime = { status: 'predicted', not_started: true } as const;
+    const onTime = { status: 'predicted', before_start_time: true } as const;
     const lines = (language: 'en' | 'fr') =>
       text(
-        { departures: [departure(onTime), departure({ ...onTime, departure_time: '2027-03-09T08:08:00-05:00' }), departure({ not_started: true })] },
+        { departures: [departure(onTime), departure({ ...onTime, departure_time: '2027-03-09T08:08:00-05:00' }), departure({ before_start_time: true })] },
         language,
       );
     assert.deepEqual(lines('en'), [

@@ -427,10 +427,10 @@ test('refresh clamps fallback limit to 50 when cancelled rows push departures pa
 
 test('a trip not due to start yet is not said to be on time or off the road, and a predicted delay still shows', async () => {
   const rows = [
-    departure({ route: '95', status: 'predicted', trip_id: 't-95', not_started: true }),
-    departure({ route: '44', status: 'predicted', trip_id: 't-44', not_started: true, departure_time: '2026-12-18T08:08:00-05:00' }),
-    departure({ route: '11', status: 'scheduled', trip_id: 't-11', not_started: true }),
-    departure({ route: '12', status: 'predicted', trip_id: 't-12', not_started: false }),
+    departure({ route: '95', status: 'predicted', trip_id: 't-95', before_start_time: true }),
+    departure({ route: '44', status: 'predicted', trip_id: 't-44', before_start_time: true, departure_time: '2026-12-18T08:08:00-05:00' }),
+    departure({ route: '11', status: 'scheduled', trip_id: 't-11', before_start_time: true }),
+    departure({ route: '12', status: 'predicted', trip_id: 't-12', before_start_time: false }),
   ];
   const shown = async (language: string) => {
     const page = await loadPage();

@@ -50,7 +50,7 @@ describe('next_departures', () => {
         platform: 'A',
         trip_id: '20270309:wk-0800',
         bus_notice: null,
-        not_started: true,
+        before_start_time: true,
       },
       {
         route: '1',
@@ -63,16 +63,16 @@ describe('next_departures', () => {
         platform: '1',
         trip_id: '20270309:wk-0805',
         bus_notice: null,
-        not_started: true,
+        before_start_time: true,
       },
     ]);
   });
 
-  test('not_started says the trip is due to leave its first stop after now, whatever time the list is counted from', () => {
+  test('before_start_time says the trip is due to leave its first stop after now, whatever time the list is counted from', () => {
     const now = Temporal.Instant.from('2027-03-09T13:02:00Z'); // 08:02 in Ottawa
     const listed = departures({ stop_code: '3009', at: '2027-03-09T07:55', limit: 2 }, now).departures;
     assert.deepEqual(
-      listed.map((departure) => [departure.trip_id, departure.not_started]),
+      listed.map((departure) => [departure.trip_id, departure.before_start_time]),
       [
         ['20270309:wk-0800', false],
         ['20270309:wk-0805', true],
