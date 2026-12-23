@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.1](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.0...server-v0.10.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **server:** record the STO stops that stay in the feed after the bus passes ([#272](https://github.com/henrylee746/ottawamcp/issues/272)) ([eac7eb3](https://github.com/henrylee746/ottawamcp/commit/eac7eb334646e10df30e886a8e722efa36f546cb))
+* **server:** show each version of a route its own buses on the map ([#275](https://github.com/henrylee746/ottawamcp/issues/275)) ([cfb7962](https://github.com/henrylee746/ottawamcp/commit/cfb79622132ad9f35cf739b7d704c9aca447780f))
+
 ## [0.10.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.9.0...server-v0.10.0) (2026-12-22)
 
 
