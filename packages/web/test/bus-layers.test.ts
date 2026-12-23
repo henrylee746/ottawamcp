@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { liveBusesInput } from '@ottawamcp/server';
-import { filterOtherBuses, isStoBus, tripsInView } from '../src/bus-layers.ts';
+import { busesToward, filterOtherBuses, isStoBus, tripsInView } from '../src/bus-layers.ts';
 
 const oc = { trip_id: '20261219:16473120' };
 const sto = { trip_id: '20261219:sto:63064298' };
@@ -11,6 +11,17 @@ test('identifies STO trip IDs', () => {
   assert.equal(isStoBus(oc.trip_id), false);
   assert.equal(isStoBus(sto.trip_id), true);
   assert.equal(isStoBus(stoZero.trip_id), true);
+});
+
+test('keeps the buses of one agency going one way on a route', () => {
+  const blair = { ...oc, headsign: 'Blair' };
+  const parliament = { trip_id: '20261219:18689090', headsign: 'Parliament ~ Parlement' };
+  const stoBlair = { ...sto, headsign: 'Blair' };
+  const extra = { trip_id: '20261219:2000000265', headsign: null };
+  const buses = [blair, parliament, stoBlair, extra];
+  assert.deepEqual(busesToward(buses, 'oc-transpo', 'Blair'), [blair]);
+  assert.deepEqual(busesToward(buses, 'oc-transpo', 'Parliament ~ Parlement'), [parliament]);
+  assert.deepEqual(busesToward(buses, 'sto', 'Blair'), [stoBlair]);
 });
 
 test('filters city buses independently by OC Transpo and STO checkboxes', () => {

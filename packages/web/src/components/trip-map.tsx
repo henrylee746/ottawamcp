@@ -4,11 +4,12 @@ import { LngLatBounds, type Map as MapLibre, Popup } from 'maplibre-gl';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BusView } from '../bus-layers.ts';
-import { type Drawn, play, trackOf, type Tracks } from '../bus-track.ts';
+import type { Tracks } from '../bus-track.ts';
 import type { LotWithStatus } from '../use-park-and-cycle.ts';
 import type { Bus, CityEvent, Inspected, Lot } from './inspector.tsx';
 import { useCopy } from './locale.tsx';
-import { badgeImage, busBody, busImage, CITY_BUSES_ZOOM, type Feature, middleOf, nearestHit, point, type Position, setFeatures, showFarBuses, type SourceName } from './map-overlay.ts';
+import { badgeImage, CITY_BUSES_ZOOM, type Feature, middleOf, nearestHit, point, type Position, setFeatures, showFarBuses } from './map-overlay.ts';
+import { useBusLayers } from './use-bus-layers.ts';
 import { showPointerOver, useMap } from './use-map.ts';
 
 const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
@@ -16,8 +17,6 @@ const OTTAWA = { center: [-75.695, 45.4] satisfies Position, zoom: 10.6 };
 const CLICK_REACH = 12;
 const SYMBOL_MARGIN = 16;
 const CREDITS_CLEARANCE = 64;
-/** How often a bus with an estimated position moves on the map. */
-const MOVE_MS = 250;
 const CLICKABLE = ['events', 'lots', 'park-and-cycle', 'bus-dots', 'buses', 'buses-bodies', 'own-buses', 'own-buses-bodies'];
 
 export type Camera = { readonly center: Position; readonly zoom: number };
@@ -55,24 +54,11 @@ type Props = {
   sheetShare: number;
 };
 
-const busKey = (bus: Bus) => `${bus.trip_id} ${bus.bus_number}`;
-
 export default function TripMap({ view, legs, from, to, events, onRoute, lots, parkAndCycle, ownBuses, tracks, otherBuses, farBuses, inspected, onInspect, onPick, onUserZoom, initialCamera, onCamera, onView, settled, sheetShare }: Props) {
   const { copy } = useCopy();
   const [picked, setPicked] = useState<{ popup: Popup; content: HTMLElement; latitude: number; longitude: number } | null>(null);
 
   const hasTrip = legs.length > 0;
-  const drawnRef = useRef(new Map<string, Drawn>());
-  /** Where `bus` is drawn now, remembered so that it can wait there for its track to catch up. */
-  function drawnBus(bus: Bus): { position: Position; bearing: number | null } {
-    const track = trackOf(tracks, bus);
-    if (!track) return { position: [bus.longitude, bus.latitude], bearing: bus.bearing };
-    const key = busKey(bus);
-    const drawn = play(track, Date.now() / 1000, drawnRef.current.get(key));
-    drawnRef.current.set(key, drawn);
-    return { position: drawn.position, bearing: drawn.bearing ?? bus.bearing };
-  }
-
   function inspectedAt(): Position | null {
     if (!inspected || inspected.kind === 'stop') return null;
     if (inspected.kind === 'bus') {
@@ -178,28 +164,16 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
     setFeatures(map, 'events', placed);
   }, [map, events, onRoute, hasTrip, styleVersion]);
 
-  const busFeature = (shown: MapLibre, bus: Bus, own: boolean, fontFamily: string) => {
-    const { position, bearing } = drawnBus(bus);
-    return point(position, {
-      id: bus.trip_id,
-      body: busBody(bus.trip_id),
-      icon: busImage(shown, bus.route, own, fontFamily, theme),
-      scale: own ? 1.1 : 0.85,
-      ...(bearing !== null && { bearing }),
-      ...(bus.bus_notice?.state === 'stuck' && { stuck: true }),
-    });
-  };
-  /** The places last given to the map for each source that moves. */
-  const paintedRef = useRef(new Map<SourceName, string>());
-  function paint(shown: MapLibre, source: SourceName, features: Feature[], onlyIfMoved: boolean) {
-    const places = JSON.stringify(features.map(({ geometry }) => geometry.coordinates));
-    if (onlyIfMoved && places === paintedRef.current.get(source)) return;
-    paintedRef.current.set(source, places);
-    setFeatures(shown, source, features);
-  }
-  const drawBuses = useEffectEvent((shown: MapLibre, fontFamily: string, onlyIfMoved = false) => {
-    paint(shown, 'buses', otherBuses.map((bus) => busFeature(shown, bus, false, fontFamily)), onlyIfMoved);
-    paint(shown, 'own-buses', ownBuses.map((bus) => busFeature(shown, bus, true, fontFamily)), onlyIfMoved);
+  const { drawnBus, paint } = useBusLayers({
+    map,
+    styleVersion,
+    theme,
+    ownBuses,
+    otherBuses,
+    tracks,
+    onDrawn: (shown) => {
+      if (inspected?.kind === 'bus') drawRing(shown, true);
+    },
   });
   const drawRing = useEffectEvent((shown: MapLibre, onlyIfMoved = false) => {
     const at = inspectedAt();
@@ -209,28 +183,6 @@ export default function TripMap({ view, legs, from, to, events, onRoute, lots, p
   useEffect(() => {
     if (map) showFarBuses(map, farBuses);
   }, [map, farBuses, styleVersion]);
-
-  useEffect(() => {
-    const tracked = new Set([...ownBuses, ...otherBuses].filter((bus) => trackOf(tracks, bus)).map(busKey));
-    for (const key of drawnRef.current.keys()) if (!tracked.has(key)) drawnRef.current.delete(key);
-    if (!map) return;
-    const { fontFamily } = getComputedStyle(map.getContainer());
-    let current = true;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    void document.fonts.load(`700 14px ${fontFamily}`).then(() => {
-      if (!current) return;
-      drawBuses(map, fontFamily);
-      if (tracked.size === 0) return;
-      timer = setInterval(() => {
-        drawBuses(map, fontFamily, true);
-        if (inspected?.kind === 'bus') drawRing(map, true);
-      }, MOVE_MS);
-    });
-    return () => {
-      current = false;
-      clearInterval(timer);
-    };
-  }, [map, ownBuses, otherBuses, tracks, inspected, styleVersion, theme]);
 
   useEffect(() => {
     if (map) setFeatures(map, 'lots', lots.map((lot) => point([lot.longitude, lot.latitude], { id: lot.id })));

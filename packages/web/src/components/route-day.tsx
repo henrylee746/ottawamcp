@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { ottawaNow } from '../ottawa-time.ts';
+import { serverNow } from '../server-clock.ts';
 import { stopName } from '../stop-name.ts';
 import { useTool } from '../tools/client.ts';
 import { Problem } from './problem.tsx';
@@ -14,6 +15,7 @@ import { RouteBadge } from './route-badge.tsx';
 import type { RouteMapDirection } from './route-map.tsx';
 import { ScheduleDateField } from './schedule-date-field.tsx';
 import { ScheduleDrawer } from './schedule-drawer.tsx';
+import { StoCredit } from './sto-credit.tsx';
 import { useResizablePanel } from './use-resizable-panel.ts';
 
 const RouteMap = dynamic(() => import('./route-map.tsx').then((mod) => mod.RouteMap), { ssr: false });
@@ -32,7 +34,8 @@ export function RouteDay({
 }) {
   const copy = COPY[language];
   const router = useRouter();
-  const day = date ?? ottawaNow().slice(0, 10);
+  const today = ottawaNow(serverNow()).slice(0, 10);
+  const day = date ?? today;
   const schedule = useTool('route_schedule', { route, agency, date: day, language });
   const [selectedDirection, setSelectedDirection] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -51,6 +54,7 @@ export function RouteDay({
       const to = stopName(direction.to.name, language);
       return [
         {
+          headsign: direction.headsign,
           label: `${stopName(direction.headsign, language)} (${from} → ${to})`,
           path: decodePolyline(mapped.path).map(({ lat, lon }) => [lon, lat] as [number, number]),
           stops: mapped.stops,
@@ -69,6 +73,7 @@ export function RouteDay({
     stop.stop_code ? `${stopName(stop.name, language)} (${stop.stop_code})` : stopName(stop.name, language);
 
   const ocTranspoAlertsUrl = language === 'fr' ? 'https://www.octranspo.com/fr/alertes/' : 'https://www.octranspo.com/en/alerts/';
+  const live = schedule.status === 'ready' && schedule.answer.mode !== 'o-train' && day === today;
   const page = (
     <>
       <div className="schedule-toolbar">
@@ -110,6 +115,7 @@ export function RouteDay({
               ))}
             </ul>
           )}
+          {live && agency === 'sto' && <StoCredit />}
         </>
       )}
     </>
@@ -124,6 +130,8 @@ export function RouteDay({
         language={language}
         mode={schedule.answer.mode}
         route={schedule.answer.route}
+        agency={agency}
+        live={live}
         directions={mapDirections}
         selected={selectedDirection < mapDirections.length ? selectedDirection : 0}
         onSelect={setSelectedDirection}

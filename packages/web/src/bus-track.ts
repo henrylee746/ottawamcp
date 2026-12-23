@@ -1,8 +1,16 @@
 import type { ToolAnswer } from './tools/caller.ts';
+import type { ToolState } from './tools/client.ts';
 
 /** Estimated movement by `trip_id`, then `bus_number`. */
 export type Tracks = ToolAnswer<'live_buses'>['tracks'];
 export type Track = Tracks[string][string];
+
+const NO_BUSES: ToolAnswer<'live_buses'>['buses'] = [];
+export const NO_TRACKS: Tracks = {};
+
+/** Both keep one identity for as long as the answer does, so that a map redraws only for a new one. */
+export const busesOf = (answer: ToolState<'live_buses'>) => (answer.status === 'ready' ? answer.answer.buses : NO_BUSES);
+export const tracksOf = (answer: ToolState<'live_buses'>) => (answer.status === 'ready' ? answer.answer.tracks : NO_TRACKS);
 
 export function trackOf(tracks: Tracks, bus: { readonly trip_id: string; readonly bus_number: string }): Track | undefined {
   return tracks[bus.trip_id]?.[bus.bus_number];

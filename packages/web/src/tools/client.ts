@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { noteServerDate } from '../server-clock.ts';
 import type { ToolAnswer, ToolArguments, ToolFailure, ToolName, ToolReply } from './caller.ts';
 
 export type ToolCall = { readonly id: number; readonly tool: ToolName; readonly arguments: unknown; readonly ms: number };
@@ -18,8 +19,10 @@ export function useToolCalls(): readonly ToolCall[] {
   return useSyncExternalStore(subscribe, () => calls, () => NONE);
 }
 
-export function postTool(tool: string, input: unknown, signal: AbortSignal): Promise<Response> {
-  return fetch('/api/tools', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tool, arguments: input }), signal });
+export async function postTool(tool: string, input: unknown, signal: AbortSignal): Promise<Response> {
+  const response = await fetch('/api/tools', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tool, arguments: input }), signal });
+  noteServerDate(response.headers.get('date'));
+  return response;
 }
 
 async function callTool<T extends ToolName>(tool: T, input: ToolArguments<T>, signal: AbortSignal): Promise<ToolReply<T>> {
