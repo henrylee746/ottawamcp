@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { createStoCheck, type CheckSchedule } from '../scripts/sto-feed-check.ts';
+import { createStoCheck, departureFrom, type CheckSchedule } from '../scripts/sto-feed-check.ts';
 import type { LiveCall, LiveTrips } from '../src/live/trip-updates.ts';
 import { createReliabilityHistory } from '../src/reliability/history.ts';
 import type { TripTimes } from '../src/schedule/schedule.ts';
@@ -48,4 +48,16 @@ test('counts why passed stops went unrecorded and compares the rest with the bus
   assert.ok(Math.abs(report.accuracy.medianSignedSeconds! - 30) <= 5, String(report.accuracy.medianSignedSeconds));
   assert.equal(report.accuracy.bandDisagreement, 0);
   history.close();
+});
+
+test('a bus waiting at its first stop is measured when it leaves, not when it is first seen', () => {
+  const samples = [
+    { seenAt: 0, metres: 0 },
+    { seenAt: 300, metres: 0 },
+    { seenAt: 330, metres: 20 },
+    { seenAt: 360, metres: 200 },
+  ];
+  assert.equal(departureFrom(samples, 0), 345);
+  assert.equal(departureFrom(samples.slice(0, 3), 0), null, 'not seen leaving');
+  assert.equal(departureFrom(samples.slice(3), 0), null, 'not seen at the stop');
 });

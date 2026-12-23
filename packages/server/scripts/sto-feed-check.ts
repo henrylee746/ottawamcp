@@ -7,7 +7,7 @@ import type { LiveCall, LiveTrips } from '../src/live/trip-updates.ts';
 import type { LiveBus } from '../src/live/vehicles.ts';
 import type { ReliabilityHistory } from '../src/reliability/history.ts';
 import { createRecorder } from '../src/reliability/recorder.ts';
-import { interpolateStopArrival, MAX_OFF_SHAPE_METRES, projectOntoShape, shapeSegmentStarts, type ShapeSample } from '../src/reliability/validate.ts';
+import { interpolateStopArrival, MAX_INTERPOLATION_GAP_SECONDS, MAX_OFF_SHAPE_METRES, NEAR_METRES, projectOntoShape, shapeSegmentStarts, type ShapeSample } from '../src/reliability/validate.ts';
 import type { Schedule, TripTimes } from '../src/schedule/schedule.ts';
 import { serviceDayOrigin, toGtfsDate, fromGtfsDate } from '../src/schedule/service-day.ts';
 
@@ -70,6 +70,20 @@ const bandOf = (delay: number) => (delay < -60 ? 'early' : delay > 300 ? 'late' 
 function bands(delays: readonly number[]): Bands {
   const of = (band: ReturnType<typeof bandOf>) => share(delays.filter((delay) => bandOf(delay) === band).length, delays.length);
   return { early: of('early'), onTime: of('onTime'), late: of('late') };
+}
+
+/**
+ * When the bus left its first stop. A waiting bus is seen there again and again, so interpolation would give the first
+ * sighting. This takes the middle of the gap between the last sighting at the stop and the first one beyond it. Null when
+ * the bus was not seen on both sides.
+ */
+export function departureFrom(samples: readonly ShapeSample[], stopMetres: number): number | null {
+  const sorted = [...samples].sort((a, b) => a.seenAt - b.seenAt);
+  const beyond = sorted.findIndex((sample) => sample.metres > stopMetres + NEAR_METRES);
+  if (beyond < 1) return null;
+  const at = sorted[beyond - 1]!;
+  const away = sorted[beyond]!;
+  return away.seenAt - at.seenAt > MAX_INTERPOLATION_GAP_SECONDS ? null : (at.seenAt + away.seenAt) / 2;
 }
 
 export function createStoCheck(schedule: CheckSchedule, history: ReliabilityHistory) {
@@ -188,8 +202,9 @@ export function createStoCheck(schedule: CheckSchedule, history: ReliabilityHist
       let total = 0;
       for (const [trip, shape] of shapes) {
         if (!shape || first === null) continue;
+        const firstStop = Math.min(...shape.stopMetres.keys());
         for (const [sequence, metres] of shape.stopMetres) {
-          const passedAt = interpolateStopArrival(shape.samples, metres);
+          const passedAt = (sequence === firstStop ? departureFrom : interpolateStopArrival)(shape.samples, metres);
           if (passedAt === null || passedAt < first + EDGE_SECONDS || passedAt > last - EDGE_SECONDS) continue;
           total += 1;
           const key = `${trip}:${sequence}`;
