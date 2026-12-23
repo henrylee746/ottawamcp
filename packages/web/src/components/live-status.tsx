@@ -4,7 +4,7 @@ import type { BusNotice } from '@ottawamcp/server';
 import type { Copy } from '../copy.ts';
 import { clock, lateMinutes } from '../ottawa-time.ts';
 import type { ToolState } from '../tools/client.ts';
-import { useNow } from '../use-now.ts';
+import { useServerNow } from '../use-now.ts';
 import { useCopy } from './locale.tsx';
 
 const LIVE_HORIZON_MS = 45 * 60_000;
@@ -40,7 +40,7 @@ export function LiveStatus({ notice, ...ride }: Ride & { notice?: BusNotice | nu
 
 function Timing(ride: Ride) {
   const { copy } = useCopy();
-  const nowMs = useNow();
+  const nowMs = useServerNow();
   const late = lateMinutes(ride);
   if (late !== null) {
     return <span className={late === 0 ? 'live' : 'live live-off'}>{late === 0 ? copy.onTime : late > 0 ? copy.late(late) : copy.early(-late)}</span>;

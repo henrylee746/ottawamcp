@@ -8,7 +8,7 @@ import { isStoBus } from '../bus-layers.ts';
 import { ageText } from '../feed-status.ts';
 import { useTool } from '../tools/client.ts';
 import { useMinutes } from '../use-minutes.ts';
-import { secondsSince, useNow } from '../use-now.ts';
+import { secondsSince, useServerNow } from '../use-now.ts';
 import { busNoticeText, LiveStatus } from './live-status.tsx';
 import { useCopy } from './locale.tsx';
 import { Problem } from './problem.tsx';
@@ -184,7 +184,7 @@ export function EventDetails({ event, ...shared }: Shared & { event: CityEvent }
 /** `bus` is as it was when chosen, and `now` is its latest position, if it still has one. `estimated` when the map moves it past that. */
 export function BusDetails({ bus, now, estimated, ...shared }: Shared & { bus: Bus; now: Bus | undefined; estimated: boolean }) {
   const { language, copy } = useCopy();
-  const nowMs = useNow();
+  const nowMs = useServerNow();
   return (
     <Panel title={copy.bus(bus.route)} {...shared}>
       <p>{bus.headsign ? copy.toward(inLanguage(bus.headsign, language)) : copy.extraTrip}</p>

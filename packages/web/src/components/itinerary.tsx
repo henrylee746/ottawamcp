@@ -3,7 +3,7 @@
 import { trackOf, type Tracks } from '../bus-track.ts';
 import { clock, duration, minutesBetween } from '../ottawa-time.ts';
 import { ageText } from '../feed-status.ts';
-import { secondsSince, useNow } from '../use-now.ts';
+import { secondsSince, useServerNow } from '../use-now.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName, inLanguage } from '../stop-name.ts';
 import type { Bus } from './inspector.tsx';
@@ -40,7 +40,7 @@ type Props = {
 
 export function Itinerary({ option, commute, destination, buses, tracks, onOpenStop, onOpenBus }: Props) {
   const { language, copy } = useCopy();
-  const nowMs = useNow();
+  const nowMs = useServerNow();
   const rides = option.legs.filter((leg) => leg.kind === 'ride');
   const hasEvents = rides.some((ride) => ride.road_events.length > 0);
   const hasAlerts = rides.some((ride) => ride.service_alerts.length > 0);
