@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#273': {
+    en: 'On a bus route’s map, an open bus stays at its last reported position if live positions stop coming in, instead of jumping back.',
+    fr: 'Sur la carte d’un circuit, l’autobus que vous consultez reste à sa dernière position signalée si les positions en direct cessent d’arriver, au lieu de revenir en arrière.',
+  },
   '#271': {
     en: 'A bus route’s page now shows its buses on the map, one direction at a time, on today’s date. Buses and “seen” times are also right on a device whose clock is wrong.',
     fr: 'La page d’un circuit d’autobus montre maintenant ses autobus sur la carte, une direction à la fois, pour la date d’aujourd’hui. La position des autobus et le temps écoulé sont aussi exacts sur un appareil dont l’horloge est déréglée.',
