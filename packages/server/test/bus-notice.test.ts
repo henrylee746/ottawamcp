@@ -12,7 +12,7 @@ import { openSchedule } from '../src/schedule/schedule.ts';
 import { directorySource } from '../src/schedule/sources.ts';
 import { commuteAdvice, commuteAdviceInput, commuteAdviceReply, commuteAdviceText } from '../src/tools/commute-advice.ts';
 import { liveBuses, liveBusesInput, liveBusesOutput, liveBusesText } from '../src/tools/live-buses.ts';
-import { nextDepartures, nextDeparturesInput, nextDeparturesOutput } from '../src/tools/next-departures.ts';
+import { nextDepartures, nextDeparturesInput, nextDeparturesOutput, nextDeparturesText } from '../src/tools/next-departures.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { FIXTURES } from './helpers.ts';
 import { liveFeedBytes, unix, vehicleFeedBytes } from './live-feed-bytes.ts';
@@ -36,14 +36,15 @@ const line = () =>
 const MID_ROUTE: Spot = [1500, 0];
 const bus = (seen: string, spot: Spot = MID_ROUTE, trip = 'trip0'): Bus => ({ trip, route: '7', number: '4601', ...place(spot), seen });
 
-function feedOverTime() {
+function feedOverTime(updates: Parameters<typeof liveFeedBytes>[1] = []) {
   let now = { clock: '08:00', buses: [] as Bus[] };
   const feed = createLiveFeed(
     'key',
-    async (kind) => (kind === 'trips' ? liveFeedBytes(now.clock, []) : vehicleFeedBytes(now.clock, now.buses)),
+    async (kind) => (kind === 'trips' ? liveFeedBytes(now.clock, updates) : vehicleFeedBytes(now.clock, now.buses)),
     () => unix(now.clock) * 1000,
   );
   return {
+    trips: () => feed.trips(),
     read(clock: string, buses: readonly Bus[]): Promise<Reading> {
       now = { clock, buses: [...buses] };
       return feed.buses();
@@ -160,6 +161,37 @@ describe('a bus that may be stuck', () => {
     watcher.stop();
     t.mock.timers.tick(60_000);
     assert.deepEqual(reads, { ocTranspo: 2, sto: 2 });
+  });
+});
+
+/** How the text reply words trip0 at its last stop, with a prediction that leaves there at `predicted`. */
+async function departureWords(city: TinyCity, clock: string, buses: readonly Bus[], predicted = '08:25') {
+  const feed = feedOverTime([{ trip: 'trip0', calls: [{ sequence: 2, depart: predicted }] }]);
+  const read = await feed.read(clock, buses);
+  const trips = await feed.trips();
+  const result = nextDepartures(
+    { schedule: city.schedule, live: trips, buses: read, alerts: OFF, now: instant(clock) },
+    nextDeparturesInput.parse({ ...city.stop('C'), limit: 1 }),
+  );
+  return /\((?:\d+) min, (.*)\)/.exec(nextDeparturesText(nextDeparturesOutput.parse(result)))?.[1];
+}
+
+describe('a bus trip that has just reached its start time', () => {
+  const otherBus = (clock: string) => [bus(clock, [3000, 500], 'trip1')];
+
+  test('is due to start, not on time, until no bus reporting takes over 2 minutes later', async () => {
+    const city = await line();
+    const words = (clock: string) => departureWords(city, clock, otherBus(clock.slice(0, 5)));
+    assert.equal(await words('08:04:59'), 'not started yet');
+    assert.equal(await words('08:05'), 'due to start');
+    assert.equal(await words('08:06:59'), 'due to start');
+    assert.equal(await words('08:07'), 'no bus reporting yet');
+  });
+
+  test('keeps its live words when its bus reports, or the prediction differs from the timetable', async () => {
+    const city = await line();
+    assert.equal(await departureWords(city, '08:06', [bus('08:06', [800, 0])]), 'live, on time');
+    assert.equal(await departureWords(city, '08:06', otherBus('08:06'), '08:29'), 'live, 4 min late');
   });
 });
 

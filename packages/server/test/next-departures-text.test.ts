@@ -24,6 +24,7 @@ const departure = (overrides: Partial<Departure>): Departure => ({
   trip_id: 'trip',
   bus_notice: null,
   before_start_time: false,
+  due_to_start: false,
   ...overrides,
 });
 

@@ -24,11 +24,13 @@ type Run = { readonly start: number; readonly end: number; readonly first: LatLo
 export type BusNotices = {
   forRun(date: number, gtfsId: string): BusNotice | null;
   forBus(bus: LiveBus): BusNotice | null;
+  /** No bus reports the run, and it is too soon after its start for no_bus_yet to say so. Callers check that the start has passed. */
+  awaitingFirstReport(date: number, gtfsId: string): boolean;
 };
 
 type NoticeSchedule = Pick<Schedule, 'timezone' | 'tripEnds'>;
 
-const NONE: BusNotices = { forRun: () => null, forBus: () => null };
+const NONE: BusNotices = { forRun: () => null, forBus: () => null, awaitingFirstReport: () => false };
 
 export function busNotices(schedule: NoticeSchedule, live: LiveReading<LiveBuses>): BusNotices {
   if (live.status !== 'checked') return NONE;
@@ -59,6 +61,12 @@ export function busNotices(schedule: NoticeSchedule, live: LiveReading<LiveBuses
     forBus(bus) {
       const trip = run(busServiceDate(schedule, bus), bus.trip.id);
       return trip && withBus(trip, bus, atOf(bus));
+    },
+    awaitingFirstReport(date, gtfsId) {
+      const trip = run(date, gtfsId);
+      if (!trip || byRun.has(tripRun(date, gtfsId))) return false;
+      const at = feedAtByAgency.get(trip.agency);
+      return at !== undefined && at < trip.start + NO_BUS_FROM_SECONDS;
     },
   };
 }

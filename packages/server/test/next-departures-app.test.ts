@@ -431,6 +431,7 @@ test('a trip not due to start yet is not said to be on time or off the road, and
     departure({ route: '44', status: 'predicted', trip_id: 't-44', before_start_time: true, departure_time: '2026-12-18T08:08:00-05:00' }),
     departure({ route: '11', status: 'scheduled', trip_id: 't-11', before_start_time: true }),
     departure({ route: '12', status: 'predicted', trip_id: 't-12', before_start_time: false }),
+    departure({ route: '14', status: 'predicted', trip_id: 't-14', due_to_start: true }),
   ];
   const shown = async (language: string) => {
     const page = await loadPage();
@@ -443,10 +444,10 @@ test('a trip not due to start yet is not said to be on time or off the road, and
     const stops = [{ stop_code: '1234', name: 'BANK / RIDEAU', latitude: 45.42, longitude: -75.7 }];
     deliver(page.frame, { jsonrpc: '2.0', id: find.id, result: { structuredContent: { stops } } });
     deliver(page.frame, { jsonrpc: '2.0', id: live.id, result: { structuredContent: { buses: [] } } });
-    const status = ['95', '44', '11', '12'].map((route) => page.frame.document.querySelectorAll(`tr[data-trip="t-${route}"] td`)[3]?.textContent);
+    const status = ['95', '44', '11', '12', '14'].map((route) => page.frame.document.querySelectorAll(`tr[data-trip="t-${route}"] td`)[3]?.textContent);
     await page.host.happyDOM.abort();
     return status;
   };
-  assert.deepEqual(await shown('en'), ['Not started yet', 'Live, 4 min late', 'Scheduled', 'Live, on timeNot on the road']);
+  assert.deepEqual(await shown('en'), ['Not started yet', 'Live, 4 min late', 'Scheduled', 'Live, on timeNot on the road', 'Due to start']);
   assert.equal((await shown('fr'))[0], 'Pas encore parti');
 });
