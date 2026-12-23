@@ -39,7 +39,7 @@ export function RouteMap({
   mode,
   route,
   agency,
-  live,
+  showLiveBuses,
   directions,
   selected,
   onSelect,
@@ -49,7 +49,7 @@ export function RouteMap({
   route: string;
   agency: RouteDirection['agency'];
   /** Whether to ask where the buses of the shown direction are now. */
-  live: boolean;
+  showLiveBuses: boolean;
   directions: readonly RouteMapDirection[];
   selected: number;
   onSelect: (index: number) => void;
@@ -60,11 +60,19 @@ export function RouteMap({
 
   const active = directions[selected] ?? directions[0];
   const [smooth, toggleSmooth] = useSmoothBuses();
-  const { answer, buses, tracks } = useRouteBuses(live && active ? { route, agency, headsign: active.headsign } : null, smooth);
-  const [picked, setPicked] = useState<{ readonly popup: Popup; readonly content: HTMLElement; readonly bus: Bus } | null>(null);
-  // Only a live answer without the bus means it is gone. Until then its last position still holds.
-  const answered = answer.status === 'ready' && answer.answer.live_check.status === 'checked';
-  const pickedNow = picked && (answered ? buses.find((bus) => bus.trip_id === picked.bus.trip_id && bus.bus_number === picked.bus.bus_number) : picked.bus);
+  const { answer, buses, tracks } = useRouteBuses(showLiveBuses && active ? { route, agency, headsign: active.headsign } : null, smooth);
+  const [picked, setPicked] = useState<{
+    readonly popup: Popup;
+    readonly content: HTMLElement;
+    readonly bus: Bus;
+    /** The bus in the last reply that had positions, or undefined if it was not among this direction's buses. */
+    readonly latest: Bus | undefined;
+  } | null>(null);
+  if (picked && answer.status === 'ready' && answer.answer.live_check.status === 'checked') {
+    const latest = buses.find((bus) => bus.trip_id === picked.bus.trip_id && bus.bus_number === picked.bus.bus_number);
+    if (latest !== picked.latest) setPicked({ ...picked, latest });
+  }
+  const pickedNow = picked?.latest;
 
   const { container, map, styleVersion, trouble, theme } = useMap({ camera: { center: [-75.697, 45.421], zoom: 12 }, controls: copy.mapControls, setUp: openOnClick });
 
@@ -84,7 +92,7 @@ export function RouteMap({
     const popup = new Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(drawnBus(bus).position).setDOMContent(content).addTo(created);
     popup.on('close', () => setPicked((last) => (last?.popup === popup ? null : last)));
     popupRef.current = popup;
-    setPicked({ popup, content, bus });
+    setPicked({ popup, content, bus, latest: bus });
   });
 
   function openOnClick(created: MapLibre) {
@@ -193,7 +201,7 @@ export function RouteMap({
         </div>
       )}
       <div className="route-map-canvas" ref={container} />
-      {live && (
+      {showLiveBuses && (
         <div className="route-map-buses">
           <label>
             <input type="checkbox" checked={smooth} onChange={toggleSmooth} /> {copy.smoothBuses}
@@ -205,7 +213,7 @@ export function RouteMap({
       )}
       {picked &&
         createPortal(
-          <BusDetails bus={picked.bus} now={pickedNow ?? undefined} estimated={!!pickedNow && trackOf(tracks, pickedNow) !== undefined} onClose={null} backLabel={copy.close} />,
+          <BusDetails bus={picked.bus} now={pickedNow} estimated={!!pickedNow && trackOf(tracks, pickedNow) !== undefined} onClose={null} backLabel={copy.close} />,
           picked.content,
         )}
       {trouble && (

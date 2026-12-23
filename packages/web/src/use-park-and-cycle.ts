@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ottawaNow } from './ottawa-time.ts';
 import type { ToolFailure } from './tools/caller.ts';
 import type { ParkAndCycleReply } from './tools/park-and-cycle.ts';
-import { useNow } from './use-now.ts';
+import { useServerNow } from './use-now.ts';
 
 export type LotWithStatus = ParkAndCycleLot & { readonly status: SeasonStatus };
 
@@ -24,7 +24,7 @@ async function load(signal: AbortSignal): Promise<ParkAndCycleReply> {
 export function useParkAndCycle(): ParkAndCycleState {
   const [reply, setReply] = useState<ParkAndCycleReply | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const today = ottawaNow(useNow(60_000)).slice(0, 10);
+  const today = ottawaNow(useServerNow(60_000)).slice(0, 10);
 
   useEffect(() => {
     const controller = new AbortController();

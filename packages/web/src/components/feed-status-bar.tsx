@@ -2,7 +2,7 @@
 
 import { describeStatus, type Health } from '../feed-status.ts';
 import { useFeedStatus } from '../use-feed-status.ts';
-import { useNow } from '../use-now.ts';
+import { useServerNow } from '../use-now.ts';
 import { useCopy } from './locale.tsx';
 
 const TICK_MS = 15_000;
@@ -11,7 +11,7 @@ const MARK: Record<Health, string> = { ok: '✓', warn: '!', bad: '✕' };
 export function FeedStatusBar({ open = false }: { open?: boolean }) {
   const { language, copy } = useCopy();
   const { status, failure } = useFeedStatus();
-  const now = useNow(TICK_MS);
+  const now = useServerNow(TICK_MS);
 
   if (status === null) {
     return failure ? (

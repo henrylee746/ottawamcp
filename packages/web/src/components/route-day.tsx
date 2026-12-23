@@ -73,7 +73,7 @@ export function RouteDay({
     stop.stop_code ? `${stopName(stop.name, language)} (${stop.stop_code})` : stopName(stop.name, language);
 
   const ocTranspoAlertsUrl = language === 'fr' ? 'https://www.octranspo.com/fr/alertes/' : 'https://www.octranspo.com/en/alerts/';
-  const live = schedule.status === 'ready' && schedule.answer.mode !== 'o-train' && day === today;
+  const showLiveBuses = schedule.status === 'ready' && schedule.answer.mode !== 'o-train' && day === today;
   const page = (
     <>
       <div className="schedule-toolbar">
@@ -115,7 +115,7 @@ export function RouteDay({
               ))}
             </ul>
           )}
-          {live && agency === 'sto' && <StoCredit />}
+          {showLiveBuses && agency === 'sto' && <StoCredit />}
         </>
       )}
     </>
@@ -131,7 +131,7 @@ export function RouteDay({
         mode={schedule.answer.mode}
         route={schedule.answer.route}
         agency={agency}
-        live={live}
+        showLiveBuses={showLiveBuses}
         directions={mapDirections}
         selected={selectedDirection < mapDirections.length ? selectedDirection : 0}
         onSelect={setSelectedDirection}
