@@ -167,6 +167,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     if (departure.status === 'extra') return element('span', 'live', [t('liveExtra')]);
     var minute = function (time) { return Math.floor(Date.parse(time) / 60000); };
     var late = minute(departure.departure_time) - minute(departure.scheduled_time);
+    if (late === 0 && departure.not_started) return element('span', 'quiet', [t('notStarted')]);
     return element('span', 'live', [late === 0 ? t('liveOnTime') : t(late > 0 ? 'liveLate' : 'liveEarly', { minutes: Math.abs(late) })]);
   }
 
@@ -183,7 +184,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     var notice = departure.bus_notice;
     if (!cancelled && notice && notice.state === 'stuck') cells[3].appendChild(element('span', 'notice road', [t('busStuck', { minutes: notice.stopped_minutes })]));
     var noBus = notice && notice.state === 'no_bus_yet';
-    if (missing && !noBus) cells[3].appendChild(element('span', 'quiet road', [t('notOnRoad')]));
+    if (missing && !noBus && !departure.not_started) cells[3].appendChild(element('span', 'quiet road', [t('notOnRoad')]));
     if (platforms) cells.push(element('td', '', [departure.platform === null ? '' : text(departure.platform)]));
     var node = element('tr', cancelled ? 'cancelled' : '', cells);
     if (typeof departure.trip_id === 'string' && departure.trip_id) {

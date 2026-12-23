@@ -23,6 +23,7 @@ const departure = (overrides: Partial<Departure>): Departure => ({
   platform: null,
   trip_id: 'trip',
   bus_notice: null,
+  not_started: false,
   ...overrides,
 });
 
@@ -116,6 +117,21 @@ describe('next_departures text', () => {
       'Ligne 7 vers Rideau: 08:04 (9 min, aucun bus signalé pour l’instant)',
       'Ligne 7 vers Rideau: 08:08 (9 min, en temps réel, 4 min de retard - peut-être coincé, immobile depuis 7 min)',
     ]);
+  });
+
+  test('an on-time prediction for a trip not due to start yet reads as not started, and a predicted delay still shows', () => {
+    const onTime = { status: 'predicted', not_started: true } as const;
+    const lines = (language: 'en' | 'fr') =>
+      text(
+        { departures: [departure(onTime), departure({ ...onTime, departure_time: '2027-03-09T08:08:00-05:00' }), departure({ not_started: true })] },
+        language,
+      );
+    assert.deepEqual(lines('en'), [
+      'Route 7 to Rideau: 08:04 (9 min, not started yet)',
+      'Route 7 to Rideau: 08:08 (9 min, live, 4 min late)',
+      'Route 7 to Rideau: 08:04 (9 min, scheduled)',
+    ]);
+    assert.equal(lines('fr')[0], 'Ligne 7 vers Rideau: 08:04 (9 min, pas encore parti)');
   });
 
   test('alerts keep the notice as OC Transpo wrote it, behind a label in the reply language', () => {

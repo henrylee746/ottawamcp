@@ -424,3 +424,29 @@ test('refresh clamps fallback limit to 50 when cancelled rows push departures pa
     await page.host.happyDOM.abort();
   }
 });
+
+test('a trip not due to start yet is not said to be on time or off the road, and a predicted delay still shows', async () => {
+  const rows = [
+    departure({ route: '95', status: 'predicted', trip_id: 't-95', not_started: true }),
+    departure({ route: '44', status: 'predicted', trip_id: 't-44', not_started: true, departure_time: '2026-12-18T08:08:00-05:00' }),
+    departure({ route: '11', status: 'scheduled', trip_id: 't-11', not_started: true }),
+    departure({ route: '12', status: 'predicted', trip_id: 't-12', not_started: false }),
+  ];
+  const shown = async (language: string) => {
+    const page = await loadPage();
+    deliver(page.frame, { jsonrpc: '2.0', id: 1, result: { hostCapabilities: { serverTools: {} } } });
+    deliver(page.frame, { jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: { ...INPUT, language } } });
+    deliver(page.frame, { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: board(rows) } });
+    await page.host.happyDOM.waitUntilComplete();
+    const [find, live] = [toolCalls(page.messages, 'find_stop')[0], toolCalls(page.messages, 'live_buses')[0]];
+    assert.ok(find && live);
+    const stops = [{ stop_code: '1234', name: 'BANK / RIDEAU', latitude: 45.42, longitude: -75.7 }];
+    deliver(page.frame, { jsonrpc: '2.0', id: find.id, result: { structuredContent: { stops } } });
+    deliver(page.frame, { jsonrpc: '2.0', id: live.id, result: { structuredContent: { buses: [] } } });
+    const status = ['95', '44', '11', '12'].map((route) => page.frame.document.querySelectorAll(`tr[data-trip="t-${route}"] td`)[3]?.textContent);
+    await page.host.happyDOM.abort();
+    return status;
+  };
+  assert.deepEqual(await shown('en'), ['Not started yet', 'Live, 4 min late', 'Scheduled', 'Live, on timeNot on the road']);
+  assert.equal((await shown('fr'))[0], 'Pas encore parti');
+});
