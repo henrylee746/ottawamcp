@@ -136,7 +136,7 @@ export type Schedule = {
   platforms(code: StopCode): ReadonlyMap<string, string | null>;
   /** The direction of a trip by its id in live data, or null when the timetable does not have it. */
   tripDirection(gtfsId: string): TripDirection | null;
-  /** Every direction of a route on any day, once for each pattern of stops, with those stops' ids in order. */
+  /** Every direction of a route on any day, with the stops' ids of one of its patterns in order. A direction repeats for each of its patterns. */
   routeDirections(agency: Agency, route: string): readonly (TripDirection & { readonly stops: readonly string[] })[];
   /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
   headsign(gtfsId: string): string | null;
@@ -192,10 +192,9 @@ ORDER BY secs
 LIMIT :limit
 `;
 
-/** Trips start at their first stop, so `trips.start` is when they leave it. Each pattern's two ends are read once. */
 const END_COLUMNS = 'coalesce(cf.name, sf.name) AS from_name, sf.code AS from_code, coalesce(cl.name, sl.name) AS to_name, sl.code AS to_code';
 
-/** Joins the stops at the two ends of `pattern`, whose last call is `last`. */
+/** Joins the stops at the two ends of `pattern`. `last` is SQL for the `seq` of its last stop. */
 const endJoins = (pattern: string, last: string) => `
   JOIN pattern_stops pf ON pf.pattern = ${pattern} AND pf.seq = 0
   JOIN stops sf ON sf.id = pf.stop
@@ -214,6 +213,7 @@ ${endJoins('tm.pattern', '(SELECT max(seq) FROM pattern_stops WHERE pattern = tm
 WHERE ${where}
 `;
 
+/** Trips start at their first stop, so `trips.start` is when they leave it. Each pattern's two ends are read once. */
 const ROUTE_TRIPS_SQL = `
 WITH ${ACTIVE_SERVICES},
 day AS MATERIALIZED (

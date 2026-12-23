@@ -10,7 +10,8 @@ export function extraDestination(schedule: Schedule, extras: readonly ExtraTrip[
 
 /**
  * The directions of its route that an extra trip could be on: those that call at its stops in order, and of them those
- * that also end where it does, when any do. The feed lists only the stops still ahead, so it can be more than one.
+ * that also end where it does, when any do. The feed lists only the stops still ahead, so more than one can fit.
+ * Empty when none does.
  */
 export function extraDirections(schedule: Schedule, extras: readonly ExtraTrip[], tripId: string): TripDirection[] {
   const found = extras.find((extra) => extra.trip.id === tripId);
@@ -24,5 +25,7 @@ export function extraDirections(schedule: Schedule, extras: readonly ExtraTrip[]
       return next === found.calls.length;
     });
   const ending = along.filter(({ stops }) => stops.at(-1) === last);
-  return (ending.length > 0 ? ending : along).map(({ headsign, from, to }) => ({ headsign, from, to }));
+  const fitting = (ending.length > 0 ? ending : along).map(({ headsign, from, to }) => ({ headsign, from, to }));
+  // Patterns that differ only in the road they take are one direction.
+  return [...new Map(fitting.map((direction) => [JSON.stringify(direction), direction])).values()];
 }

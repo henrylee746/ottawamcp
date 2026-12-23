@@ -417,6 +417,8 @@ describe('the directions live_buses gives a map', () => {
         { route: '7', calls: ['B 08:05', 'C 08:15'] },
         { route: '7', calls: ['D 08:05', 'C 08:25'] },
         { route: '8', calls: ['A 09:00', 'C 09:10'] },
+        // The first version again, along another road, so the timetable holds its stops as a second pattern.
+        { route: '7', calls: ['A 10:00', 'B 10:10', 'C 10:20'], along: [far(0), [1000, 500], far(6)] },
       ],
     });
   const at = async (trips: string[]) =>

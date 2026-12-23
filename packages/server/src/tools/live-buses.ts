@@ -51,7 +51,8 @@ const directionEnd = z.object({ name: z.string(), stop_code: z.string().nullable
 
 /**
  * Sent as the tool result's `_meta`, for a map. A model does not need it.
- * Tracks move a bus between its reports, by `trip_id`, then `bus_number`. A bus with nothing to estimate its position from has none.
+ * Tracks are for moving a bus between its reports. They are keyed by `trip_id`, then `bus_number`. A bus with nothing to
+ * estimate its position from has none.
  */
 export const liveBusesMeta = z.object({
   'ottawamcp/tracks': z.record(
@@ -67,8 +68,8 @@ export const liveBusesMeta = z.object({
   'ottawamcp/bus_directions': z
     .record(z.string(), z.array(z.object({ headsign: z.string(), from: directionEnd, to: directionEnd })))
     .describe(
-      'By `trip_id`, the directions of its route that a bus is on, as `route_schedule` lists them. Sent when `route` is given. ' +
-        'An extra trip can have more than one, and a bus that cannot be placed has none.',
+      'By `trip_id`, the directions of its route that a bus could be on, named as `route_schedule` names them, from any service day. ' +
+        'Empty unless `route` is given. An extra trip can have more than one, and a bus that matches none is left out.',
     ),
 });
 
@@ -97,10 +98,7 @@ function findBuses(schedule: Schedule, live: LiveReading<LiveBuses>, input: z.ou
   return { total: found.length, listed: found.slice(0, input.limit).map((bus) => ({ ...bus, notice: notices.forBus(bus) })) };
 }
 
-/**
- * The `_meta` for the buses that `liveBuses` lists. A route gets the directions its buses are on. Trips followed by id
- * get tracks, except a bus with a notice, which is not moving as predicted.
- */
+/** The `_meta` for the buses that `liveBuses` lists. A bus with a notice gets no track, as it is not moving as predicted. */
 export function liveBusMeta(
   deps: { schedule: Schedule | null; live: LiveReading<LiveBuses>; trips: LiveReading<LiveTrips> },
   input: z.output<typeof liveBusesInput>,

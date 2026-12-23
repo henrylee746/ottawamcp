@@ -3,11 +3,11 @@ import type { ToolAnswer } from './tools/caller.ts';
 
 export type BusLayerChoice = { readonly ocBuses: boolean; readonly stoBuses: boolean };
 
-/** What the map shows, or null while it is too far out for city buses or not ready. */
-/** By `trip_id`, the directions of its route that a bus is on. */
+/** By `trip_id`, the directions of its route that a bus could be on. */
 export type BusDirections = ToolAnswer<'live_buses'>['directions'];
 export type BusDirection = BusDirections[string][number];
 
+/** What the map shows, or null while it is too far out for city buses or not ready. */
 export type BusView = { readonly west: number; readonly south: number; readonly east: number; readonly north: number } | null;
 
 /** The most `trip_ids` that `live_buses` takes. */

@@ -9,7 +9,7 @@ export type RouteDirection = {
   readonly route: string;
   readonly agency: NonNullable<ToolArguments<'route_schedule'>['agency']>;
   readonly shown: BusDirection;
-  /** Every direction the route has that day, `shown` among them. */
+  /** Every direction of the route on the date the page shows, `shown` among them. */
   readonly listed: readonly BusDirection[];
 };
 
@@ -20,7 +20,7 @@ export function useRouteBuses(direction: RouteDirection | null, smooth: boolean)
   const { route, agency, shown, listed } = direction ?? {};
   const minutes = useMinutes(direction !== null, 30_000);
   const reported = useTool('live_buses', route === undefined ? null : { route, limit: 2000 }, minutes);
-  // Tracks come only for trips asked for by id. Both directions are asked for, so that switching between them does not wait.
+  // Tracks come only for trips asked for by id. Every direction is asked for, so that switching between them does not wait.
   const trips = smooth ? [...new Set(busesOf(reported).map((bus) => bus.trip_id))].sort() : [];
   const tracked = useToolKeepingLast('live_buses', trips.length > 0 ? { trip_ids: trips, limit: 2000 } : null, minutes);
   const answer = tracked.status === 'ready' ? tracked : reported;

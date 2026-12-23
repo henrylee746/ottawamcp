@@ -230,7 +230,7 @@ export function RouteMap({
   );
 }
 
-/** Moves the map by as little as shows the whole popup, or its top when the map is too small for all of it. */
+/** Moves the map the least that shows the whole popup, or its top left when the map is too small for all of it. */
 function panIntoView(map: MapLibre, popup: Popup) {
   const element = popup.getElement();
   if (!element) return;
