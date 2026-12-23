@@ -2,7 +2,8 @@
 
 import type { BusNotice } from '@ottawamcp/server';
 import type { Copy } from '../copy.ts';
-import { lateMinutes } from '../ottawa-time.ts';
+import { clock, lateMinutes } from '../ottawa-time.ts';
+import type { ToolState } from '../tools/client.ts';
 import { useNow } from '../use-now.ts';
 import { useCopy } from './locale.tsx';
 
@@ -14,6 +15,15 @@ export function busNoticeText(notice: BusNotice, copy: Copy): string {
   if (notice.state === 'waiting_to_start') return copy.busWaiting;
   if (notice.state === 'no_bus_yet') return copy.busNone;
   return copy.busStuck(notice.stopped_minutes);
+}
+
+/** How old the bus positions on a map are, or why there are none. */
+export function BusesAsOf({ answer }: { answer: ToolState<'live_buses'> }) {
+  const { language, copy } = useCopy();
+  if (answer.status === 'failed') return copy.errors[answer.error.code];
+  if (answer.status !== 'ready') return null;
+  const { live_check: check } = answer.answer;
+  return check.status === 'checked' ? copy.busesSeen(clock(check.as_of, language)) : copy.busesUnavailable;
 }
 
 export function LiveStatus({ notice, ...ride }: Ride & { notice?: BusNotice | null | undefined }) {

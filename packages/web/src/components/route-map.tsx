@@ -1,13 +1,24 @@
 'use client';
 
 import { LngLatBounds, type Map as MapLibre, Popup } from 'maplibre-gl';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { trackOf } from '../bus-track.ts';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { routeColour } from '../route-colour.ts';
 import { stopName } from '../stop-name.ts';
+import { type RouteDirection, useRouteBuses } from '../use-route-buses.ts';
+import { useSmoothBuses } from '../use-smooth-buses.ts';
+import { type Bus, BusDetails } from './inspector.tsx';
+import { BusesAsOf } from './live-status.tsx';
 import { type Feature, point, type Position, setFeatures } from './map-overlay.ts';
+import { useBusLayers } from './use-bus-layers.ts';
 import { showPointerOver, useMap } from './use-map.ts';
+
+/** What a click can open, whichever is drawn on top. */
+const CLICKABLE = ['stops', 'ends', 'own-buses', 'own-buses-bodies'];
+const NO_BUSES: readonly Bus[] = [];
 
 export type RouteMapStop = {
   readonly name: string;
@@ -17,6 +28,7 @@ export type RouteMapStop = {
 };
 
 export type RouteMapDirection = {
+  readonly headsign: string;
   readonly label: string;
   readonly path: readonly Position[];
   readonly stops: readonly RouteMapStop[];
@@ -26,6 +38,8 @@ export function RouteMap({
   language,
   mode,
   route,
+  agency,
+  live,
   directions,
   selected,
   onSelect,
@@ -33,6 +47,9 @@ export function RouteMap({
   language: Language;
   mode: 'o-train' | 'bus' | 'other';
   route: string;
+  agency: RouteDirection['agency'];
+  /** Whether to ask where the buses of the shown direction are now. */
+  live: boolean;
   directions: readonly RouteMapDirection[];
   selected: number;
   onSelect: (index: number) => void;
@@ -42,9 +59,35 @@ export function RouteMap({
   const popupRef = useRef<Popup | null>(null);
 
   const active = directions[selected] ?? directions[0];
-  const { container, map, styleVersion, trouble } = useMap({ camera: { center: [-75.697, 45.421], zoom: 12 }, controls: copy.mapControls, setUp: showStopsOnClick });
+  const [smooth, toggleSmooth] = useSmoothBuses();
+  const { answer, buses, tracks } = useRouteBuses(live && active ? { route, agency, headsign: active.headsign } : null, smooth);
+  const [picked, setPicked] = useState<{ readonly popup: Popup; readonly content: HTMLElement; readonly bus: Bus } | null>(null);
+  // Only a live answer without the bus means it is gone. Until then its last position still holds.
+  const answered = answer.status === 'ready' && answer.answer.live_check.status === 'checked';
+  const pickedNow = picked && (answered ? buses.find((bus) => bus.trip_id === picked.bus.trip_id && bus.bus_number === picked.bus.bus_number) : picked.bus);
 
-  function showStopsOnClick(created: MapLibre) {
+  const { container, map, styleVersion, trouble, theme } = useMap({ camera: { center: [-75.697, 45.421], zoom: 12 }, controls: copy.mapControls, setUp: openOnClick });
+
+  const { drawnBus } = useBusLayers({ map, styleVersion, theme, ownBuses: buses, otherBuses: NO_BUSES, tracks, onDrawn: keepPopupOnBus });
+  function keepPopupOnBus() {
+    if (picked && pickedNow) picked.popup.setLngLat(drawnBus(pickedNow).position);
+  }
+  // Once its text is in, because the popup chooses the side with room for it.
+  const placePopup = useEffectEvent(keepPopupOnBus);
+  useEffect(() => placePopup(), [picked]);
+
+  const showBus = useEffectEvent((created: MapLibre, tripId: unknown) => {
+    const bus = buses.find(({ trip_id }) => trip_id === tripId);
+    if (!bus) return;
+    const content = document.createElement('div');
+    popupRef.current?.remove();
+    const popup = new Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(drawnBus(bus).position).setDOMContent(content).addTo(created);
+    popup.on('close', () => setPicked((last) => (last?.popup === popup ? null : last)));
+    popupRef.current = popup;
+    setPicked({ popup, content, bus });
+  });
+
+  function openOnClick(created: MapLibre) {
     const showStop = (coordinates: Position, props: { name?: unknown; code?: unknown }) => {
       const name = typeof props.name === 'string' ? props.name : '';
       const code = typeof props.code === 'string' && props.code ? props.code : null;
@@ -67,16 +110,15 @@ export function RouteMap({
       popupRef.current = new Popup({ closeButton: true, maxWidth: '240px' }).setLngLat(coordinates).setDOMContent(content).addTo(created);
     };
 
-    for (const layer of ['stops', 'ends'] as const) {
-      created.on('click', layer, (event) => {
-        const feature = event.features?.[0];
-        if (!feature || feature.geometry.type !== 'Point') return;
-        const [lon, lat] = feature.geometry.coordinates;
-        if (lon === undefined || lat === undefined) return;
-        showStop([lon, lat], feature.properties ?? {});
-      });
-    }
-    showPointerOver(created, ['stops', 'ends']);
+    created.on('click', CLICKABLE, (event) => {
+      const feature = event.features?.[0];
+      if (!feature || feature.geometry.type !== 'Point') return;
+      if (feature.source === 'own-buses') return showBus(created, feature.properties.id);
+      const [lon, lat] = feature.geometry.coordinates;
+      if (lon === undefined || lat === undefined) return;
+      showStop([lon, lat], feature.properties ?? {});
+    });
+    showPointerOver(created, CLICKABLE);
 
     return () => {
       popupRef.current?.remove();
@@ -151,6 +193,21 @@ export function RouteMap({
         </div>
       )}
       <div className="route-map-canvas" ref={container} />
+      {live && (
+        <div className="route-map-buses">
+          <label>
+            <input type="checkbox" checked={smooth} onChange={toggleSmooth} /> {copy.smoothBuses}
+          </label>
+          <p className="quiet" role="status">
+            <BusesAsOf answer={answer} />
+          </p>
+        </div>
+      )}
+      {picked &&
+        createPortal(
+          <BusDetails bus={picked.bus} now={pickedNow ?? undefined} estimated={!!pickedNow && trackOf(tracks, pickedNow) !== undefined} onClose={null} backLabel={copy.close} />,
+          picked.content,
+        )}
       {trouble && (
         <p className="map-trouble" data-trouble={trouble}>
           {copy.mapUnsupported}

@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#271': {
+    en: 'A bus route’s page now shows its buses on the map, one direction at a time, on today’s date. Buses and “seen” times are also right on a device whose clock is wrong.',
+    fr: 'La page d’un circuit d’autobus montre maintenant ses autobus sur la carte, une direction à la fois, pour la date d’aujourd’hui. La position des autobus et le temps écoulé sont aussi exacts sur un appareil dont l’horloge est déréglée.',
+  },
   '#269': {
     en: 'When you set where you are going, the planner now scrolls down to the trip options for you.',
     fr: 'Quand vous choisissez votre trajet, le planificateur défile maintenant de lui-même jusqu’aux options.',

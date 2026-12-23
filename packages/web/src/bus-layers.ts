@@ -14,6 +14,14 @@ export function isStoBus(tripId: string): boolean {
   return tripId.includes(':sto:');
 }
 
+/**
+ * The buses of `agency` whose sign reads `headsign`, as `route_schedule` gives it. Both agencies can use one route
+ * number. An extra trip is not in the timetable, so it goes in none of its directions.
+ */
+export function busesToward<B extends { readonly trip_id: string; readonly headsign: string | null }>(buses: readonly B[], agency: 'oc-transpo' | 'sto', headsign: string): B[] {
+  return buses.filter((bus) => bus.headsign === headsign && isStoBus(bus.trip_id) === (agency === 'sto'));
+}
+
 /** Keeps city-wide buses enabled by the agency checkboxes, omitting any already shown as own buses. */
 export function filterOtherBuses<B extends { readonly trip_id: string }>(
   allBuses: readonly B[],

@@ -277,6 +277,29 @@
   outline-offset: 2px;
 }
 
+.route-map-buses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  font-size: 0.875rem;
+}
+
+.route-map-buses label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+  cursor: pointer;
+}
+
+.route-map-buses input {
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+}
+
 .route-map-canvas {
   block-size: clamp(260px, 42dvh, 420px);
   inline-size: 100%;
@@ -290,6 +313,15 @@
   display: grid;
   gap: 2px;
   font-size: 0.875rem;
+}
+
+.route-map-canvas .inspector {
+  font-size: 0.875rem;
+}
+
+/* Above the zoom buttons, which on a narrow map would cover its close button. */
+.route-map-canvas .maplibregl-popup {
+  z-index: 3;
 }
 
 .route-stop-popup a {
@@ -329,6 +361,11 @@
 
 .route-stage .route-map-directions {
   padding: 0 16px 10px;
+}
+
+.route-stage .route-map-buses {
+  padding: 2px 16px;
+  border-block-start: 1px solid var(--line);
 }
 
 .route-stage .route-map-canvas {
