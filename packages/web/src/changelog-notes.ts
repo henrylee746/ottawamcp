@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#278': {
+    en: 'A planned bus ride whose trip is not due to start yet now reads “Not started yet”, instead of “Live, on time”.',
+    fr: 'Dans un trajet planifié, un voyage d’autobus qui n’est pas encore censé partir affiche maintenant « Pas encore parti », au lieu de « En temps réel, à l’heure ».',
+  },
   '#276': {
     en: 'A bus trip that is not due to start yet now reads “Not started yet” in departures, instead of “Live, on time” and “Not on the road”.',
     fr: 'Un voyage d’autobus qui n’est pas encore censé partir affiche maintenant « Pas encore parti » dans les départs, au lieu de « En temps réel, à l’heure » et « Pas sur la route ».',
