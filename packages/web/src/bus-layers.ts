@@ -16,7 +16,7 @@ export function isStoBus(tripId: string): boolean {
 
 /**
  * The buses of `agency` whose sign reads `headsign`, as `route_schedule` gives it. Both agencies can use one route
- * number. An extra trip is not in the timetable, so it goes in none of its directions.
+ * number. An extra trip has its last stop's name for a headsign, or none, so it matches only if the two read the same.
  */
 export function busesToward<B extends { readonly trip_id: string; readonly headsign: string | null }>(buses: readonly B[], agency: 'oc-transpo' | 'sto', headsign: string): B[] {
   return buses.filter((bus) => bus.headsign === headsign && isStoBus(bus.trip_id) === (agency === 'sto'));

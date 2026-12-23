@@ -7,6 +7,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'How late STO buses run is now recorded along the whole trip, not mostly near the end. STO history recorded before this change still leans toward the end of trips.',
     fr: 'Les retards des autobus de la STO sont maintenant enregistrés sur tout le trajet, et non surtout vers la fin. L’historique de la STO enregistré avant ce changement reste surtout composé des fins de trajet.',
   },
+  '#273': {
+    en: 'On a bus route’s map, an open bus stays at its last reported position if live positions stop coming in, instead of jumping back.',
+    fr: 'Sur la carte d’un circuit, l’autobus que vous consultez reste à sa dernière position signalée si les positions en direct cessent d’arriver, au lieu de revenir en arrière.',
+  },
   '#271': {
     en: 'A bus route’s page now shows its buses on the map, one direction at a time, on today’s date. Buses and “seen” times are also right on a device whose clock is wrong.',
     fr: 'La page d’un circuit d’autobus montre maintenant ses autobus sur la carte, une direction à la fois, pour la date d’aujourd’hui. La position des autobus et le temps écoulé sont aussi exacts sur un appareil dont l’horloge est déréglée.',
