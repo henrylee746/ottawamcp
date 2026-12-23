@@ -4,7 +4,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createLiveFeed } from '../src/live/live-feed.ts';
 import type { Schedule } from '../src/schedule/schedule.ts';
 import { createServerFactory } from '../src/server.ts';
-import { liveBusesInput, liveBusesMeta, liveBusTracks } from '../src/tools/live-buses.ts';
+import { liveBusesInput, liveBusesMeta, liveBusMeta } from '../src/tools/live-buses.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { liveFeedBytes, unix, type Update, vehicleFeedBytes } from './live-feed-bytes.ts';
 import { place, type Spot, tinyCity } from './tiny-city.ts';
@@ -29,7 +29,7 @@ const feedOf = (spot: Spot, { seen = '08:04', update = ON_TIME, trip = 'trip0', 
 async function trackOf(schedule: Schedule, spot: Spot, options: Parameters<typeof feedOf>[1] = {}) {
   const feed = feedOf(spot, options);
   const run = `20270309:${options.trip ?? 'trip0'}`;
-  const meta = liveBusTracks({ schedule, live: await feed.buses(), trips: await feed.trips() }, liveBusesInput.parse({ trip_ids: [run] }));
+  const meta = liveBusMeta({ schedule, live: await feed.buses(), trips: await feed.trips() }, liveBusesInput.parse({ trip_ids: [run] }));
   const track = liveBusesMeta.parse(meta)['ottawamcp/tracks'][run]?.['4601'];
   const origin = place([0, 0]);
   const unit = place([1000, 1000]);

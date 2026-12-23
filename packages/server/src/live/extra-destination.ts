@@ -1,4 +1,4 @@
-import type { Schedule } from '../schedule/schedule.ts';
+import type { Schedule, TripDirection } from '../schedule/schedule.ts';
 import type { ExtraTrip } from './trip-updates.ts';
 
 /** The timetable name of an extra trip's last stop, or null when that stop is not in the timetable. */
@@ -6,4 +6,23 @@ export function extraDestination(schedule: Schedule, extras: readonly ExtraTrip[
   const found = extras.find((extra) => extra.trip.id === tripId);
   const stop = found?.calls.at(-1)?.stop;
   return stop === undefined ? null : schedule.stopName(stop, tripId.startsWith('sto:') ? 'sto' : 'oc-transpo');
+}
+
+/**
+ * The directions of its route that an extra trip could be on: those that call at its stops in order, and of them those
+ * that also end where it does, when any do. The feed lists only the stops still ahead, so it can be more than one.
+ */
+export function extraDirections(schedule: Schedule, extras: readonly ExtraTrip[], tripId: string): TripDirection[] {
+  const found = extras.find((extra) => extra.trip.id === tripId);
+  const last = found?.calls.at(-1)?.stop;
+  if (!found || last === undefined) return [];
+  const along = schedule
+    .routeDirections(tripId.startsWith('sto:') ? 'sto' : 'oc-transpo', found.trip.route)
+    .filter(({ stops }) => {
+      let next = 0;
+      for (const stop of stops) if (stop === found.calls[next]?.stop) next += 1;
+      return next === found.calls.length;
+    });
+  const ending = along.filter(({ stops }) => stops.at(-1) === last);
+  return (ending.length > 0 ? ending : along).map(({ headsign, from, to }) => ({ headsign, from, to }));
 }

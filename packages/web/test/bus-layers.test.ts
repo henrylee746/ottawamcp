@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { liveBusesInput } from '@ottawamcp/server';
-import { busesToward, filterOtherBuses, isStoBus, tripsInView } from '../src/bus-layers.ts';
+import { busesOn, filterOtherBuses, isStoBus, tripsInView } from '../src/bus-layers.ts';
 
 const oc = { trip_id: '20261219:16473120' };
 const sto = { trip_id: '20261219:sto:63064298' };
@@ -13,15 +13,42 @@ test('identifies STO trip IDs', () => {
   assert.equal(isStoBus(stoZero.trip_id), true);
 });
 
-test('keeps the buses of one agency going one way on a route', () => {
-  const blair = { ...oc, headsign: 'Blair' };
-  const parliament = { trip_id: '20261219:18689090', headsign: 'Parliament ~ Parlement' };
-  const stoBlair = { ...sto, headsign: 'Blair' };
-  const extra = { trip_id: '20261219:2000000265', headsign: null };
-  const buses = [blair, parliament, stoBlair, extra];
-  assert.deepEqual(busesToward(buses, 'oc-transpo', 'Blair'), [blair]);
-  assert.deepEqual(busesToward(buses, 'oc-transpo', 'Parliament ~ Parlement'), [parliament]);
-  assert.deepEqual(busesToward(buses, 'sto', 'Blair'), [stoBlair]);
+const end = (name: string) => ({ name, stop_code: null });
+const way = (headsign: string, from: string, to: string) => ({ headsign, from: end(from), to: end(to) });
+const fromStLaurent = way('Rideau', 'ST-LAURENT', 'RIDEAU');
+const fromCarleton = way('Rideau', 'CARLETON', 'RIDEAU');
+const back = way('Carleton', 'RIDEAU', 'CARLETON');
+const listed = [fromStLaurent, fromCarleton, back];
+const bus = (trip: string, headsign: string | null) => ({ trip_id: `20261219:${trip}`, headsign });
+
+test('shows each version of a route only its own buses, though both show one destination', () => {
+  const buses = [bus('1', 'Rideau'), bus('2', 'Rideau'), bus('3', 'Carleton')];
+  const known = { '20261219:1': [fromStLaurent], '20261219:2': [fromCarleton], '20261219:3': [back] };
+  assert.deepEqual(busesOn(buses, 'oc-transpo', fromStLaurent, listed, known), [buses[0]]);
+  assert.deepEqual(busesOn(buses, 'oc-transpo', fromCarleton, listed, known), [buses[1]]);
+});
+
+test('shows an extra trip on every version it could be on, whatever its own destination reads', () => {
+  const extra = bus('2000000265', 'RIDEAU A');
+  const known = { [extra.trip_id]: [fromStLaurent, fromCarleton] };
+  assert.deepEqual(busesOn([extra], 'oc-transpo', fromStLaurent, listed, known), [extra]);
+  assert.deepEqual(busesOn([extra], 'oc-transpo', fromCarleton, listed, known), [extra]);
+  assert.deepEqual(busesOn([extra], 'oc-transpo', back, listed, known), []);
+});
+
+test('falls back to the destination for a bus whose version is unknown or not listed today', () => {
+  const unknown = bus('4', 'Rideau');
+  const yesterdays = bus('5', 'Rideau');
+  const known = { [yesterdays.trip_id]: [way('Rideau', 'BILLINGS BRIDGE', 'RIDEAU')] };
+  for (const direction of [fromStLaurent, fromCarleton]) assert.deepEqual(busesOn([unknown, yesterdays], 'oc-transpo', direction, listed, known), [unknown, yesterdays]);
+  assert.deepEqual(busesOn([unknown, yesterdays], 'oc-transpo', back, listed, known), []);
+});
+
+test('keeps the buses of one agency', () => {
+  const oc7 = bus('6', 'Rideau');
+  const sto7 = { trip_id: '20261219:sto:6', headsign: 'Rideau' };
+  assert.deepEqual(busesOn([oc7, sto7], 'oc-transpo', fromStLaurent, listed, {}), [oc7]);
+  assert.deepEqual(busesOn([oc7, sto7], 'sto', fromStLaurent, listed, {}), [sto7]);
 });
 
 test('filters city buses independently by OC Transpo and STO checkboxes', () => {

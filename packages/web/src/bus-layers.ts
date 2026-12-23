@@ -1,8 +1,13 @@
 import type { Tracks } from './bus-track.ts';
+import type { ToolAnswer } from './tools/caller.ts';
 
 export type BusLayerChoice = { readonly ocBuses: boolean; readonly stoBuses: boolean };
 
 /** What the map shows, or null while it is too far out for city buses or not ready. */
+/** By `trip_id`, the directions of its route that a bus is on. */
+export type BusDirections = ToolAnswer<'live_buses'>['directions'];
+export type BusDirection = BusDirections[string][number];
+
 export type BusView = { readonly west: number; readonly south: number; readonly east: number; readonly north: number } | null;
 
 /** The most `trip_ids` that `live_buses` takes. */
@@ -14,12 +19,26 @@ export function isStoBus(tripId: string): boolean {
   return tripId.includes(':sto:');
 }
 
+function sameDirection(a: BusDirection, b: BusDirection): boolean {
+  return a.headsign === b.headsign && a.from.name === b.from.name && a.from.stop_code === b.from.stop_code && a.to.name === b.to.name && a.to.stop_code === b.to.stop_code;
+}
+
 /**
- * The buses of `agency` whose sign reads `headsign`, as `route_schedule` gives it. Both agencies can use one route
- * number. An extra trip has its last stop's name for a headsign, or none, so it matches only if the two read the same.
+ * The buses of `agency` going `direction`, one of the `listed` directions of a route. Both agencies can use one route
+ * number. A bus that `known` puts on none of the listed ones is matched by its destination.
  */
-export function busesToward<B extends { readonly trip_id: string; readonly headsign: string | null }>(buses: readonly B[], agency: 'oc-transpo' | 'sto', headsign: string): B[] {
-  return buses.filter((bus) => bus.headsign === headsign && isStoBus(bus.trip_id) === (agency === 'sto'));
+export function busesOn<B extends { readonly trip_id: string; readonly headsign: string | null }>(
+  buses: readonly B[],
+  agency: 'oc-transpo' | 'sto',
+  direction: BusDirection,
+  listed: readonly BusDirection[],
+  known: BusDirections,
+): B[] {
+  return buses.filter((bus) => {
+    if (isStoBus(bus.trip_id) !== (agency === 'sto')) return false;
+    const on = (known[bus.trip_id] ?? []).filter((found) => listed.some((each) => sameDirection(each, found)));
+    return on.length > 0 ? on.some((found) => sameDirection(found, direction)) : bus.headsign === direction.headsign;
+  });
 }
 
 /** Keeps city-wide buses enabled by the agency checkboxes, omitting any already shown as own buses. */

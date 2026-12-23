@@ -13,6 +13,7 @@ import { useSmoothBuses } from '../use-smooth-buses.ts';
 import { type Bus, BusDetails } from './inspector.tsx';
 import { BusesAsOf } from './live-status.tsx';
 import { type Feature, point, type Position, setFeatures } from './map-overlay.ts';
+import type { BusDirection } from '../bus-layers.ts';
 import { useBusLayers } from './use-bus-layers.ts';
 import { showPointerOver, useMap } from './use-map.ts';
 
@@ -27,8 +28,7 @@ export type RouteMapStop = {
   readonly longitude: number;
 };
 
-export type RouteMapDirection = {
-  readonly headsign: string;
+export type RouteMapDirection = BusDirection & {
   readonly label: string;
   readonly path: readonly Position[];
   readonly stops: readonly RouteMapStop[];
@@ -60,7 +60,7 @@ export function RouteMap({
 
   const active = directions[selected] ?? directions[0];
   const [smooth, toggleSmooth] = useSmoothBuses();
-  const { answer, buses, tracks } = useRouteBuses(showLiveBuses && active ? { route, agency, headsign: active.headsign } : null, smooth);
+  const { answer, buses, tracks } = useRouteBuses(showLiveBuses && active ? { route, agency, shown: active, listed: directions } : null, smooth);
   const [picked, setPicked] = useState<{
     readonly popup: Popup;
     readonly content: HTMLElement;
@@ -83,6 +83,11 @@ export function RouteMap({
   // Once its text is in, because the popup chooses the side with room for it.
   const placePopup = useEffectEvent(keepPopupOnBus);
   useEffect(() => placePopup(), [picked]);
+  const opened = picked?.popup;
+  // A tall popup can fit on neither side of its bus on a short map, so the map makes room for it, once.
+  useEffect(() => {
+    if (map && opened) panIntoView(map, opened);
+  }, [map, opened]);
 
   const showBus = useEffectEvent((created: MapLibre, tripId: unknown) => {
     const bus = buses.find(({ trip_id }) => trip_id === tripId);
@@ -223,4 +228,17 @@ export function RouteMap({
       )}
     </section>
   );
+}
+
+/** Moves the map by as little as shows the whole popup, or its top when the map is too small for all of it. */
+function panIntoView(map: MapLibre, popup: Popup) {
+  const element = popup.getElement();
+  if (!element) return;
+  const view = map.getContainer().getBoundingClientRect();
+  const box = element.getBoundingClientRect();
+  const margin = 8;
+  const over = (start: number, end: number, from: number, to: number) => (start < from ? start - from : end > to ? Math.min(end - to, start - from) : 0);
+  const x = over(box.left, box.right, view.left + margin, view.right - margin);
+  const y = over(box.top, box.bottom, view.top + margin, view.bottom - margin);
+  if (x !== 0 || y !== 0) map.panBy([x, y]);
 }
