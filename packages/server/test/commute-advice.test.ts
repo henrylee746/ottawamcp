@@ -16,6 +16,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readFixture } from './helpers.ts';
+import { liveFeedBytes, unix } from './live-feed-bytes.ts';
 import { place, type Spot, tinyCity, type TinyCity } from './tiny-city.ts';
 
 const NOW = Temporal.Instant.from('2027-03-09T07:30-05:00'); // a Tuesday
@@ -107,6 +108,7 @@ describe('commute_advice trips', () => {
             arrive: '2027-03-09T08:10:00-05:00',
             scheduled_depart: '2027-03-09T08:00:00-05:00',
             scheduled_arrive: '2027-03-09T08:10:00-05:00',
+            before_start_time: true,
             wheelchair_accessible: 'unknown',
             road_events: [],
             service_alerts: [],
@@ -877,5 +879,31 @@ describe('commute_advice modes', () => {
       parked?.legs.filter((leg) => leg.kind === 'ride').map((leg) => leg.mode),
       ['o-train'],
     );
+  });
+});
+
+describe('commute_advice before a trip starts', () => {
+  async function ride(calls: string[], depart: string, arrive: string, brief = false) {
+    const city = await tinyCity({ stops: { X: far(-3), A: far(0), B: far(3) }, trips: [{ route: '7', calls }] });
+    const boarding = calls.findIndex((call) => call.startsWith('A '));
+    const live = createLiveFeed(
+      'key',
+      async () => liveFeedBytes('07:29', [{ trip: 'trip0', calls: [{ sequence: boarding, depart }, { sequence: boarding + 1, arrive }] }]),
+      () => unix('07:30') * 1000,
+    );
+    const input = commuteAdviceInput.parse({ from: city.stop('A'), to: city.stop('B'), depart_at: '2027-03-09T07:30', brief });
+    const { result } = await commuteAdvice({ schedule: city.schedule, live, alerts: NO_SERVICE_ALERTS, traffic: cityReporting(), now: NOW }, input);
+    const leg = result.options[0]!.legs.find((item) => item.kind === 'ride')!;
+    return { beforeStart: leg.before_start_time, label: /\((not started yet|live[^)]*)\)/.exec(commuteAdviceText(result))?.[1] };
+  }
+
+  test('a prediction that only repeats the timetable is not said to be on time until the trip is due to have started', async () => {
+    assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:00', '08:10'), { beforeStart: true, label: 'not started yet' });
+    assert.deepEqual(await ride(['X 07:20', 'A 07:40', 'B 07:50'], '07:40', '07:50'), { beforeStart: false, label: 'live, on time' });
+  });
+
+  test('a predicted delay still shows before the start, and a brief answer says the same', async () => {
+    assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:03', '08:13'), { beforeStart: true, label: 'live, 3 min late' });
+    assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:00', '08:10', true), { beforeStart: true, label: 'not started yet' });
   });
 });
