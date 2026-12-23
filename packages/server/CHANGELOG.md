@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.2](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.1...server-v0.10.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **server:** say a trip has not started instead of live, on time ([#276](https://github.com/henrylee746/ottawamcp/issues/276)) ([f570f4c](https://github.com/henrylee746/ottawamcp/commit/f570f4cd826b2eeb28cb0535b5782ce7039380bf))
+
 ## [0.10.1](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.0...server-v0.10.1) (2026-12-23)
 
 

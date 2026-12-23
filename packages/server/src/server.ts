@@ -92,7 +92,7 @@ export function createServerFactory({
     input.stop_code === undefined ? run(null) : store.withSchedule(run);
 
   const build = (metered: boolean) => {
-    const server = new McpServer({ name: 'ottawamcp', version: '0.10.1' }); // x-release-please-version
+    const server = new McpServer({ name: 'ottawamcp', version: '0.10.2' }); // x-release-please-version
     if (usage && metered) meterTools(server, usage);
 
     const register = <I extends z.ZodType, O extends z.ZodType, R extends Record<string, unknown>>(
