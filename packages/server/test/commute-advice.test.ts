@@ -108,6 +108,7 @@ describe('commute_advice trips', () => {
             arrive: '2027-03-09T08:10:00-05:00',
             scheduled_depart: '2027-03-09T08:00:00-05:00',
             scheduled_arrive: '2027-03-09T08:10:00-05:00',
+            before_start_time: true,
             wheelchair_accessible: 'unknown',
             road_events: [],
             service_alerts: [],

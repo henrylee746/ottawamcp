@@ -167,6 +167,7 @@ function RideLeg({
           status={ride.status}
           scheduled={ride.scheduled_depart}
           expected={ride.depart}
+          beforeStartTime={ride.before_start_time}
           mode={ride.mode}
           liveChecked={liveChecked}
           notice={ride.bus_notice}
