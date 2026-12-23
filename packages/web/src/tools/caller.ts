@@ -64,7 +64,7 @@ const readAnswer = {
   },
   live_buses: ({ structuredContent, _meta }: CallToolResult) => {
     const meta = liveBusesMeta.parse(_meta);
-    return { ...liveBusesOutput.parse(structuredContent), tracks: meta['ottawamcp/tracks'] };
+    return { ...liveBusesOutput.parse(structuredContent), tracks: meta['ottawamcp/tracks'], directions: meta['ottawamcp/bus_directions'] };
   },
   service_status: ({ structuredContent }: CallToolResult) => serviceStatusOutput.parse(structuredContent),
   reliability: ({ structuredContent }: CallToolResult) => reliabilityOutput.parse(structuredContent),

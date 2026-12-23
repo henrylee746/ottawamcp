@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#275': {
+    en: 'On a bus route’s map, each version of the route now shows only its own buses, added extra trips can appear there, and bus details no longer get cut off on a phone.',
+    fr: 'Sur la carte d’un circuit, chaque version du trajet ne montre maintenant que ses propres autobus, les voyages ajoutés peuvent y apparaître et les détails d’un autobus ne sont plus coupés sur un téléphone.',
+  },
   '#272': {
     en: 'How late STO buses run is now recorded along the whole trip, not mostly near the end. STO history recorded before this change still leans toward the end of trips.',
     fr: 'Les retards des autobus de la STO sont maintenant enregistrés sur tout le trajet, et non surtout vers la fin. L’historique de la STO enregistré avant ce changement reste surtout composé des fins de trajet.',

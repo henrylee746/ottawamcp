@@ -53,6 +53,8 @@ export type TripEnd = { readonly name: string; readonly code: StopCode | null };
 
 /** A trip of one service day. It leaves `from` `secs` after the start of the service day and ends at `to`. */
 export type RouteTrip = { readonly secs: number; readonly pattern: number; readonly headsign: string; readonly from: TripEnd; readonly to: TripEnd };
+/** What tells one direction of a route from another. */
+export type TripDirection = Pick<RouteTrip, 'headsign' | 'from' | 'to'>;
 
 /** Ordered stops and polyline path of one timetable pattern. */
 export type PatternMap = {
@@ -132,6 +134,10 @@ export type Schedule = {
   dayType(serviceDate: Temporal.PlainDate, agency?: Agency): DayType | null;
   /** The platform of each stop with `code`, by its stop id in live data. */
   platforms(code: StopCode): ReadonlyMap<string, string | null>;
+  /** The direction of a trip by its id in live data, or null when the timetable does not have it. */
+  tripDirection(gtfsId: string): TripDirection | null;
+  /** Every direction of a route on any day, with the stops' ids of one of its patterns in order. A direction repeats for each of its patterns. */
+  routeDirections(agency: Agency, route: string): readonly (TripDirection & { readonly stops: readonly string[] })[];
   /** The headsign of a trip by its id in live data, or null when the timetable does not have it. */
   headsign(gtfsId: string): string | null;
   /** The name of a stop by its id in live data, scoped by agency when given, or null when the timetable does not have it. */
@@ -164,6 +170,7 @@ type PlatformRow = { gtfs_id: string; platform: string | null };
 type CallRow = { sequence: number; arrive: number; depart: number };
 type TripCallRow = CallRow & { route: string; agency: Agency; mode: Mode; code: StopCode | null; stop_id: string };
 type TripEndRow = { agency: Agency; mode: Mode; arrive: number; depart: number; lat: number; lon: number };
+type DirectionRow = Omit<RouteTripRow, 'secs'>;
 type TripShapeRow = { shape: number | null; sequence: number; shape_metres: number };
 type HourCountRow = { hour: number; n: number };
 type DayTypeRow = { days: number | null; trips: number };
@@ -185,6 +192,27 @@ ORDER BY secs
 LIMIT :limit
 `;
 
+const END_COLUMNS = 'coalesce(cf.name, sf.name) AS from_name, sf.code AS from_code, coalesce(cl.name, sl.name) AS to_name, sl.code AS to_code';
+
+/** Joins the stops at the two ends of `pattern`. `last` is SQL for the `seq` of its last stop. */
+const endJoins = (pattern: string, last: string) => `
+  JOIN pattern_stops pf ON pf.pattern = ${pattern} AND pf.seq = 0
+  JOIN stops sf ON sf.id = pf.stop
+  LEFT JOIN stop_codes cf ON cf.code = sf.code
+  JOIN pattern_stops pl ON pl.pattern = ${pattern} AND pl.seq = ${last}
+  JOIN stops sl ON sl.id = pl.stop
+  LEFT JOIN stop_codes cl ON cl.code = sl.code`;
+
+/** The directions of the trips that match `where`, named as `ROUTE_TRIPS_SQL` names them, whatever day they run. */
+const directionsSql = (where: string) => `
+SELECT DISTINCT tm.pattern, coalesce(pf.headsign, t.headsign) AS headsign, ${END_COLUMNS}
+FROM trips t
+JOIN routes r ON r.id = t.route
+JOIN timings tm ON tm.id = t.timing
+${endJoins('tm.pattern', '(SELECT max(seq) FROM pattern_stops WHERE pattern = tm.pattern)')}
+WHERE ${where}
+`;
+
 /** Trips start at their first stop, so `trips.start` is when they leave it. Each pattern's two ends are read once. */
 const ROUTE_TRIPS_SQL = `
 WITH ${ACTIVE_SERVICES},
@@ -196,16 +224,9 @@ day AS MATERIALIZED (
   WHERE r.agency = :agency AND r.short_name = :route
 ),
 ends AS MATERIALIZED (
-  SELECT p.pattern, pf.headsign,
-    coalesce(cf.name, sf.name) AS from_name, sf.code AS from_code,
-    coalesce(cl.name, sl.name) AS to_name, sl.code AS to_code
+  SELECT p.pattern, pf.headsign, ${END_COLUMNS}
   FROM (SELECT pattern, max(seq) AS last FROM pattern_stops WHERE pattern IN (SELECT pattern FROM day) GROUP BY pattern) p
-  JOIN pattern_stops pf ON pf.pattern = p.pattern AND pf.seq = 0
-  JOIN stops sf ON sf.id = pf.stop
-  LEFT JOIN stop_codes cf ON cf.code = sf.code
-  JOIN pattern_stops pl ON pl.pattern = p.pattern AND pl.seq = p.last
-  JOIN stops sl ON sl.id = pl.stop
-  LEFT JOIN stop_codes cl ON cl.code = sl.code
+  ${endJoins('p.pattern', 'p.last')}
 )
 SELECT day.secs, day.pattern, coalesce(ends.headsign, day.headsign) AS headsign, ends.from_name, ends.from_code, ends.to_name, ends.to_code
 FROM day JOIN ends ON ends.pattern = day.pattern
@@ -369,6 +390,16 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
   const platformsQuery = db.prepare('SELECT gtfs_id, platform FROM stops WHERE code = ?');
   const headsignQuery = db.prepare('SELECT headsign FROM trips WHERE gtfs_id = ?');
   const stopNameQuery = db.prepare('SELECT name FROM stops WHERE gtfs_id = ? LIMIT 1');
+  const tripDirectionQuery = db.prepare(directionsSql('t.gtfs_id = ?'));
+  const routeDirectionsQuery = db.prepare(directionsSql('r.agency = ? AND r.short_name = ?'));
+  const patternStopIdsQuery = db.prepare('SELECT s.gtfs_id FROM pattern_stops ps JOIN stops s ON s.id = ps.stop WHERE ps.pattern = ? ORDER BY ps.seq');
+  const tripDirectionCache = new Map<string, TripDirection | null>();
+  const routeDirectionsCache = new Map<string, ReturnType<Schedule['routeDirections']>>();
+  const direction = (row: DirectionRow): TripDirection => ({
+    headsign: row.headsign,
+    from: { name: row.from_name, code: row.from_code },
+    to: { name: row.to_name, code: row.to_code },
+  });
   const stopNameByAgencyQuery = db.prepare(`
     SELECT s.name FROM stops s
     WHERE s.gtfs_id = ? AND EXISTS (
@@ -512,6 +543,20 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     },
     platforms(code) {
       return new Map((platformsQuery.all(code) as PlatformRow[]).map(({ gtfs_id: gtfsId, platform }) => [gtfsId, platform] as const));
+    },
+    tripDirection(gtfsId) {
+      return getOrSet(tripDirectionCache, gtfsId, () => {
+        const row = tripDirectionQuery.get(gtfsId) as DirectionRow | undefined;
+        return row ? direction(row) : null;
+      });
+    },
+    routeDirections(agency, route) {
+      return getOrSet(routeDirectionsCache, `${agency}\0${route}`, () =>
+        (routeDirectionsQuery.all(agency, route) as DirectionRow[]).map((row) => ({
+          ...direction(row),
+          stops: (patternStopIdsQuery.all(row.pattern) as { gtfs_id: string }[]).map((stop) => stop.gtfs_id),
+        })),
+      );
     },
     headsign(gtfsId) {
       return getOrSet(headsignCache, gtfsId, () => (headsignQuery.get(gtfsId) as { headsign: string } | undefined)?.headsign ?? null);

@@ -55,6 +55,8 @@ export function RouteDay({
       return [
         {
           headsign: direction.headsign,
+          from: direction.from,
+          to: direction.to,
           label: `${stopName(direction.headsign, language)} (${from} → ${to})`,
           path: decodePolyline(mapped.path).map(({ lat, lon }) => [lon, lat] as [number, number]),
           stops: mapped.stops,

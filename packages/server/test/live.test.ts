@@ -6,7 +6,9 @@ import { readTripDescriptor } from '../src/live/feed-message.ts';
 import { readTripUpdates } from '../src/live/trip-updates.ts';
 import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
 import { commuteAdvice, commuteAdviceInput, commuteAdviceOutput, commuteAdviceText } from '../src/tools/commute-advice.ts';
-import { liveBuses, liveBusesInput, liveBusesOutput, liveBusesText } from '../src/tools/live-buses.ts';
+import { liveBuses, liveBusesInput, liveBusesOutput, liveBusesText, liveBusMeta } from '../src/tools/live-buses.ts';
+import type { Schedule } from '../src/schedule/schedule.ts';
+import { routeSchedule, routeScheduleInput } from '../src/tools/route-schedule.ts';
 import { nextDepartures, nextDeparturesInput, nextDeparturesOutput, nextDeparturesText } from '../src/tools/next-departures.ts';
 import { createTrafficFeeds } from '../src/traffic/feeds.ts';
 import { liveFeedBytes, unix, vehicleFeedBytes, type Update } from './live-feed-bytes.ts';
@@ -402,5 +404,59 @@ describe('the live feed', () => {
     assert.equal(await tripsOf(), first);
     ocTranspo = reading(50);
     assert.equal((await tripsOf())?.at, 50);
+  });
+});
+
+describe('the directions live_buses gives a map', () => {
+  // Three versions of route 7 show the same destination, and route 8 is another route over the same stops.
+  const forked = () =>
+    tinyCity({
+      stops: { A: far(0), B: far(3), C: far(6), D: [0, 3000] },
+      trips: [
+        { route: '7', calls: ['A 07:50', 'B 08:00', 'C 08:10'] },
+        { route: '7', calls: ['B 08:05', 'C 08:15'] },
+        { route: '7', calls: ['D 08:05', 'C 08:25'] },
+        { route: '8', calls: ['A 09:00', 'C 09:10'] },
+        // The first version again, along another road, so the timetable holds its stops as a second pattern.
+        { route: '7', calls: ['A 10:00', 'B 10:10', 'C 10:20'], along: [far(0), [1000, 500], far(6)] },
+      ],
+    });
+  const at = async (trips: string[]) =>
+    vehicles(trips.map((trip, i) => ({ trip, route: '7', number: String(4600 + i), ...place(far(1)), seen: '07:54' })));
+  const extra = (id: string, stops: string[]) => ({
+    trip: { id, date: 20270309, route: '7', relationship: 8 },
+    calls: stops.map((stop, i) => ({ stop, at: unix(`08:${10 + i}`) })),
+  });
+  const starts = (meta: ReturnType<typeof liveBusMeta>) =>
+    Object.fromEntries(
+      Object.entries(meta['ottawamcp/bus_directions']).map(([trip, found]) => [trip.split(':')[1], found.map(({ from, to }) => `${from.name}-${to.name}`).sort()]),
+    );
+
+  const metaOf = (schedule: Schedule, live: Awaited<ReturnType<typeof at>>, input: object, extras: ReturnType<typeof extra>[] = []) =>
+    liveBusMeta({ schedule, live, trips: { status: 'checked', feed: { at: unix('07:55'), byDate: new Map(), extras } } }, liveBusesInput.parse(input));
+
+  test('are the ones route_schedule lists, so two versions with one destination stay apart', async () => {
+    const city = await forked();
+    const live = await at(['trip0', 'trip1', 'trip2']);
+    const meta = metaOf(city.schedule, live, { route: '7' });
+    assert.deepEqual(starts(meta), { trip0: ['A-C'], trip1: ['B-C'], trip2: ['D-C'] });
+
+    const day = routeSchedule({ schedule: city.schedule, now: Temporal.Instant.from('2027-03-09T12:55:00Z') }, routeScheduleInput.parse({ route: '7' }));
+    const listed = day.result.directions.map(({ headsign, from, to }) => JSON.stringify({ headsign, from, to }));
+    for (const [direction] of Object.values(meta['ottawamcp/bus_directions'])) assert.ok(listed.includes(JSON.stringify(direction)));
+  });
+
+  test('put an extra trip on each version that calls at its stops in order', async () => {
+    const city = await forked();
+    const extras = [extra('tail', ['B', 'C']), extra('short', ['A', 'B']), extra('backwards', ['C', 'A']), extra('empty', [])];
+    const live = await at(['tail', 'short', 'backwards', 'empty', 'unlisted']);
+    const meta = metaOf(city.schedule, live, { route: '7' }, extras);
+    assert.deepEqual(starts(meta), { tail: ['A-C', 'B-C'], short: ['A-C'] });
+  });
+
+  test('are only sent for a route', async () => {
+    const city = await forked();
+    const meta = metaOf(city.schedule, await at(['trip0']), {});
+    assert.deepEqual(meta['ottawamcp/bus_directions'], {});
   });
 });

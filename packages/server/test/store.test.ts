@@ -42,6 +42,8 @@ function wrapSchedule(schedule: Schedule) {
     scheduledTripsByHour: (query) => schedule.scheduledTripsByHour(query),
     dayType: (serviceDate) => schedule.dayType(serviceDate),
     platforms: (code) => schedule.platforms(code),
+    tripDirection: (gtfsId) => schedule.tripDirection(gtfsId),
+    routeDirections: (agency, route) => schedule.routeDirections(agency, route),
     headsign: (gtfsId) => schedule.headsign(gtfsId),
     stopName: (gtfsId, agency) => schedule.stopName(gtfsId, agency),
     importedOn: () => schedule.importedOn(),

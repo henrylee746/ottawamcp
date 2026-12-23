@@ -1,13 +1,13 @@
 import * as z from 'zod/v4';
 import { distanceMeters, type LatLon } from '../geo.ts';
-import { extraDestination } from '../live/extra-destination.ts';
+import { extraDestination, extraDirections } from '../live/extra-destination.ts';
 import { type BusNotice, busNotices, busServiceDate } from '../live/bus-notice.ts';
-import { type BusTrack, busTrack } from '../live/bus-track.ts';
+import { busTrack } from '../live/bus-track.ts';
 import { tripRun } from '../live/feed-message.ts';
 import type { ExtraTrip, LiveTrips } from '../live/trip-updates.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
 import type { LiveBus, LiveBuses } from '../live/vehicles.ts';
-import type { Schedule, StopSummary } from '../schedule/schedule.ts';
+import type { Schedule, StopSummary, TripEnd } from '../schedule/schedule.ts';
 import { stoCreditFor } from '../sto-credit.ts';
 import { busNoticeOutput, liveCheck, liveCheckOutput } from './live-check.ts';
 import { busNoticeText } from './next-departures-copy.ts';
@@ -47,9 +47,12 @@ export const liveBusesOutput = z.object({
 
 export type LiveBusesResult = z.infer<typeof liveBusesOutput>;
 
+const directionEnd = z.object({ name: z.string(), stop_code: z.string().nullable() });
+
 /**
- * Sent as the tool result's `_meta`, for a map that moves a bus between its reports. A model does not need it.
- * Tracks are by `trip_id`, then `bus_number`. A bus with nothing to estimate its position from has none.
+ * Sent as the tool result's `_meta`, for a map. A model does not need it.
+ * Tracks are for moving a bus between its reports. They are keyed by `trip_id`, then `bus_number`. A bus with nothing to
+ * estimate its position from has none.
  */
 export const liveBusesMeta = z.object({
   'ottawamcp/tracks': z.record(
@@ -62,6 +65,12 @@ export const liveBusesMeta = z.object({
         .describe('Unix seconds, metres along the route, longitude and latitude. The bus moves steadily from one point to the next.'),
     ),
   ),
+  'ottawamcp/bus_directions': z
+    .record(z.string(), z.array(z.object({ headsign: z.string(), from: directionEnd, to: directionEnd })))
+    .describe(
+      'By `trip_id`, the directions of its route that a bus could be on, named as `route_schedule` names them, from any service day. ' +
+        'Empty unless `route` is given. An extra trip can have more than one, and a bus that matches none is left out.',
+    ),
 });
 
 export type LiveBusesMeta = z.infer<typeof liveBusesMeta>;
@@ -89,21 +98,31 @@ function findBuses(schedule: Schedule, live: LiveReading<LiveBuses>, input: z.ou
   return { total: found.length, listed: found.slice(0, input.limit).map((bus) => ({ ...bus, notice: notices.forBus(bus) })) };
 }
 
-/** Tracks for the buses that `liveBuses` lists, only when the caller follows trips by id. A bus with a notice is not moving as predicted. */
-export function liveBusTracks(
+/** The `_meta` for the buses that `liveBuses` lists. A bus with a notice gets no track, as it is not moving as predicted. */
+export function liveBusMeta(
   deps: { schedule: Schedule | null; live: LiveReading<LiveBuses>; trips: LiveReading<LiveTrips> },
   input: z.output<typeof liveBusesInput>,
 ): LiveBusesMeta {
   const schedule = requireSchedule(deps.schedule);
   const { live, trips } = deps;
-  const tracks: Record<string, Record<string, BusTrack>> = {};
-  if (input.trip_ids && trips.status === 'checked') {
+  const extras = trips.status === 'checked' ? trips.feed.extras : [];
+  const end = ({ name, code }: TripEnd) => ({ name, stop_code: code });
+  const tracks: LiveBusesMeta['ottawamcp/tracks'] = {};
+  const directions: LiveBusesMeta['ottawamcp/bus_directions'] = {};
+  if (input.trip_ids || input.route !== undefined) {
     for (const bus of findBuses(schedule, live, input).listed) {
-      const track = bus.notice ? null : busTrack(schedule, trips.feed, bus);
-      if (track) (tracks[bus.run] ??= {})[bus.number] = track;
+      if (input.trip_ids && trips.status === 'checked' && !bus.notice) {
+        const track = busTrack(schedule, trips.feed, bus);
+        if (track) (tracks[bus.run] ??= {})[bus.number] = track;
+      }
+      if (input.route !== undefined) {
+        const timetabled = schedule.tripDirection(bus.trip.id);
+        const found = timetabled ? [timetabled] : extraDirections(schedule, extras, bus.trip.id);
+        if (found.length > 0) directions[bus.run] = found.map(({ headsign, from, to }) => ({ headsign, from: end(from), to: end(to) }));
+      }
     }
   }
-  return { 'ottawamcp/tracks': tracks };
+  return { 'ottawamcp/tracks': tracks, 'ottawamcp/bus_directions': directions };
 }
 
 export function liveBuses(
