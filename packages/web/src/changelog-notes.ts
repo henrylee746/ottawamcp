@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#272': {
+    en: 'How late STO buses run is now recorded along the whole trip, not mostly near the end. STO history recorded before this change still leans toward the end of trips.',
+    fr: 'Les retards des autobus de la STO sont maintenant enregistrés sur tout le trajet, et non surtout vers la fin. L’historique de la STO enregistré avant ce changement reste surtout composé des fins de trajet.',
+  },
   '#273': {
     en: 'On a bus route’s map, an open bus stays at its last reported position if live positions stop coming in, instead of jumping back.',
     fr: 'Sur la carte d’un circuit, l’autobus que vous consultez reste à sa dernière position signalée si les positions en direct cessent d’arriver, au lieu de revenir en arrière.',

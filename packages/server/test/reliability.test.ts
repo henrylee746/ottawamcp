@@ -151,6 +151,42 @@ describe('recording', () => {
     assert.deepEqual(history.delays({ agency: 'sto', route: '20', stop: 'STO_A', dayType: null, hour: null }).delays, [60]);
   });
 
+  test('an STO stop is recorded once its time is past, though the feed goes on listing it', () => {
+    const history = historyAt(tempFile());
+    const source = {
+      timezone: 'America/Toronto',
+      tripTimes: () => ({
+        route: '20',
+        agency: 'sto',
+        mode: 'bus',
+        start: 28_800,
+        calls: new Map([
+          [1, { stop: null, stopId: 'A', arrive: 28_800, depart: 28_800 }],
+          [2, { stop: null, stopId: 'B', arrive: 29_400, depart: 29_400 }],
+        ]),
+      }) as TripTimes,
+    };
+    const recorder = createRecorder({ history });
+    const observe = (madeAt: string, first: string, second: string) =>
+      recorder.observe(feedAt(madeAt, [bus([{ sequence: 1, depart: first }, { sequence: 2, arrive: second }], 'sto:1')]), source, NOW);
+    const delays = () => history.delays({ agency: 'sto', route: '20', stop: null, dayType: null, hour: null }).delays.sort((a, b) => a - b);
+
+    observe('07:59', '07:59', '08:12');
+    assert.deepEqual(delays(), [], 'a trip that has not started has passed nothing');
+    observe('08:03', '08:01', '08:12');
+    assert.deepEqual(delays(), [60]);
+    observe('08:03:30', '08:01', '08:12');
+    assert.equal(recorder.health(NOW).observationsLastHour, 1);
+    // Half an hour on, STO still lists both stops.
+    observe('08:12', '08:01', '08:12');
+    observe('08:40', '08:01', '08:12');
+    assert.deepEqual(delays(), [60, 120]);
+    recorder.observe(feedAt('08:41', []), source, NOW);
+    const health = recorder.health(NOW);
+    assert.equal(health.observationsLastHour, 2);
+    assert.equal(health.finishedWithObservationShare, 1);
+  });
+
   test('records STO trips with omitted start_date and stop_sequence, including after-midnight trips', async () => {
     const { importGtfs } = await import('../src/schedule/import.ts');
     const { openSchedule } = await import('../src/schedule/schedule.ts');
