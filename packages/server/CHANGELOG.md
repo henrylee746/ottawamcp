@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.3](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.2...server-v0.10.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **server:** say a planned ride has not started instead of live, on time ([#278](https://github.com/henrylee746/ottawamcp/issues/278)) ([0ab97c9](https://github.com/henrylee746/ottawamcp/commit/0ab97c9d8c862e0f7da086dc6c3f34dbab4aaf1c))
+* **server:** say a trip is due to start until a bus reports it ([#280](https://github.com/henrylee746/ottawamcp/issues/280)) ([a20e257](https://github.com/henrylee746/ottawamcp/commit/a20e2574fdbcaaee25547021697852fbd4afc905))
+
 ## [0.10.2](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.1...server-v0.10.2) (2026-12-23)
 
 
