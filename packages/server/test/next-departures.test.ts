@@ -51,6 +51,7 @@ describe('next_departures', () => {
         trip_id: '20270309:wk-0800',
         bus_notice: null,
         before_start_time: true,
+        due_to_start: false,
       },
       {
         route: '1',
@@ -64,6 +65,7 @@ describe('next_departures', () => {
         trip_id: '20270309:wk-0805',
         bus_notice: null,
         before_start_time: true,
+        due_to_start: false,
       },
     ]);
   });

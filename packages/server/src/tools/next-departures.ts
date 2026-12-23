@@ -64,6 +64,12 @@ export const nextDeparturesOutput = z.object({
           'true when this trip’s scheduled departure from its first stop is still after the current time, which is not always reference_time. ' +
             'A predicted time that matches scheduled_time then only repeats the timetable.',
         ),
+      due_to_start: z
+        .boolean()
+        .describe(
+          'true when this bus trip’s start time has just passed and no bus reports running it yet, before bus_notice says no_bus_yet. ' +
+            'A predicted time that matches scheduled_time does not show that the trip has started.',
+        ),
     }),
   ),
   next_at: z
@@ -104,6 +110,7 @@ type Found = {
   readonly scheduled: Temporal.Instant | null;
   readonly notice: BusNotice | null;
   readonly beforeStartTime: boolean;
+  readonly dueToStart: boolean;
 };
 
 export function nextDepartures(
@@ -178,6 +185,7 @@ export function nextDepartures(
       trip_id: departure.run,
       bus_notice: departure.notice,
       before_start_time: departure.beforeStartTime,
+      due_to_start: departure.dueToStart,
     })),
     next_at: nextAt && isoTime(nextAt, timezone),
   };
@@ -231,7 +239,7 @@ function extras(schedule: Schedule, code: StopCode, route: string | null, trips:
       const time = Temporal.Instant.fromEpochMilliseconds(at * 1000);
       if (platform === undefined || (route !== null && trip.route !== route) || Temporal.Instant.compare(time, reference) < 0) return [];
       const headsign = extraDestination(schedule, [{ trip, calls }], trip.id);
-      return [{ route: trip.route, mode: 'bus', headsign, platform, run: tripRun(trip.date, trip.id), status: 'extra', at: time, scheduled: null, notice: null, beforeStartTime: false }];
+      return [{ route: trip.route, mode: 'bus', headsign, platform, run: tripRun(trip.date, trip.id), status: 'extra', at: time, scheduled: null, notice: null, beforeStartTime: false, dueToStart: false }];
     });
   });
 }
@@ -251,8 +259,10 @@ function withLive(
   const notice = () => notices.forRun(toGtfsDate(date), departure.trip.gtfsId);
   const start = schedule.tripEnds(departure.trip.gtfsId)?.start;
   const beforeStartTime = start !== undefined && Temporal.Instant.compare(origin.add({ seconds: start }), now) > 0;
+  const dueToStart = !beforeStartTime && notices.awaitingFirstReport(toGtfsDate(date), departure.trip.gtfsId);
   const asScheduled = (status: Status): Found => ({
     route, mode, headsign, platform, run, status, at: scheduled, scheduled, notice: status === 'cancelled' ? null : notice(), beforeStartTime,
+    dueToStart: status !== 'cancelled' && dueToStart,
   });
   const update = trips?.byDate.get(toGtfsDate(date))?.get(departure.trip.gtfsId);
   if (!trips || !update) return asScheduled('scheduled');
@@ -264,7 +274,7 @@ function withLive(
   if (!prediction) return asScheduled('scheduled');
   if (prediction.skipped.includes(departure.position)) return asScheduled('cancelled');
   const at = Temporal.Instant.fromEpochMilliseconds(prediction.depart[departure.position]! * 1000);
-  return { route, mode, headsign, platform, run, status: 'predicted', at, scheduled, notice: notice(), beforeStartTime };
+  return { route, mode, headsign, platform, run, status: 'predicted', at, scheduled, notice: notice(), beforeStartTime, dueToStart };
 }
 
 /** The plain-text reply, in the language the caller asked for. Times stay 24-hour so they read the same in both. */
@@ -277,8 +287,9 @@ export function nextDeparturesText(result: NextDeparturesResult, language: Depar
     const destination = departure.headsign === null ? copy.extraTrip : fill(copy.to, { headsign: departure.headsign });
     const name = `${route} ${destination}: ${departure.departure_time.slice(11, 16)}`;
     if (departure.status === 'cancelled') return `${name} ${copy.cancelled}${platform}`;
+    const onTime = departure.before_start_time ? copy.notStarted : departure.due_to_start ? copy.dueToStart : copy.liveOnTime;
     const label =
-      departure.status === 'extra' ? copy.liveExtra : timing(copy, departure.status, departure.scheduled_time!, departure.departure_time, departure.before_start_time);
+      departure.status === 'extra' ? copy.liveExtra : timing(copy, departure.status, departure.scheduled_time!, departure.departure_time, onTime);
     const live = withBusNotice(label, departure.bus_notice, copy);
     return `${name} (${fill(copy.minutesAway, { minutes: departure.minutes_away })}${platform}, ${live})`;
   });
@@ -292,10 +303,10 @@ export function nextDeparturesText(result: NextDeparturesResult, language: Depar
   return [header, ...lines, ...alerts, ...nextPage, result.note].join('\n');
 }
 
-/** "scheduled", "not started yet", "live, on time", "live, 4 min late" or "live, 2 min early", in minutes as a clock shows them. */
-function timing(copy: DeparturesTextCopy, status: 'predicted' | 'scheduled', scheduled: string, expected: string, beforeStartTime: boolean): string {
+/** "scheduled", "live, 4 min late" or "live, 2 min early", in minutes as a clock shows them. `onTime` words a prediction that matches. */
+function timing(copy: DeparturesTextCopy, status: 'predicted' | 'scheduled', scheduled: string, expected: string, onTime: string): string {
   if (status === 'scheduled') return copy.scheduled;
   const late = minutesLate(scheduled, expected);
-  if (late === 0) return beforeStartTime ? copy.notStarted : copy.liveOnTime;
+  if (late === 0) return onTime;
   return fill(late > 0 ? copy.liveLate : copy.liveEarly, { minutes: Math.abs(late) });
 }
