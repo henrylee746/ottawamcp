@@ -18,17 +18,18 @@ const float = (field: number, value: number) => [(field << 3) | 5, ...new Uint8A
 const feed = (madeAt: string, entities: readonly number[][], day = '2027-03-09') =>
   Uint8Array.from([...nested(1, [...text(1, '2.0'), ...number(3, unix(madeAt, day))]), ...entities.flat()]);
 
-type Vehicle = { trip: string; date?: string; route: string; number: string; latitude: number; longitude: number; bearing?: number; seen: string };
+type Vehicle = { trip: string; date?: string; route: string; number: string; latitude: number; longitude: number; bearing?: number; seen: string; stop?: string };
 
 /** A GTFS-realtime VehiclePositions feed, as OC Transpo would send it. */
 export function vehicleFeedBytes(madeAt: string, vehicles: readonly Vehicle[]): Uint8Array {
-  const entities = vehicles.map(({ trip, date = '20270309', route, number: painted, latitude, longitude, bearing, seen }, i) =>
+  const entities = vehicles.map(({ trip, date = '20270309', route, number: painted, latitude, longitude, bearing, seen, stop }, i) =>
     nested(2, [
       ...text(1, String(i)),
       ...nested(4, [
         ...nested(1, [...text(1, trip), ...(date === '' ? [] : text(3, date)), ...text(5, route)]),
         ...nested(2, [...float(1, latitude), ...float(2, longitude), ...(bearing === undefined ? [] : float(3, bearing)), ...float(5, 8.5)]),
         ...number(5, unix(seen)),
+        ...(stop === undefined ? [] : text(7, stop)),
         ...nested(8, text(1, painted)),
       ]),
     ]),
