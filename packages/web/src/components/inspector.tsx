@@ -131,6 +131,7 @@ export function Departures({ stop, onStart, onEnd, ...shared }: Shared & { stop:
                         mode={departure.mode}
                         liveChecked={board.answer.live_check.status === 'checked'}
                         notice={departure.bus_notice}
+                        beforeStartTime={departure.before_start_time}
                       />
                     )
                   )}

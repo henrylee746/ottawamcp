@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#276': {
+    en: 'A bus trip that is not due to start yet now reads “Not started yet” in departures, instead of “Live, on time” and “Not on the road”.',
+    fr: 'Un voyage d’autobus qui n’est pas encore censé partir affiche maintenant « Pas encore parti » dans les départs, au lieu de « En temps réel, à l’heure » et « Pas sur la route ».',
+  },
   '#275': {
     en: 'On a bus route’s map, each version of the route now shows only its own buses, added extra trips can appear there, and bus details no longer get cut off on a phone.',
     fr: 'Sur la carte d’un circuit, chaque version du trajet ne montre maintenant que ses propres autobus, les voyages ajoutés peuvent y apparaître et les détails d’un autobus ne sont plus coupés sur un téléphone.',
