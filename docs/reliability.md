@@ -12,12 +12,17 @@ One observation is an agency, a service date, a route, a trip id, a stop key (4-
 - For STO trips that omit `start_date` and `stop_sequence`, the recorder resolves the active service day by closest trip midpoint within 12 hours (matching after-midnight trips to the previous service day) and matches calls by GTFS `stop_id`.
 - A stop enters the pending list when its bus is predicted there within 10 minutes. Each check replaces that stop's prediction with the newest one.
 - When a stop leaves the feed, the bus has passed it. Its last prediction, the nearest to the real passage, becomes the observation, written once. This is a deliberate choice over "the last prediction before the scheduled time", which would record a bus that is 8 minutes late as however late it was 8 minutes earlier.
+- STO's feed goes on listing the stops a bus has passed, at times that no longer change. So an STO stop is also recorded at the first check that finds its time past, once the trip has started.
 - A stop that vanishes while its bus was still more than 3 minutes away is dropped: the trip was cancelled or the feed lost it, which says nothing about lateness. So is a prediction that puts a bus more than 3 hours from its schedule, or one in the past by more than 15 minutes.
 - When the feed marks a trip `TRIP_CANCELED` or `TRIP_DELETED`, the recorder stores the agency, route, service date, trip id and scheduled start. A cancellation here means the feed said the trip would not run. Trips the feed never mentions cannot be counted.
 - Before its first departure a bus counts as no earlier than on time, as in `next_departures`, because the feed counts a waiting bus as leaving at once.
 - The delay is the departure prediction minus the scheduled departure, or arrival against arrival when the feed gives only that.
 
 Left out: the O-Train (no live predictions), trips the timetable does not have, and the last stops of a trip where the feed gives no prediction. STO stop-level queries are not exposed in `reliability` or `/[lang]/reliability` because STO stops have no rider-facing 4-digit codes in `find_stop`, though `commute_advice` reads STO boarding-stop history directly by GTFS `stop_id` for `late_share`.
+
+STO's recorded delays ran about a minute later than the passage times measured from its vehicle positions, in one 20-minute sample on the evening of 2026-12-22: median 58 s, and 90% of 1,095 stops between 44 s and 78 s. Whether STO's times are late or its position timestamps are early is not known, and nothing corrects for it. It makes STO's late share read high and its early share low.
+
+STO history recorded before this rule holds mostly the last 15 minutes of each trip, because a passed stop was dropped as stale once it was that far in the past.
 
 ## Where it lives
 

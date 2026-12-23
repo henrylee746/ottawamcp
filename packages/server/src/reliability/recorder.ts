@@ -48,6 +48,8 @@ type TripState = {
   readonly times: TripTimes | null;
   readonly origin: number;
   readonly pending: Map<number, Pending>;
+  /** Stop sequences already observed. STO goes on listing a passed stop, which must not be taken again. */
+  readonly passed: Set<number>;
 };
 
 export type RecorderHealth = {
@@ -86,6 +88,9 @@ function healthOf(recorders: readonly FeedRecorder[], now: Temporal.Instant): Re
  * Each check, the stops a bus is due at within 10 minutes keep their latest predicted delay. When a stop leaves the feed
  * the bus has passed it, and that last prediction, the nearest to the real passage, is the observation. It is written
  * once: later checks cannot add the stop again, and neither can a restart, because the history skips stops it has.
+ *
+ * STO goes on listing a stop the bus has passed, at a time that no longer changes. So an STO stop is also passed once its
+ * time is past.
  */
 function createFeedRecorder(history: ReliabilityHistory): FeedRecorder {
   const states = new Map<string, TripState>();
@@ -182,6 +187,7 @@ function createFeedRecorder(history: ReliabilityHistory): FeedRecorder {
               times: times?.mode === 'bus' ? times : null,
               origin: originOf(date),
               pending: new Map(),
+              passed: new Set(),
             };
             states.set(`${date}:${trip}`, state);
             if (rawDate === 0) undatedStates.set(trip, state);
@@ -192,6 +198,7 @@ function createFeedRecorder(history: ReliabilityHistory): FeedRecorder {
           if (!times) continue;
           const present = new Set<number>();
           for (const [sequence, call] of resolveTripCalls(times, origin, update)) {
+            if (state.passed.has(sequence)) continue;
             if (call.skipped) {
               state.pending.delete(sequence);
               continue;
@@ -212,12 +219,17 @@ function createFeedRecorder(history: ReliabilityHistory): FeedRecorder {
             if (tripFeedAt < origin + times.start) delay = Math.max(0, delay);
             if (Math.abs(delay) > MAX_DELAY_SECONDS) state.pending.delete(sequence);
             else state.pending.set(sequence, { stop: stopKey, scheduled: at, delay, dueAt, seenAt: tripFeedAt });
+            // Left out of the stops still ahead, so it is written below. Not before the start, while its delay is held at 0 or more.
+            if (times.agency === 'sto' && dueAt <= tripFeedAt && tripFeedAt >= origin + times.start) present.delete(sequence);
           }
-          // Stops no longer in the feed were passed.
+          // Stops no longer in the feed, or past in STO's, were passed.
           const passed = new Map([...state.pending].filter(([sequence]) => !present.has(sequence)));
           if (passed.size > 0) {
             finish({ ...state, pending: passed });
-            for (const sequence of passed.keys()) state.pending.delete(sequence);
+            for (const sequence of passed.keys()) {
+              state.pending.delete(sequence);
+              state.passed.add(sequence);
+            }
           }
         }
       }
@@ -227,7 +239,7 @@ function createFeedRecorder(history: ReliabilityHistory): FeedRecorder {
         const wrote = finish(state);
         if (state.times) {
           finished += 1;
-          if (wrote > 0) finishedWithObservation += 1;
+          if (wrote > 0 || state.passed.size > 0) finishedWithObservation += 1;
         }
         states.delete(key);
         if (undatedStates.get(state.trip) === state) undatedStates.delete(state.trip);
