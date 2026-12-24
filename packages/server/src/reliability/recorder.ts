@@ -30,7 +30,11 @@ const NEAR_SECONDS = 10 * 60;
 const PASSED_WITHIN_SECONDS = 3 * 60;
 /** Predictions this long in the past are stale: the feed has not moved that vehicle. */
 const STALE_SECONDS = 15 * 60;
-const CHECK_EVERY_MS = 30_000;
+/**
+ * Just over the 30 seconds a live trip feed is cached. The cache stamps a reading a few ms after the check that fetched it
+ * began, so a check 30 seconds later could be handed the same copy, and the next new one came a minute after the last.
+ */
+const CHECK_EVERY_MS = 31_000;
 const PRUNE_EVERY_MS = 6 * 3600_000;
 /** Trips of a service date run past midnight, to about 3:00. Yesterday is exported from this local hour, once they are over. */
 export const EXPORT_FROM_HOUR = 4;
@@ -403,7 +407,7 @@ export function createReliabilityRecorder({
         });
         lastFailure = '';
       } catch (error) {
-        // The same failure every 30 seconds would drown the log, so it is told once until something else happens.
+        // The same failure on every check would drown the log, so it is told once until something else happens.
         const message = error instanceof Error ? error.message : String(error);
         if (message !== lastFailure) log('ottawamcp reliability recording failed:', error);
         lastFailure = message;

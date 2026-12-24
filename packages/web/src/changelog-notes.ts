@@ -7,6 +7,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'A bus no longer shows another route’s destination when OC Transpo reuses its trip number in a new timetable.',
     fr: 'Un autobus n’affiche plus la destination d’un autre circuit quand OC Transpo réutilise son numéro de voyage dans un nouvel horaire.',
   },
+  '#283': {
+    en: 'The record of how late buses run now gets new live predictions more regularly. Before, it could read the same ones twice and go a minute between updates.',
+    fr: 'L’historique des retards reçoit maintenant de nouvelles prévisions en temps réel plus régulièrement. Auparavant, il pouvait lire les mêmes deux fois et passer une minute sans mise à jour.',
+  },
   '#281': {
     en: 'A planned bus ride whose trip has just reached its start time, with no bus reporting yet, now reads “Due to start”, instead of “Live, on time”.',
     fr: 'Dans un trajet planifié, un voyage d’autobus dont l’heure de départ vient d’arriver, sans autobus signalé pour l’instant, affiche maintenant « Départ attendu », au lieu de « En temps réel, à l’heure ».',
