@@ -16,7 +16,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readFixture } from './helpers.ts';
-import { liveFeedBytes, unix } from './live-feed-bytes.ts';
+import { liveFeedBytes, unix, vehicleFeedBytes } from './live-feed-bytes.ts';
 import { place, type Spot, tinyCity, type TinyCity } from './tiny-city.ts';
 
 const NOW = Temporal.Instant.from('2027-03-09T07:30-05:00'); // a Tuesday
@@ -109,6 +109,7 @@ describe('commute_advice trips', () => {
             scheduled_depart: '2027-03-09T08:00:00-05:00',
             scheduled_arrive: '2027-03-09T08:10:00-05:00',
             before_start_time: true,
+            due_to_start: false,
             wheelchair_accessible: 'unknown',
             road_events: [],
             service_alerts: [],
@@ -883,27 +884,43 @@ describe('commute_advice modes', () => {
 });
 
 describe('commute_advice before a trip starts', () => {
-  async function ride(calls: string[], depart: string, arrive: string, brief = false) {
+  type Bus = Parameters<typeof vehicleFeedBytes>[1][number];
+
+  async function ride(calls: string[], depart: string, arrive: string, brief = false, buses: readonly Bus[] = []) {
     const city = await tinyCity({ stops: { X: far(-3), A: far(0), B: far(3) }, trips: [{ route: '7', calls }] });
     const boarding = calls.findIndex((call) => call.startsWith('A '));
     const live = createLiveFeed(
       'key',
-      async () => liveFeedBytes('07:29', [{ trip: 'trip0', calls: [{ sequence: boarding, depart }, { sequence: boarding + 1, arrive }] }]),
+      async (kind) =>
+        kind === 'trips'
+          ? liveFeedBytes('07:29', [{ trip: 'trip0', calls: [{ sequence: boarding, depart }, { sequence: boarding + 1, arrive }] }])
+          : vehicleFeedBytes('07:30', buses),
       () => unix('07:30') * 1000,
     );
     const input = commuteAdviceInput.parse({ from: city.stop('A'), to: city.stop('B'), depart_at: '2027-03-09T07:30', brief });
     const { result } = await commuteAdvice({ schedule: city.schedule, live, alerts: NO_SERVICE_ALERTS, traffic: cityReporting(), now: NOW }, input);
     const leg = result.options[0]!.legs.find((item) => item.kind === 'ride')!;
-    return { beforeStart: leg.before_start_time, label: /\((not started yet|live[^)]*)\)/.exec(commuteAdviceText(result))?.[1] };
+    return { beforeStart: leg.before_start_time, due: leg.due_to_start, label: /\((not started yet|due to start|live[^)]*)\)/.exec(commuteAdviceText(result))?.[1] };
   }
 
+  const reporting = (trip: string): Bus => ({ trip, route: '7', number: '4601', ...place(far(-2)), seen: '07:30' });
+
   test('a prediction that only repeats the timetable is not said to be on time until the trip is due to have started', async () => {
-    assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:00', '08:10'), { beforeStart: true, label: 'not started yet' });
-    assert.deepEqual(await ride(['X 07:20', 'A 07:40', 'B 07:50'], '07:40', '07:50'), { beforeStart: false, label: 'live, on time' });
+    assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:00', '08:10'), { beforeStart: true, due: false, label: 'not started yet' });
+    assert.deepEqual(await ride(['X 07:20', 'A 07:40', 'B 07:50'], '07:40', '07:50'), { beforeStart: false, due: false, label: 'live, on time' });
   });
 
   test('a predicted delay still shows before the start, and a brief answer says the same', async () => {
-    assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:03', '08:13'), { beforeStart: true, label: 'live, 3 min late' });
-    assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:00', '08:10', true), { beforeStart: true, label: 'not started yet' });
+    assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:03', '08:13'), { beforeStart: true, due: false, label: 'live, 3 min late' });
+    assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:00', '08:10', true), { beforeStart: true, due: undefined, label: 'not started yet' });
+  });
+
+  test('a trip just past its start is due to start until its bus reports, in a brief answer too', async () => {
+    const calls = ['X 07:29', 'A 07:40', 'B 07:50'];
+    const other = [reporting('other')];
+    assert.deepEqual(await ride(calls, '07:40', '07:50', false, other), { beforeStart: false, due: true, label: 'due to start' });
+    assert.deepEqual(await ride(calls, '07:40', '07:50', true, other), { beforeStart: undefined, due: true, label: 'due to start' });
+    assert.deepEqual(await ride(calls, '07:40', '07:50', false, [reporting('trip0')]), { beforeStart: false, due: false, label: 'live, on time' });
+    assert.deepEqual(await ride(calls, '07:43', '07:53', false, other), { beforeStart: false, due: true, label: 'live, 3 min late' });
   });
 });
