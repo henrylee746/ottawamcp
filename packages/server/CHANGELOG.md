@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.4](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.3...server-v0.10.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* **server:** say a planned ride is due to start until a bus reports it ([#281](https://github.com/henrylee746/ottawamcp/issues/281)) ([5e40866](https://github.com/henrylee746/ottawamcp/commit/5e4086609b2bfcd4ea4fb152e957aa75e8adb788))
+
 ## [0.10.3](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.2...server-v0.10.3) (2026-12-23)
 
 
