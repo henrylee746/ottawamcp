@@ -3,7 +3,6 @@
 ## Flag first
 
 - `.github/workflows/` changes: `main` pushes deploy to Fly (`ci.yml`), and `release.yml` publishes to npm and the MCP Registry. State effects on secrets, permissions, triggers, and required `check`/`pr-title` jobs.
-- `feat` or `fix` PRs touching `packages/server` or `packages/eval` when a package release is unintended.
 - New secrets, tokens, or API keys in code, workflows, or docs.
 
 ## Check in code

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Usage: check-pr-screenshots.mjs
-// Fails when a pull request changes UI files under packages/web without an embedded image
+// Fails when a pull request changes UI files under packages/web without two embedded images
 // in PR_BODY. Set CHANGED_FILES (newline-separated) to override git diff in tests.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -11,28 +11,29 @@ const UI_PATTERNS = [
   /^packages\/web\/src\/(?:[^/]*-)?copy\.ts$/,
 ];
 
-const MARKDOWN_IMAGE = /!\[[^\]]*\]\(\s*[^\s)]+[^)]*\)/;
-const HTML_IMAGE = /<img\b[^>]*\bsrc\s*=\s*(?:"[^"\s][^"]*"|'[^'\s][^']*'|[^\s>]+)/i;
+const MARKDOWN_IMAGE = /!\[[^\]]*\]\(\s*[^\s)]+[^)]*\)/g;
+const HTML_IMAGE = /<img\b[^>]*\bsrc\s*=\s*(?:"[^"\s][^"]*"|'[^'\s][^']*'|[^\s>]+)/gi;
 
 export function uiFilesFrom(files) {
   return files.map((file) => file.trim()).filter((file) => file && UI_PATTERNS.some((pattern) => pattern.test(file)));
 }
 
-export function hasScreenshot(body) {
+export function countScreenshots(body) {
   const withoutComments = body.replace(/<!--[\s\S]*?-->/g, '');
-  return MARKDOWN_IMAGE.test(withoutComments) || HTML_IMAGE.test(withoutComments);
+  return [...withoutComments.matchAll(MARKDOWN_IMAGE), ...withoutComments.matchAll(HTML_IMAGE)].length;
 }
 
 export function checkPrScreenshots({ files, body }) {
   const uiFiles = uiFilesFrom(files);
   if (uiFiles.length === 0) return { ok: true, uiFiles, reason: 'No UI files changed.' };
-  if (hasScreenshot(body)) return { ok: true, uiFiles, reason: 'PR description includes screenshot proof.' };
+  const found = countScreenshots(body);
+  if (found >= 2) return { ok: true, uiFiles, reason: 'PR description includes screenshot proof.' };
   return {
     ok: false,
     uiFiles,
     reason:
       `This PR changes ${uiFiles.length} UI file(s) under packages/web (${uiFiles.slice(0, 5).join(', ')}${uiFiles.length > 5 ? ', …' : ''}) ` +
-      'but the PR description has no embedded screenshot. ' +
+      `but the PR description has ${found} embedded screenshot(s), and needs desktop and mobile ones. ` +
       'Capture desktop and mobile screenshots with .agents/skills/verify-ottawamcp/SKILL.md and embed them in the PR description as ![alt](url) or <img src="url">.',
   };
 }

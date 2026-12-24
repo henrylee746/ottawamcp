@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkPrScreenshots, hasScreenshot, uiFilesFrom } from './check-pr-screenshots.mjs';
+import { checkPrScreenshots, countScreenshots, uiFilesFrom } from './check-pr-screenshots.mjs';
 
 test('selects only UI files under packages/web', () => {
   const files = [
@@ -29,6 +29,10 @@ test('passes when no UI files changed', () => {
   assert.equal(result.ok, true);
 });
 
+test('fails when UI files changed with only one screenshot', () => {
+  assert.equal(checkPrScreenshots({ files: ['packages/web/src/copy.ts'], body: '![After](https://example.com/after.png)' }).ok, false);
+});
+
 test('fails when UI files changed without an embedded screenshot', () => {
   const result = checkPrScreenshots({
     files: ['packages/web/src/components/walk-field.tsx'],
@@ -38,14 +42,14 @@ test('fails when UI files changed without an embedded screenshot', () => {
   assert.match(result.reason, /walk-field\.tsx/);
 });
 
-test('passes when PR body includes a markdown image or HTML img tag', () => {
-  assert.equal(hasScreenshot('![Desktop EN](https://github.com/user-attachments/assets/abc-123)'), true);
-  assert.equal(hasScreenshot('<img width="390" alt="Mobile FR" src="https://github.com/user-attachments/assets/def-456" />'), true);
-  assert.equal(hasScreenshot('<img src=\'https://example.com/a.png\'>'), true);
-  assert.equal(checkPrScreenshots({ files: ['packages/web/src/copy.ts'], body: '![After](https://example.com/after.png)' }).ok, true);
+test('counts markdown images and HTML img tags', () => {
+  assert.equal(countScreenshots('![Desktop EN](https://github.com/user-attachments/assets/abc-123)'), 1);
+  assert.equal(countScreenshots('<img width="390" alt="Mobile FR" src="https://github.com/user-attachments/assets/def-456" />'), 1);
+  assert.equal(countScreenshots('<img src=\'https://example.com/a.png\'>'), 1);
+  assert.equal(checkPrScreenshots({ files: ['packages/web/src/copy.ts'], body: '![Desktop](https://example.com/a.png) <img src="https://example.com/b.png">' }).ok, true);
 });
 
 test('ignores images inside HTML comments', () => {
-  assert.equal(hasScreenshot('<!-- <img src="https://example.com/template.png"> -->'), false);
-  assert.equal(hasScreenshot('<!-- ![alt](https://example.com/template.png) -->'), false);
+  assert.equal(countScreenshots('<!-- <img src="https://example.com/template.png"> -->'), 0);
+  assert.equal(countScreenshots('<!-- ![alt](https://example.com/template.png) -->'), 0);
 });
