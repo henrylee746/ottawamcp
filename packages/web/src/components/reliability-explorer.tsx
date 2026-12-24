@@ -192,6 +192,17 @@ export function ReliabilityExplorer({ language, routes, initialAgency, initialRo
 type View = 'heatmap' | 'table';
 const VIEWS: readonly View[] = ['heatmap', 'table'];
 
+function OverallSentence({ percent, copy }: { percent: string; copy: ReliabilityCopy }) {
+  const [before, after] = copy.overall(percent).split(percent);
+  return (
+    <>
+      {before}
+      <strong className="reliability-overall">{percent}</strong>
+      {after}
+    </>
+  );
+}
+
 function GridView({ grid, language, copy, headingId }: { grid: ReliabilityGridResult; language: Language; copy: ReliabilityCopy; headingId: string }) {
   const baseId = useId();
   const [view, setView] = useState<View>('heatmap');
@@ -218,7 +229,9 @@ function GridView({ grid, language, copy, headingId }: { grid: ReliabilityGridRe
           {copy.agencyEmpty(grid.agency)}
         </p>
       )}
-      <p className="guide-lead">{grid.overall.status === 'ok' ? copy.overall(formatPercent(grid.overall.on_time_share, language)) : copy.overallNotEnough}</p>
+      <p className="guide-lead">
+        {grid.overall.status === 'ok' ? <OverallSentence percent={formatPercent(grid.overall.on_time_share, language)} copy={copy} /> : copy.overallNotEnough}
+      </p>
       <div className="segment-tabs reliability-views" role="tablist" aria-label={copy.viewLabel}>
         {VIEWS.map((option, index) => (
           <button
