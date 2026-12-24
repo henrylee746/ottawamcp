@@ -118,6 +118,18 @@ describe('recording', () => {
     assert.deepEqual(history.cancellations({ route: '95', dayType: null }), [{ agency: 'oc-transpo', route: '95', date: 20270309, trip: 'wk-0800', start: 28_800 }]);
   });
 
+  test('a live trip on another route is neither a passage nor a cancellation of the timetable trip with its id', () => {
+    for (const [route, recorded] of [['95', 1], ['7', 0]] as const) {
+      const history = historyAt(tempFile());
+      const recorder = createRecorder({ history });
+      recorder.observe(feedAt('07:59', [{ ...bus([{ sequence: 1, depart: '08:00' }]), route }]), schedule, NOW);
+      recorder.observe(feedAt('08:01', []), schedule, NOW);
+      recorder.observe(feedAt('08:02', [{ trip: 'wk-0800', route, cancelled: true }]), schedule, NOW);
+      assert.equal(recordedDelays(history).length, recorded);
+      assert.equal(history.cancellations({ route: '95', dayType: null }).length, recorded);
+    }
+  });
+
   test('a bus that has not started is never early, and a delay beyond 3 hours is a feed fault', () => {
     const history = historyAt(tempFile());
     const recorder = createRecorder({ history });
