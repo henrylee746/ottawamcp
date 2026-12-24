@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#283': {
+    en: 'The record of how late buses run now gets new live predictions more regularly. Before, it could read the same ones twice and go a minute between updates.',
+    fr: 'L’historique des retards reçoit maintenant de nouvelles prévisions en temps réel plus régulièrement. Auparavant, il pouvait lire les mêmes deux fois et passer une minute sans mise à jour.',
+  },
   '#281': {
     en: 'A planned bus ride whose trip has just reached its start time, with no bus reporting yet, now reads “Due to start”, instead of “Live, on time”.',
     fr: 'Dans un trajet planifié, un voyage d’autobus dont l’heure de départ vient d’arriver, sans autobus signalé pour l’instant, affiche maintenant « Départ attendu », au lieu de « En temps réel, à l’heure ».',
