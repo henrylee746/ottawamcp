@@ -165,6 +165,14 @@ test('an STO live vehicle position is prefixed, fills a missing start_date, and 
   assert.match(result.sto_credit ?? '', /Société de transport de l'Outaouais \(STO\)/);
 });
 
+test('an STO bus is matched by its trip id alone, however its feed writes the route', async () => {
+  const schedule = await scheduleOf([OC, STO]);
+  const bytes = vehicleFeedBytes('07:30', [{ trip: 'wk-0800', date: '', route: '015', number: '8412', latitude: 45.429, longitude: -75.718, seen: '07:29' }]);
+  const live = await createStoLiveFeed(undefined, async () => bytes, () => unix('07:30') * 1000).buses();
+  const result = liveBuses({ schedule, live }, liveBusesInput.parse({ trip_ids: ['20270309:sto:wk-0800'] }));
+  assert.deepEqual(result.buses.map((bus) => bus.headsign), ['Gatineau']);
+});
+
 test('the STO download signs the private key and does not send it', () => {
   const secret = 'test-private-key';
   const url = new URL(stoRequestUrl('trip', 'public-test-key', secret, new Date('2019-12-04T19:18:45Z')));

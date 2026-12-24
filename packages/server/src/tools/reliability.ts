@@ -1,6 +1,7 @@
 import * as z from 'zod/v4';
 import { ToolError } from '../errors.ts';
 import { getOrSet } from '../get-or-set.ts';
+import { isSameTrip } from '../live/own-trip.ts';
 import {
   DAY_TYPES,
   hourOf,
@@ -356,10 +357,10 @@ export async function reliabilityAnswer(
 
 const round = (share: number) => Math.round(share * 1000) / 1000;
 
-/** The hours a cancelled trip was due at `stop`, or at any stop when it is null. A trip the timetable no longer has counts at its start, for the whole route only. */
+/** The hours a cancelled trip was due at `stop`, or at any stop when it is null. A trip the timetable no longer has, or whose id it now gives to another route, counts at its start, for the whole route only. */
 function cancelledHours(schedule: Schedule, trip: CancelledTrip, stop: string | null): Set<number> {
   const times = schedule.tripTimes(trip.trip);
-  if (!times) return new Set(stop === null ? [hourOf(trip.start)] : []);
+  if (!times || !isSameTrip(times, trip.route)) return new Set(stop === null ? [hourOf(trip.start)] : []);
   return new Set([...times.calls.values()].filter((call) => stop === null || call.stop === stop).map((call) => hourOf(call.depart)));
 }
 

@@ -4,7 +4,7 @@ import { toGtfsDate } from '../schedule/service-day.ts';
 /** The parts of a GTFS-realtime feed that its kinds share. Field numbers are those of gtfs-realtime.proto. */
 
 export type TripDescriptor = {
-  /** The timetable's trip id, except on extra trips, which the timetable does not have. */
+  /** The timetable's trip id, except on trips the timetable does not have. */
   readonly id: string;
   /** Service date, as `toGtfsDate` writes it. */
   readonly date: number;

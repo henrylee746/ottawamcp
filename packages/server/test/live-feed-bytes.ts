@@ -1,7 +1,7 @@
 /** A predicted time is "08:05" on the test day, 2027-03-09. A call names its stop by sequence in the timetable, or by stop id on an extra trip. */
 type Call = { sequence?: number; stop?: string; arrive?: string; depart?: string; skipped?: boolean };
 /** An extra trip has a route and is not in the timetable. */
-export type Update = { trip: string; date?: string; cancelled?: boolean; extra?: { route: string }; calls?: Call[] };
+export type Update = { trip: string; date?: string; route?: string; cancelled?: boolean; extra?: { route: string }; calls?: Call[] };
 
 export const unix = (clock: string, day = '2027-03-09') => Temporal.Instant.from(`${day}T${clock}-05:00`).epochMilliseconds / 1000;
 
@@ -40,11 +40,11 @@ export function vehicleFeedBytes(madeAt: string, vehicles: readonly Vehicle[]): 
 /** A GTFS-realtime TripUpdates feed, as OC Transpo would send it. */
 export function liveFeedBytes(madeAt: string, updates: readonly Update[], day = '2027-03-09'): Uint8Array {
   const defaultDate = day.replaceAll('-', '');
-  const entities = updates.map(({ trip, date = defaultDate, cancelled = false, extra, calls = [] }, i) =>
+  const entities = updates.map(({ trip, date = defaultDate, cancelled = false, extra, route = extra?.route, calls = [] }, i) =>
     nested(2, [
       ...text(1, String(i)),
       ...nested(3, [
-        ...nested(1, [...text(1, trip), ...(date === '' ? [] : text(3, date)), ...number(4, cancelled ? 3 : extra ? 8 : 0), ...(extra ? text(5, extra.route) : [])]),
+        ...nested(1, [...text(1, trip), ...(date === '' ? [] : text(3, date)), ...number(4, cancelled ? 3 : extra ? 8 : 0), ...(route === undefined ? [] : text(5, route))]),
         ...calls.flatMap(({ sequence, stop, arrive, depart, skipped }) =>
           nested(2, [
             ...(sequence === undefined ? [] : number(1, sequence)),

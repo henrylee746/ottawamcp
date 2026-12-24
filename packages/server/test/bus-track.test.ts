@@ -18,10 +18,10 @@ const corner = (route = '7') =>
 const ON_TIME: Update = { trip: 'trip0', calls: [{ sequence: 1, arrive: '08:05' }, { sequence: 2, arrive: '08:10' }] };
 const RUN = '20270309:trip0';
 
-const feedOf = (spot: Spot, { seen = '08:04', update = ON_TIME, trip = 'trip0', madeAt = '08:04' } = {}) =>
+const feedOf = (spot: Spot, { seen = '08:04', update = ON_TIME, trip = 'trip0', route = '7', madeAt = '08:04' } = {}) =>
   createLiveFeed(
     'key',
-    async (kind) => (kind === 'trips' ? liveFeedBytes(madeAt, [update]) : vehicleFeedBytes(madeAt, [{ trip, route: '7', number: '4601', ...place(spot), seen }])),
+    async (kind) => (kind === 'trips' ? liveFeedBytes(madeAt, [update]) : vehicleFeedBytes(madeAt, [{ trip, route, number: '4601', ...place(spot), seen }])),
     () => unix(madeAt) * 1000,
   );
 
@@ -111,6 +111,7 @@ describe('bus tracks', () => {
     assert.equal(await trackOf(schedule, [2000, 0], { update: { trip: 'other' } }), undefined);
     assert.equal(await trackOf(schedule, [2000, 0], { update: { trip: 'trip0', cancelled: true } }), undefined);
     assert.equal(await trackOf(schedule, [2000, 0], { trip: '-120', update: { ...ON_TIME, trip: '-120' } }), undefined);
+    assert.equal(await trackOf(schedule, [2000, 0], { route: '8', update: { ...ON_TIME, route: '8' } }), undefined);
     assert.equal(await trackOf((await corner('L1')).schedule, [2000, 0]), undefined);
     // Still at its first stop after the start: bus_notice says waiting_to_start.
     assert.equal(await trackOf(schedule, [0, 0]), undefined);

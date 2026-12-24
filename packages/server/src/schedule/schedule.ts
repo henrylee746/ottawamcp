@@ -77,6 +77,7 @@ export type TripTimes = {
 
 /** When and where a trip starts and ends. `start` and `end` are seconds after the start of its service day. */
 export type TripEnds = {
+  readonly route: string;
   readonly agency: Agency;
   readonly mode: Mode;
   readonly start: number;
@@ -169,7 +170,7 @@ type RouteHeadsignRow = { route: number; headsign: string };
 type PlatformRow = { gtfs_id: string; platform: string | null };
 type CallRow = { sequence: number; arrive: number; depart: number };
 type TripCallRow = CallRow & { route: string; agency: Agency; mode: Mode; code: StopCode | null; stop_id: string };
-type TripEndRow = { agency: Agency; mode: Mode; arrive: number; depart: number; lat: number; lon: number };
+type TripEndRow = { route: string; agency: Agency; mode: Mode; arrive: number; depart: number; lat: number; lon: number };
 type DirectionRow = Omit<RouteTripRow, 'secs'>;
 type TripShapeRow = { shape: number | null; sequence: number; shape_metres: number };
 type HourCountRow = { hour: number; n: number };
@@ -309,7 +310,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
     ${callsOfTrip} ORDER BY ts.seq
   `);
   const tripEndsQuery = db.prepare(`
-    SELECT r.agency, r.mode, t.start + ts.arrive AS arrive, t.start + ts.depart AS depart, s.lat, s.lon
+    SELECT r.short_name AS route, r.agency, r.mode, t.start + ts.arrive AS arrive, t.start + ts.depart AS depart, s.lat, s.lon
     ${callsOfTrip} AND ts.seq IN ((SELECT min(seq) FROM timing_stops WHERE timing = t.timing), (SELECT max(seq) FROM timing_stops WHERE timing = t.timing))
     ORDER BY ts.seq
   `);
@@ -483,7 +484,7 @@ export function openSchedule(path: string, streets: () => Streets | null = () =>
         const first = rows[0];
         const last = rows.at(-1);
         return first && last
-          ? { agency: first.agency, mode: first.mode, start: first.depart, end: last.arrive, first: { lat: first.lat, lon: first.lon }, last: { lat: last.lat, lon: last.lon } }
+          ? { route: first.route, agency: first.agency, mode: first.mode, start: first.depart, end: last.arrive, first: { lat: first.lat, lon: first.lon }, last: { lat: last.lat, lon: last.lon } }
           : null;
       });
     },

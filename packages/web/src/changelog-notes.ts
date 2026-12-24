@@ -7,6 +7,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'A bus leaving in the next 45 minutes with no live prediction now reads “Scheduled” on the plan page, instead of showing no status.',
     fr: 'Un autobus qui part dans les 45 prochaines minutes sans prévision en temps réel affiche maintenant « À l’horaire » sur la page de planification, au lieu de n’afficher aucun état.',
   },
+  '#286': {
+    en: 'A bus no longer shows another route’s destination when OC Transpo reuses its trip number in a new timetable.',
+    fr: 'Un autobus n’affiche plus la destination d’un autre circuit quand OC Transpo réutilise son numéro de voyage dans un nouvel horaire.',
+  },
   '#283': {
     en: 'The record of how late buses run now gets new live predictions more regularly. Before, it could read the same ones twice and go a minute between updates.',
     fr: 'L’historique des retards reçoit maintenant de nouvelles prévisions en temps réel plus régulièrement. Auparavant, il pouvait lire les mêmes deux fois et passer une minute sans mise à jour.',
