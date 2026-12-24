@@ -48,8 +48,6 @@ function Timing(ride: Ride) {
     return <span className={late === 0 ? 'live' : 'live live-off'}>{late === 0 ? copy.onTime : late > 0 ? copy.late(late) : copy.early(-late)}</span>;
   }
   if (ride.mode === 'o-train') return <span className="live-note">{copy.oTrainScheduled}</span>;
-  if (ride.liveChecked && Date.parse(ride.expected) - nowMs > LIVE_HORIZON_MS) {
-    return <span className="live-note">{copy.beyondLiveHorizon}</span>;
-  }
-  return null;
+  if (!ride.liveChecked) return null;
+  return <span className="live-note">{Date.parse(ride.expected) - nowMs > LIVE_HORIZON_MS ? copy.beyondLiveHorizon : copy.noPrediction}</span>;
 }
