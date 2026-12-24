@@ -34,7 +34,7 @@ Preconditions:
 - Group headings are upper-cased by CSS and use `role="presentation"`, so `browser wait --text "Addresses & places"` never matches and `--role option` matches the rows, not the heading. Check the heading in an ARIA snapshot.
 - French direction words match the English abbreviations. `110 avenue Laurier Ouest` is the same address as `110 Laurier Ave W`.
 - A name stored for one language is hidden on the other page. The English field then reads `Point on the map (lat, lon)` and the French field reads `Point sur la carte (lat, lon)`. A place with both names shows the name for the current page.
-- The street index is not in the repo.
+- The street index is not in the repo. `bun run build:streets` downloads from BBBike, which can answer `HTTP 503`. Retry it after a few minutes.
 - Suggestion order comes from the local index and can change when it is rebuilt. Match an option by name instead of pressing `Enter` when the recipe needs a specific place.
 - Several entries are named exactly `Carleton University`, and `--name` prefers exact matches, which have no street address. Match `1125 Colonel By Drive` for the campus.
 - Clicking a text input selects its contents on focus, and blurring without picking discards unsaved draft text. Emptying a field and leaving it removes that end of the trip. Keep the dropdown open until you click the option or press `Enter`.

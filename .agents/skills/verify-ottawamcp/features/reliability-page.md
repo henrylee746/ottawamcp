@@ -13,11 +13,11 @@ Preconditions:
 
 - Workspace built (`bun run build`) and run is healthy (`doctor --run <id>` reports `"healthy": true`).
 - For empty-history verification, launch with `--fixture` and do not seed `reliability.sqlite`.
-- For filled-heatmap verification, launch with `OTTAWA_RELIABILITY=0` and `--fixture`, then seed before the first visit to `/reliability`, because reads are cached for five minutes. From the repo root, with `<dir>` the run's scratch directory:
+- For filled-heatmap verification, launch with `OTTAWA_RELIABILITY=0` and `--fixture`, then seed before the first visit to `/reliability`, because reads are cached for five minutes. From `packages/server`, with `<dir>` the run's scratch directory `/tmp/ottawamcp-verify-<id>`:
 
   ```sh
-  node --input-type=module -e '
-  import {createReliabilityHistory} from "./packages/server/dist/reliability/history.js";
+  node --import temporal-polyfill/global --input-type=module -e '
+  import {createReliabilityHistory} from "./dist/reliability/history.js";
   const h = createReliabilityHistory("<dir>/reliability.sqlite", {write: true});
   const trips = [];
   for (const [agency, route, stop] of [["oc-transpo", "95", "3009"], ["sto", "15", "1"]])

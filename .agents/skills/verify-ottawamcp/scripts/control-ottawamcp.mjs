@@ -850,25 +850,34 @@ async function cmdBrowser(argv) {
         if (!target) {
           throw new Error(`No element matched role=${values.role ?? '*'} name=${values.name ?? '*'} index=${idx} (found ${matches.length}).`);
         }
-        const box = await evalOnNode(
-          cdp,
-          target.backendDOMNodeId,
-          `function() {
-            let el = this;
-            if (el instanceof HTMLInputElement) {
-              const r0 = el.getBoundingClientRect();
-              if ((r0.width <= 2 || r0.height <= 2) && el.closest('label')) el = el.closest('label');
-            }
-            el.scrollIntoView({ block: 'center', inline: 'center' });
-            // A link that wraps has one rect per line, and the centre of their union can miss both.
-            const r = [...el.getClientRects()].find((line) => line.width > 0 && line.height > 0) ?? el.getBoundingClientRect();
-            return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height };
-          }`,
-        );
-        if (!box || box.width <= 0 || box.height <= 0) {
-          throw new Error(`Matched element is not visible (box=${JSON.stringify(box)}).`);
+        const locate = () =>
+          evalOnNode(
+            cdp,
+            target.backendDOMNodeId,
+            `function() {
+              let el = this;
+              if (el instanceof HTMLInputElement) {
+                const r0 = el.getBoundingClientRect();
+                if ((r0.width <= 2 || r0.height <= 2) && el.closest('label')) el = el.closest('label');
+              }
+              el.scrollIntoView({ block: 'center', inline: 'center' });
+              // A link that wraps has one rect per line, and the centre of their union can miss both.
+              const r = [...el.getClientRects()].find((line) => line.width > 0 && line.height > 0) ?? el.getBoundingClientRect();
+              return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height };
+            }`,
+          );
+        let box = await locate();
+        for (let tries = 0; ; tries++) {
+          if (!box || box.width <= 0 || box.height <= 0) {
+            throw new Error(`Matched element is not visible (box=${JSON.stringify(box)}).`);
+          }
+          await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y });
+          const settled = await locate();
+          if (settled && settled.x === box.x && settled.y === box.y) break;
+          if (tries === 20) throw new Error('Matched element kept moving, so it was not clicked.');
+          box = settled;
+          await sleep(50);
         }
-        await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y });
         await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 });
         await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount: 1 });
         console.log(JSON.stringify({ clicked: normText(target.name?.value), role: target.role?.value, box }));
@@ -961,13 +970,15 @@ async function cmdBrowser(argv) {
         return;
       }
       case 'screenshot': {
-        // The holder keeps the layout size, but a capture from another session can come out at window size.
-        if (state.viewport) await applyViewportOverride(cdp, state.viewport);
         const { data } = await cdp.send('Page.captureScreenshot', {
           format: 'png',
           captureBeyondViewport: Boolean(values.full),
         });
         const buf = Buffer.from(data, 'base64');
+        const size = `${buf.readUInt32BE(16)}x${buf.readUInt32BE(20)}`;
+        if (state.viewport && !values.full && size !== `${state.viewport.width}x${state.viewport.height}`) {
+          throw new Error(`The screenshot is ${size}, not the ${state.viewport.width}x${state.viewport.height} viewport. Set the viewport again.`);
+        }
         const outPath = resolveArtifactPath(state.evidenceDir, values.path, 'screenshot.png');
         writeFileSync(outPath, buf);
         console.log(JSON.stringify({ path: outPath, bytes: buf.length }));

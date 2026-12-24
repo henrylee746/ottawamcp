@@ -13,7 +13,7 @@
 Preconditions:
 
 - Workspace built (`bun run build`) and run is healthy (`doctor --run <id>` reports `"healthy": true`). Any database mode works.
-- The filled list needs `bun run changelog` inside `packages/web` before that build. The page is static, so a changelog written after the build does not appear until the next build.
+- The filled list needs `bun run changelog` inside `packages/web` before that build, in a clone with full history. In a shallow clone, run `git fetch --unshallow` first, or older rows are missing. The page is static, so a changelog written after the build does not appear until the next build.
 
 - **Open from the planner.** Run `.agents/skills/verify-ottawamcp/scripts/control-ottawamcp.mjs browser goto /en --run <id>`, `browser click --role link --name "Changelog" --run <id>`, and `browser wait --url "/en/changelog" --text "What’s new" --run <id>`. With a generated history the hero notes that clicking any update reveals its commit message and pull request, the meta strip shows `All updates` and the update count, the sticky month rail lists each month and count, a public row such as the `service_status` change reads `You can ask which OC Transpo routes have detours or disruptions`, and a docs row such as the README screenshots is absent. Capture `browser screenshot --path changelog/en.png --run <id>`.
 - **Filter by scope.** Run `browser click --role button --name "Server" --run <id>` and confirm the meta strip updates to `Server` with a smaller count and hides web-only rows. Switch back with `All`.
