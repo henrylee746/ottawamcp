@@ -23,7 +23,7 @@
     },
     "packages/server": {
       "name": "@ottawamcp/server",
-      "version": "0.10.3",
+      "version": "0.10.4",
       "bin": {
         "ottawamcp": "dist/bin.js",
       },
