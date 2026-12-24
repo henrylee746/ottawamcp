@@ -829,6 +829,14 @@ describe('the reliability tool', () => {
     assert.match(reliabilityText(result), /Cancelled 20% of scheduled trips/);
   });
 
+  test('a cancelled trip counts at its own hour once a new timetable gives its id to another route', () => {
+    const history = historyAt(tempFile());
+    history.recordCancellations([{ route: '95', date: 20270309, trip: 'wk-0805', start: 14 * 3600 }], NOW);
+    const tenTrips = { ...schedule, scheduledTrips: () => 10 };
+    const share = (hour: number) => reliability({ schedule: tenTrips, history, now: NOW }, reliabilityInput.parse({ route: '95', hour })).cancelled_share;
+    assert.deepEqual([share(8), share(14)], [0, 0.1]);
+  });
+
   test('the text leaves cancellations out when none were recorded', () => {
     const result = ask(seededHistory(), { route: '95', stop_code: '3009', hour: 8, day_type: 'weekday' });
     assert.equal(result.cancelled_share, 0);

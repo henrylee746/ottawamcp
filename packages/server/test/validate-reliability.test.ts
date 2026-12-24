@@ -122,7 +122,6 @@ describe('delay validation', () => {
         { trip: { id: 't7-0800', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.6910 }, bearing: 90, seenAt: unix('08:07:30') },
         // Route 95 within 50 m of S2 at 09:07:00 (measured +120s vs recorded +180s -> diff 60s)
         { trip: { id: 't95-0900', date: 20270309, route: '95', relationship: 0 }, number: '2', location: { lat: 45.42, lon: -75.6936 }, bearing: 90, seenAt: unix('09:07:00') },
-        // A bus of route 8 at S3 under route 7's trip id.
         { trip: { id: 't7-0800', date: 20270309, route: '8', relationship: 0 }, number: '3', location: { lat: 45.42, lon: -75.6872 }, bearing: 90, seenAt: unix('08:12:00') },
       ]);
 

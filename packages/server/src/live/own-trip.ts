@@ -14,15 +14,14 @@ export function isSameTrip(timetabled: Pick<TripEnds, 'agency' | 'route'>, liveR
   return !liveRoute || timetabled.agency === 'sto' || timetabled.route === liveRoute;
 }
 
-/** Adds the route to an id that the timetable gives to another trip, so that the two stay apart. */
-function ownId(schedule: TripRoutes, id: string, route: string | undefined): string {
+function idApartFromTimetable(schedule: TripRoutes, id: string, route: string | undefined): string {
   const timetabled = schedule.tripEnds(id);
   return timetabled && !isSameTrip(timetabled, route) ? `${id}@${route}` : id;
 }
 
 const withOwnId = <T extends { readonly trip: TripDescriptor }>(schedule: TripRoutes, live: T): T => ({
   ...live,
-  trip: { ...live.trip, id: ownId(schedule, live.trip.id, live.trip.route) },
+  trip: { ...live.trip, id: idApartFromTimetable(schedule, live.trip.id, live.trip.route) },
 });
 
 export function ownBuses(schedule: TripRoutes, live: LiveReading<LiveBuses>): LiveReading<LiveBuses> {
@@ -32,18 +31,17 @@ export function ownBuses(schedule: TripRoutes, live: LiveReading<LiveBuses>): Li
 
 export const ownExtras = (schedule: TripRoutes, extras: readonly ExtraTrip[]): ExtraTrip[] => extras.map((extra) => withOwnId(schedule, extra));
 
-/** Kept because `Timetable.serviceDay` caches by the identity of its feed. */
-const known = new WeakMap<LiveTrips, { readonly schedule: TripRoutes; readonly feed: LiveTrips }>();
+const ownTripsByFeed = new WeakMap<LiveTrips, { readonly schedule: TripRoutes; readonly feed: LiveTrips }>();
 
 export function ownTrips(schedule: TripRoutes, live: LiveReading): LiveReading {
   if (live.status !== 'checked') return live;
-  let own = known.get(live.feed);
+  let own = ownTripsByFeed.get(live.feed);
   if (own?.schedule !== schedule) {
     const byDate = new Map(
-      [...live.feed.byDate].map(([date, trips]) => [date, new Map([...trips].map(([id, trip]) => [ownId(schedule, id, trip.route), trip]))]),
+      [...live.feed.byDate].map(([date, trips]) => [date, new Map([...trips].map(([id, trip]) => [idApartFromTimetable(schedule, id, trip.route), trip]))]),
     );
     own = { schedule, feed: { ...live.feed, byDate, extras: ownExtras(schedule, live.feed.extras) } };
-    known.set(live.feed, own);
+    ownTripsByFeed.set(live.feed, own);
   }
   return { status: 'checked', feed: own.feed };
 }
