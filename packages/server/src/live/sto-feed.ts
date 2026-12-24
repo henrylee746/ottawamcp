@@ -60,7 +60,7 @@ function prefixBuses(feed: LiveBuses): LiveBuses {
 }
 
 function prefixDescriptor(trip: TripDescriptor): TripDescriptor {
-  return trip.id.startsWith(TRIP_PREFIX) ? trip : { ...trip, id: TRIP_PREFIX + trip.id };
+  return trip.liveId.startsWith(TRIP_PREFIX) ? trip : { ...trip, liveId: TRIP_PREFIX + trip.liveId };
 }
 
 /**

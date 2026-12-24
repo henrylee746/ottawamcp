@@ -64,8 +64,8 @@ export function readTripUpdates(feed: Uint8Array, options?: ReadTripUpdatesOptio
   return { at, byDate, extras };
 
   function add(trip: TripDescriptor, calls: readonly Call[]) {
-    const { id, date, route, relationship } = trip;
-    if (id === '') return;
+    const { liveId, date, route, relationship } = trip;
+    if (liveId === '') return;
     if (relationship === TRIP_ADDED || relationship === TRIP_NEW) {
       if (date === 0) return;
       const stops = calls.flatMap(({ stop, depart, arrive, skipped }) => {
@@ -91,7 +91,7 @@ export function readTripUpdates(feed: Uint8Array, options?: ReadTripUpdatesOptio
       : byStop.size > 0
         ? { kind: 'running', route, calls: bySequence, byStop }
         : { kind: 'running', route, calls: bySequence };
-    byDate.set(date, trips.set(id, liveTrip));
+    byDate.set(date, trips.set(liveId, liveTrip));
   }
 }
 

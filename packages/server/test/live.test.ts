@@ -434,7 +434,7 @@ describe('the live feed', () => {
         status: 'checked' as const,
         feed: {
           at: freshAt,
-          buses: [{ trip: { id: 'trip0', date: 20270309, route: '7', relationship: 0 }, number: '100', location: { lat: 45.4, lon: -75.7 }, bearing: 0, seenAt: busSeenAt }],
+          buses: [{ trip: { liveId: 'trip0', date: 20270309, route: '7', relationship: 0 }, number: '100', location: { lat: 45.4, lon: -75.7 }, bearing: 0, seenAt: busSeenAt }],
         },
       }),
     };
@@ -483,7 +483,7 @@ describe('the directions live_buses gives a map', () => {
   const at = async (trips: string[]) =>
     vehicles(trips.map((trip, i) => ({ trip, route: '7', number: String(4600 + i), ...place(far(1)), seen: '07:54' })));
   const extra = (id: string, stops: string[]) => ({
-    trip: { id, date: 20270309, route: '7', relationship: 8 },
+    trip: { liveId: id, date: 20270309, route: '7', relationship: 8 },
     calls: stops.map((stop, i) => ({ stop, at: unix(`08:${10 + i}`) })),
   });
   const starts = (meta: ReturnType<typeof liveBusMeta>) =>

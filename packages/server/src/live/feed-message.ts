@@ -4,8 +4,7 @@ import { toGtfsDate } from '../schedule/service-day.ts';
 /** The parts of a GTFS-realtime feed that its kinds share. Field numbers are those of gtfs-realtime.proto. */
 
 export type TripDescriptor = {
-  /** The timetable's trip id, except on trips the timetable does not have. */
-  readonly id: string;
+  readonly liveId: string;
   /** Service date, as `toGtfsDate` writes it. */
   readonly date: number;
   readonly route: string;
@@ -25,12 +24,12 @@ export function readFeed(feed: Uint8Array, kind: number, visit: (message: Uint8A
 }
 
 export function readTripDescriptor(message: Uint8Array): TripDescriptor {
-  let id = '';
+  let liveId = '';
   let date = 0;
   let route = '';
   let relationship = 0;
   readFields(message, (field, value, text) => {
-    if (field === 1 && text) id = readText(text);
+    if (field === 1 && text) liveId = readText(text);
     if (field === 3 && text) {
       const raw = readText(text);
       if (/^\d{8}$/.test(raw)) date = Number(raw);
@@ -38,7 +37,7 @@ export function readTripDescriptor(message: Uint8Array): TripDescriptor {
     if (field === 4) relationship = value;
     if (field === 5 && text) route = readText(text);
   });
-  return { id, date, route, relationship };
+  return { liveId, date, route, relationship };
 }
 
 export const readText = (bytes: Uint8Array) => Buffer.from(bytes).toString('utf8');
