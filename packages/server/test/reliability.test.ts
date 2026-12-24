@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { before, describe, test } from 'node:test';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { createLiveFeed } from '../src/live/live-feed.ts';
 import { createStoLiveFeed } from '../src/live/sto-feed.ts';
 import { readTripUpdates } from '../src/live/trip-updates.ts';
 import {
@@ -347,6 +348,41 @@ describe('recording', () => {
     reading = async () => ({ status: 'unavailable', reason: 'no key' });
     await check.check();
     assert.equal(messages.length, 2, 'the failing write is logged once, then the feed failure');
+  });
+
+  test('every timed check reads a new feed, not the copy the check before it cached', async (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    let elapsed = 0;
+    let setup = 0;
+    let checks = 0;
+    let fetches = 0;
+    const live = createLiveFeed(
+      'key',
+      async () => {
+        fetches += 1;
+        // Setting up a request takes a few ms, so the cache stamps the reading that long after the check began.
+        setup = 5;
+        return liveFeedBytes('08:00', []);
+      },
+      () => Date.parse('2027-03-09T13:00:00Z') + elapsed + setup,
+    );
+    const trips = () => {
+      checks += 1;
+      return live.trips();
+    };
+    const started = startReliability(
+      { dbPath: await buildFixtureDb(), trips, enabledByDefault: true },
+      { OTTAWA_RELIABILITY_DB: tempFile() },
+    );
+    t.after(() => started.stop());
+    for (let second = 0; second < 600; second++) {
+      elapsed += 1000;
+      setup = 0;
+      t.mock.timers.tick(1000);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.ok(checks >= 15, `the timer ran ${checks} checks in 10 minutes`);
+    assert.equal(fetches, checks);
   });
 
   test('history older than the retention is deleted', async () => {
