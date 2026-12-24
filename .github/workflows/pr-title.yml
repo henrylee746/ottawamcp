@@ -23,6 +23,13 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
         run: .github/scripts/check-pr-title.sh "$TITLE"
 
+      - name: Check the scope names every package the title releases
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/check-release-scope.mjs
+
       - name: Check no hand edits to release-owned files
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
