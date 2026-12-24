@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.5](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.4...server-v0.10.5) (2026-12-24)
+
+
+### Bug Fixes
+
+* **server:** keep a live trip apart from another route's trip with its id ([#286](https://github.com/henrylee746/ottawamcp/issues/286)) ([8003a9e](https://github.com/henrylee746/ottawamcp/commit/8003a9e5a0672d393be47bc24172f174d9d307e2))
+* **server:** read a new live feed on every recorder check ([#283](https://github.com/henrylee746/ottawamcp/issues/283)) ([6b6fb8b](https://github.com/henrylee746/ottawamcp/commit/6b6fb8b61dbfe3366d5d64c30ead4a182a02334c))
+
 ## [0.10.4](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.3...server-v0.10.4) (2026-12-24)
 
 
