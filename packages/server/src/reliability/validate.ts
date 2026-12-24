@@ -1,4 +1,5 @@
 import { distanceMeters, flatAround, type LatLon } from '../geo.ts';
+import { isSameTrip } from '../live/own-trip.ts';
 import type { LiveBus } from '../live/vehicles.ts';
 import type { Schedule, TripShape, TripTimes } from '../schedule/schedule.ts';
 import { serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
@@ -163,7 +164,7 @@ export function createValidationTracker(schedule: ValidationSchedule): Validatio
     observe(buses) {
       for (const bus of buses) {
         const times = getTimes(bus.trip.id);
-        if (!times || times.agency !== 'oc-transpo' || times.mode !== 'bus') continue;
+        if (!times || times.agency !== 'oc-transpo' || times.mode !== 'bus' || !isSameTrip(times, bus.trip.route)) continue;
         seenDates.add(bus.trip.date);
         const tripKey = `${bus.trip.date}:${bus.trip.id}`;
 

@@ -2,6 +2,7 @@ import { accessSync, constants, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { getOrSet } from '../get-or-set.ts';
 import type { LiveReading } from '../live/live-feed.ts';
+import { isSameTrip } from '../live/own-trip.ts';
 import { matchByStop } from '../live/predict.ts';
 import type { LiveCall, LiveTrip, LiveTrips } from '../live/trip-updates.ts';
 import type { Agency } from '../schedule/agency.ts';
@@ -125,6 +126,10 @@ function createFeedRecorder(history: ReliabilityHistory): FeedRecorder {
       const dayTypes = new Map<string, DayType>();
       const originOf = (date: number) => getOrSet(origins, date, () => serviceDayOrigin(fromGtfsDate(date), schedule.timezone).epochMilliseconds / 1000);
       const dayTypeOfDate = (date: number, agency: Agency) => getOrSet(dayTypes, `${agency}\0${date}`, () => resolveDayType(date, schedule, agency));
+      const timesOf = (trip: string, update: LiveTrip) => {
+        const times = schedule.tripTimes(trip);
+        return times && isSameTrip(times, update.route) ? times : null;
+      };
       const finishedTrips: TripObservations[] = [];
       const cancelled: CancelledTrip[] = [];
       const finish = (state: TripState) => {
@@ -149,7 +154,7 @@ function createFeedRecorder(history: ReliabilityHistory): FeedRecorder {
       for (const [rawDate, trips] of feed.byDate) {
         for (const [trip, update] of trips) {
           if (update.kind === 'cancelled') {
-            const times = schedule.tripTimes(trip);
+            const times = timesOf(trip, update);
             const date = rawDate === 0 ? (times ? resolveTripDate(times, feed.at, schedule.timezone) : null) : rawDate;
             if (times?.mode === 'bus' && date !== null) {
               cancelled.push({
@@ -176,7 +181,7 @@ function createFeedRecorder(history: ReliabilityHistory): FeedRecorder {
           let state = rawDate === 0 ? undatedStates.get(trip) : states.get(`${rawDate}:${trip}`);
           if (!state) {
             if (!hasNearCall(update, tripFeedAt)) continue;
-            const times = schedule.tripTimes(trip);
+            const times = timesOf(trip, update);
             const date = rawDate === 0 ? (times ? resolveTripDate(times, tripFeedAt, schedule.timezone) : null) : rawDate;
             if (date === null) continue;
             state = {

@@ -4,6 +4,7 @@ import { type BusNotice, type BusNotices, busNotices } from '../live/bus-notice.
 import { extraDestination } from '../live/extra-destination.ts';
 import { tripRun } from '../live/feed-message.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
+import { ownBuses, ownTrips } from '../live/own-trip.ts';
 import { alertsFor, type ServiceAlerts } from '../live/service-alerts.ts';
 import { predict } from '../live/predict.ts';
 import type { LiveTrips } from '../live/trip-updates.ts';
@@ -127,9 +128,11 @@ export function nextDepartures(
   const { feedEnd } = schedule;
 
   // Yesterday's service day can still run after midnight (times past 24:00:00), so start there.
-  const trips = deps.live.status === 'checked' ? deps.live.feed : null;
-  const notices = busNotices(schedule, deps.buses);
-  let found = trips && deps.buses.status === 'checked' ? extras(schedule, stop.code, route, trips, deps.buses.feed, reference) : [];
+  const live = ownTrips(schedule, deps.live);
+  const trips = live.status === 'checked' ? live.feed : null;
+  const buses = ownBuses(schedule, deps.buses);
+  const notices = busNotices(schedule, buses);
+  let found = trips && buses.status === 'checked' ? extras(schedule, stop.code, route, trips, buses.feed, reference) : [];
   const horizon = today.add({ days: SEARCH_DAYS_AHEAD });
   const lastDay = Temporal.PlainDate.compare(horizon, feedEnd) < 0 ? horizon : feedEnd;
   for (let date = today.subtract({ days: 1 }); Temporal.PlainDate.compare(date, lastDay) <= 0; date = date.add({ days: 1 })) {

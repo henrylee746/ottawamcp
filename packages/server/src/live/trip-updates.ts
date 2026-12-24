@@ -4,10 +4,11 @@ import { readFeed, readText, readTripDescriptor, type TripDescriptor } from './f
 /** Predicted times in Unix seconds. A feed often gives only one of them. */
 export type LiveCall = { readonly arrive: number | null; readonly depart: number | null; readonly skipped: boolean };
 export type LiveTrip =
-  | { readonly kind: 'cancelled' }
+  | { readonly kind: 'cancelled'; readonly route?: string }
   /** `calls` is keyed by the timetable's stop sequence; `byStop` holds calls in feed order keyed by stop id when the feed omits stop_sequence. */
   | {
       readonly kind: 'running';
+      readonly route?: string;
       readonly calls: ReadonlyMap<number, LiveCall>;
       readonly byStop?: ReadonlyMap<string, readonly LiveCall[]>;
       readonly feedAt?: number;
@@ -63,7 +64,7 @@ export function readTripUpdates(feed: Uint8Array, options?: ReadTripUpdatesOptio
   return { at, byDate, extras };
 
   function add(trip: TripDescriptor, calls: readonly Call[]) {
-    const { id, date, relationship } = trip;
+    const { id, date, route, relationship } = trip;
     if (id === '') return;
     if (relationship === TRIP_ADDED || relationship === TRIP_NEW) {
       if (date === 0) return;
@@ -86,10 +87,10 @@ export function readTripUpdates(feed: Uint8Array, options?: ReadTripUpdatesOptio
     }
     const trips = byDate.get(date) ?? new Map<string, LiveTrip>();
     const liveTrip: LiveTrip = cancelled
-      ? { kind: 'cancelled' }
+      ? { kind: 'cancelled', route }
       : byStop.size > 0
-        ? { kind: 'running', calls: bySequence, byStop }
-        : { kind: 'running', calls: bySequence };
+        ? { kind: 'running', route, calls: bySequence, byStop }
+        : { kind: 'running', route, calls: bySequence };
     byDate.set(date, trips.set(id, liveTrip));
   }
 }

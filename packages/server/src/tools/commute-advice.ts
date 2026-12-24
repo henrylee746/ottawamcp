@@ -6,6 +6,7 @@ import { getOrSet } from '../get-or-set.ts';
 import { type BusNotices, busNotices } from '../live/bus-notice.ts';
 import { tripRun } from '../live/feed-message.ts';
 import type { LiveFeed, LiveReading } from '../live/live-feed.ts';
+import { ownBuses, ownTrips } from '../live/own-trip.ts';
 import { alertsFor, type ServiceAlert, type ServiceAlertFeed } from '../live/service-alerts.ts';
 import type { Leg } from '../planner/itinerary.ts';
 import type { Network } from '../planner/network.ts';
@@ -323,8 +324,8 @@ export async function commuteAdvice(
   }
 
   const [live, buses, alertFeed, roads, lots, cycleLots] = await Promise.all([
-    deps.live.trips(),
-    deps.live.buses(),
+    deps.live.trips().then((reading) => ownTrips(schedule, reading)),
+    deps.live.buses().then((reading) => ownBuses(schedule, reading)),
     deps.alerts.alerts(input.language),
     readRoadEvents(deps.traffic, input.language),
     input.park_and_ride ? readLots(async () => (await deps.traffic.parkAndRides()).lots) : null,

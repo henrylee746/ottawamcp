@@ -4,6 +4,7 @@ import { extraDestination, extraDirections } from '../live/extra-destination.ts'
 import { type BusNotice, busNotices, busServiceDate } from '../live/bus-notice.ts';
 import { busTrack } from '../live/bus-track.ts';
 import { tripRun } from '../live/feed-message.ts';
+import { ownBuses, ownExtras, ownTrips } from '../live/own-trip.ts';
 import type { ExtraTrip, LiveTrips } from '../live/trip-updates.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
 import type { LiveBus, LiveBuses } from '../live/vehicles.ts';
@@ -87,7 +88,8 @@ const NEAR_METRES = 500;
 type FoundBus = LiveBus & { readonly run: string; readonly notice: BusNotice | null };
 
 /** The buses that match, and the first `limit` of them. */
-function findBuses(schedule: Schedule, live: LiveReading<LiveBuses>, input: z.output<typeof liveBusesInput>): { total: number; listed: FoundBus[] } {
+function findBuses(schedule: Schedule, reading: LiveReading<LiveBuses>, input: z.output<typeof liveBusesInput>): { total: number; listed: FoundBus[] } {
+  const live = ownBuses(schedule, reading);
   if (live.status === 'unavailable') return { total: 0, listed: [] };
   const wanted = input.trip_ids && new Set(input.trip_ids);
   const notices = busNotices(schedule, live);
@@ -104,7 +106,8 @@ export function liveBusMeta(
   input: z.output<typeof liveBusesInput>,
 ): LiveBusesMeta {
   const schedule = requireSchedule(deps.schedule);
-  const { live, trips } = deps;
+  const { live } = deps;
+  const trips = ownTrips(schedule, deps.trips);
   const extras = trips.status === 'checked' ? trips.feed.extras : [];
   const end = ({ name, code }: TripEnd) => ({ name, stop_code: code });
   const tracks: LiveBusesMeta['ottawamcp/tracks'] = {};
@@ -131,7 +134,7 @@ export function liveBuses(
 ): LiveBusesResult {
   const schedule = requireSchedule(deps.schedule);
   const { live } = deps;
-  const extras = deps.extras ?? [];
+  const extras = ownExtras(schedule, deps.extras ?? []);
   const check = liveCheck(live, schedule.timezone);
   const { total, listed } = findBuses(schedule, live, input);
   const sto = listed.some(({ trip }) => trip.id.startsWith('sto:'));
