@@ -119,6 +119,18 @@ describe('recording', () => {
     assert.deepEqual(history.cancellations({ route: '95', dayType: null }), [{ agency: 'oc-transpo', route: '95', date: 20270309, trip: 'wk-0800', start: 28_800 }]);
   });
 
+  test('a live trip on another route is neither a passage nor a cancellation of the timetable trip with its id', () => {
+    for (const [route, recorded] of [['95', 1], ['7', 0]] as const) {
+      const history = historyAt(tempFile());
+      const recorder = createRecorder({ history });
+      recorder.observe(feedAt('07:59', [{ ...bus([{ sequence: 1, depart: '08:00' }]), route }]), schedule, NOW);
+      recorder.observe(feedAt('08:01', []), schedule, NOW);
+      recorder.observe(feedAt('08:02', [{ trip: 'wk-0800', route, cancelled: true }]), schedule, NOW);
+      assert.equal(recordedDelays(history).length, recorded);
+      assert.equal(history.cancellations({ route: '95', dayType: null }).length, recorded);
+    }
+  });
+
   test('a bus that has not started is never early, and a delay beyond 3 hours is a feed fault', () => {
     const history = historyAt(tempFile());
     const recorder = createRecorder({ history });
@@ -851,6 +863,14 @@ describe('the reliability tool', () => {
     const result = reliabilityOutput.parse(reliability({ schedule: tenTrips, history, now: NOW }, reliabilityInput.parse({ route: '95' })));
     assert.equal(result.cancelled_share, 0.2);
     assert.match(reliabilityText(result), /Cancelled 20% of scheduled trips/);
+  });
+
+  test('a cancelled trip counts at its own hour once a new timetable gives its id to another route', () => {
+    const history = historyAt(tempFile());
+    history.recordCancellations([{ route: '95', date: 20270309, trip: 'wk-0805', start: 14 * 3600 }], NOW);
+    const tenTrips = { ...schedule, scheduledTrips: () => 10 };
+    const share = (hour: number) => reliability({ schedule: tenTrips, history, now: NOW }, reliabilityInput.parse({ route: '95', hour })).cancelled_share;
+    assert.deepEqual([share(8), share(14)], [0, 0.1]);
   });
 
   test('the text leaves cancellations out when none were recorded', () => {

@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { createLiveFeed, mergeLiveFeeds } from '../src/live/live-feed.ts';
 import { predict } from '../src/live/predict.ts';
 import { readTripDescriptor } from '../src/live/feed-message.ts';
-import { readTripUpdates } from '../src/live/trip-updates.ts';
+import { type ExtraTrip, readTripUpdates } from '../src/live/trip-updates.ts';
 import { NO_SERVICE_ALERTS } from '../src/live/service-alerts.ts';
 import { commuteAdvice, commuteAdviceInput, commuteAdviceOutput, commuteAdviceText } from '../src/tools/commute-advice.ts';
 import { liveBuses, liveBusesInput, liveBusesOutput, liveBusesText, liveBusMeta } from '../src/tools/live-buses.ts';
@@ -257,6 +257,65 @@ describe('live_buses', () => {
     const result = liveBuses({ schedule: (await line()).schedule, live: await createLiveFeed(undefined).buses() }, liveBusesInput.parse({}));
     assert.deepEqual([result.live_check.status, result.buses], ['unavailable', []]);
     assert.match(liveBusesText(result), /not available/);
+  });
+});
+
+describe('a live trip that has the id of a timetable trip on another route', () => {
+  const stray = { trip: 'trip0', route: '8', number: '4610', ...place(far(0)), seen: '07:54' };
+  const busesOf = async (city: TinyCity, input: object, extras: ExtraTrip[] = []) =>
+    liveBusesOutput.parse(liveBuses({ schedule: city.schedule, live: await vehicles([stray]), extras }, liveBusesInput.parse(input))).buses;
+
+  test('gives its bus no destination, direction or notice of that trip', async () => {
+    const city = await line();
+    const live = await vehicles([stray]);
+    assert.deepEqual((await busesOf(city, {})).map((bus) => [bus.route, bus.headsign, bus.bus_notice]), [['8', null, null]]);
+    const meta = liveBusMeta({ schedule: city.schedule, live, trips: OFF }, liveBusesInput.parse({ route: '8' }));
+    assert.deepEqual(meta['ottawamcp/bus_directions'], {});
+  });
+
+  test('its bus is found by its own trip_id, not by that of the timetable trip', async () => {
+    const city = await line();
+    const [departure] = (await board(city, 'C', [], { limit: 1 })).departures;
+    assert.deepEqual(await busesOf(city, { trip_ids: [departure!.trip_id] }), []);
+    const [bus] = await busesOf(city, { route: '8' });
+    assert.deepEqual(await busesOf(city, { trip_ids: [bus!.trip_id] }), [bus]);
+  });
+
+  test('changes no departure of that trip, and one with that route or no route does', async () => {
+    const city = await line();
+    const first = async (update: Omit<Update, 'trip'>) => rows(await board(city, 'C', [{ trip: 'trip0', ...update }], { limit: 1 }))[0];
+    const late = { calls: [{ sequence: 1, arrive: '08:04' }] };
+    assert.equal(await first({ ...late, route: '8' }), '08:10 (08:10) scheduled');
+    assert.equal(await first({ cancelled: true, route: '8' }), '08:10 (08:10) scheduled');
+    for (const route of ['7', '']) {
+      assert.equal(await first({ ...late, route }), '08:14 (08:10) predicted');
+      assert.equal(await first({ cancelled: true, route }), '08:10 (08:10) cancelled');
+    }
+  });
+
+  test('its bus gives that trip no notice', async () => {
+    const city = await line();
+    const notice = async (route: string) => (await board(city, 'C', [], { limit: 1 }, NOW, [{ ...stray, route }])).departures[0]?.bus_notice;
+    assert.deepEqual(await notice('7'), { state: 'waiting_to_start' });
+    assert.deepEqual(await notice('8'), { state: 'no_bus_yet' });
+  });
+
+  test('changes no planned ride on that trip', async () => {
+    const city = await line();
+    const trip = { from: city.stop('A'), to: city.stop('B'), limit: 1 };
+    const update = { trip: 'trip1', calls: [{ sequence: 0, depart: '08:09' }] };
+    assert.deepEqual(rides(await advise(city, [{ ...update, route: '7' }], trip)), ['A 08:09 - B 08:19']);
+    assert.deepEqual(rides(await advise(city, [{ ...update, route: '8' }], trip)), ['A 08:05 - B 08:15']);
+    assert.deepEqual(rides(await advise(city, [{ trip: 'trip1', route: '8', cancelled: true }], trip)), ['A 08:05 - B 08:15']);
+  });
+
+  test('keeps its own destination and bus when it is an extra trip', async () => {
+    const city = await line();
+    const update: Update = { trip: 'trip0', extra: { route: '8' }, calls: [{ stop: 'B', arrive: '08:01' }, { stop: 'A', arrive: '08:07' }] };
+    const extra = (await board(city, 'B', [update], {}, NOW, [stray])).departures.find(({ status }) => status === 'extra');
+    const live = await feed([update]).trips();
+    const found = await busesOf(city, { trip_ids: [extra!.trip_id] }, live.status === 'checked' ? [...live.feed.extras] : []);
+    assert.deepEqual([extra!.headsign, found.map((bus) => [bus.bus_number, bus.headsign])], ['A', [['4610', 'A']]]);
   });
 });
 
