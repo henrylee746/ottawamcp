@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#284': {
+    en: 'A bus leaving in the next 45 minutes with no live prediction now reads “Scheduled” on the plan page, instead of showing no status.',
+    fr: 'Un autobus qui part dans les 45 prochaines minutes sans prévision en temps réel affiche maintenant « À l’horaire » sur la page de planification, au lieu de n’afficher aucun état.',
+  },
   '#281': {
     en: 'A planned bus ride whose trip has just reached its start time, with no bus reporting yet, now reads “Due to start”, instead of “Live, on time”.',
     fr: 'Dans un trajet planifié, un voyage d’autobus dont l’heure de départ vient d’arriver, sans autobus signalé pour l’instant, affiche maintenant « Départ attendu », au lieu de « En temps réel, à l’heure ».',
