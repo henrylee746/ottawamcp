@@ -154,6 +154,12 @@ const rideLegOutput = z.object({
   before_start_time: z
     .boolean()
     .describe('True when the trip is due to leave its first stop after now. A live time that matches the timetable then only repeats it, so the bus is not yet known to be on time.'),
+  due_to_start: z
+    .boolean()
+    .describe(
+      'True when this bus trip’s start time has just passed and no bus reports running it yet, before bus_notice says no_bus_yet. ' +
+        'A live time that matches the timetable does not show that the trip has started.',
+    ),
   wheelchair_accessible: WheelchairSchema.describe('Whether this vehicle takes a wheelchair, as OC Transpo publishes it. unknown when it does not say.'),
   road_events: z.array(roadEventOutput).describe('City road events on this part of the route. Only looked up for buses.'),
   service_alerts: z
@@ -250,7 +256,7 @@ const rideLegReply = rideLegOutput
     road_events: z.array(roadEventOutput.partial({ message: true, lanes: true })),
     service_alerts: z.array(serviceAlertOutput.partial({ description: true, url: true })),
   })
-  .partial({ scheduled_depart: true, scheduled_arrive: true, wheelchair_accessible: true, road_events: true, service_alerts: true, before_start_time: true, late_share: true, trips: true, bus_notice: true });
+  .partial({ scheduled_depart: true, scheduled_arrive: true, wheelchair_accessible: true, road_events: true, service_alerts: true, before_start_time: true, due_to_start: true, late_share: true, trips: true, bus_notice: true });
 const walkLegReply = walkLegOutput.extend({ from: stopReply.nullable(), to: stopReply.nullable() });
 const bikeLegReply = bikeLegOutput.extend({ from: stopReply.nullable(), to: stopReply.nullable() });
 export const commuteAdviceReply = commuteAdviceOutput.extend({
@@ -413,13 +419,14 @@ function briefly(result: CommuteAdviceResult): CommuteAdviceReply {
   });
   const leg = (item: LegResult): CommuteAdviceReply['options'][number]['legs'][number] => {
     if (item.kind === 'walk' || item.kind === 'bike') return { ...item, from: item.from && stop(item.from), to: item.to && stop(item.to) };
-    const { scheduled_depart, scheduled_arrive, wheelchair_accessible, road_events, service_alerts, late_share, trips, bus_notice, before_start_time, ...rest } = item;
+    const { scheduled_depart, scheduled_arrive, wheelchair_accessible, road_events, service_alerts, late_share, trips, bus_notice, before_start_time, due_to_start, ...rest } = item;
     return {
       ...rest,
       from: stop(item.from),
       to: stop(item.to),
       ...(item.status === 'scheduled' ? {} : { scheduled_depart, scheduled_arrive }),
       ...(item.status === 'predicted' && before_start_time ? { before_start_time } : {}),
+      ...(item.status === 'predicted' && due_to_start ? { due_to_start } : {}),
       ...(wheelchair_accessible === 'unknown' ? {} : { wheelchair_accessible }),
       ...(bus_notice === null ? {} : { bus_notice }),
       ...(road_events.length === 0 ? {} : { road_events: road_events.map(({ message, lanes, ...event }) => event) }),
@@ -677,6 +684,7 @@ function describeLeg(leg: Leg, path: Path, { now, timetable, events, alerts, tim
       : [];
   const fromPlatform = timetable.platform(pattern.stops[fromPosition]!);
   const stopKey = trip.agency === 'oc-transpo' ? fromPlatform.code : fromPlatform.gtfsId;
+  const beforeStartTime = leg.trip.start + leg.trip.timing.depart[0]! > now;
   return {
     kind: 'ride',
     agency: trip.agency,
@@ -691,7 +699,8 @@ function describeLeg(leg: Leg, path: Path, { now, timetable, events, alerts, tim
     arrive: iso(leg.arrive),
     scheduled_depart: iso(leg.trip.start + leg.trip.timing.depart[fromPosition]!),
     scheduled_arrive: iso(leg.trip.start + leg.trip.timing.arrive[toPosition]!),
-    before_start_time: leg.trip.start + leg.trip.timing.depart[0]! > now,
+    before_start_time: beforeStartTime,
+    due_to_start: !beforeStartTime && notices.awaitingFirstReport(leg.trip.date, trip.gtfs_id),
     wheelchair_accessible: trip.wheelchair,
     road_events: onPath.map(({ event, distance, timing }) => ({
       id: event.id,
@@ -888,9 +897,10 @@ function legLines(leg: CommuteAdviceReply['options'][number]['legs'][number], cl
   const wheelchair = Object.entries({ vehicle: leg.wheelchair_accessible, 'boarding stop': leg.from.wheelchair_boarding, 'exit stop': leg.to.wheelchair_boarding })
     .filter(([, access]) => access !== undefined && access !== 'unknown')
     .map(([what, access]) => `${what} ${access}`);
+  const onTime = leg.before_start_time ? 'not started yet' : leg.due_to_start ? 'due to start' : undefined;
   return [
     `   ${clock(leg.depart)} ${route} to ${leg.headsign} from ${stopName(leg.from)}, off at ${stopName(leg.to)} ${clock(leg.arrive)} ` +
-      `(${withBusNotice(lateness(leg.status, leg.scheduled_depart ?? leg.depart, leg.depart, leg.before_start_time), leg.bus_notice)})${wheelchair.length > 0 ? `, wheelchair: ${wheelchair.join(', ')}` : ''}${leg.late_share === undefined ? '' : `, late ${Math.round(leg.late_share * 100)}% of ${leg.trips} trips`}`,
+      `(${withBusNotice(lateness(leg.status, leg.scheduled_depart ?? leg.depart, leg.depart, onTime), leg.bus_notice)})${wheelchair.length > 0 ? `, wheelchair: ${wheelchair.join(', ')}` : ''}${leg.late_share === undefined ? '' : `, late ${Math.round(leg.late_share * 100)}% of ${leg.trips} trips`}`,
     ...(leg.road_events ?? []).map((event) => {
       const timing = {
         in_effect: 'scheduled during this ride',

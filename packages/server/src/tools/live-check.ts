@@ -27,11 +27,11 @@ export function minutesLate(scheduled: string, expected: string): number {
   return minute(expected) - minute(scheduled);
 }
 
-/** "scheduled", "not started yet", "live, on time", "live, 4 min late" or "live, 2 min early", in minutes as a clock shows them. */
-export function lateness(status: 'predicted' | 'scheduled', scheduled: string, expected: string, beforeStartTime = false): string {
+/** "scheduled", "live, 4 min late" or "live, 2 min early", in minutes as a clock shows them. `onTime` words a prediction that matches. */
+export function lateness(status: 'predicted' | 'scheduled', scheduled: string, expected: string, onTime = 'live, on time'): string {
   if (status === 'scheduled') return 'scheduled';
   const late = minutesLate(scheduled, expected);
-  if (late === 0) return beforeStartTime ? 'not started yet' : 'live, on time';
+  if (late === 0) return onTime;
   return `live, ${Math.abs(late)} min ${late > 0 ? 'late' : 'early'}`;
 }
 
