@@ -163,10 +163,10 @@ export function createValidationTracker(schedule: ValidationSchedule): Validatio
   return {
     observe(buses) {
       for (const bus of buses) {
-        const times = getTimes(bus.trip.id);
+        const times = getTimes(bus.trip.liveId);
         if (!times || times.agency !== 'oc-transpo' || times.mode !== 'bus' || !isSameTrip(times, bus.trip.route)) continue;
         seenDates.add(bus.trip.date);
-        const tripKey = `${bus.trip.date}:${bus.trip.id}`;
+        const tripKey = `${bus.trip.date}:${bus.trip.liveId}`;
 
         const origin = getOrigin(bus.trip.date);
         const nearby: { sequence: number; stop: string; diff: number }[] = [];
@@ -190,7 +190,7 @@ export function createValidationTracker(schedule: ValidationSchedule): Validatio
           }
         }
 
-        const cachedShape = getShape(bus.trip.id);
+        const cachedShape = getShape(bus.trip.liveId);
         if (cachedShape) {
           const samples = shapeSamples.get(tripKey) ?? [];
           if (!samples.some((sample) => sample.seenAt === bus.seenAt)) {

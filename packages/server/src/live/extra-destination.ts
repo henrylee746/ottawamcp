@@ -1,8 +1,8 @@
 import type { Schedule, TripDirection } from '../schedule/schedule.ts';
-import type { ExtraTrip } from './trip-updates.ts';
+import type { OwnExtraTrip } from './own-trip.ts';
 
 /** The timetable name of an extra trip's last stop, or null when that stop is not in the timetable. */
-export function extraDestination(schedule: Schedule, extras: readonly ExtraTrip[], tripId: string): string | null {
+export function extraDestination(schedule: Schedule, extras: readonly OwnExtraTrip[], tripId: string): string | null {
   const found = extras.find((extra) => extra.trip.id === tripId);
   const stop = found?.calls.at(-1)?.stop;
   return stop === undefined ? null : schedule.stopName(stop, tripId.startsWith('sto:') ? 'sto' : 'oc-transpo');
@@ -13,7 +13,7 @@ export function extraDestination(schedule: Schedule, extras: readonly ExtraTrip[
  * that also end where it does, when any do. The feed lists only the stops still ahead, so more than one can fit.
  * Empty when none does.
  */
-export function extraDirections(schedule: Schedule, extras: readonly ExtraTrip[], tripId: string): TripDirection[] {
+export function extraDirections(schedule: Schedule, extras: readonly OwnExtraTrip[], tripId: string): TripDirection[] {
   const found = extras.find((extra) => extra.trip.id === tripId);
   const last = found?.calls.at(-1)?.stop;
   if (!found || last === undefined) return [];
