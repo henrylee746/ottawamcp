@@ -176,13 +176,13 @@ export function createStoCheck(schedule: CheckSchedule, history: ReliabilityHist
 
     buses(buses: readonly LiveBus[]) {
       for (const bus of buses) {
-        const times = timesOf(bus.trip.id);
+        const times = timesOf(bus.trip.liveId);
         if (!times || times.agency !== 'sto' || times.mode !== 'bus') continue;
-        let shape = shapes.get(bus.trip.id);
+        let shape = shapes.get(bus.trip.liveId);
         if (shape === undefined) {
-          const found = schedule.tripShape(bus.trip.id);
+          const found = schedule.tripShape(bus.trip.liveId);
           shape = found ? { stopMetres: found.stopMetres, points: found.points, starts: shapeSegmentStarts(found.points), samples: [] } : null;
-          shapes.set(bus.trip.id, shape);
+          shapes.set(bus.trip.liveId, shape);
         }
         if (!shape || shape.samples.some((sample) => sample.seenAt === bus.seenAt)) continue;
         const projected = projectOntoShape(bus.location, shape.points, shape.starts, shape.samples.at(-1)?.metres);

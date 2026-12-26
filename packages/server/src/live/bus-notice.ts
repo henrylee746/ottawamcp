@@ -4,7 +4,7 @@ import type { Schedule } from '../schedule/schedule.ts';
 import { fromGtfsDate, serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
 import { tripRun } from './feed-message.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from './live-feed.ts';
-import type { LiveBus, LiveBuses } from './vehicles.ts';
+import type { OwnBus, OwnBuses } from './own-trip.ts';
 
 /** What a rider should know about the bus of a trip that its predicted time does not say. */
 export type BusNotice =
@@ -23,7 +23,7 @@ type Run = { readonly start: number; readonly end: number; readonly first: LatLo
 
 export type BusNotices = {
   forRun(date: number, gtfsId: string): BusNotice | null;
-  forBus(bus: LiveBus): BusNotice | null;
+  forBus(bus: OwnBus): BusNotice | null;
   /** No bus reports the run, and it is too soon after its start for no_bus_yet to say so. Callers check that the start has passed. */
   awaitingFirstReport(date: number, gtfsId: string): boolean;
 };
@@ -32,11 +32,11 @@ type NoticeSchedule = Pick<Schedule, 'timezone' | 'tripEnds'>;
 
 const NONE: BusNotices = { forRun: () => null, forBus: () => null, awaitingFirstReport: () => false };
 
-export function busNotices(schedule: NoticeSchedule, live: LiveReading<LiveBuses>): BusNotices {
+export function busNotices(schedule: NoticeSchedule, live: LiveReading<OwnBuses>): BusNotices {
   if (live.status !== 'checked') return NONE;
   const { feed } = live;
-  const atOf = (bus: LiveBus) => bus.feedAt ?? feed.at;
-  const byRun = new Map<string, LiveBus>();
+  const atOf = (bus: OwnBus) => bus.feedAt ?? feed.at;
+  const byRun = new Map<string, OwnBus>();
   const feedAtByAgency = new Map<Agency, number>();
   for (const bus of feed.buses) {
     feedAtByAgency.set(agencyOf(bus.trip.id), atOf(bus));
@@ -71,7 +71,7 @@ export function busNotices(schedule: NoticeSchedule, live: LiveReading<LiveBuses
   };
 }
 
-function withBus(trip: Run, bus: LiveBus, at: number): BusNotice | null {
+function withBus(trip: Run, bus: OwnBus, at: number): BusNotice | null {
   const fromFirst = distanceMeters(bus.location, trip.first);
   if (fromFirst <= AT_END_METRES && bus.seenAt > trip.start && at <= (trip.start + trip.end) / 2) {
     return { state: 'waiting_to_start' };
@@ -87,7 +87,7 @@ function withBus(trip: Run, bus: LiveBus, at: number): BusNotice | null {
 
 const agencyOf = (tripId: string): Agency => (tripId.startsWith('sto:') ? 'sto' : 'oc-transpo');
 
-export function busServiceDate(schedule: NoticeSchedule, bus: LiveBus): number {
+export function busServiceDate(schedule: NoticeSchedule, bus: OwnBus): number {
   if (bus.trip.date !== 0) return bus.trip.date;
   const calDate = Temporal.Instant.fromEpochMilliseconds(bus.seenAt * 1000).toZonedDateTimeISO(schedule.timezone).toPlainDate();
   const ends = schedule.tripEnds(bus.trip.id);

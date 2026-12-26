@@ -34,7 +34,7 @@ export function readPositions(bytes: Uint8Array): { readonly at: number; readonl
     readFields(message, (field, value, nested) => {
       if (field === 5) seenAt = value;
       if (!nested) return;
-      if (field === 1) trip = readTripDescriptor(nested).id;
+      if (field === 1) trip = readTripDescriptor(nested).liveId;
       if (field === 2) readFields(nested, (part, degrees) => void (part === 1 ? (lat = degrees) : part === 2 ? (lon = degrees) : null));
       if (field === 7) stopId = readText(nested);
     });

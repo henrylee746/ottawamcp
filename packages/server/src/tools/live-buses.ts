@@ -4,10 +4,10 @@ import { extraDestination, extraDirections } from '../live/extra-destination.ts'
 import { type BusNotice, busNotices, busServiceDate } from '../live/bus-notice.ts';
 import { busTrack } from '../live/bus-track.ts';
 import { tripRun } from '../live/feed-message.ts';
-import { ownBuses, ownExtras, ownTrips } from '../live/own-trip.ts';
+import { type OwnBus, ownBuses, ownExtras, ownTrips } from '../live/own-trip.ts';
 import type { ExtraTrip, LiveTrips } from '../live/trip-updates.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
-import type { LiveBus, LiveBuses } from '../live/vehicles.ts';
+import type { LiveBuses } from '../live/vehicles.ts';
 import type { Schedule, StopSummary, TripEnd } from '../schedule/schedule.ts';
 import { stoCreditFor } from '../sto-credit.ts';
 import { busNoticeOutput, liveCheck, liveCheckOutput } from './live-check.ts';
@@ -85,7 +85,7 @@ export const liveBusesDescription =
 
 const NEAR_METRES = 500;
 
-type FoundBus = LiveBus & { readonly run: string; readonly notice: BusNotice | null };
+type FoundBus = OwnBus & { readonly run: string; readonly notice: BusNotice | null };
 
 /** The buses that match, and the first `limit` of them. */
 function findBuses(schedule: Schedule, reading: LiveReading<LiveBuses>, input: z.output<typeof liveBusesInput>): { total: number; listed: FoundBus[] } {

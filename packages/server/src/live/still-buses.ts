@@ -11,7 +11,7 @@ export function stillBuses(forgetAfterSeconds: number): (feed: LiveBuses) => Liv
   const seen = new Map<string, Still>();
   return (feed) => {
     const buses = feed.buses.map((bus): LiveBus => {
-      const key = `${bus.number || bus.trip.id}\0${bus.trip.id}`;
+      const key = `${bus.number || bus.trip.liveId}\0${bus.trip.liveId}`;
       const still = next(seen.get(key), bus);
       seen.set(key, still);
       return { ...bus, stillSince: still.since };

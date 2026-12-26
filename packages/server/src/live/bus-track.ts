@@ -2,9 +2,8 @@ import { flatAround, type LatLon } from '../geo.ts';
 import { MAX_OFF_SHAPE_METRES, shapeSegmentStarts } from '../reliability/validate.ts';
 import type { Schedule } from '../schedule/schedule.ts';
 import { busServiceDate } from './bus-notice.ts';
+import type { OwnBus, OwnTrips } from './own-trip.ts';
 import { ESTIMATE_METHODS, metresAt, scheduledCalls, timeline, timelineShift } from './position-estimate.ts';
-import type { LiveTrips } from './trip-updates.ts';
-import type { LiveBus } from './vehicles.ts';
 
 /** Where a bus is at `at`, in Unix seconds. `metres` are along its trip's shape. */
 export type TrackPoint = [at: number, metres: number, lon: number, lat: number];
@@ -30,7 +29,7 @@ export function placeReport(points: readonly LatLon[], starts: readonly number[]
 }
 
 /** Null when the feed predicts no time for the trip, the timetable has no such bus trip, or `placeReport` finds no place for the bus. */
-export function busTrack(schedule: Pick<Schedule, 'timezone' | 'tripEnds' | 'tripTimes' | 'tripShape'>, trips: LiveTrips, bus: LiveBus): BusTrack | null {
+export function busTrack(schedule: Pick<Schedule, 'timezone' | 'tripEnds' | 'tripTimes' | 'tripShape'>, trips: OwnTrips, bus: OwnBus): BusTrack | null {
   const { id } = bus.trip;
   const date = busServiceDate(schedule, bus);
   const update = trips.byDate.get(date)?.get(id) ?? trips.byDate.get(0)?.get(id);

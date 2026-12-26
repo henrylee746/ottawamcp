@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { ToolError } from '../src/errors.ts';
 import { extraDestination } from '../src/live/extra-destination.ts';
+import { ownExtras } from '../src/live/own-trip.ts';
 import { createLiveFeed, mergeLiveFeeds } from '../src/live/live-feed.ts';
 import { createStoLiveFeed, stoRequestUrl } from '../src/live/sto-feed.ts';
 import { liveFeedBytes, unix, vehicleFeedBytes } from './live-feed-bytes.ts';
@@ -243,7 +244,7 @@ test('after-midnight STO trips resolve to yesterday service day for updates and 
       at: nowSec,
       buses: [
         {
-          trip: { id: 'sto:night-trip', date: 0, route: '15', relationship: 0 },
+          trip: { liveId: 'sto:night-trip', date: 0, route: '15', relationship: 0 },
           number: '8499',
           location: { lat: 45.4292, lon: -75.7185 },
           bearing: 90,
@@ -296,15 +297,15 @@ test('STO extra trips do not leak into OC Transpo next_departures and extraDesti
   const schedule = await scheduleOf([OC, STO]);
   const at = unix('07:30');
   const stoExtra = {
-    trip: { id: 'sto:-900', date: 20270309, route: '15', relationship: 8 },
+    trip: { liveId: 'sto:-900', date: 20270309, route: '15', relationship: 8 },
     calls: [{ stop: 'RA', at: unix('08:10') }],
   };
   const ocExtra = {
-    trip: { id: '-900', date: 20270309, route: '1', relationship: 8 },
+    trip: { liveId: '-900', date: 20270309, route: '1', relationship: 8 },
     calls: [{ stop: 'RA', at: unix('08:10') }],
   };
-  assert.equal(extraDestination(schedule, [stoExtra], 'sto:-900'), 'BANK/SOMERSET');
-  assert.equal(extraDestination(schedule, [ocExtra], '-900'), 'RIDEAU A');
+  assert.equal(extraDestination(schedule, ownExtras(schedule, [stoExtra]), 'sto:-900'), 'BANK/SOMERSET');
+  assert.equal(extraDestination(schedule, ownExtras(schedule, [ocExtra]), '-900'), 'RIDEAU A');
 
   const departures = nextDepartures(
     {

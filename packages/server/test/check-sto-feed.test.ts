@@ -38,7 +38,7 @@ test('counts why passed stops went unrecorded and compares the rest with the bus
     const feed: LiveTrips = { at, extras: [], byDate: new Map([[0, new Map(byStop.size > 0 ? [['sto:t1', { kind: 'running', calls: new Map(), byStop }]] : [])]]) };
     check.trips(feed, Temporal.Instant.fromEpochMilliseconds(at * 1000));
     const travelled = Math.min(4, Math.max(0, (at - unix('08:00:00')) / 300));
-    check.buses([{ trip: { id: 'sto:t1', date: 0, relationship: 0 } as never, number: '1', location: { lat: 45.42, lon: -75.7 + travelled * 0.005 }, bearing: null, seenAt: at }]);
+    check.buses([{ trip: { liveId: 'sto:t1', date: 0, relationship: 0 } as never, number: '1', location: { lat: 45.42, lon: -75.7 + travelled * 0.005 }, bearing: null, seenAt: at }]);
   }
 
   const report = check.report();

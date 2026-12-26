@@ -4,7 +4,7 @@ import { type BusNotice, type BusNotices, busNotices } from '../live/bus-notice.
 import { extraDestination } from '../live/extra-destination.ts';
 import { tripRun } from '../live/feed-message.ts';
 import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
-import { ownBuses, ownTrips } from '../live/own-trip.ts';
+import { type OwnBuses, ownBuses, type OwnTrips, ownTrips } from '../live/own-trip.ts';
 import { alertsFor, type ServiceAlerts } from '../live/service-alerts.ts';
 import { predict } from '../live/predict.ts';
 import type { LiveTrips } from '../live/trip-updates.ts';
@@ -229,7 +229,7 @@ function nextBoundary(found: readonly Found[], limit: number): Temporal.Instant 
  * Calls at this stop, still to come, of trips OC Transpo added. Only those with a bus reporting its position count: the feed
  * also adds trips that no bus runs, some of them copies of a scheduled trip. They are buses, as the O-Train is not in the live feed.
  */
-function extras(schedule: Schedule, code: StopCode, route: string | null, trips: LiveTrips, buses: LiveBuses, reference: Temporal.Instant): Found[] {
+function extras(schedule: Schedule, code: StopCode, route: string | null, trips: OwnTrips, buses: OwnBuses, reference: Temporal.Instant): Found[] {
   const platforms = schedule.platforms(code);
   const reporting = new Set(
     buses.buses.filter((bus) => (bus.feedAt ?? buses.at) - bus.seenAt <= MAX_AGE_SECONDS).map(({ trip }) => tripRun(trip.date, trip.id)),

@@ -116,13 +116,13 @@ describe('delay validation', () => {
       const tracker = createValidationTracker(schedule);
       tracker.observe([
         // Route 7 at S1 within 50 m at 08:01:00 (diff 0s vs recorded +60s)
-        { trip: { id: 't7-0800', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.7 }, bearing: 90, seenAt: unix('08:01:00') },
+        { trip: { liveId: 't7-0800', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.7 }, bearing: 90, seenAt: unix('08:01:00') },
         // Route 7 straddling S2 (-75.6936): ~200m before S2 at 08:06:30 and ~200m past S2 at 08:07:30 -> interpolated 08:07:00 (diff 0s), while neither is within 50 m!
-        { trip: { id: 't7-0800', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.6962 }, bearing: 90, seenAt: unix('08:06:30') },
-        { trip: { id: 't7-0800', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.6910 }, bearing: 90, seenAt: unix('08:07:30') },
+        { trip: { liveId: 't7-0800', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.6962 }, bearing: 90, seenAt: unix('08:06:30') },
+        { trip: { liveId: 't7-0800', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.6910 }, bearing: 90, seenAt: unix('08:07:30') },
         // Route 95 within 50 m of S2 at 09:07:00 (measured +120s vs recorded +180s -> diff 60s)
-        { trip: { id: 't95-0900', date: 20270309, route: '95', relationship: 0 }, number: '2', location: { lat: 45.42, lon: -75.6936 }, bearing: 90, seenAt: unix('09:07:00') },
-        { trip: { id: 't7-0800', date: 20270309, route: '8', relationship: 0 }, number: '3', location: { lat: 45.42, lon: -75.6872 }, bearing: 90, seenAt: unix('08:12:00') },
+        { trip: { liveId: 't95-0900', date: 20270309, route: '95', relationship: 0 }, number: '2', location: { lat: 45.42, lon: -75.6936 }, bearing: 90, seenAt: unix('09:07:00') },
+        { trip: { liveId: 't7-0800', date: 20270309, route: '8', relationship: 0 }, number: '3', location: { lat: 45.42, lon: -75.6872 }, bearing: 90, seenAt: unix('08:12:00') },
       ]);
 
       const report = tracker.report(history, { startSec: unix('08:00:00'), endSec: unix('09:15:00') });
@@ -206,8 +206,8 @@ describe('delay validation', () => {
       const tracker = createValidationTracker(schedule);
       // Out-of-order samples: return visit arrives first at 08:45, then early visit at 08:00.
       tracker.observe([
-        { trip: { id: 'loop-1', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.7 }, bearing: 90, seenAt: unix('08:45:00') },
-        { trip: { id: 'loop-1', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.7 }, bearing: 90, seenAt: unix('08:00:00') },
+        { trip: { liveId: 'loop-1', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.7 }, bearing: 90, seenAt: unix('08:45:00') },
+        { trip: { liveId: 'loop-1', date: 20270309, route: '7', relationship: 0 }, number: '1', location: { lat: 45.42, lon: -75.7 }, bearing: 90, seenAt: unix('08:00:00') },
       ]);
       const report = tracker.report(history, { startSec: unix('07:55:00'), endSec: unix('08:50:00') });
       assert.equal(report.near50m.matchedObservations, 2);
