@@ -2,18 +2,20 @@
   "model": "claude-sonnet-5-5",
   "tools": "ottawa",
   "runner": "claude -p",
-  "ranAt": "2026-12-20T08:08:41.144Z",
+  "ranAt": "2026-12-27T08:07:11.411Z",
   "feed": {
-    "timetableImportedAt": "2026-12-20T08:00:49.198Z",
-    "timetableLastModified": "Sun, 20 Dec 2026 00:06:11 GMT",
+    "timetableImportedAt": "2026-12-27T08:03:41.543Z",
+    "timetableLastModified": "Wed, 23 Dec 2026 23:29:58 GMT",
     "serviceDate": "2027-01-19",
-    "parkAndRideFetchedAt": "2026-12-20T08:01:19.400Z"
+    "parkAndRideFetchedAt": "2026-12-27T08:04:25.379Z"
   },
   "allowedTools": [
     "find_place",
     "find_stop",
     "find_route",
+    "route_schedule",
     "next_departures",
+    "stop_schedule",
     "live_buses",
     "road_events",
     "park_and_ride",
@@ -23,8 +25,8 @@
   ],
   "summary": {
     "total": 36,
-    "correct": 35,
-    "accuracy": 0.9722222222222222,
+    "correct": 34,
+    "accuracy": 0.9444444444444444,
     "noAnswerLine": 0,
     "byCategory": {
       "stop-code": {
@@ -45,7 +47,7 @@
       },
       "timetable": {
         "total": 12,
-        "correct": 11
+        "correct": 10
       },
       "park-and-ride": {
         "total": 4,
@@ -55,17 +57,17 @@
     "byLanguage": {
       "en": {
         "total": 28,
-        "correct": 27
+        "correct": 26
       },
       "fr": {
         "total": 8,
         "correct": 8
       }
     },
-    "meanMs": 3215,
-    "toolCalls": 43,
-    "inputTokens": 673784,
-    "outputTokens": 7872
+    "meanMs": 3183,
+    "toolCalls": 44,
+    "inputTokens": 785584,
+    "outputTokens": 7204
   },
   "results": [
     {
@@ -76,10 +78,10 @@
         "kind": "exact",
         "value": "3011"
       },
-      "reply": "Tunney's Pasture station has stop code 3011. The stop lookup returned one entry for the station, and it covers all of its platforms.\n\nANSWER: 3011",
+      "reply": "Tunney's Pasture station has stop code 3011. The stop lookup returned it as a single entry covering O-Train Line 1 and the buses that serve the station.\n\nANSWER: 3011",
       "answer": "3011",
       "correct": true,
-      "ms": 2584,
+      "ms": 2992,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -88,8 +90,8 @@
           }
         }
       ],
-      "inputTokens": 16182,
-      "outputTokens": 121
+      "inputTokens": 20349,
+      "outputTokens": 130
     },
     {
       "id": "q02",
@@ -99,10 +101,10 @@
         "kind": "exact",
         "value": "3023"
       },
-      "reply": "Hurdman station's stop code is 3023. The stop lookup returned it as a single entry for the whole station, which serves O-Train Line 1 and many bus routes.\n\nANSWER: 3023",
+      "reply": "The OC Transpo stop code for HURDMAN station is 3023. I got it from a stop lookup, which returned a single Hurdman entry covering O-Train Line 1 and many bus routes.\n\nANSWER: 3023",
       "answer": "3023",
       "correct": true,
-      "ms": 2853,
+      "ms": 2834,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -111,8 +113,8 @@
           }
         }
       ],
-      "inputTokens": 15882,
-      "outputTokens": 127
+      "inputTokens": 20024,
+      "outputTokens": 137
     },
     {
       "id": "q03",
@@ -122,10 +124,10 @@
         "kind": "exact",
         "value": "3068"
       },
-      "reply": "The LIMEBANK station (O-Train Line 2) has stop code 3068.\n\nANSWER: 3068",
+      "reply": "The LIMEBANK station (O-Train Line 2 and several bus routes) has stop code 3068.\n\nANSWER: 3068",
       "answer": "3068",
       "correct": true,
-      "ms": 2255,
+      "ms": 2567,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -134,8 +136,8 @@
           }
         }
       ],
-      "inputTokens": 15934,
-      "outputTokens": 99
+      "inputTokens": 20078,
+      "outputTokens": 106
     },
     {
       "id": "q04",
@@ -145,10 +147,10 @@
         "kind": "exact",
         "value": "3060"
       },
-      "reply": "Le code d'arrêt de la station BAYVIEW est 3060. Elle est desservie par les lignes 1 et 2 de l'O-Train et par plusieurs autobus.\n\nANSWER: 3060",
+      "reply": "Le code d'arrêt de la station BAYVIEW est 3060. Cet arrêt dessert les lignes 1 et 2 de l'O-Train, ainsi que plusieurs lignes d'autobus.\n\nANSWER: 3060",
       "answer": "3060",
       "correct": true,
-      "ms": 2472,
+      "ms": 2705,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -157,8 +159,8 @@
           }
         }
       ],
-      "inputTokens": 15781,
-      "outputTokens": 133
+      "inputTokens": 19927,
+      "outputTokens": 144
     },
     {
       "id": "q05",
@@ -168,10 +170,10 @@
         "kind": "exact",
         "value": "MACKENZIE KING"
       },
-      "reply": "OC Transpo stop 3000 is named MACKENZIE KING. That's how the stop lookup returns it, in capitals. I haven't seen the sign itself.\n\nANSWER: MACKENZIE KING",
+      "reply": "Stop 3000 is named MACKENZIE KING.\n\nANSWER: MACKENZIE KING",
       "answer": "MACKENZIE KING",
       "correct": true,
-      "ms": 2694,
+      "ms": 2395,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -181,8 +183,8 @@
           }
         }
       ],
-      "inputTokens": 15688,
-      "outputTokens": 152
+      "inputTokens": 19848,
+      "outputTokens": 117
     },
     {
       "id": "q06",
@@ -192,10 +194,10 @@
         "kind": "exact",
         "value": "UOTTAWA"
       },
-      "reply": "Stop 3021 is named \"UOTTAWA\". OC Transpo prints it in capitals, and it's the uOttawa O-Train station on Line 1. Routes 39, 45, 56 and 105 also serve it.\n\nANSWER: UOTTAWA",
+      "reply": "Stop 3021 is named \"UOTTAWA\". It's the uOttawa O-Train station, and routes 1, 39, 45, 56 and 105 serve it.\n\nANSWER: UOTTAWA",
       "answer": "UOTTAWA",
       "correct": true,
-      "ms": 2709,
+      "ms": 2640,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -205,8 +207,8 @@
           }
         }
       ],
-      "inputTokens": 15700,
-      "outputTokens": 169
+      "inputTokens": 19846,
+      "outputTokens": 151
     },
     {
       "id": "q07",
@@ -216,10 +218,10 @@
         "kind": "exact",
         "value": "SOMERSET W / LYON"
       },
-      "reply": "OC Transpo stop 1546 is named \"SOMERSET W / LYON\". Route 11 serves it.\n\nANSWER: SOMERSET W / LYON",
+      "reply": "Stop 1546 is printed as \"SOMERSET W / LYON\". Route 11 serves it.\n\nANSWER: SOMERSET W / LYON",
       "answer": "SOMERSET W / LYON",
       "correct": true,
-      "ms": 2506,
+      "ms": 2548,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -229,8 +231,8 @@
           }
         }
       ],
-      "inputTokens": 15637,
-      "outputTokens": 136
+      "inputTokens": 19789,
+      "outputTokens": 133
     },
     {
       "id": "q08",
@@ -240,10 +242,10 @@
         "kind": "exact",
         "value": "CARLETON"
       },
-      "reply": "L’arrêt OC Transpo 3062 s’appelle « CARLETON ». C’est la station de l’O-Train (ligne 2) où passent aussi les circuits 7, 10, 48 et 111.\n\nANSWER: CARLETON",
+      "reply": "L’arrêt OC Transpo 3062 s’appelle **CARLETON**. Il est desservi par la ligne 2 de l’O-Train et par les autobus 7, 10, 48 et 111.\n\nANSWER: CARLETON",
       "answer": "CARLETON",
       "correct": true,
-      "ms": 2520,
+      "ms": 2712,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -253,8 +255,8 @@
           }
         }
       ],
-      "inputTokens": 15710,
-      "outputTokens": 165
+      "inputTokens": 19862,
+      "outputTokens": 163
     },
     {
       "id": "q09",
@@ -270,7 +272,7 @@
       "reply": "Stop 1030 (MERIVALE / CARLING) is served by routes 53 and 80 in the current timetable.\n\nANSWER: 53, 80",
       "answer": "53, 80",
       "correct": true,
-      "ms": 2261,
+      "ms": 2516,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -279,7 +281,7 @@
           }
         }
       ],
-      "inputTokens": 15760,
+      "inputTokens": 19912,
       "outputTokens": 111
     },
     {
@@ -296,7 +298,7 @@
       "reply": "Stop 1041 (STONEHAVEN / KINGHAVEN) is served by routes 110 and 168 in the current timetable.\n\nANSWER: 110, 168",
       "answer": "110, 168",
       "correct": true,
-      "ms": 2312,
+      "ms": 2849,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -305,7 +307,7 @@
           }
         }
       ],
-      "inputTokens": 15670,
+      "inputTokens": 19830,
       "outputTokens": 117
     },
     {
@@ -319,20 +321,26 @@
           "673"
         ]
       },
-      "reply": "Stop 1075 (LONGFIELDS / MOUNTSHANNON) is served by routes 73 and 673 in the current timetable.\n\nANSWER: 73, 673",
+      "reply": "Stop 1075 (LONGFIELDS / MOUNTSHANNON) is served by routes 73 and 673 in the current timetable. The stop lookup lists both routes. The stop schedule shows nothing running there today, 2026-12-27.\n\nANSWER: 73, 673",
       "answer": "73, 673",
       "correct": true,
-      "ms": 2189,
+      "ms": 3041,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
           "input": {
             "query": "1075"
           }
+        },
+        {
+          "name": "mcp__ottawa__stop_schedule",
+          "input": {
+            "stop_code": "1075"
+          }
         }
       ],
-      "inputTokens": 15692,
-      "outputTokens": 119
+      "inputTokens": 20052,
+      "outputTokens": 214
     },
     {
       "id": "q12",
@@ -345,10 +353,10 @@
           "2"
         ]
       },
-      "reply": "Bayview station (stop 3060) is served by two O-Train lines, Line 1 and Line 2.\n\nANSWER: 1, 2",
+      "reply": "Stop 3060 (Bayview) is served by two O-Train lines, Line 1 and Line 2, according to the stop lookup.\n\nANSWER: 1, 2",
       "answer": "1, 2",
       "correct": true,
-      "ms": 2879,
+      "ms": 2662,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -357,8 +365,8 @@
           }
         }
       ],
-      "inputTokens": 15761,
-      "outputTokens": 106
+      "inputTokens": 19917,
+      "outputTokens": 116
     },
     {
       "id": "q13",
@@ -371,10 +379,10 @@
           "92"
         ]
       },
-      "reply": "Les routes OC Transpo qui desservent l'arrêt 1087 (WALKLEY / HEATHERINGTON) dans l'horaire actuel sont la 44 et la 92.\n\nANSWER: 44, 92",
+      "reply": "Les routes qui desservent l'arrêt 1087 (WALKLEY / HEATHERINGTON) dans l'horaire actuel sont la 44 et la 92.\n\nANSWER: 44, 92",
       "answer": "44, 92",
       "correct": true,
-      "ms": 2475,
+      "ms": 2776,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_stop",
@@ -383,8 +391,8 @@
           }
         }
       ],
-      "inputTokens": 15697,
-      "outputTokens": 136
+      "inputTokens": 19855,
+      "outputTokens": 130
     },
     {
       "id": "q14",
@@ -397,10 +405,10 @@
           "Bayshore"
         ]
       },
-      "reply": "OC Transpo route 85 runs between Lees and Bayshore in the current timetable. The timetable names the route \"Lees <> Bayshore\".\n\nANSWER: Lees, Bayshore",
+      "reply": "OC Transpo route 85 runs between Lees and Bayshore in the current timetable.\n\nANSWER: Lees, Bayshore",
       "answer": "Lees, Bayshore",
       "correct": true,
-      "ms": 2442,
+      "ms": 2546,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_route",
@@ -409,8 +417,8 @@
           }
         }
       ],
-      "inputTokens": 15715,
-      "outputTokens": 122
+      "inputTokens": 19867,
+      "outputTokens": 103
     },
     {
       "id": "q15",
@@ -423,10 +431,10 @@
           "Limebank"
         ]
       },
-      "reply": "Route 99 in the current timetable runs between Barrhaven Centre and Limebank.\n\nANSWER: Barrhaven Centre, Limebank",
+      "reply": "Route 99 runs between Barrhaven Centre and Limebank, according to the current timetable.\n\nANSWER: Barrhaven Centre, Limebank",
       "answer": "Barrhaven Centre, Limebank",
       "correct": true,
-      "ms": 2221,
+      "ms": 2650,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_route",
@@ -435,8 +443,8 @@
           }
         }
       ],
-      "inputTokens": 15607,
-      "outputTokens": 108
+      "inputTokens": 19753,
+      "outputTokens": 110
     },
     {
       "id": "q16",
@@ -449,21 +457,20 @@
           "BUCKINGHAM"
         ]
       },
-      "reply": "STO route 97 is named \"Masson-Angers/Buckingham\" in the current timetable. Its two ends are Masson-Angers and Buckingham. The trip headsigns are \"Ar Masson\" and \"Lorrain\". Lorrain is a street in Buckingham.\n\nANSWER: Masson-Angers, Buckingham",
+      "reply": "STO route 97 is named \"MASSON-ANGERS/BUCKINGHAM\" in the current timetable, so its two ends are Masson-Angers and Buckingham. The trip headsigns are \"Ar Masson\" and \"Lorrain\". I took the place names from the route name and didn't check the end stops.\n\nANSWER: Masson-Angers, Buckingham",
       "answer": "Masson-Angers, Buckingham",
       "correct": true,
-      "ms": 2739,
+      "ms": 2991,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_route",
           "input": {
-            "query": "97",
-            "limit": 20
+            "query": "97"
           }
         }
       ],
-      "inputTokens": 15665,
-      "outputTokens": 189
+      "inputTokens": 19793,
+      "outputTokens": 178
     },
     {
       "id": "q17",
@@ -477,21 +484,20 @@
           "4"
         ]
       },
-      "reply": "The OC Transpo timetable lists three O-Train lines: Line 1 (Blair <> Tunney's Pasture), Line 2 (Bayview <> Limebank) and Line 4 (South Keys <> Airport).\n\nANSWER: 1, 2, 4",
+      "reply": "The timetable lists three O-Train lines: Line 1 (Blair <> Tunney's Pasture), Line 2 (Bayview <> Limebank) and Line 4 (South Keys <> Airport).\n\nANSWER: 1, 2, 4",
       "answer": "1, 2, 4",
       "correct": true,
-      "ms": 2587,
+      "ms": 2722,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_route",
           "input": {
-            "mode": "o-train",
-            "query": "O-Train"
+            "mode": "o-train"
           }
         }
       ],
-      "inputTokens": 15760,
-      "outputTokens": 175
+      "inputTokens": 19886,
+      "outputTokens": 145
     },
     {
       "id": "q18",
@@ -504,21 +510,21 @@
           "St-Laurent"
         ]
       },
-      "reply": "La route 7 d'OC Transpo relie Carleton et St-Laurent dans l'horaire actuel. Le nom officiel de la route est « Carleton <> St-Laurent ». Ses voyages affichent aussi « Rideau » comme destination.\n\nANSWER: Carleton, St-Laurent",
+      "reply": "La route 7 d'OC Transpo relie Carleton (l'Université Carleton) et St-Laurent (la station St-Laurent), selon l'horaire actuel.\n\nANSWER: Carleton, St-Laurent",
       "answer": "Carleton, St-Laurent",
       "correct": true,
-      "ms": 2694,
+      "ms": 2710,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_route",
           "input": {
             "query": "7",
-            "mode": "bus"
+            "limit": 5
           }
         }
       ],
-      "inputTokens": 15644,
-      "outputTokens": 185
+      "inputTokens": 19799,
+      "outputTokens": 155
     },
     {
       "id": "q19",
@@ -528,23 +534,22 @@
         "kind": "exact",
         "value": "00:09"
       },
-      "reply": "The first scheduled departure on 2027-01-19 is at 00:09. This is a timetable time, because live data wasn't available. The trip belongs to the previous service day (20270118), which is a late-night trip that runs after midnight.\n\nANSWER: 00:09",
-      "answer": "00:09",
-      "correct": true,
-      "ms": 3512,
+      "reply": "Route 80's first scheduled departure from stop 1030 (MERIVALE / CARLING) on Tuesday, January 19, 2027 is at 05:09. The timetable shows it heading to Tunney's Pasture. The 00:09 departure is listed last because it belongs to the same service day.\n\nANSWER: 05:09",
+      "answer": "05:09",
+      "correct": false,
+      "ms": 2897,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "1030",
             "route": "80",
-            "at": "2027-01-19T00:00",
-            "limit": 3
+            "date": "2027-01-19"
           }
         }
       ],
-      "inputTokens": 16489,
-      "outputTokens": 221
+      "inputTokens": 20159,
+      "outputTokens": 220
     },
     {
       "id": "q20",
@@ -554,23 +559,22 @@
         "kind": "exact",
         "value": "05:34"
       },
-      "reply": "Route 73's first scheduled departure from stop 1075 on Tuesday, January 19, 2027 is at 05:34. It's a Fallowfield trip, and the next ones are at 06:40 and 07:11. These come from the timetable, because live predictions weren't available.\n\nANSWER: 05:34",
+      "reply": "Route 73 has its first scheduled departure from stop 1075 on Tuesday, January 19, 2027 at 05:34. That bus is headed to Fallowfield. The first Tunney's Pasture departure is later, at 15:04.\n\nANSWER: 05:34",
       "answer": "05:34",
       "correct": true,
-      "ms": 3435,
+      "ms": 3082,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "1075",
             "route": "73",
-            "at": "2027-01-19T00:00-05:00",
-            "limit": 3
+            "date": "2027-01-19"
           }
         }
       ],
-      "inputTokens": 16667,
-      "outputTokens": 240
+      "inputTokens": 20098,
+      "outputTokens": 201
     },
     {
       "id": "q21",
@@ -580,23 +584,22 @@
         "kind": "exact",
         "value": "00:00"
       },
-      "reply": "The first scheduled departure of route 1 from Hurdman (stop 3023) on Tuesday, January 19, 2027 is at 05:00. It's an O-Train toward Blair from platform 2.\n\nI searched the timetable from 04:00, so a departure between midnight and 04:00 would not show up. The O-Train normally doesn't run then, so 05:00 should be the first. These are timetable times, not live predictions, because the live feed was unavailable.\n\nANSWER: 05:00",
+      "reply": "The first scheduled departure of route 1 from Hurdman on Tuesday, January 19, 2027 is at 05:00. It's a Blair-bound train. The first Tunney's Pasture-bound train follows at 05:01.\n\nANSWER: 05:00",
       "answer": "05:00",
       "correct": false,
-      "ms": 4428,
+      "ms": 2969,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "3023",
             "route": "1",
-            "at": "2027-01-19T04:00",
-            "limit": 3
+            "date": "2027-01-19"
           }
         }
       ],
-      "inputTokens": 16191,
-      "outputTokens": 362
+      "inputTokens": 21758,
+      "outputTokens": 198
     },
     {
       "id": "q22",
@@ -606,24 +609,23 @@
         "kind": "exact",
         "value": "05:34"
       },
-      "reply": "Le mardi 19 janvier 2027, le premier départ prévu de la route 73 à l'arrêt 1075 (LONGFIELDS / MOUNTSHANNON) est à 05:34 (05:34:10 selon l'horaire), en direction de Fallowfield. Cette heure vient de l'horaire, pas des prévisions en direct, car la source en temps réel n'était pas disponible.\n\nANSWER: 05:34",
+      "reply": "Selon l'horaire du mardi 19 janvier 2027, le premier départ de la route 73 à l'arrêt 1075 (LONGFIELDS / MOUNTSHANNON) est à 05:34, en direction de Fallowfield. Ce sont les heures de l'horaire, pas des prévisions en direct.\n\nANSWER: 05:34",
       "answer": "05:34",
       "correct": true,
-      "ms": 4010,
+      "ms": 3053,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "1075",
+            "date": "2027-01-19",
             "route": "73",
-            "at": "2027-01-19T00:00",
-            "limit": 3,
             "language": "fr"
           }
         }
       ],
-      "inputTokens": 16781,
-      "outputTokens": 305
+      "inputTokens": 20173,
+      "outputTokens": 254
     },
     {
       "id": "q23",
@@ -633,32 +635,22 @@
         "kind": "exact",
         "value": "20:55"
       },
-      "reply": "Route 110's last scheduled departure from stop 1041 (Stonehaven / Kinghaven) on Tuesday, January 19, 2027 is at 20:55. It's an Innovation-bound bus. No later 110 departures are scheduled that evening, and the next one is at 04:58 on January 20.\n\nThis comes from the timetable only. The live feed wasn't available, so delays and cancellations aren't reflected.\n\nANSWER: 20:55",
+      "reply": "Route 110 has 28 scheduled departures from stop 1041 on Tuesday, January 19, 2027. The last one is at 20:55. This is the timetable time, not a live prediction.\n\nANSWER: 20:55",
       "answer": "20:55",
       "correct": true,
-      "ms": 5767,
+      "ms": 2670,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "1041",
             "route": "110",
-            "at": "2027-01-19T23:00-05:00",
-            "limit": 50
-          }
-        },
-        {
-          "name": "mcp__ottawa__next_departures",
-          "input": {
-            "stop_code": "1041",
-            "route": "110",
-            "at": "2027-01-19T17:00-05:00",
-            "limit": 50
+            "date": "2027-01-19"
           }
         }
       ],
-      "inputTokens": 35723,
-      "outputTokens": 463
+      "inputTokens": 20032,
+      "outputTokens": 185
     },
     {
       "id": "q24",
@@ -668,32 +660,22 @@
         "kind": "exact",
         "value": "22:30"
       },
-      "reply": "Route 73's last scheduled departure from stop 1075 (LONGFIELDS / MOUNTSHANNON) on Tuesday, January 19, 2027 is at 22:30 (22:30:10 in the timetable). It's a Fallowfield-bound trip. The 22:00 and 22:30 trips are the last two that evening, and the next one isn't until 05:34 on January 20.\n\nThis comes from the timetable, not live predictions. The live feed was unavailable.\n\nANSWER: 22:30",
+      "reply": "The timetable for Tuesday, January 19, 2027 shows two groups of route 73 departures from stop 1075. The Fallowfield group runs until 22:30. The Tunney's Pasture group ends at 19:10. The last departure of the day is the 22:30 to Fallowfield.\n\nANSWER: 22:30",
       "answer": "22:30",
       "correct": true,
-      "ms": 5826,
+      "ms": 3109,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "1075",
             "route": "73",
-            "at": "2027-01-19T23:00-05:00",
-            "limit": 50
-          }
-        },
-        {
-          "name": "mcp__ottawa__next_departures",
-          "input": {
-            "stop_code": "1075",
-            "route": "73",
-            "at": "2027-01-19T20:00-05:00",
-            "limit": 50
+            "date": "2027-01-19"
           }
         }
       ],
-      "inputTokens": 37926,
-      "outputTokens": 488
+      "inputTokens": 20098,
+      "outputTokens": 218
     },
     {
       "id": "q25",
@@ -703,32 +685,22 @@
         "kind": "exact",
         "value": "63"
       },
-      "reply": "Route 80 has 63 scheduled departures from stop 1030 on Tuesday, January 19, 2027. I counted by calendar date, using the timetable. The tool has no live data, so cancellations aren't reflected.\n\n- **Midnight to 19:00:** 50 departures. This includes a 00:09 departure that belongs to the previous service day's trip. I counted it because it leaves on the 19th. I took 50 from the tool's page limit and didn't recount the entries one by one.\n- **19:00 to 23:40:** 13 departures.\n- **Not counted:** the 00:09 departure on January 20 falls on the next calendar day.\n\nANSWER: 63",
+      "reply": "Route 80 has 63 scheduled departures from stop 1030 (MERIVALE / CARLING) on Tuesday, January 19, 2027. All of them go to Tunney's Pasture. The first leaves at 05:09, and the last leaves at 00:09 after midnight.\n\nANSWER: 63",
       "answer": "63",
       "correct": true,
-      "ms": 7704,
+      "ms": 3473,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "1030",
             "route": "80",
-            "at": "2027-01-19T00:00",
-            "limit": 50
-          }
-        },
-        {
-          "name": "mcp__ottawa__next_departures",
-          "input": {
-            "stop_code": "1030",
-            "route": "80",
-            "at": "2027-01-19T19:00:15-05:00",
-            "limit": 50
+            "date": "2027-01-19"
           }
         }
       ],
-      "inputTokens": 42488,
-      "outputTokens": 827
+      "inputTokens": 20141,
+      "outputTokens": 214
     },
     {
       "id": "q26",
@@ -738,23 +710,22 @@
         "kind": "exact",
         "value": "28"
       },
-      "reply": "Route 110 has 28 scheduled departures from stop 1041 on Tuesday, January 19, 2027. They all head to Innovation, and the first is at 04:58 and the last at 20:55. These are timetable times, because live predictions weren't available.\n\nThe tool's results run past midnight into January 20. I counted only the ones dated January 19.\n\nANSWER: 28",
+      "reply": "Route 110 has 28 scheduled departures from stop 1041 on Tuesday, January 19, 2027. They are all headed to Innovation, and the first is at 04:58 and the last at 20:55.\n\nANSWER: 28",
       "answer": "28",
       "correct": true,
-      "ms": 3994,
+      "ms": 3314,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "1041",
             "route": "110",
-            "at": "2027-01-19T00:00-05:00",
-            "limit": 50
+            "date": "2027-01-19"
           }
         }
       ],
-      "inputTokens": 21832,
-      "outputTokens": 260
+      "inputTokens": 20014,
+      "outputTokens": 188
     },
     {
       "id": "q27",
@@ -764,16 +735,16 @@
         "kind": "exact",
         "value": "537"
       },
-      "reply": "The Terry Fox Park & Ride has 537 spaces in total. 16 of them are accessible spaces. The City of Ottawa feed gives total capacity only, so I can't tell you how many are free right now.\n\nANSWER: 537",
+      "reply": "The City of Ottawa park-and-ride feed lists 537 total spaces for the Terry Fox Park & Ride lot. That total includes 16 accessible spaces. The lot is next to the Kanata City Walk Centrum Shopping Centre, off Highway 417.\n\nANSWER: 537",
       "answer": "537",
       "correct": true,
-      "ms": 3806,
+      "ms": 3344,
       "toolCalls": [
         {
           "name": "mcp__ottawa__park_and_ride",
           "input": {
-            "stop_code": "3017",
-            "limit": 3
+            "query": "Terry Fox",
+            "limit": 25
           }
         },
         {
@@ -781,17 +752,10 @@
           "input": {
             "query": "Terry Fox"
           }
-        },
-        {
-          "name": "mcp__ottawa__park_and_ride",
-          "input": {
-            "stop_code": "3058",
-            "limit": 3
-          }
         }
       ],
-      "inputTokens": 27324,
-      "outputTokens": 308
+      "inputTokens": 24089,
+      "outputTokens": 246
     },
     {
       "id": "q28",
@@ -804,24 +768,25 @@
       "reply": "Le parc-o-bus Fallowfield compte 1 709 places au total, dont 28 places accessibles. Ce chiffre vient des données de la Ville d'Ottawa.\n\nANSWER: 1709",
       "answer": "1709",
       "correct": true,
-      "ms": 2775,
+      "ms": 3631,
       "toolCalls": [
-        {
-          "name": "mcp__ottawa__park_and_ride",
-          "input": {
-            "query": "Fallowfield",
-            "limit": 10
-          }
-        },
         {
           "name": "mcp__ottawa__find_stop",
           "input": {
             "query": "Fallowfield"
           }
+        },
+        {
+          "name": "mcp__ottawa__park_and_ride",
+          "input": {
+            "stop_code": "3043",
+            "limit": 3,
+            "language": "fr"
+          }
         }
       ],
-      "inputTokens": 18259,
-      "outputTokens": 218
+      "inputTokens": 31530,
+      "outputTokens": 242
     },
     {
       "id": "q29",
@@ -831,10 +796,10 @@
         "kind": "exact",
         "value": "Fallowfield"
       },
-      "reply": "The Park & Ride lot with the most spaces is Fallowfield, with a capacity of 1,709. The next largest are Eagleson (1,220) and Trim (1,068). I searched from a central Ottawa point and got 18 lots back, so the list may not cover every lot in the system.\n\nANSWER: Fallowfield",
+      "reply": "The Fallowfield Park & Ride has the most spaces, with a capacity of 1,709. The next largest are Eagleson (1,220) and Trim (1,068). The city feed lists total capacity only, not how many spaces are free.\n\nANSWER: Fallowfield",
       "answer": "Fallowfield",
       "correct": true,
-      "ms": 2965,
+      "ms": 3506,
       "toolCalls": [
         {
           "name": "mcp__ottawa__park_and_ride",
@@ -845,8 +810,8 @@
           }
         }
       ],
-      "inputTokens": 19083,
-      "outputTokens": 219
+      "inputTokens": 23235,
+      "outputTokens": 243
     },
     {
       "id": "q30",
@@ -856,27 +821,28 @@
         "kind": "exact",
         "value": "yes"
       },
-      "reply": "Yes. The City feed says Baseline Park & Ride requires a permit on weekdays before 11 am. Parking there is free at other times.\n\nANSWER: yes",
+      "reply": "Yes. The City's Park & Ride data lists Baseline (at Woodroffe Ave. and Baseline Rd.) as a lot where permits are required. The note says they apply on weekdays before 11 am. Outside that window, free parking is available.\n\nANSWER: yes",
       "answer": "yes",
       "correct": true,
-      "ms": 2785,
+      "ms": 3433,
       "toolCalls": [
-        {
-          "name": "mcp__ottawa__park_and_ride",
-          "input": {
-            "query": "Baseline",
-            "limit": 25
-          }
-        },
         {
           "name": "mcp__ottawa__find_stop",
           "input": {
             "query": "Baseline"
           }
+        },
+        {
+          "name": "mcp__ottawa__park_and_ride",
+          "input": {
+            "limit": 25,
+            "latitude": 45.3487,
+            "longitude": -75.764
+          }
         }
       ],
-      "inputTokens": 19917,
-      "outputTokens": 197
+      "inputTokens": 24157,
+      "outputTokens": 262
     },
     {
       "id": "q31",
@@ -892,7 +858,7 @@
       "reply": "OC Transpo route 6 runs between Greenboro and Rockcliffe in the current timetable.\n\nANSWER: Greenboro, Rockcliffe",
       "answer": "Greenboro, Rockcliffe",
       "correct": true,
-      "ms": 2537,
+      "ms": 3528,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_route",
@@ -901,7 +867,7 @@
           }
         }
       ],
-      "inputTokens": 15595,
+      "inputTokens": 19749,
       "outputTokens": 111
     },
     {
@@ -915,21 +881,21 @@
           "Tunney's Pasture"
         ]
       },
-      "reply": "La route 12 d'OC Transpo relie la station Blair et la station Tunney's Pasture, selon l'horaire actuel.\n\nANSWER: Blair, Tunney's Pasture",
+      "reply": "La route 12 relie Blair et Tunney's Pasture, selon l'horaire actuel.\n\nANSWER: Blair, Tunney's Pasture",
       "answer": "Blair, Tunney's Pasture",
       "correct": true,
-      "ms": 2393,
+      "ms": 3440,
       "toolCalls": [
         {
           "name": "mcp__ottawa__find_route",
           "input": {
             "query": "12",
-            "mode": "bus"
+            "limit": 5
           }
         }
       ],
-      "inputTokens": 15667,
-      "outputTokens": 145
+      "inputTokens": 19810,
+      "outputTokens": 132
     },
     {
       "id": "q33",
@@ -939,23 +905,30 @@
         "kind": "exact",
         "value": "05:44"
       },
-      "reply": "The first scheduled departure of route 7 from stop 3025 (ST-LAURENT) at or after 05:00 on Sunday, December 20, 2026 is at 05:44. It is a Carleton-bound bus from platform D. This time comes from the timetable, because the live feed wasn't available.\n\nANSWER: 05:44",
+      "reply": "The timetable I have only covers 2026-12-24 to 2027-02-20, so it doesn't include December 20, 2026. I used the nearest Sunday it does cover, December 27, as a proxy. On that day the first route 7 departure from stop 3025 (ST-LAURENT) at or after 05:00 is 05:44, heading to Carleton. The December 20 timetable may differ, so treat this as a best estimate.\n\nANSWER: 05:44",
       "answer": "05:44",
       "correct": true,
-      "ms": 3520,
+      "ms": 5283,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "3025",
             "route": "7",
-            "at": "2026-12-20T05:00",
-            "limit": 5
+            "date": "2026-12-20"
+          }
+        },
+        {
+          "name": "mcp__ottawa__stop_schedule",
+          "input": {
+            "stop_code": "3025",
+            "route": "7",
+            "date": "2026-12-27"
           }
         }
       ],
-      "inputTokens": 16417,
-      "outputTokens": 244
+      "inputTokens": 30376,
+      "outputTokens": 431
     },
     {
       "id": "q34",
@@ -965,23 +938,30 @@
         "kind": "exact",
         "value": "23:47"
       },
-      "reply": "The timetable lists the last Line 4 departure from stop 3039 on Sunday, December 20, 2026 at 23:47:47, so it leaves at 23:47. This is the scheduled time, not a live prediction, because the live feed wasn't available. The next departure after that is at 06:14 on Monday.\n\nANSWER: 23:47",
+      "reply": "The timetable I have only covers 2026-12-24 to 2027-02-20, so it doesn't include Sunday, December 20, 2026. I used the Sunday of December 27 as a stand-in. Its last Line 4 departure from Airport (stop 3039) before midnight is 23:47, heading to South Keys. The December 20 timetable may differ, so treat this as my best estimate.\n\nANSWER: 23:47",
       "answer": "23:47",
       "correct": true,
-      "ms": 3630,
+      "ms": 4841,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "3039",
-            "route": "4",
-            "at": "2026-12-20T22:00",
-            "limit": 50
+            "date": "2026-12-20",
+            "route": "4"
+          }
+        },
+        {
+          "name": "mcp__ottawa__stop_schedule",
+          "input": {
+            "stop_code": "3039",
+            "date": "2026-12-27",
+            "route": "4"
           }
         }
       ],
-      "inputTokens": 21448,
-      "outputTokens": 247
+      "inputTokens": 30417,
+      "outputTokens": 420
     },
     {
       "id": "q35",
@@ -991,24 +971,31 @@
         "kind": "exact",
         "value": "07:56"
       },
-      "reply": "Selon l'horaire, le premier départ de la ligne 4 à l'arrêt 3039 (AIRPORT ~ AÉROPORT) à partir de 05:00 le dimanche 20 décembre 2026 est à 07:56, en direction de South Keys. Les données en direct n'étaient pas disponibles, donc c'est l'heure de l'horaire et non une prévision.\n\nANSWER: 07:56",
+      "reply": "L’horaire chargé ne couvre pas le 20 décembre 2026. Il va du 24 décembre 2026 au 20 février 2027, donc je n’ai pas pu consulter cette date. J’ai plutôt consulté le dimanche 27 décembre 2026. Ce jour-là, le premier départ de la ligne 4 à l’arrêt 3039 est à 07:56, et c’est aussi le premier après 05:00. Les départs suivent ensuite toutes les 24 minutes. Pour le 20 décembre, c’est donc une estimation fondée sur un autre dimanche, pas une valeur confirmée.\n\nANSWER: 07:56",
       "answer": "07:56",
       "correct": true,
-      "ms": 3844,
+      "ms": 5259,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "3039",
+            "date": "2026-12-20",
             "route": "4",
-            "at": "2026-12-20T05:00",
-            "limit": 3,
             "language": "fr"
+          }
+        },
+        {
+          "name": "mcp__ottawa__stop_schedule",
+          "input": {
+            "stop_code": "3039",
+            "date": "2026-12-27",
+            "route": "4"
           }
         }
       ],
-      "inputTokens": 16296,
-      "outputTokens": 300
+      "inputTokens": 30580,
+      "outputTokens": 544
     },
     {
       "id": "q36",
@@ -1018,23 +1005,30 @@
         "kind": "exact",
         "value": "06:53"
       },
-      "reply": "Route 6's first scheduled departure from stop 3009 (RIDEAU) at or after 05:00 on Sunday, December 20, 2026 is at 06:53, toward Greenboro from platform A. The tool had no live data, so this is the timetable time and doesn't reflect delays or cancellations.\n\nANSWER: 06:53",
+      "reply": "The timetable I can load starts on 2026-12-24, so it doesn't include 2026-12-20. I used Sunday 2026-12-27 at stop 3009 as a stand-in. Route 6's first departure at or after 05:00 that day is 06:53, to Greenboro. The Sunday 12-20 timetable may differ, so treat 06:53 as a best guess.\n\nANSWER: 06:53",
       "answer": "06:53",
       "correct": true,
-      "ms": 3425,
+      "ms": 4892,
       "toolCalls": [
         {
-          "name": "mcp__ottawa__next_departures",
+          "name": "mcp__ottawa__stop_schedule",
           "input": {
             "stop_code": "3009",
             "route": "6",
-            "at": "2026-12-20T05:00",
-            "limit": 3
+            "date": "2026-12-20"
+          }
+        },
+        {
+          "name": "mcp__ottawa__stop_schedule",
+          "input": {
+            "stop_code": "3009",
+            "route": "6",
+            "date": "2026-12-27"
           }
         }
       ],
-      "inputTokens": 16196,
-      "outputTokens": 247
+      "inputTokens": 30781,
+      "outputTokens": 435
     }
   ]
 }
