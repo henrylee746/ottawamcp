@@ -46,6 +46,12 @@ async function main(): Promise<void> {
     case 'not_modified':
       console.error(`Timetable is already up to date (${dbPath}).`);
       break;
+    case 'waiting':
+      console.error(
+        `Kept ${dbPath}: the new ${result.agency} feed has no service on ${result.date}, which is still running. ` +
+          'The server takes it once that day is over. --force takes it now.',
+      );
+      break;
     case 'locked':
       console.error(`Another timetable refresh is already running for ${dbPath}.`);
       break;

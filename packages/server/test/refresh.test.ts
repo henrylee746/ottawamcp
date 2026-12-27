@@ -93,7 +93,6 @@ function readMetaMap(dbPath: string): Map<string, string> {
   }
 }
 
-/** The OC Transpo fixture as a new export whose service begins on 10 March 2027, a day after `EVENING_BEFORE`. */
 function zipStartingTheNextDay(): Buffer {
   const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-next-feed-'));
   cpSync(join(FIXTURES, 'gtfs'), dir, { recursive: true });
