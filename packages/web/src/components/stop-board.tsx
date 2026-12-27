@@ -15,12 +15,15 @@ import { useResizablePanel } from './use-resizable-panel.ts';
 const BoardMap = dynamic(() => import('./board-map.tsx').then((mod) => mod.BoardMap), { ssr: false, loading: () => <div /> });
 
 const PANEL_WIDTH_KEY = 'ottawamcp-board-panel-width';
-const WIDE_SCREEN = '(min-width: 900px)';
+/** A little narrower than Letter or A4 between their margins, so that lines wrap at least as much as on paper. */
+const PAPER_WIDTH = '640px';
 
-/** On a wide window the list fills its column. On a phone the page grows with the list. */
-function fitFrame(frame: HTMLIFrameElement, contentHeight: number) {
-  if (window.matchMedia(WIDE_SCREEN).matches) frame.style.height = '100%';
-  else if (contentHeight > 0) frame.style.height = `${Math.ceil(contentHeight)}px`;
+function measureForPaper(frame: HTMLIFrameElement) {
+  const board = frame.contentDocument?.documentElement;
+  if (!board) return;
+  frame.style.width = PAPER_WIDTH;
+  frame.style.setProperty('--paper-height', `${Math.ceil(board.getBoundingClientRect().height)}px`);
+  frame.style.width = '';
 }
 
 async function callBoardTool(
@@ -93,7 +96,7 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
       if (!message || message.jsonrpc !== '2.0' || !frame.contentWindow) return;
       if (message.method === 'ui/notifications/size-changed') {
         const height = message.params?.height;
-        if (typeof height === 'number' && height > 0) fitFrame(frame, height);
+        if (typeof height === 'number' && height > 0) frame.style.setProperty('--board-height', `${Math.ceil(height)}px`);
         return;
       }
       if (message.method === 'ui/initialize') {
@@ -121,16 +124,15 @@ export function StopBoard({ language, stop }: { language: Language; stop: string
       }
     };
 
-    const onWideChange = () => fitFrame(frame, frame.contentDocument?.documentElement.getBoundingClientRect().height ?? 0);
-    const wide = window.matchMedia(WIDE_SCREEN);
-    wide.addEventListener('change', onWideChange);
+    const onBeforePrint = () => measureForPaper(frame);
     window.addEventListener('message', onMessage);
+    window.addEventListener('beforeprint', onBeforePrint);
     frame.src = '/api/departures-board';
     return () => {
       active = false;
       controller.abort();
-      wide.removeEventListener('change', onWideChange);
       window.removeEventListener('message', onMessage);
+      window.removeEventListener('beforeprint', onBeforePrint);
       frame.src = 'about:blank';
     };
   }, [language, stop]);

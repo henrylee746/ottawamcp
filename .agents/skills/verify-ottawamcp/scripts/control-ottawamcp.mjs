@@ -767,7 +767,7 @@ async function pageMeta(cdp) {
 
 async function cmdBrowser(argv) {
   const action = argv[0];
-  if (!action) throw new Error('Missing browser action (goto, viewport, click, fill, press, wait, snapshot, screenshot, url, eval).');
+  if (!action) throw new Error('Missing browser action (goto, viewport, click, fill, press, wait, snapshot, screenshot, print, url, eval).');
   const rest = argv.slice(1);
   const { values, positionals } = parseArgs({
     args: rest,
@@ -984,6 +984,14 @@ async function cmdBrowser(argv) {
         console.log(JSON.stringify({ path: outPath, bytes: buf.length }));
         return;
       }
+      case 'print': {
+        const { data } = await cdp.send('Page.printToPDF', { preferCSSPageSize: true });
+        const outPath = resolveArtifactPath(state.evidenceDir, values.path, 'print.pdf');
+        const buf = Buffer.from(data, 'base64');
+        writeFileSync(outPath, buf);
+        console.log(JSON.stringify({ path: outPath, bytes: buf.length }));
+        return;
+      }
       case 'url': {
         console.log(JSON.stringify(await pageMeta(cdp)));
         return;
@@ -1133,7 +1141,7 @@ try {
         'Usage: control-ottawamcp.mjs <launch|doctor|browser|mcp|cleanup> [options]\n' +
           '  launch   [--run id] [--port n] [--db path | --fixture | --no-db] [--evidence dir]\n' +
           '  doctor   [--run id]\n' +
-          '  browser  <goto|viewport|click|fill|press|wait|snapshot|screenshot|url|eval> [--run id]\n' +
+          '  browser  <goto|viewport|click|fill|press|wait|snapshot|screenshot|print|url|eval> [--run id]\n' +
           '  mcp      <list|call> [tool] [jsonArgs] [--run id] [--db path] [--out file]\n' +
           '  cleanup  [--run id]',
       );
