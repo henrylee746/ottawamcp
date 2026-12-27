@@ -25,7 +25,7 @@ The public site runs on Fly.io at https://ottawatransportmcp.xyz from the `Docke
 
 ## Delay history
 
-The server also records how late OC Transpo and STO buses run, for the `reliability` tool, in `reliability.sqlite` beside the timetable. It is on by default here and off for the stdio server. `OTTAWA_RELIABILITY=0` turns it off, `OTTAWA_RELIABILITY_DAYS` sets how long it is kept (90 by default, about 330 MB), `OTTAWA_RELIABILITY_DB` moves the file, and `OTTAWA_RELIABILITY_EXPORT_DIR` moves the daily CSV folder (`exports` beside `reliability.sqlite` by default). [How late buses run](reliability.md) has what is stored and how.
+The server also records how late OC Transpo and STO buses run, for the `reliability` tool, in `reliability.sqlite` beside the timetable. It is on by default here and off for the stdio server. `OTTAWA_RELIABILITY=0` turns it off, `OTTAWA_RELIABILITY_DAYS` sets how long it is kept (90 by default, about 430 MB), `OTTAWA_RELIABILITY_DB` moves the file, and `OTTAWA_RELIABILITY_EXPORT_DIR` moves the daily CSV folder (`exports` beside `reliability.sqlite` by default). [How late buses run](reliability.md) has what is stored and how.
 
 ### Backups and snapshots
 
