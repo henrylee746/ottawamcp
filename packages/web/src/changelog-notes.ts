@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#292': {
+    en: 'The eval page now shows a rerun on the 23 December 2026 timetable, with the new scores.',
+    fr: 'La page d’évaluation présente maintenant une nouvelle exécution sur l’horaire du 23 décembre 2026, avec les nouveaux résultats.',
+  },
   '#284': {
     en: 'A bus leaving in the next 45 minutes with no live prediction now reads “Scheduled” on the plan page, instead of showing no status.',
     fr: 'Un autobus qui part dans les 45 prochaines minutes sans prévision en temps réel affiche maintenant « À l’horaire » sur la page de planification, au lieu de n’afficher aucun état.',
