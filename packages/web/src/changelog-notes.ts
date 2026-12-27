@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#299': {
+    en: 'When OC Transpo or STO publishes a timetable that starts the next day, today’s trips now stay in the planner until the day is over.',
+    fr: 'Quand OC Transpo ou la STO publie un horaire qui commence le lendemain, les voyages du jour restent maintenant dans le planificateur jusqu’à la fin de la journée.',
+  },
   '#293': {
     en: 'If STO reuses a trip number for another route, a live bus or cancellation no longer shows on the wrong trip.',
     fr: 'Si la STO réutilise un numéro de voyage pour un autre circuit, un autobus en direct ou une annulation ne s’affiche plus sur le mauvais voyage.',
