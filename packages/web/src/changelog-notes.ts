@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#293': {
+    en: 'If STO reuses a trip number for another route, a live bus or cancellation no longer shows on the wrong trip.',
+    fr: 'Si la STO réutilise un numéro de voyage pour un autre circuit, un autobus en direct ou une annulation ne s’affiche plus sur le mauvais voyage.',
+  },
   '#292': {
     en: 'The eval page now shows a rerun on the 23 December 2026 timetable, with the new scores.',
     fr: 'La page d’évaluation présente maintenant une nouvelle exécution sur l’horaire du 23 décembre 2026, avec les nouveaux résultats.',
