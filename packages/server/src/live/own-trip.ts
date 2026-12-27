@@ -12,12 +12,9 @@ export type OwnBuses = Omit<LiveBuses, 'buses'> & { readonly buses: readonly Own
 export type OwnExtraTrip = ExtraTrip & { readonly trip: OwnTrip };
 export type OwnTrips = Omit<LiveTrips, 'extras'> & { readonly extras: readonly OwnExtraTrip[] };
 
-/**
- * OC Transpo can publish a timetable that gives a trip id to another trip while its live feed still uses the old ids.
- * STO's routes are not compared, as nobody has checked that its feed writes them as its timetable does.
- */
-export function isSameTrip(timetabled: Pick<TripEnds, 'agency' | 'route'>, liveRoute: string | undefined): boolean {
-  return !liveRoute || timetabled.agency === 'sto' || timetabled.route === liveRoute;
+/** OC Transpo can publish a timetable that gives a trip id to another trip while its live feed still uses the old ids. */
+export function isSameTrip(timetabled: Pick<TripEnds, 'route'>, liveRoute: string | undefined): boolean {
+  return !liveRoute || timetabled.route === liveRoute;
 }
 
 function idApartFromTimetable(schedule: TripRoutes, id: string, route: string | undefined): string {

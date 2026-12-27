@@ -166,12 +166,27 @@ test('an STO live vehicle position is prefixed, fills a missing start_date, and 
   assert.match(result.sto_credit ?? '', /Société de transport de l'Outaouais \(STO\)/);
 });
 
-test('an STO bus is matched by its trip id alone, however its feed writes the route', async () => {
+test('an STO bus or cancellation on another route leaves the timetable trip with its id alone', async () => {
   const schedule = await scheduleOf([OC, STO]);
-  const bytes = vehicleFeedBytes('07:30', [{ trip: 'wk-0800', date: '', route: '015', number: '8412', latitude: 45.429, longitude: -75.718, seen: '07:29' }]);
-  const live = await createStoLiveFeed(undefined, async () => bytes, () => unix('07:30') * 1000).buses();
-  const result = liveBuses({ schedule, live }, liveBusesInput.parse({ trip_ids: ['20270309:sto:wk-0800'] }));
-  assert.deepEqual(result.buses.map((bus) => bus.headsign), ['Gatineau']);
+  const clock = () => unix('07:30') * 1000;
+  const busOn = async (route: string) => {
+    const bytes = vehicleFeedBytes('07:30', [{ trip: 'wk-0800', date: '', route, number: '8412', latitude: 45.429, longitude: -75.718, seen: '07:29' }]);
+    const live = await createStoLiveFeed(undefined, async () => bytes, clock).buses();
+    return liveBuses({ schedule, live }, liveBusesInput.parse({})).buses.map((bus) => [bus.trip_id, bus.route, bus.headsign]);
+  };
+  assert.deepEqual(await busOn('15'), [['20270309:sto:wk-0800', '15', 'Gatineau']]);
+  assert.deepEqual(await busOn('16'), [['20270309:sto:wk-0800@16', '16', null]]);
+
+  const traffic = createTrafficFeeds(async () => ({ events: [] }));
+  const now = Temporal.Instant.from('2027-03-09T07:30:00-05:00');
+  const input = commuteAdviceInput.parse({ from: { stop_code: '3009' }, to: { latitude: 45.4292, longitude: -75.7185 } });
+  const ridesWk0800 = async (route: string) => {
+    const bytes = liveFeedBytes('07:30', [{ trip: 'wk-0800', date: '', route, cancelled: true }]);
+    const { result } = await commuteAdvice({ schedule, live: createStoLiveFeed(undefined, async () => bytes, clock), alerts: NO_SERVICE_ALERTS, traffic, now }, input);
+    return result.options.some((option) => option.legs.some((leg) => leg.kind === 'ride' && leg.trip_id === '20270309:sto:wk-0800'));
+  };
+  assert.equal(await ridesWk0800('15'), false);
+  assert.equal(await ridesWk0800('16'), true);
 });
 
 test('the STO download signs the private key and does not send it', () => {
