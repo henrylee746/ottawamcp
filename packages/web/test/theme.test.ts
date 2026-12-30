@@ -95,7 +95,6 @@ test('mapStyleUrl and blankMapStyle return theme-specific map styles', () => {
 test('themeInitScript applies stored theme, system fallback, and survives blocked storage', () => {
   const storedLight = runInitScript({ stored: 'light', prefersDark: true });
   assert.equal(storedLight.dataset.theme, 'light');
-  assert.equal(storedLight.style.colorScheme, 'light');
   assert.deepEqual(
     storedLight.metas.map((m) => m.content),
     [THEME_COLORS.light, THEME_COLORS.light],
@@ -103,7 +102,6 @@ test('themeInitScript applies stored theme, system fallback, and survives blocke
 
   const systemDark = runInitScript({ stored: 'bogus', prefersDark: true });
   assert.equal(systemDark.dataset.theme, 'dark');
-  assert.equal(systemDark.style.colorScheme, 'dark');
   assert.deepEqual(
     systemDark.metas.map((m) => m.content),
     [THEME_COLORS.dark, THEME_COLORS.dark],
@@ -111,7 +109,6 @@ test('themeInitScript applies stored theme, system fallback, and survives blocke
 
   const blocked = runInitScript({ stored: 'light', prefersDark: true, throwStorage: true });
   assert.equal(blocked.dataset.theme, 'dark');
-  assert.equal(blocked.style.colorScheme, 'dark');
   assert.deepEqual(
     blocked.metas.map((m) => m.content),
     [THEME_COLORS.dark, THEME_COLORS.dark],

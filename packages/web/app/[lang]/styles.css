@@ -28,7 +28,7 @@
   accent-color: var(--ink);
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
     --ground: #0a0a0a;
@@ -51,25 +51,27 @@
   }
 }
 
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --ground: #0a0a0a;
-  --paper: #161616;
-  --ink: #f5f5f5;
-  --quiet: #a1a1a1;
-  --live: #4ac26b;
-  --off: #ff6b6b;
-  --warn: #f0b14b;
-  --bike: #2dd4bf;
-  --line: #2a2a2a;
-  --edge: #595959;
-  --accent: #f5f5f5;
-  --bus: #0057b8;
-  --orange: #ff8a3d;
-  --code-bg: #000000;
-  --code-ink: #f5f5f5;
-  --shadow: rgb(0 0 0 / 55%);
-  --shadow-card: rgb(0 0 0 / 55%);
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --ground: #0a0a0a;
+    --paper: #161616;
+    --ink: #f5f5f5;
+    --quiet: #a1a1a1;
+    --live: #4ac26b;
+    --off: #ff6b6b;
+    --warn: #f0b14b;
+    --bike: #2dd4bf;
+    --line: #2a2a2a;
+    --edge: #595959;
+    --accent: #f5f5f5;
+    --bus: #0057b8;
+    --orange: #ff8a3d;
+    --code-bg: #000000;
+    --code-ink: #f5f5f5;
+    --shadow: rgb(0 0 0 / 55%);
+    --shadow-card: rgb(0 0 0 / 55%);
+  }
 }
 
 *,
@@ -1940,7 +1942,7 @@ td + td code {
   font-size: 0.875rem;
 }
 
-/* Print: the planned trip on paper, without the map, the form or the page chrome. */
+/* Print: a trip, a stop or a route on paper, without the maps, the forms or the page chrome. */
 
 .print-summary {
   display: none;
@@ -1948,24 +1950,8 @@ td + td code {
 
 @media print {
   :root {
-    color-scheme: light;
     --ground: #fff;
-    --paper: #fff;
-    --ink: #0d0d0d;
-    --quiet: #5d5d5d;
-    --live: #1a7f37;
-    --off: #c53030;
-    --warn: #9a5b00;
-    --bike: #0f766e;
     --line: #d4d4d4;
-    --edge: #8f8f8f;
-    --accent: #0d0d0d;
-    --bus: #0057b8;
-    --orange: #d95f18;
-    --code-bg: #0d0d0d;
-    --code-ink: #ffffff;
-    --shadow: rgb(0 0 0 / 8%);
-    --shadow-card: rgb(0 0 0 / 8%);
     print-color-adjust: exact;
   }
 
@@ -1991,6 +1977,10 @@ td + td code {
   }
 
   .map-area,
+  .board-map,
+  .board-bar,
+  .board-views,
+  .route-map-section,
   .panel-resize,
   .sheet-handle,
   .trip-form,
@@ -2027,6 +2017,10 @@ td + td code {
   .leg,
   .itinerary > .note {
     break-inside: avoid;
+  }
+
+  h2 {
+    break-after: avoid;
   }
 
   /* Chromium misplaces grid siblings after a break-inside: avoid item wraps to the next page. */

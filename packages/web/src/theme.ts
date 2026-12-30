@@ -45,5 +45,5 @@ export function blankMapStyle(theme: Theme) {
 export function themeInitScript(): string {
   const key = JSON.stringify(THEME_STORAGE_KEY);
   const colors = JSON.stringify(THEME_COLORS);
-  return `try{var v=null;try{v=localStorage.getItem(${key});}catch(e){}var t=v==='light'||v==='dark'?v:window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';var d=document.documentElement;d.dataset.theme=t;d.style.colorScheme=t;var c=${colors}[t];document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',c);});}catch(e){}`;
+  return `try{var v=null;try{v=localStorage.getItem(${key});}catch(e){}var t=v==='light'||v==='dark'?v:window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';var d=document.documentElement;d.dataset.theme=t;var c=${colors}[t];document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',c);});}catch(e){}`;
 }
