@@ -81,7 +81,8 @@ export function RouteDay({
       <div className="schedule-toolbar">
         <ScheduleDateField value={day} onChange={go} />
       </div>
-      {schedule.status === 'failed' && <Problem error={schedule.error} retry={schedule.retry} />}
+      {schedule.status === 'failed' &&
+        (schedule.error.code === 'UNKNOWN_ROUTE' ? <Problem error={schedule.error} message={copy.noSuchRoute(agency, route)} /> : <Problem error={schedule.error} retry={schedule.retry} />)}
       {schedule.status !== 'ready' && schedule.status !== 'failed' && <p className="quiet">{copy.loadingSchedule}</p>}
       {schedule.status === 'ready' && (
         <>
