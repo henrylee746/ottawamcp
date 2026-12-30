@@ -900,7 +900,7 @@ describe('commute_advice before a trip starts', () => {
     const input = commuteAdviceInput.parse({ from: city.stop('A'), to: city.stop('B'), depart_at: '2027-03-09T07:30', brief });
     const { result } = await commuteAdvice({ schedule: city.schedule, live, alerts: NO_SERVICE_ALERTS, traffic: cityReporting(), now: NOW }, input);
     const leg = result.options[0]!.legs.find((item) => item.kind === 'ride')!;
-    return { beforeStart: leg.before_start_time, due: leg.due_to_start, label: /\((not started yet|due to start|live[^)]*)\)/.exec(commuteAdviceText(result))?.[1] };
+    return { beforeStart: leg.before_start_time, due: leg.due_to_start, label: /\((not started yet[^)]*|due to start|live[^)]*)\)/.exec(commuteAdviceText(result))?.[1] };
   }
 
   const reporting = (trip: string): Bus => ({ trip, route: '7', number: '4601', ...place(far(-2)), seen: '07:30' });
@@ -911,7 +911,7 @@ describe('commute_advice before a trip starts', () => {
   });
 
   test('a predicted delay still shows before the start, and a brief answer says the same', async () => {
-    assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:03', '08:13'), { beforeStart: true, due: false, label: 'live, 3 min late' });
+    assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:03', '08:13'), { beforeStart: true, due: false, label: 'not started yet, expected 3 min late' });
     assert.deepEqual(await ride(['A 08:00', 'B 08:10'], '08:00', '08:10', true), { beforeStart: true, due: undefined, label: 'not started yet' });
   });
 

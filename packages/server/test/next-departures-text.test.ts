@@ -129,10 +129,10 @@ describe('next_departures text', () => {
       );
     assert.deepEqual(lines('en'), [
       'Route 7 to Rideau: 08:04 (9 min, not started yet)',
-      'Route 7 to Rideau: 08:08 (9 min, live, 4 min late)',
+      'Route 7 to Rideau: 08:08 (9 min, not started yet, expected 4 min late)',
       'Route 7 to Rideau: 08:04 (9 min, scheduled)',
     ]);
-    assert.equal(lines('fr')[0], 'Ligne 7 vers Rideau: 08:04 (9 min, pas encore parti)');
+    assert.deepEqual(lines('fr').slice(0, 2), ['Ligne 7 vers Rideau: 08:04 (9 min, pas encore parti)', 'Ligne 7 vers Rideau: 08:08 (9 min, pas encore parti, 4 min de retard prévu)']);
   });
 
   test('alerts keep the notice as OC Transpo wrote it, behind a label in the reply language', () => {

@@ -395,6 +395,30 @@ test('a trip with no bus yet says so once, not also that it is not on the road',
   }
 });
 
+test('the board map says no bus is reporting only when a checked feed has none for a listed bus trip', async () => {
+  const note = async (rows: Record<string, unknown>[], live: Record<string, unknown>) => {
+    const page = await loadPage();
+    deliver(page.frame, { jsonrpc: '2.0', id: 1, result: { hostCapabilities: { serverTools: {} } } });
+    deliver(page.frame, { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: board(rows) } });
+    await page.host.happyDOM.waitUntilComplete();
+    const [find, asked] = [toolCalls(page.messages, 'find_stop')[0], toolCalls(page.messages, 'live_buses')[0]];
+    assert.ok(find && asked);
+    const stops = [{ stop_code: '1234', name: 'BANK / RIDEAU', latitude: 45.42, longitude: -75.7 }];
+    deliver(page.frame, { jsonrpc: '2.0', id: find.id, result: { structuredContent: { stops } } });
+    deliver(page.frame, { jsonrpc: '2.0', id: asked.id, result: { structuredContent: live } });
+    const text = page.frame.document.getElementById('map-note')?.textContent ?? '';
+    await page.host.happyDOM.abort();
+    return text;
+  };
+  const bus = departure({ route: '95', status: 'predicted', trip_id: 't-95' });
+  const train = departure({ route: '1', mode: 'o-train', status: 'scheduled', trip_id: 't-1' });
+  const position = { trip_id: 't-95', route: '95', bus_number: '4601', latitude: 45.43, longitude: -75.69, seen_at: '2026-12-18T08:00:00-05:00', near_stop: null };
+  assert.equal(await note([bus], { buses: [], live_check: CHECKED }), 'No bus is reporting its position yet');
+  assert.equal(await note([bus], { buses: [position], live_check: CHECKED }), '');
+  assert.equal(await note([train], { buses: [], live_check: CHECKED }), '');
+  assert.equal(await note([bus], { buses: [], live_check: { status: 'unavailable', reason: 'no answer' } }), '');
+});
+
 test('the French dictionary has every English key, every placeholder, and no blank value', () => {
   assert.deepEqual(Object.keys(BOARD_COPY.fr).sort(), Object.keys(BOARD_COPY.en).sort());
   const placeholders = (text: string) => (text.match(/\{[A-Za-z]+\}/g) ?? []).sort().join();
@@ -425,7 +449,7 @@ test('refresh clamps fallback limit to 50 when cancelled rows push departures pa
   }
 });
 
-test('a trip not due to start yet is not said to be on time or off the road, and a predicted delay still shows', async () => {
+test('a trip not due to start yet is not said to be on time, live or off the road, and a predicted delay still shows', async () => {
   const rows = [
     departure({ route: '95', status: 'predicted', trip_id: 't-95', before_start_time: true }),
     departure({ route: '44', status: 'predicted', trip_id: 't-44', before_start_time: true, departure_time: '2026-12-18T08:08:00-05:00' }),
@@ -448,6 +472,6 @@ test('a trip not due to start yet is not said to be on time or off the road, and
     await page.host.happyDOM.abort();
     return status;
   };
-  assert.deepEqual(await shown('en'), ['Not started yet', 'Live, 4 min late', 'Scheduled', 'Live, on timeNot on the road', 'Due to start']);
-  assert.equal((await shown('fr'))[0], 'Pas encore parti');
+  assert.deepEqual(await shown('en'), ['Not started yet', 'Not started yet, expected 4 min late', 'Scheduled', 'Live, on timeNot on the road', 'Due to start']);
+  assert.deepEqual((await shown('fr')).slice(0, 2), ['Pas encore parti', 'Pas encore parti, 4 min de retard prévu']);
 });
