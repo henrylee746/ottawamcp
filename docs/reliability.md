@@ -20,7 +20,9 @@ One observation is an agency, a service date, a route, a trip id, a stop key (4-
 
 Left out: the O-Train (no live predictions), trips the timetable does not have, and the last stops of a trip where the feed gives no prediction. STO stop-level queries are not exposed in `reliability` or `/[lang]/reliability` because STO stops have no rider-facing 4-digit codes in `find_stop`, though `commute_advice` reads STO boarding-stop history directly by GTFS `stop_id` for `late_share`.
 
-STO's recorded delays ran about a minute later than the passage times measured from its vehicle positions, in one 20-minute sample on the evening of 2026-12-22: median 58 s, and 90% of 1,095 stops between 44 s and 78 s. Whether STO's times are late or its position timestamps are early is not known, and nothing corrects for it. It makes STO's late share read high and its early share low.
+OC Transpo's trip-update feed leaves out each trip's final stop, so arrival at the end of a line is almost never recorded. In a 12-minute check on 2026-12-23, none of 463 listings included one. Delays at boarding stops are not affected.
+
+STO's recorded delays ran about a minute later than the passage times measured from its vehicle positions, in one 20-minute sample on the evening of 2026-12-22: median 58 s, and 90% of 1,095 stops between 44 s and 78 s. Whether STO's times are late or its position timestamps are early is not known, and nothing corrects for it. If STO's times are the late ones, STO's late share reads high and its early share low. Tracked in [#301](https://github.com/henrylee746/ottawamcp/issues/301).
 
 STO history recorded before this rule holds mostly the last 15 minutes of each trip, because a passed stop was dropped as stale once it was that far in the past.
 
