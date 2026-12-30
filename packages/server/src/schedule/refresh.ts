@@ -15,8 +15,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { type Agency, AgencySchema } from './agency.ts';
-import { type Feed, type ImportSummary, importGtfs } from './import.ts';
+import { type Feed, feedCalendarRunsOn, type ImportSummary, importGtfs } from './import.ts';
 import { SCHEMA_VERSION } from './schema.ts';
+import { ACTIVE_SERVICES, runningServiceDate, serviceDateParams, toGtfsDate } from './service-day.ts';
 import { zipSource } from './sources.ts';
 
 export type FeedUrl = { readonly agency: Agency; readonly url: string };
@@ -35,7 +36,9 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 export type RefreshResult =
   | { readonly status: 'updated'; readonly summary: ImportSummary }
   | { readonly status: 'not_modified' }
-  | { readonly status: 'locked' };
+  | { readonly status: 'locked' }
+  /** A new export has no service on `date`, which is still running, so the current timetable stays. */
+  | { readonly status: 'waiting'; readonly agency: Agency; readonly date: number };
 
 export type RefreshOptions = {
   readonly dbPath: string;
@@ -51,6 +54,7 @@ export type RefreshEvent =
   | { readonly kind: 'updated'; readonly summary: ImportSummary }
   | { readonly kind: 'not_modified' }
   | { readonly kind: 'locked' }
+  | { readonly kind: 'waiting'; readonly agency: Agency; readonly date: number }
   | { readonly kind: 'error'; readonly error: unknown };
 
 export type RefreshSchedulerOptions = RefreshOptions & {
@@ -106,6 +110,27 @@ export function readFeedMeta(dbPath: string): FeedMeta {
     };
   } catch {
     return EMPTY_META;
+  } finally {
+    if (db?.isOpen) db.close();
+  }
+}
+
+function runningService(dbPath: string, now: number): { readonly date: Temporal.PlainDate; readonly agencies: ReadonlySet<Agency> } | null {
+  if (!existsSync(dbPath)) return null;
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true });
+    if (db.prepare('PRAGMA user_version').get()?.['user_version'] !== SCHEMA_VERSION) return null;
+    const timezone = String(db.prepare("SELECT value FROM meta WHERE key = 'timezone'").get()?.['value']);
+    const date = runningServiceDate(Temporal.Instant.fromEpochMilliseconds(now), timezone);
+    const serving = db.prepare(`
+      WITH ${ACTIVE_SERVICES}
+      SELECT DISTINCT r.agency FROM trips t JOIN routes r ON r.id = t.route
+      WHERE t.service IN (SELECT service FROM active)
+    `);
+    return { date, agencies: new Set(serving.all(serviceDateParams(date)).map((row) => AgencySchema.parse(row['agency']))) };
+  } catch {
+    return null;
   } finally {
     if (db?.isOpen) db.close();
   }
@@ -191,6 +216,13 @@ async function runRefresh(options: RefreshOptions): Promise<RefreshResult> {
     // The database holds every feed, so one that has not changed is downloaded again to rebuild it.
     for (const feed of feeds) if (!downloads.has(feed.agency)) await download(feed, false);
     for (const { agency } of feeds) sources.push({ agency, source: await zipSource(downloads.get(agency)!) });
+    const running = force ? null : runningService(dbPath, now());
+    for (const { agency, source } of sources) {
+      if (running?.agencies.has(agency) && !(await feedCalendarRunsOn(source, running.date))) {
+        writeCheckedAt(dbPath, now());
+        return { status: 'waiting', agency, date: toGtfsDate(running.date) };
+      }
+    }
     const summary = await importGtfs(sources, dbPath, extraMeta);
     writeCheckedAt(dbPath, now());
     return { status: 'updated', summary };
@@ -323,8 +355,14 @@ export function startGtfsRefresh(options: RefreshSchedulerOptions): RefreshHandl
     try {
       const result = await refreshGtfs(options);
       if (stopped) return;
-      options.onEvent?.(result.status === 'updated' ? { kind: 'updated', summary: result.summary } : { kind: result.status });
-      scheduleNext(intervalMs);
+      options.onEvent?.(
+        result.status === 'updated'
+          ? { kind: 'updated', summary: result.summary }
+          : result.status === 'waiting'
+            ? { kind: 'waiting', agency: result.agency, date: result.date }
+            : { kind: result.status },
+      );
+      scheduleNext(result.status === 'waiting' ? Math.min(retryMs, intervalMs) : intervalMs);
     } catch (error) {
       if (stopped) return;
       options.onEvent?.({ kind: 'error', error });
@@ -335,7 +373,7 @@ export function startGtfsRefresh(options: RefreshSchedulerOptions): RefreshHandl
   let initialDelay = intervalMs;
   if (!shouldSkip()) {
     const last = lastCheckedAt(options.dbPath);
-    initialDelay = last === null ? 0 : Math.min(intervalMs, Math.max(0, intervalMs - (now() - last)));
+    initialDelay = last === null ? 0 : Math.min(retryMs, intervalMs, Math.max(0, intervalMs - (now() - last)));
   }
   scheduleNext(initialDelay);
 

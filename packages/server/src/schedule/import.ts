@@ -5,6 +5,7 @@ import { parse } from 'csv-parse';
 import type { LatLon } from '../geo.ts';
 import { AGENCIES, type Agency } from './agency.ts';
 import { INDEXES, SCHEMA, SCHEMA_VERSION } from './schema.ts';
+import { ACTIVE_SERVICES, serviceDateParams } from './service-day.ts';
 import { encodeShape, stopsAlongShape } from './shape.ts';
 import type { GtfsSource } from './sources.ts';
 import { isStopCode } from './stop-code.ts';
@@ -297,6 +298,17 @@ async function loadCalendar(db: DatabaseSync, source: GtfsSource, idPrefix: stri
   db.exec('COMMIT');
   if (range.end === 0) throw new Error('GTFS feed has neither calendar.txt nor calendar_dates.txt rows');
   return range;
+}
+
+export async function feedCalendarRunsOn(source: GtfsSource, date: Temporal.PlainDate): Promise<boolean> {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(SCHEMA);
+    await loadCalendar(db, source, '');
+    return db.prepare(`WITH ${ACTIVE_SERVICES} SELECT 1 FROM active LIMIT 1`).get(serviceDateParams(date)) !== undefined;
+  } finally {
+    db.close();
+  }
 }
 
 type Shape = { id: number; points: LatLon[] };

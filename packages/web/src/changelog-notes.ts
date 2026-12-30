@@ -7,6 +7,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Opening a route number that does not exist now says so, instead of “That route does not serve this stop.”',
     fr: 'Ouvrir un numéro de ligne qui n’existe pas l’indique maintenant, au lieu d’afficher « Ce circuit ne dessert pas cet arrêt ».',
   },
+  '#299': {
+    en: 'When OC Transpo or STO publishes a timetable that starts the next day, today’s trips now stay in the planner until the day is over.',
+    fr: 'Quand OC Transpo ou la STO publie un horaire qui commence le lendemain, les voyages du jour restent maintenant dans le planificateur jusqu’à la fin de la journée.',
+  },
   '#296': {
     en: 'With the dark theme on, a trip now prints dark on white instead of white on black. The Departures page now prints its whole list, without the empty map.',
     fr: 'Avec le thème sombre, un trajet s’imprime maintenant en foncé sur blanc plutôt qu’en blanc sur noir. La page Départs imprime maintenant toute sa liste, sans la carte vide.',
