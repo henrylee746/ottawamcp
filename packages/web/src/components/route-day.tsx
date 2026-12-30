@@ -2,7 +2,6 @@
 
 import { decodePolyline } from '@ottawamcp/server/polyline';
 import dynamic from 'next/dynamic';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
@@ -10,6 +9,7 @@ import { ottawaNow } from '../ottawa-time.ts';
 import { serverNow } from '../server-clock.ts';
 import { stopName } from '../stop-name.ts';
 import { useTool } from '../tools/client.ts';
+import { usePendingPush } from './pending-navigation.tsx';
 import { Problem } from './problem.tsx';
 import { RouteBadge } from './route-badge.tsx';
 import type { RouteMapDirection } from './route-map.tsx';
@@ -33,7 +33,7 @@ export function RouteDay({
   date: string | null;
 }) {
   const copy = COPY[language];
-  const router = useRouter();
+  const { push, spinner } = usePendingPush();
   const today = ottawaNow(serverNow()).slice(0, 10);
   const day = date ?? today;
   const schedule = useTool('route_schedule', { route, agency, date: day, language });
@@ -68,7 +68,7 @@ export function RouteDay({
   function go(next: string) {
     const params = new URLSearchParams({ route, date: next });
     if (agency === 'sto') params.set('agency', 'sto');
-    router.push(`/${language}/routes?${params}`);
+    push(`/${language}/routes?${params}`);
   }
 
   const end = (stop: { name: string; stop_code: string | null }) =>
@@ -78,6 +78,7 @@ export function RouteDay({
   const showLiveBuses = schedule.status === 'ready' && schedule.answer.mode !== 'o-train' && day === today;
   const page = (
     <>
+      {spinner}
       <div className="schedule-toolbar">
         <ScheduleDateField value={day} onChange={go} />
       </div>

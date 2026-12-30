@@ -1,10 +1,10 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { filterStopsForRoute } from '../reliability-view.ts';
 import { postTool } from '../tools/client.ts';
+import { usePendingPush } from './pending-navigation.tsx';
 import { type Found, SearchBox } from './search-box.tsx';
 
 type Match = { readonly stop_code: string; readonly name: string; readonly routes: readonly { readonly route: string; readonly mode: string }[] };
@@ -30,7 +30,7 @@ type Props = {
 
 export function StopSearch({ language, stop, route = null, onSelect, label, hint, clearLabel, noRouteMatchText }: Props) {
   const copy = COPY[language];
-  const router = useRouter();
+  const { push, spinner } = usePendingPush();
 
   async function search(query: string, signal: AbortSignal): Promise<Found<Match>> {
     const response = await postTool('find_stop', { query, limit: route === null ? SHOW_LIMIT + 1 : ROUTE_LIMIT }, signal);
@@ -47,52 +47,55 @@ export function StopSearch({ language, stop, route = null, onSelect, label, hint
   function choose(code: string, settle: (text: string) => void) {
     settle(code);
     if (onSelect) onSelect(code);
-    else router.push(`/${language}/departures?stop=${code}`);
+    else push(`/${language}/departures?stop=${code}`);
   }
 
   return (
-    <SearchBox<Match>
-      chosen={stop}
-      scope={route}
-      minLength={2}
-      search={search}
-      label={label ?? copy.stopCode}
-      submitLabel={copy.showStop}
-      action={`/${language}/departures`}
-      input={{ name: 'stop', inputMode: 'text' }}
-      hint={(note) => ({
-        text: note === 'rate-limited' ? copy.errors.RATE_LIMITED : note === 'too-many' ? copy.stopKeepTyping : ((note === 'not-on-route' && noRouteMatchText) || (hint ?? copy.stopCodeHint)),
-        live: route !== null || note === 'rate-limited',
-      })}
-      onSubmit={(query, matches, settle) => {
-        const code = /^\d{4}$/.test(query) ? query : onSelect ? undefined : matches[0]?.stop_code;
-        if (code) choose(code, settle);
-      }}
-      onPick={(match, settle) => choose(match.stop_code, settle)}
-      option={(match) => ({
-        key: match.stop_code,
-        text: (
-          <>
-            {match.stop_code} {match.name}
-          </>
-        ),
-      })}
-      extra={(settle) =>
-        onSelect &&
-        clearLabel &&
-        stop !== null && (
-          <button
-            type="button"
-            className="stop-clear"
-            onClick={() => {
-              settle('');
-              onSelect(null);
-            }}
-          >
-            {clearLabel}
-          </button>
-        )
-      }
-    />
+    <>
+      <SearchBox<Match>
+        chosen={stop}
+        scope={route}
+        minLength={2}
+        search={search}
+        label={label ?? copy.stopCode}
+        submitLabel={copy.showStop}
+        action={`/${language}/departures`}
+        input={{ name: 'stop', inputMode: 'text' }}
+        hint={(note) => ({
+          text: note === 'rate-limited' ? copy.errors.RATE_LIMITED : note === 'too-many' ? copy.stopKeepTyping : ((note === 'not-on-route' && noRouteMatchText) || (hint ?? copy.stopCodeHint)),
+          live: route !== null || note === 'rate-limited',
+        })}
+        onSubmit={(query, matches, settle) => {
+          const code = /^\d{4}$/.test(query) ? query : onSelect ? undefined : matches[0]?.stop_code;
+          if (code) choose(code, settle);
+        }}
+        onPick={(match, settle) => choose(match.stop_code, settle)}
+        option={(match) => ({
+          key: match.stop_code,
+          text: (
+            <>
+              {match.stop_code} {match.name}
+            </>
+          ),
+        })}
+        extra={(settle) =>
+          onSelect &&
+          clearLabel &&
+          stop !== null && (
+            <button
+              type="button"
+              className="stop-clear"
+              onClick={() => {
+                settle('');
+                onSelect(null);
+              }}
+            >
+              {clearLabel}
+            </button>
+          )
+        }
+      />
+      {spinner}
+    </>
   );
 }

@@ -185,6 +185,7 @@ const en = {
   departuresLive: (time: string, asOf: string) =>
     `From ${time}. Times marked live are OC Transpo’s predictions from ${asOf} (within 45 min); O-Train and later times stay scheduled.`,
   noDepartures: 'Nothing is scheduled to leave from here in the next 7 days.',
+  loadingPage: 'Loading',
   loadingDepartures: 'Loading departures',
   upcomingView: 'Upcoming',
   wholeDayView: 'Whole day',
@@ -524,6 +525,7 @@ const fr: Copy = {
   departuresLive: (time, asOf) =>
     `À partir de ${time}. Les heures en temps réel sont les prévisions d’OC Transpo de ${asOf} (dans les 45 min); l’O-Train et les départs plus tardifs restent à l’horaire.`,
   noDepartures: 'Aucun départ prévu d’ici dans les 7 prochains jours.',
+  loadingPage: 'Chargement',
   loadingDepartures: 'Chargement des départs',
   upcomingView: 'À venir',
   wholeDayView: 'Journée complète',

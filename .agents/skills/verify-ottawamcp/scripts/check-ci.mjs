@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Runs a built-app verification pass suitable for CI and local pre-merge checks:
-// launches an isolated --fixture run, checks doctor, asserts SSR HTML on key routes,
+// launches an isolated --fixture run, checks doctor, asserts SSR HTML and redirects on key routes,
 // checks API endpoints, and runs check-hosting.mjs against /mcp and the rate limit.
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -41,6 +41,11 @@ const HTML_CHECKS = [
   ['/fr/report', ['Signaler un bogue']],
 ];
 
+const REDIRECT_CHECKS = [
+  ['/en/departures', '/en/departures?stop=3009'],
+  ['/fr/routes', '/fr/routes?route=7'],
+];
+
 function runNode(script, args, opts = {}) {
   return execFileSync(process.execPath, [script, ...args], {
     env: ENV,
@@ -58,6 +63,13 @@ async function checkHtml(base, path, expected) {
       throw new Error(`GET ${path} HTML is missing expected text: ${JSON.stringify(needle)}`);
     }
   }
+}
+
+async function checkRedirect(base, path, expected) {
+  const res = await fetch(`${base}${path}`, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+  if (res.status !== 307) throw new Error(`GET ${path} returned HTTP ${res.status}, expected 307`);
+  const location = res.headers.get('location');
+  if (!location?.endsWith(expected)) throw new Error(`GET ${path} redirected to ${location}, expected ${expected}`);
 }
 
 async function checkApis(base) {
@@ -86,6 +98,10 @@ try {
   for (const [path, expected] of HTML_CHECKS) {
     await checkHtml(state.url, path, expected);
     console.log(`ok  GET ${path}`);
+  }
+  for (const [path, expected] of REDIRECT_CHECKS) {
+    await checkRedirect(state.url, path, expected);
+    console.log(`ok  GET ${path} redirects`);
   }
   await checkApis(state.url);
   console.log('ok  GET /api/health, /api/status, /api/reliability/daily?date=bad');
