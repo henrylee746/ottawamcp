@@ -37,7 +37,6 @@ function readPrefersDark(): boolean {
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
   root.dataset.theme = theme;
-  root.style.colorScheme = theme;
   const color = THEME_COLORS[theme];
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
     meta.setAttribute('content', color);
