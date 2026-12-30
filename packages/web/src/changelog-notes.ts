@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#300': {
+    en: 'The reliability page now says the server checks the live feeds every 31 seconds, not 30.',
+    fr: 'La page de fiabilité indique maintenant que le serveur consulte les flux en temps réel toutes les 31 secondes, et non 30.',
+  },
   '#299': {
     en: 'When OC Transpo or STO publishes a timetable that starts the next day, today’s trips now stay in the planner until the day is over.',
     fr: 'Quand OC Transpo ou la STO publie un horaire qui commence le lendemain, les voyages du jour restent maintenant dans le planificateur jusqu’à la fin de la journée.',
