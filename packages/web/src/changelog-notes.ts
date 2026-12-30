@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#300': {
+    en: 'The reliability page now says the server checks the live feeds every 31 seconds, not 30.',
+    fr: 'La page de fiabilité indique maintenant que le serveur consulte les flux en temps réel toutes les 31 secondes, et non 30.',
+  },
   '#293': {
     en: 'If STO reuses a trip number for another route, a live bus or cancellation no longer shows on the wrong trip.',
     fr: 'Si la STO réutilise un numéro de voyage pour un autre circuit, un autobus en direct ou une annulation ne s’affiche plus sur le mauvais voyage.',
