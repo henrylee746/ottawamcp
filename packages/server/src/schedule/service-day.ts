@@ -6,6 +6,14 @@ export function serviceDayOrigin(date: Temporal.PlainDate, timeZone: string): Te
   return date.toZonedDateTime({ timeZone, plainTime: '12:00' }).toInstant().subtract({ hours: 12 });
 }
 
+export const SERVICE_DATE_OVER_HOUR = 4;
+
+export function runningServiceDate(now: Temporal.Instant, timeZone: string): Temporal.PlainDate {
+  const local = now.toZonedDateTimeISO(timeZone);
+  const date = local.toPlainDate();
+  return local.hour < SERVICE_DATE_OVER_HOUR ? date.subtract({ days: 1 }) : date;
+}
+
 export function toGtfsDate(date: Temporal.PlainDate): number {
   return date.year * 10_000 + date.month * 100 + date.day;
 }

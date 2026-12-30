@@ -18,6 +18,8 @@ function logRefresh(event: RefreshEvent): void {
   if (event.kind === 'updated') {
     const { feedStart, feedEnd, timezone, trips } = event.summary;
     console.error(`ottawamcp refreshed timetable: feed ${feedStart}-${feedEnd} (${timezone}), ${trips} trips.`);
+  } else if (event.kind === 'waiting') {
+    console.error(`ottawamcp kept its timetable: the new ${event.agency} feed has no service on ${event.date}, which is still running.`);
   } else if (event.kind === 'error') {
     console.error('ottawamcp timetable refresh failed:', event.error);
   }
