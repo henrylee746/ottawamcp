@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#303': {
+    en: 'Opening a route number that does not exist now says so, instead of “That route does not serve this stop.”',
+    fr: 'Ouvrir un numéro de ligne qui n’existe pas l’indique maintenant, au lieu d’afficher « Ce circuit ne dessert pas cet arrêt ».',
+  },
   '#300': {
     en: 'The reliability page now says the server checks the live feeds every 31 seconds, not 30.',
     fr: 'La page de fiabilité indique maintenant que le serveur consulte les flux en temps réel toutes les 31 secondes, et non 30.',
