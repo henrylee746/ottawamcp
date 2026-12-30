@@ -46,17 +46,27 @@ The hosted site also answers `GET /api/reliability` with the same JSON as the to
 
 ### Size
 
-No OC Transpo key was available when this was written, so these numbers are a simulation on the real timetable (Monday 2026-12-21), with every bus tracked and the feed leaving out each trip's last two stops. The feed's real coverage will be lower.
+On 2026-12-27 the hosted server held 1,863,736 observations from 2026-12-19 to 2026-12-27 in a 28 MB file, about 15 bytes for each observation. To count the observations in a history, run this query on `reliability.sqlite`:
 
-`packages/server/scripts/validate-reliability.ts` compares recorded delays with measured arrivals from the vehicle-position feed, estimating passage times by interpolating between positions on either side of each stop along the trip's shape (and keeping the 50 m proximity rule beside it for comparison). It prints how many recorded observations fell in the watched window, how many got a measured arrival, the share without one, and breakdowns by route and hour of day. It needs an OC Transpo key and does not print it. On 2026-12-19 (15:25 to 15:40 EST, `node --import temporal-polyfill/global scripts/validate-reliability.ts --minutes 15`), 2,762 recorded observations fell in the window: 2,510 (90.9%) matched a measured arrival (`unmatchedShare` 0.091, median absolute error 11 s, 95.0% within 60 s, 2.2% over 180 s), compared with 1,038 (37.6%, `unmatchedShare` 0.624, median 14 s, 92.2% within 60 s, 3.8% over 180 s) under the 50 m rule alone. A live run of at least 3 weekdays for file-size measurement has not been done in this checkout, so the simulation paragraph above still stands. `GET /api/status` reports recorder health: trips tracked now, observations written in the last hour, and the share of finished trips that produced at least one observation.
+```sql
+SELECT date, agency, count(*) AS trips, sum(length(data)) / 10 AS observations FROM trip_observations GROUP BY date, agency;
+```
 
-| Day | Observations | Rows (trips) | File |
-|---|---|---|---|
-| Weekday | 278,000 | 7,100 | 4.1 MB |
-| Saturday | about 190,000 | 4,700 | about 2.8 MB |
-| Sunday | about 160,000 | 4,000 | about 2.4 MB |
+| Day | OC Transpo observations | STO observations | Rows (trips) | File |
+|---|---|---|---|---|
+| Weekday | 261,000 to 276,000 | 83,000 | about 9,300 | about 5.4 MB |
+| Saturday | 190,000 | 40,000 | 5,750 | about 3.5 MB |
+| Sunday, OC Transpo only | 145,000 | not measured | 4,000 | about 2.2 MB |
 
-At 90 days that is about 22 million observations in 570,000 rows and 330 MB. Check the volume has room: it also holds `gtfs.sqlite` (40 MB, twice while it is refreshed). A tick of the recorder took 9 ms on average, 20 ms at the 99th percentile, with an occasional 400 ms commit.
+The weekdays are December 21, 22, and 24 for OC Transpo and December 24 for STO. Saturday is December 26 and Sunday is December 20. All are close to Christmas, so a normal week may differ. The file sizes are the observation counts at 15 bytes each.
+
+At 90 days that is about 28 million observations in 740,000 rows and 430 MB, if a Sunday has as many STO observations as a Saturday. The volume is 1 GB. It also holds `gtfs.sqlite` (32 MB, twice while it is refreshed). In a simulation on the real timetable, a check of the recorder took 9 ms on average and 20 ms at the 99th percentile, with an occasional 400 ms commit.
+
+`GET /api/status` reports recorder health: trips tracked now, observations written in the last hour, and the share of finished trips that produced at least one observation.
+
+### Accuracy
+
+`packages/server/scripts/validate-reliability.ts` compares recorded delays with measured arrivals from the vehicle-position feed, estimating passage times by interpolating between positions on either side of each stop along the trip's shape (and keeping the 50 m proximity rule beside it for comparison). It prints how many recorded observations fell in the watched window, how many got a measured arrival, the share without one, and breakdowns by route and hour of day. It needs an OC Transpo key and does not print it. On Sunday 2026-12-27 (08:45 to 09:15 EST, `node --import temporal-polyfill/global scripts/validate-reliability.ts --minutes 30`), with a local recorder running beside it, 3,496 recorded observations on 63 routes fell in the window. 3,438 (98.3%) matched a measured arrival (`unmatchedShare` 0.017, median absolute error 9 s, 97.0% within 60 s, 0.9% over 180 s). The 50 m rule alone matched 1,229 (35.2%, `unmatchedShare` 0.648, median 12 s, 94.5% within 60 s, 2.2% over 180 s). This is one run on a Sunday morning, so it does not show the accuracy in weekday traffic.
 
 ## The answer
 
