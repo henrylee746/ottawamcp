@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#304': {
+    en: 'A late trip that has not left its first stop now reads “Not started yet, expected 8 min late” instead of “Live, 8 min late”. The Departures map now says when no bus is reporting its position.',
+    fr: 'Un voyage en retard qui n’a pas quitté son premier arrêt indique maintenant « Pas encore parti, 8 min de retard prévu » au lieu de « En temps réel, 8 min de retard ». La carte de la page Départs indique maintenant quand aucun bus ne signale sa position.',
+  },
   '#303': {
     en: 'Opening a route number that does not exist now says so, instead of “That route does not serve this stop.”',
     fr: 'Ouvrir un numéro de ligne qui n’existe pas l’indique maintenant, au lieu d’afficher « Ce circuit ne dessert pas cet arrêt ».',
