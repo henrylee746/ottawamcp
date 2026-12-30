@@ -7,6 +7,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'When OC Transpo or STO publishes a timetable that starts the next day, today’s trips now stay in the planner until the day is over.',
     fr: 'Quand OC Transpo ou la STO publie un horaire qui commence le lendemain, les voyages du jour restent maintenant dans le planificateur jusqu’à la fin de la journée.',
   },
+  '#296': {
+    en: 'With the dark theme on, a trip now prints dark on white instead of white on black. The Departures page now prints its whole list, without the empty map.',
+    fr: 'Avec le thème sombre, un trajet s’imprime maintenant en foncé sur blanc plutôt qu’en blanc sur noir. La page Départs imprime maintenant toute sa liste, sans la carte vide.',
+  },
   '#293': {
     en: 'If STO reuses a trip number for another route, a live bus or cancellation no longer shows on the wrong trip.',
     fr: 'Si la STO réutilise un numéro de voyage pour un autre circuit, un autobus en direct ou une annulation ne s’affiche plus sur le mauvais voyage.',

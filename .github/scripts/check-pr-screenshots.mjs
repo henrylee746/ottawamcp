@@ -1,40 +1,65 @@
 #!/usr/bin/env node
 // Usage: check-pr-screenshots.mjs
-// Fails when a pull request changes UI files under packages/web without two embedded images
-// in PR_BODY. Set CHANGED_FILES (newline-separated) to override git diff in tests.
+// Fails when a pull request changes UI files under packages/web and PR_BODY embeds no desktop or no mobile
+// screenshot. A change to a copy file needs both sizes in English and in French.
+// Reads PR_BODY, BASE_SHA and HEAD_SHA. CHANGED_FILES (newline-separated) replaces the two SHAs.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
+const COPY_FILE = /^packages\/web\/src\/(?:[^/]*-)?copy\.ts$/;
 const UI_PATTERNS = [
   /^packages\/web\/app\/(?!api\/|mcp\/).+\.(?:tsx|css|svg)$/,
   /^packages\/web\/src\/components\//,
-  /^packages\/web\/src\/(?:[^/]*-)?copy\.ts$/,
+  COPY_FILE,
 ];
 
-const MARKDOWN_IMAGE = /!\[[^\]]*\]\(\s*[^\s)]+[^)]*\)/g;
-const HTML_IMAGE = /<img\b[^>]*\bsrc\s*=\s*(?:"[^"\s][^"]*"|'[^'\s][^']*'|[^\s>]+)/gi;
+const MARKDOWN_IMAGE = /!\[(?<alt>[^\]]*)\]\(\s*(?<url>[^\s)]+)[^)]*\)/g;
+const HTML_IMAGE = /(?<tag><img\b[^>]*\bsrc\s*=\s*["']?(?<url>[^"'\s>]+)[^>]*>)/gi;
 
 export function uiFilesFrom(files) {
   return files.map((file) => file.trim()).filter((file) => file && UI_PATTERNS.some((pattern) => pattern.test(file)));
 }
 
-export function countScreenshots(body) {
-  const withoutComments = body.replace(/<!--[\s\S]*?-->/g, '');
-  return [...withoutComments.matchAll(MARKDOWN_IMAGE), ...withoutComments.matchAll(HTML_IMAGE)].length;
+const DESKTOP = /\bdesktop\b/i;
+const MOBILE = /\b(?:mobile|phone)\b/i;
+const FRENCH = /\b(?:french|français|fr)\b/iu;
+
+function screenshotLabels(body) {
+  const shown = body.replace(/<!--[\s\S]*?-->/g, '');
+  const images = [...shown.matchAll(MARKDOWN_IMAGE), ...shown.matchAll(HTML_IMAGE)];
+  return images.map(({ groups }) => `${groups.alt ?? /\balt\s*=\s*(["'])(.*?)\1/i.exec(groups.tag)?.[2] ?? ''} ${fileName(groups.url)}`);
+}
+
+const fileName = (url) => url.replace(/[?#].*$/, '').split('/').at(-1).replaceAll(/[_-]/g, ' ');
+
+function missingScreenshots({ body, needsFrench }) {
+  const labels = screenshotLabels(body);
+  const sizes = [
+    ['desktop', labels.filter((label) => DESKTOP.test(label) && !MOBILE.test(label))],
+    ['mobile', labels.filter((label) => MOBILE.test(label) && !DESKTOP.test(label))],
+  ];
+  return sizes.flatMap(([size, shots]) => {
+    if (!needsFrench) return shots.length > 0 ? [] : [size];
+    const french = shots.filter((label) => FRENCH.test(label)).length;
+    return [...(shots.length > french ? [] : [`${size} English`]), ...(french > 0 ? [] : [`${size} French`])];
+  });
 }
 
 export function checkPrScreenshots({ files, body }) {
   const uiFiles = uiFilesFrom(files);
   if (uiFiles.length === 0) return { ok: true, uiFiles, reason: 'No UI files changed.' };
-  const found = countScreenshots(body);
-  if (found >= 2) return { ok: true, uiFiles, reason: 'PR description includes screenshot proof.' };
+  const needsFrench = uiFiles.some((file) => COPY_FILE.test(file));
+  const missing = missingScreenshots({ body, needsFrench });
+  if (missing.length === 0) return { ok: true, uiFiles, reason: 'PR description includes screenshot proof.' };
   return {
     ok: false,
     uiFiles,
     reason:
       `This PR changes ${uiFiles.length} UI file(s) under packages/web (${uiFiles.slice(0, 5).join(', ')}${uiFiles.length > 5 ? ', …' : ''}) ` +
-      `but the PR description has ${found} embedded screenshot(s), and needs desktop and mobile ones. ` +
-      'Capture desktop and mobile screenshots with .agents/skills/verify-ottawamcp/SKILL.md and embed them in the PR description as ![alt](url) or <img src="url">.',
+      `but the PR description has no ${missing.join(', ')} screenshot. ` +
+      (needsFrench ? 'A change to the words needs each size in English and in French. ' : '') +
+      'Capture them with .agents/skills/verify-ottawamcp/SKILL.md and embed them as ![Desktop, French](url) or <img alt="Mobile" src="url">. ' +
+      'The alt text or the file name has to say desktop, or mobile or phone, and French when it is.',
   };
 }
 

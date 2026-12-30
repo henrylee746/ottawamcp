@@ -94,6 +94,7 @@
 
 .board-stage iframe {
   width: 100%;
+  height: var(--board-height, auto);
   min-height: 240px;
   border: 0;
   background: var(--paper);
@@ -115,7 +116,13 @@
   height: 50dvh;
 }
 
-@media (min-width: 900px) {
+@media print {
+  .board-stage iframe {
+    height: var(--paper-height);
+  }
+}
+
+@media screen and (min-width: 900px) {
   .board-page:has(.board-stage) {
     height: 100dvh;
     min-height: 0;

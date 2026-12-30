@@ -81,6 +81,10 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     table { font-size: 0.875rem; }
     th, td { padding-inline-end: 8px; }
   }
+  @media print {
+    :root { color-scheme: light !important; print-color-adjust: exact; }
+    #refresh, [aria-labelledby='where'] { display: none; }
+  }
 </style>
 </head>
 <body>
