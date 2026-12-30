@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#305': {
+    en: 'Selecting a bus in the trip planner now shows only that bus in the panel. Closing it takes you back to your trips.',
+    fr: 'Choisir un autobus dans le planificateur n’affiche plus que cet autobus dans le panneau. Le fermer vous ramène à vos trajets.',
+  },
   '#303': {
     en: 'Opening a route number that does not exist now says so, instead of “That route does not serve this stop.”',
     fr: 'Ouvrir un numéro de ligne qui n’existe pas l’indique maintenant, au lieu d’afficher « Ce circuit ne dessert pas cet arrêt ».',
