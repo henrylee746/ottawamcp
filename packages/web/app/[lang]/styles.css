@@ -1455,6 +1455,12 @@ progress {
   gap: 10px;
 }
 
+@media screen {
+  .panel[data-only-answer] .panel-body > :not(.answer) {
+    display: none;
+  }
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;
