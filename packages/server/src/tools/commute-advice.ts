@@ -898,10 +898,14 @@ function legLines(leg: CommuteAdviceReply['options'][number]['legs'][number], cl
   const wheelchair = Object.entries({ vehicle: leg.wheelchair_accessible, 'boarding stop': leg.from.wheelchair_boarding, 'exit stop': leg.to.wheelchair_boarding })
     .filter(([, access]) => access !== undefined && access !== 'unknown')
     .map(([what, access]) => `${what} ${access}`);
-  const onTime = leg.before_start_time ? 'not started yet' : leg.due_to_start ? 'due to start' : undefined;
+  const words = leg.before_start_time
+    ? { onTime: 'not started yet', offPrefix: 'not started yet, expected' }
+    : leg.due_to_start
+      ? { onTime: 'due to start' }
+      : {};
   return [
     `   ${clock(leg.depart)} ${route} to ${leg.headsign} from ${stopName(leg.from)}, off at ${stopName(leg.to)} ${clock(leg.arrive)} ` +
-      `(${withBusNotice(lateness(leg.status, leg.scheduled_depart ?? leg.depart, leg.depart, onTime), leg.bus_notice)})${wheelchair.length > 0 ? `, wheelchair: ${wheelchair.join(', ')}` : ''}${leg.late_share === undefined ? '' : `, late ${Math.round(leg.late_share * 100)}% of ${leg.trips} trips`}`,
+      `(${withBusNotice(lateness(leg.status, leg.scheduled_depart ?? leg.depart, leg.depart, words), leg.bus_notice)})${wheelchair.length > 0 ? `, wheelchair: ${wheelchair.join(', ')}` : ''}${leg.late_share === undefined ? '' : `, late ${Math.round(leg.late_share * 100)}% of ${leg.trips} trips`}`,
     ...(leg.road_events ?? []).map((event) => {
       const timing = {
         in_effect: 'scheduled during this ride',
