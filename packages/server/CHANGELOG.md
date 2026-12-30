@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.6](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.5...server-v0.10.6) (2026-12-30)
+
+
+### Bug Fixes
+
+* print trips and departures dark on white, with every departure ([#296](https://github.com/henrylee746/ottawamcp/issues/296)) ([8a7c912](https://github.com/henrylee746/ottawamcp/commit/8a7c91271c009f9735b46cad85a57bfdd5db524c))
+* **server:** keep a reused STO trip id off another route's trip ([#293](https://github.com/henrylee746/ottawamcp/issues/293)) ([4b0a2cd](https://github.com/henrylee746/ottawamcp/commit/4b0a2cd2403a1c8841e562872ff69a566d404ce9))
+* **server:** keep the timetable until a new one has service on the running date ([#299](https://github.com/henrylee746/ottawamcp/issues/299)) ([56d4e5d](https://github.com/henrylee746/ottawamcp/commit/56d4e5d6d1300a70a4f74827b1cff668ae3bb192))
+
 ## [0.10.5](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.4...server-v0.10.5) (2026-12-24)
 
 
