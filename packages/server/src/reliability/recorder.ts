@@ -7,7 +7,7 @@ import { matchByStop } from '../live/predict.ts';
 import type { LiveCall, LiveTrip, LiveTrips } from '../live/trip-updates.ts';
 import type { Agency } from '../schedule/agency.ts';
 import type { Schedule, TripTimes } from '../schedule/schedule.ts';
-import { fromGtfsDate, serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
+import { fromGtfsDate, SERVICE_DATE_OVER_HOUR, serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
 import { createScheduleStore } from '../schedule/store.ts';
 import { pruneDailyExports, writeDailyReliabilityExport, yesterdayIn } from './export.ts';
 import {
@@ -36,8 +36,6 @@ const STALE_SECONDS = 15 * 60;
  */
 const CHECK_EVERY_MS = 31_000;
 const PRUNE_EVERY_MS = 6 * 3600_000;
-/** Trips of a service date run past midnight, to about 3:00. Yesterday is exported from this local hour, once they are over. */
-export const EXPORT_FROM_HOUR = 4;
 export const DEFAULT_RETENTION_DAYS = 90;
 
 /** What the recorder needs from the timetable. A `Schedule` is one. */
@@ -400,7 +398,7 @@ export function createReliabilityRecorder({
             if (exportDir !== undefined) pruneDailyExports(exportDir, cutoffDate);
           }
           const yesterday = yesterdayIn(now, schedule.timezone);
-          if (exportDir !== undefined && yesterday !== lastExported && now.toZonedDateTimeISO(schedule.timezone).hour >= EXPORT_FROM_HOUR) {
+          if (exportDir !== undefined && yesterday !== lastExported && now.toZonedDateTimeISO(schedule.timezone).hour >= SERVICE_DATE_OVER_HOUR) {
             writeDailyReliabilityExport(history, exportDir, yesterday);
             lastExported = yesterday;
           }

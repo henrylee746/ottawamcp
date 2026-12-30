@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -92,6 +92,96 @@ function readMetaMap(dbPath: string): Map<string, string> {
     db.close();
   }
 }
+
+function zipStartingTheNextDay(): Buffer {
+  const dir = mkdtempSync(join(tmpdir(), 'ottawamcp-next-feed-'));
+  cpSync(join(FIXTURES, 'gtfs'), dir, { recursive: true });
+  for (const name of ['calendar.txt', 'feed_info.txt']) {
+    writeFileSync(join(dir, name), readFileSync(join(dir, name), 'utf8').replaceAll('20270308', '20270310'));
+  }
+  return zipDirectory(dir);
+}
+
+const EVENING_BEFORE = Date.parse('2027-03-09T18:55:00-05:00');
+
+describe('refreshGtfs with a new feed that starts later', () => {
+  const nextFeed = zipStartingTheNextDay();
+  const fetchNext: typeof fetch = async (url) => (String(url) === OC_URL ? new Response(new Uint8Array(nextFeed)) : zipResponse(url, {}));
+
+  async function currentTimetable(): Promise<string> {
+    const { dbPath } = makeTempDbPath();
+    await refreshGtfs({ dbPath, feeds: FEEDS, now: () => EVENING_BEFORE - 3600_000, fetchFn: async (url) => zipResponse(url, {}) });
+    return dbPath;
+  }
+
+  const tripsOn = (dbPath: string, date: string) => {
+    const schedule = openSchedule(dbPath)!;
+    try {
+      return schedule.scheduledTrips({ route: '95', stop: null, serviceDate: Temporal.PlainDate.from(date), hour: null });
+    } finally {
+      schedule.close();
+    }
+  };
+
+  test('keeps the service running now until it is over, past midnight, then takes the new feed', async () => {
+    const dbPath = await currentTimetable();
+    const running = tripsOn(dbPath, '2027-03-09');
+    assert.ok(running > 0);
+    const at = (time: string) => refreshGtfs({ dbPath, feeds: FEEDS, now: () => Date.parse(time), fetchFn: fetchNext });
+
+    assert.equal((await at('2027-03-09T18:55:00-05:00')).status, 'waiting');
+    assert.equal((await at('2027-03-10T03:00:00-05:00')).status, 'waiting');
+    assert.equal(tripsOn(dbPath, '2027-03-09'), running);
+
+    assert.equal((await at('2027-03-10T04:00:00-05:00')).status, 'updated');
+    assert.equal(tripsOn(dbPath, '2027-03-09'), 0);
+  });
+
+  test('takes the new feed at once when the timetable it replaces has no service today either', async () => {
+    const dbPath = await currentTimetable();
+    const result = await refreshGtfs({ dbPath, feeds: FEEDS, now: () => Date.parse('2027-03-01T12:00:00-05:00'), fetchFn: fetchNext });
+    assert.equal(result.status, 'updated');
+  });
+
+  test('takes the new feed at once when forced', async () => {
+    const dbPath = await currentTimetable();
+    const result = await refreshGtfs({ dbPath, feeds: FEEDS, force: true, now: () => EVENING_BEFORE, fetchFn: fetchNext });
+    assert.equal(result.status, 'updated');
+  });
+
+  test('the server asks again after retryMs while it waits, even when the last check was recent', { timeout: 10_000 }, async (t) => {
+    const dbPath = await currentTimetable();
+    let clock = EVENING_BEFORE;
+    let onEvent = () => {};
+    const nextEvent = () => new Promise<void>((resolve) => (onEvent = resolve));
+    const events: string[] = [];
+
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const handle = startGtfsRefresh({
+      dbPath,
+      feeds: FEEDS,
+      intervalMs: 24 * 3600_000,
+      retryMs: 40,
+      now: () => clock,
+      fetchFn: fetchNext,
+      onEvent: (event) => {
+        events.push(event.kind);
+        onEvent();
+      },
+    });
+
+    const waited = nextEvent();
+    t.mock.timers.tick(40);
+    await waited;
+    clock = Date.parse('2027-03-10T04:00:00-05:00');
+    const updated = nextEvent();
+    t.mock.timers.tick(40);
+    await updated;
+    handle.stop();
+
+    assert.deepEqual(events, ['waiting', 'updated']);
+  });
+});
 
 describe('refreshGtfs', () => {
   test('downloads every feed, imports them into one database, saves feed metadata, and writes the checked marker', async () => {
