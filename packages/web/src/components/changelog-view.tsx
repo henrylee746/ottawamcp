@@ -111,7 +111,7 @@ export function ChangelogView({
           </span>
         </div>
         <div className="cl-meta-links">
-          <Link className="cl-meta-link" href={`/${lang}/mcp`}>
+          <Link prefetch className="cl-meta-link" href={`/${lang}/mcp`}>
             <span>{copy.links.mcp}</span>
             <span className="cl-meta-arrow" aria-hidden="true">→</span>
           </Link>

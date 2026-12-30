@@ -1,8 +1,8 @@
 'use client';
 
-import { useCopy } from '../../src/components/locale.tsx';
+import { useCopy } from './locale.tsx';
 
-export default function Loading() {
+export function RouteLoading() {
   const { copy } = useCopy();
   return (
     <main className="route-loading" role="status">

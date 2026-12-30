@@ -22,7 +22,7 @@ export function GuidePage({ className, back, languageSwitch, title, intro, child
         {back && (
           <header className="guide-head">
             <nav className="guide-nav" aria-label={back.navLabel}>
-              <Link className="language guide-back" href={back.href}>
+              <Link className="language guide-back" href={back.href} prefetch>
                 <span aria-hidden="true">←</span>
                 <span>{back.label}</span>
               </Link>
