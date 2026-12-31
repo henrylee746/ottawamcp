@@ -246,7 +246,7 @@ export function createServerFactory({
       'service_status',
       { title: 'OC Transpo service alerts', description: serviceStatusDescription, inputSchema: serviceStatusInput, outputSchema: serviceStatusOutput, openWorldHint: true },
       (input) => store.withSchedule(async (schedule) => serviceStatus({ schedule, alerts: await alerts.alerts(input.language) }, input)),
-      serviceStatusText,
+      (result, input) => serviceStatusText(result, input.language),
     );
     register(
       'reliability',
