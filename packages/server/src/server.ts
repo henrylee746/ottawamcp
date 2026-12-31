@@ -208,8 +208,9 @@ export function createServerFactory({
             const extras = trips.status === 'checked' ? trips.feed.extras : [];
             const result = liveBuses({ schedule, live: buses, extras }, input);
             const meta = liveBusMeta({ schedule, live: buses, trips }, input);
-            return { ...reply(result, liveBusesText), _meta: meta };
+            return { ...reply(result, (res) => liveBusesText(res, input.language)), _meta: meta };
           }),
+          input.language,
         ),
     );
     register(
@@ -257,7 +258,7 @@ export function createServerFactory({
         openWorldHint: Boolean(reliabilityRemote),
       },
       (input) => store.withSchedule((schedule) => reliabilityAnswer({ schedule, history, now: Temporal.Now.instant(), remote: reliabilityRemote }, input)),
-      reliabilityText,
+      (result, input) => reliabilityText(result, input.language),
     );
     return server;
   };

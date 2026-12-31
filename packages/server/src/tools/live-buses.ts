@@ -11,7 +11,7 @@ import type { LiveBuses } from '../live/vehicles.ts';
 import type { Schedule, StopSummary, TripEnd } from '../schedule/schedule.ts';
 import { stoCreditFor } from '../sto-credit.ts';
 import { busNoticeOutput, liveCheck, liveCheckOutput } from './live-check.ts';
-import { busNoticeText } from './next-departures-copy.ts';
+import { busNoticeText, type DeparturesLanguage, fill, TEXT_COPY } from './next-departures-copy.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime } from './time.ts';
 
@@ -24,6 +24,7 @@ export const liveBusesInput = z.object({
     .describe('Only the buses running these trips. Use the trip_id of a departure from next_departures or a ride from commute_advice.'),
   route: z.string().trim().min(1).optional().describe('Only this route, e.g. "95". Covers both directions.'),
   limit: z.number().int().min(1).max(2000).default(20).describe('Maximum number of buses to return.'),
+  language: z.enum(['en', 'fr']).default('en').describe('Language of the reply text. Use "fr" when the user writes in French.'),
 });
 
 export const liveBusesOutput = z.object({
@@ -141,7 +142,7 @@ export function liveBuses(
   return {
     live_check: check,
     total,
-    sto_credit: sto ? stoCreditFor('en', schedule, live) : null,
+    sto_credit: sto ? stoCreditFor(input.language, schedule, live) : null,
     buses: listed.map((bus) => ({
       trip_id: bus.run,
       bus_number: bus.number,
@@ -176,15 +177,47 @@ function closestStop(stops: readonly StopSummary[], location: LatLon): string | 
   return name;
 }
 
-export function liveBusesText(result: LiveBusesResult): string {
-  if (result.live_check.status === 'unavailable') return `Bus positions are not available: ${result.live_check.reason}`;
-  if (result.total === 0) return 'No matching bus is reporting its position. A trip that has not started often has no bus yet, and the O-Train is not covered.';
-  const lines = result.buses.map((bus) => {
-    const name = `Route ${bus.route}${bus.headsign ? ` to ${bus.headsign}` : ' (extra trip)'}, bus ${bus.bus_number}`;
-    const place = bus.near_stop ? `near ${bus.near_stop}` : 'not near a stop';
-    const notice = bus.bus_notice ? `, ${busNoticeText(bus.bus_notice)}` : '';
-    return `${name}: ${place} (${bus.latitude}, ${bus.longitude}) at ${bus.seen_at.slice(11, 19)}${notice}`;
-  });
-  const more = result.total > result.buses.length ? [`${result.total - result.buses.length} more not shown.`] : [];
+const en = {
+  unavailable: 'Bus positions are not available: {reason}',
+  none: 'No matching bus is reporting its position. A trip that has not started often has no bus yet, and the O-Train is not covered.',
+  bus: 'Route {route}{destination}, bus {bus}: {place} ({latitude}, {longitude}) at {time}{notice}',
+  to: ' to {headsign}',
+  extraTrip: ' (extra trip)',
+  near: 'near {stop}',
+  notNear: 'not near a stop',
+  more: '{count} more not shown.',
+};
+
+/** The feed's `reason` is written in English only, so the French sentence leaves it in `live_check`. */
+const fr: typeof en = {
+  unavailable: 'La position des bus n’est pas disponible : le flux en temps réel n’a pas répondu ou n’est pas configuré.',
+  none: 'Aucun bus correspondant ne signale sa position. Un voyage qui n’a pas commencé n’a souvent pas encore de bus, et l’O-Train n’est pas couvert.',
+  bus: 'Ligne {route}{destination}, bus {bus} : {place} ({latitude}, {longitude}) à {time}{notice}',
+  to: ' vers {headsign}',
+  extraTrip: ' (départ supplémentaire)',
+  near: 'près de {stop}',
+  notNear: 'loin d’un arrêt',
+  more: 'Autres bus non affichés : {count}.',
+};
+
+const COPY: Record<DeparturesLanguage, typeof en> = { en, fr };
+
+export function liveBusesText(result: LiveBusesResult, language: DeparturesLanguage = 'en'): string {
+  const copy = COPY[language];
+  if (result.live_check.status === 'unavailable') return fill(copy.unavailable, { reason: result.live_check.reason });
+  if (result.total === 0) return copy.none;
+  const lines = result.buses.map((bus) =>
+    fill(copy.bus, {
+      route: bus.route,
+      destination: bus.headsign ? fill(copy.to, { headsign: bus.headsign }) : copy.extraTrip,
+      bus: bus.bus_number,
+      place: bus.near_stop ? fill(copy.near, { stop: bus.near_stop }) : copy.notNear,
+      latitude: bus.latitude,
+      longitude: bus.longitude,
+      time: bus.seen_at.slice(11, 19),
+      notice: bus.bus_notice ? `, ${busNoticeText(bus.bus_notice, TEXT_COPY[language])}` : '',
+    }),
+  );
+  const more = result.total > result.buses.length ? [fill(copy.more, { count: result.total - result.buses.length })] : [];
   return [...lines, ...more, ...(result.sto_credit ? [result.sto_credit] : [])].join('\n');
 }

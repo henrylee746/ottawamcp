@@ -1,4 +1,4 @@
-import { reliabilityInput } from '@ottawamcp/server';
+import { HISTORY_UNREADABLE, reliabilityInput } from '@ottawamcp/server';
 import type * as z from 'zod/v4';
 import { type CacheOptions, cachedJson, fail, failWith, issueText } from './cached-json.ts';
 import type { ToolAnswer, ToolReply } from './caller.ts';
@@ -10,12 +10,10 @@ export type ReliabilityCaller = (input: ReliabilityInput) => Promise<ToolReply<'
 
 const defaultCache = createTtlCache<ToolAnswer<'reliability'>>();
 
-const cacheKey = ({ agency, route, stop_code, hour, time, day_type }: ReliabilityInput) =>
-  JSON.stringify([agency ?? null, route, stop_code ?? null, hour ?? null, time ?? null, day_type ?? null]);
+const cacheKey = ({ agency, route, stop_code, hour, time, day_type, language }: ReliabilityInput) =>
+  JSON.stringify([agency ?? null, route, stop_code ?? null, hour ?? null, time ?? null, day_type ?? null, language]);
 
-const HISTORY_UNREADABLE = 'The recorded history could not be read.';
-
-/** Answers `?route=&stop_code=&hour=&time=&day_type=` with cached reliability JSON, or `{ error }`. */
+/** Answers `?route=&stop_code=&hour=&time=&day_type=&language=` with cached reliability JSON, or `{ error }`. */
 export async function handleReliability(
   request: Request,
   callReliability: ReliabilityCaller,
@@ -35,6 +33,7 @@ export async function handleReliability(
     ...hourArg,
     ...given('time'),
     ...given('day_type'),
+    ...given('language'),
   });
   if (!parsed.success) return fail(400, issueText(parsed.error));
   return cachedJson(
@@ -45,6 +44,6 @@ export async function handleReliability(
       const reply = await callReliability(parsed.data);
       return reply.ok ? reply.answer : failWith(reply.error);
     },
-    (answer) => answer.status === 'insufficient_data' && answer.reason === HISTORY_UNREADABLE,
+    (answer) => answer.status === 'insufficient_data' && HISTORY_UNREADABLE.includes(answer.reason ?? ''),
   );
 }

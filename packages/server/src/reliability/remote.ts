@@ -11,7 +11,7 @@ export function reliabilityRemoteUrl(env: NodeJS.ProcessEnv = process.env): stri
 
 export function remoteReliabilityUrl(
   base: string,
-  input: { agency?: string | undefined; route: string; stop_code?: string | undefined; hour?: number | undefined; time?: string | undefined; day_type?: string | undefined },
+  input: { agency?: string | undefined; route: string; stop_code?: string | undefined; hour?: number | undefined; time?: string | undefined; day_type?: string | undefined; language?: string | undefined },
 ): string {
   const url = new URL('api/reliability', `${base.replace(/\/+$/, '')}/`);
   if (input.agency !== undefined) url.searchParams.set('agency', input.agency);
@@ -20,12 +20,13 @@ export function remoteReliabilityUrl(
   if (input.hour !== undefined) url.searchParams.set('hour', String(input.hour));
   if (input.time !== undefined) url.searchParams.set('time', input.time);
   if (input.day_type !== undefined) url.searchParams.set('day_type', input.day_type);
+  if (input.language === 'fr') url.searchParams.set('language', 'fr');
   return url.toString();
 }
 
 export async function fetchRemoteReliability(
   base: string,
-  input: { agency?: string | undefined; route: string; stop_code?: string | undefined; hour?: number | undefined; time?: string | undefined; day_type?: string | undefined },
+  input: { agency?: string | undefined; route: string; stop_code?: string | undefined; hour?: number | undefined; time?: string | undefined; day_type?: string | undefined; language?: string | undefined },
   fetchJson: (url: string) => Promise<unknown> = async (url) => {
     const response = await fetch(url, { signal: AbortSignal.timeout(8_000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
