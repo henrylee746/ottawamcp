@@ -290,9 +290,11 @@ export function nextDeparturesText(result: NextDeparturesResult, language: Depar
     const destination = departure.headsign === null ? copy.extraTrip : fill(copy.to, { headsign: departure.headsign });
     const name = `${route} ${destination}: ${departure.departure_time.slice(11, 16)}`;
     if (departure.status === 'cancelled') return `${name} ${copy.cancelled}${platform}`;
-    const onTime = departure.before_start_time ? copy.notStarted : departure.due_to_start ? copy.dueToStart : copy.liveOnTime;
+    const words = departure.before_start_time
+      ? { onTime: copy.notStarted, late: copy.notStartedLate, early: copy.notStartedEarly }
+      : { onTime: departure.due_to_start ? copy.dueToStart : copy.liveOnTime, late: copy.liveLate, early: copy.liveEarly };
     const label =
-      departure.status === 'extra' ? copy.liveExtra : timing(copy, departure.status, departure.scheduled_time!, departure.departure_time, onTime);
+      departure.status === 'extra' ? copy.liveExtra : timing(copy, departure.status, departure.scheduled_time!, departure.departure_time, words);
     const live = withBusNotice(label, departure.bus_notice, copy);
     return `${name} (${fill(copy.minutesAway, { minutes: departure.minutes_away })}${platform}, ${live})`;
   });
@@ -306,10 +308,15 @@ export function nextDeparturesText(result: NextDeparturesResult, language: Depar
   return [header, ...lines, ...alerts, ...nextPage, result.note].join('\n');
 }
 
-/** "scheduled", "live, 4 min late" or "live, 2 min early", in minutes as a clock shows them. `onTime` words a prediction that matches. */
-function timing(copy: DeparturesTextCopy, status: 'predicted' | 'scheduled', scheduled: string, expected: string, onTime: string): string {
+function timing(
+  copy: DeparturesTextCopy,
+  status: 'predicted' | 'scheduled',
+  scheduled: string,
+  expected: string,
+  words: { readonly onTime: string; readonly late: string; readonly early: string },
+): string {
   if (status === 'scheduled') return copy.scheduled;
   const late = minutesLate(scheduled, expected);
-  if (late === 0) return onTime;
-  return fill(late > 0 ? copy.liveLate : copy.liveEarly, { minutes: Math.abs(late) });
+  if (late === 0) return words.onTime;
+  return fill(late > 0 ? words.late : words.early, { minutes: Math.abs(late) });
 }
