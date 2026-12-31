@@ -7,8 +7,7 @@ import { test } from 'node:test';
 
 const wrapper = resolve('adapters/noodle/claude');
 
-/** What the wrapper passes to `noodle` (null when it does not call it) and to the real `claude`. */
-function start(env) {
+function runWrapper(env) {
   const bin = mkdtempSync(join(tmpdir(), 'noodle-'));
   const fake = (name, body) => {
     writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
@@ -23,7 +22,7 @@ function start(env) {
 }
 
 test('a task agent starts with its work held, and exits once idle', () => {
-  const { delay, args, hold } = start({ NOODLE_SESSION_ID: 'cook-1', NOODLE_WORKTREE: '/repo/.worktrees/7' });
+  const { delay, args, hold } = runWrapper({ NOODLE_SESSION_ID: 'cook-1', NOODLE_WORKTREE: '/repo/.worktrees/7' });
   assert.ok(Number(delay) > 0);
   assert.deepEqual(args, ['--model', 'a b']);
   assert.deepEqual(hold.slice(0, 7), ['event', 'emit', 'stage_message', '--project-dir', '/repo', '--session', 'cook-1']);
@@ -31,7 +30,7 @@ test('a task agent starts with its work held, and exits once idle', () => {
 });
 
 test('the scheduler stays open and holds nothing', () => {
-  const { delay, args, hold } = start({ NOODLE_SESSION_ID: 'schedule-1', NOODLE_WORKTREE: '/repo' });
+  const { delay, args, hold } = runWrapper({ NOODLE_SESSION_ID: 'schedule-1', NOODLE_WORKTREE: '/repo' });
   assert.equal(delay, 'stays');
   assert.deepEqual(args, ['--model', 'a b']);
   assert.equal(hold, null);
