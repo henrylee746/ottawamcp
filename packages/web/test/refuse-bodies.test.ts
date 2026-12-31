@@ -25,10 +25,10 @@ after(() => {
   server.close();
 });
 
-async function send(method: string, path: string, body?: string) {
+async function send(method: string, path: string, body?: string, framing: 'chunked' | 'length' = 'chunked') {
   reached = [];
   const sent = request({ port: (server.address() as AddressInfo).port, host: '127.0.0.1', method, path, agent: false });
-  // Without a length, Node sends the body in chunks, as a client that hides its size does.
+  if (body !== undefined && framing === 'length') sent.setHeader('content-length', Buffer.byteLength(body));
   if (body !== undefined) sent.write(body);
   sent.end();
   const [response] = await once(sent, 'response');
@@ -38,7 +38,9 @@ async function send(method: string, path: string, body?: string) {
 
 test('a body sent to a page is refused before the app sees it, and the connection is closed', async () => {
   for (const [method, path] of [['POST', '/en'], ['PUT', '/fr/routes'], ['POST', '/api/health'], ['POST', '/api/toolsx'], ['POST', '/mcpx']] as const) {
-    assert.deepEqual(await send(method, path, 'a'), { status: 413, connection: 'close', reached: 0 }, `${method} ${path}`);
+    for (const framing of ['chunked', 'length'] as const) {
+      assert.deepEqual(await send(method, path, 'a', framing), { status: 413, connection: 'close', reached: 0 }, `${method} ${path} ${framing}`);
+    }
   }
 });
 
