@@ -4,6 +4,7 @@ import { ModeSchema } from '../schedule/mode.ts';
 import { numberOrder, type Schedule } from '../schedule/schedule.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
 import { StopCodeSchema } from '../schedule/stop-code.ts';
+import { routeInput } from './find-route.ts';
 import { type DeparturesLanguage, fill } from './next-departures-copy.ts';
 import { stopServing } from './next-departures.ts';
 import { requireSchedule } from './require-schedule.ts';
@@ -12,7 +13,7 @@ import { clockTime, requireServiceDate, serviceDateInput } from './time.ts';
 export const stopScheduleInput = z.object({
   stop_code: StopCodeSchema.describe('4-digit stop code from find_stop, e.g. "3009". Covers every platform with that code.'),
   date: serviceDateInput,
-  route: z.string().trim().min(1).optional().describe('Only this route short name, e.g. "1" (O-Train Line 1) or "95".'),
+  route: routeInput.optional().describe('Only this route short name, e.g. "1" (O-Train Line 1) or "95".'),
   language: z.enum(['en', 'fr']).default('en').describe('Language of the reply text and the note. Use "fr" when the user writes in French.'),
 });
 

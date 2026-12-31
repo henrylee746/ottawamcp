@@ -47,6 +47,13 @@ export const findRouteDescription =
 /** `Route 7`, `bus 7`, `line 1` and `O-Train 1` all mean the number. */
 export const NUMBER_PREFIX = /^(?:o-?train|train|route|line|bus)\s+/i;
 
+/** The `route` input of every tool that takes one. It reaches the tool as the number alone. */
+export const routeInput = z
+  .string()
+  .trim()
+  .min(1)
+  .overwrite((route) => route.replace(NUMBER_PREFIX, ''));
+
 const MODE_SEARCH_ALIASES: Readonly<Record<Mode, string>> = { 'o-train': 'o-train line', bus: 'bus', other: '' };
 
 function matchRoute(route: RouteSummary, query: string, queryWords: readonly string[]): number | null {

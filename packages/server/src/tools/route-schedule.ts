@@ -7,12 +7,13 @@ import { ModeSchema } from '../schedule/mode.ts';
 import { numberOrder, type Schedule, type TripEnd } from '../schedule/schedule.ts';
 import { serviceDayOrigin } from '../schedule/service-day.ts';
 import { stoCreditFor } from '../sto-credit.ts';
+import { routeInput } from './find-route.ts';
 import { type DeparturesLanguage, fill } from './next-departures-copy.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { clockTime, requireServiceDate, serviceDateInput } from './time.ts';
 
 export const routeScheduleInput = z.object({
-  route: z.string().trim().min(1).describe('The route number as find_route gives it, e.g. "7", or "1" for O-Train Line 1.'),
+  route: routeInput.describe('The route number as find_route gives it, e.g. "7", or "1" for O-Train Line 1.'),
   agency: AgencySchema.default('oc-transpo').describe('oc-transpo, or sto for an STO route in Gatineau. Both number routes, so one number can name two.'),
   date: serviceDateInput,
   language: z.enum(['en', 'fr']).default('en').describe('Language of the reply text and the note. Use "fr" when the user writes in French.'),

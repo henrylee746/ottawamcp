@@ -13,6 +13,7 @@ import { type Mode, ModeSchema } from '../schedule/mode.ts';
 import type { Schedule, ScheduledDeparture, StopSummary } from '../schedule/schedule.ts';
 import { serviceDayOrigin, toGtfsDate } from '../schedule/service-day.ts';
 import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
+import { routeInput } from './find-route.ts';
 import { alertCheckOutput, busNoticeOutput, liveCheck, liveCheckOutput, minutesLate, serviceAlertOutput, serviceAlertResult } from './live-check.ts';
 import { DEPARTURES_MESSAGES, type DeparturesLanguage, type DeparturesTextCopy, fill, TEXT_COPY, withBusNotice } from './next-departures-copy.ts';
 import { requireSchedule } from './require-schedule.ts';
@@ -20,7 +21,7 @@ import { isoTime, parseTime, requireFeedDate } from './time.ts';
 
 export const nextDeparturesInput = z.object({
   stop_code: StopCodeSchema.describe('4-digit stop code from find_stop, e.g. "3009". Covers every platform with that code.'),
-  route: z.string().trim().min(1).optional().describe('Only this route short name, e.g. "1" (O-Train Line 1) or "95".'),
+  route: routeInput.optional().describe('Only this route short name, e.g. "1" (O-Train Line 1) or "95".'),
   limit: z.number().int().min(1).max(50).default(5).describe('Maximum number of departures to return. Cancelled ones come on top of it.'),
   at: z
     .string()

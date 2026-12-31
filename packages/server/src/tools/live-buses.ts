@@ -10,6 +10,7 @@ import { type LiveReading, MAX_AGE_SECONDS } from '../live/live-feed.ts';
 import type { LiveBuses } from '../live/vehicles.ts';
 import type { Schedule, StopSummary, TripEnd } from '../schedule/schedule.ts';
 import { stoCreditFor } from '../sto-credit.ts';
+import { routeInput } from './find-route.ts';
 import { busNoticeOutput, liveCheck, liveCheckOutput } from './live-check.ts';
 import { busNoticeText, type DeparturesLanguage, fill, TEXT_COPY } from './next-departures-copy.ts';
 import { requireSchedule } from './require-schedule.ts';
@@ -22,7 +23,7 @@ export const liveBusesInput = z.object({
     .max(500)
     .optional()
     .describe('Only the buses running these trips. Use the trip_id of a departure from next_departures or a ride from commute_advice.'),
-  route: z.string().trim().min(1).optional().describe('Only this route, e.g. "95". Covers both directions.'),
+  route: routeInput.optional().describe('Only this route, e.g. "95". Covers both directions.'),
   limit: z.number().int().min(1).max(2000).default(20).describe('Maximum number of buses to return.'),
   language: z.enum(['en', 'fr']).default('en').describe('Language of the reply text. Use "fr" when the user writes in French.'),
 });
