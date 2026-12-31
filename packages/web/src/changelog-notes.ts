@@ -7,9 +7,17 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Selecting a bus in the trip planner now shows only that bus in the panel. Closing it takes you back to your trips.',
     fr: 'Choisir un autobus dans le planificateur n’affiche plus que cet autobus dans le panneau. Le fermer vous ramène à vos trajets.',
   },
+  '#312': {
+    en: 'STO trips on or after January 1, 2027 now show the new card fare of $4.10. Trips in 2026 still show $4.00.',
+    fr: 'Les trajets de la STO à compter du 1er janvier 2027 affichent maintenant le nouveau tarif par carte de 4,10 $. Les trajets en 2026 affichent toujours 4,00 $.',
+  },
   '#303': {
     en: 'Opening a route number that does not exist now says so, instead of “That route does not serve this stop.”',
     fr: 'Ouvrir un numéro de ligne qui n’existe pas l’indique maintenant, au lieu d’afficher « Ce circuit ne dessert pas cet arrêt ».',
+  },
+  '#313': {
+    en: 'A very large request can no longer make the site run out of memory while reading a tool call or a bug report.',
+    fr: 'Une requête très volumineuse ne peut plus épuiser la mémoire du site pendant la lecture d’un appel d’outil ou d’un signalement de bogue.',
   },
   '#300': {
     en: 'The reliability page now says the server checks the live feeds every 31 seconds, not 30.',
