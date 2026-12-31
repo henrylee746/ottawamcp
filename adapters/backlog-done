@@ -1,0 +1,9 @@
+#!/bin/sh
+# Noodle calls this after merging into the local branch, before anything is pushed.
+# It only stops the item being scheduled again. The issue closes when a "Closes #N" commit reaches main.
+set -eu
+
+id=${1:-}
+[ -n "$id" ] || { echo "id required" >&2; exit 1; }
+mkdir -p .noodle
+echo "$id" >> .noodle/done-issues
