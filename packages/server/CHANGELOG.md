@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.7](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.6...server-v0.10.7) (2026-12-31)
+
+
+### Bug Fixes
+
+* do not call a late trip live before it starts, and say when the board map has no buses ([#304](https://github.com/henrylee746/ottawamcp/issues/304)) ([739f2a6](https://github.com/henrylee746/ottawamcp/commit/739f2a6ec981b7ad05102f99da9c9e3ce475e064))
+* price the STO card fare at $4.10 from 2027-01-01 ([#312](https://github.com/henrylee746/ottawamcp/issues/312)) ([b92cd43](https://github.com/henrylee746/ottawamcp/commit/b92cd43bb0c1902d1aa2ba0233f155b7b9269629))
+
 ## [0.10.6](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.5...server-v0.10.6) (2026-12-30)
 
 
