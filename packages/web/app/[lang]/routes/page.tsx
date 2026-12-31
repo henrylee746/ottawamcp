@@ -1,16 +1,15 @@
 import type { Metadata } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { BoardBar } from '../../../src/components/board-bar.tsx';
 import { RouteDay } from '../../../src/components/route-day.tsx';
 import { RouteSearch } from '../../../src/components/route-search.tsx';
 import { SiteNote } from '../../../src/components/site-note.tsx';
 import { COPY } from '../../../src/copy.ts';
+import { DEFAULT_ROUTE } from '../../../src/default-views.ts';
 import { firstParam, isLanguage, type Language, type Param } from '../../../src/language.ts';
 import { readServiceDate } from '../../../src/schedule-date.ts';
 import '../departures/departures.css';
 import '../schedules.css';
-
-const DEFAULT_ROUTE = '7';
 
 type Props = { params: Promise<{ lang: string }>; searchParams: Promise<{ route?: Param; agency?: Param; date?: Param }> };
 
@@ -27,10 +26,9 @@ export default async function Page({ params, searchParams }: Props) {
   if (!isLanguage(lang)) notFound();
   const language: Language = lang;
   const query = await searchParams;
-  const route = trimmed(query.route);
+  const route = trimmed(query.route) ?? DEFAULT_ROUTE;
   const agency = trimmed(query.agency) === 'sto' ? 'sto' : 'oc-transpo';
   const date = readServiceDate(query.date);
-  if (route === null) redirect(`/${language}/routes?route=${DEFAULT_ROUTE}${date ? `&date=${date}` : ''}`);
   const kept = new URLSearchParams({ route });
   if (agency === 'sto') kept.set('agency', 'sto');
   if (date) kept.set('date', date);

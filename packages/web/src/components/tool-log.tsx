@@ -12,7 +12,7 @@ export function ToolLog() {
       <summary>{copy.howAnswered}</summary>
       <p className="quiet">
         {copy.howAnsweredIntro}{' '}
-        <Link href={`/${language}/mcp`}>{copy.connectAiTools}</Link>
+        <Link prefetch href={`/${language}/mcp`}>{copy.connectAiTools}</Link>
       </p>
       <ul className="tool-log-list">
         {calls.map((call) => (

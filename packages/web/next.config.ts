@@ -1,5 +1,6 @@
 import { gtfsDbPath, ocTranspoApiKey, stoApiKeys, streetsDbPath } from '@ottawamcp/server';
 import type { NextConfig } from 'next';
+import { DEFAULT_ROUTE, DEFAULT_STOP } from './src/default-views.ts';
 
 // Next.js bundles the server package, which then cannot tell where its own folder is. This file runs unbundled.
 process.env['OTTAWA_GTFS_DB'] = gtfsDbPath();
@@ -18,6 +19,9 @@ const config: NextConfig = {
   redirects: async () => [
     { source: '/', has: [{ type: 'header', key: 'accept-language', value: 'fr.*' }], destination: '/fr', permanent: false },
     { source: '/', destination: '/en', permanent: false },
+    // Here and not in the page: behind a loading fallback, a page's redirect can no longer set the status.
+    { source: '/:lang(en|fr)/departures', missing: [{ type: 'query', key: 'stop', value: '\\d{4}' }], destination: `/:lang/departures?stop=${DEFAULT_STOP}`, permanent: false },
+    { source: '/:lang(en|fr)/routes', missing: [{ type: 'query', key: 'route', value: '.*\\S.*' }], destination: `/:lang/routes?route=${DEFAULT_ROUTE}`, permanent: false },
   ],
 };
 

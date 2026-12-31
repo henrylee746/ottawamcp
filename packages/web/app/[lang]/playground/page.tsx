@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { FeedStatusBar } from '../../../src/components/feed-status-bar.tsx';
 import { GuidePage, LanguageLink } from '../../../src/components/guide-page.tsx';
 import { Playground } from '../../../src/components/playground.tsx';
-import { isLanguage } from '../../../src/language.ts';
+import { isLanguage, LANGUAGES } from '../../../src/language.ts';
 import { buildMcpGuide } from '../../../src/mcp-guide.ts';
 import { PLAYGROUND_COPY } from '../../../src/playground-copy.ts';
 import { playgroundTools } from '../../../src/playground-tools.ts';
@@ -11,7 +11,13 @@ import type { ToolName } from '../../../src/tools/caller.ts';
 import '../mcp/mcp-guide.css';
 import './playground.css';
 
+export const dynamic = 'force-static';
+
 type Props = { params: Promise<{ lang: string }> };
+
+export function generateStaticParams() {
+  return LANGUAGES.map((lang) => ({ lang }));
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await params;

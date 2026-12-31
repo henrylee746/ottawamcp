@@ -1,18 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { BoardBar } from '../../../src/components/board-bar.tsx';
 import { StopBoard } from '../../../src/components/stop-board.tsx';
 import { SiteNote } from '../../../src/components/site-note.tsx';
 import { StopDay } from '../../../src/components/stop-day.tsx';
 import { StopSearch } from '../../../src/components/stop-search.tsx';
 import { COPY } from '../../../src/copy.ts';
+import { DEFAULT_STOP } from '../../../src/default-views.ts';
 import { firstParam, isLanguage, type Language, type Param, stopCodeParam } from '../../../src/language.ts';
 import { readServiceDate } from '../../../src/schedule-date.ts';
 import './departures.css';
 import '../schedules.css';
-
-const DEFAULT_STOP = '3009';
 
 type Props = { params: Promise<{ lang: string }>; searchParams: Promise<{ stop?: Param; view?: Param; date?: Param }> };
 
@@ -28,8 +27,7 @@ export default async function Page({ params, searchParams }: Props) {
   const language: Language = lang;
   const copy = COPY[language];
   const asked = await searchParams;
-  const stop = stopCodeParam(asked.stop);
-  if (stop === null) redirect(`/${language}/departures?stop=${DEFAULT_STOP}`);
+  const stop = stopCodeParam(asked.stop) ?? DEFAULT_STOP;
   const wholeDay = firstParam(asked.view) === 'day';
   const date = readServiceDate(firstParam(asked.date));
   const dayQuery = `?stop=${stop}&view=day${date ? `&date=${date}` : ''}`;
@@ -42,10 +40,10 @@ export default async function Page({ params, searchParams }: Props) {
         <StopSearch language={language} stop={stop} />
       </BoardBar>
       <nav className="board-views" aria-label={copy.departures}>
-        <Link href={upcoming} aria-current={wholeDay ? undefined : 'page'}>
+        <Link href={upcoming} prefetch aria-current={wholeDay ? undefined : 'page'}>
           {copy.upcomingView}
         </Link>
-        <Link href={day} aria-current={wholeDay ? 'page' : undefined}>
+        <Link href={day} prefetch aria-current={wholeDay ? 'page' : undefined}>
           {copy.wholeDayView}
         </Link>
       </nav>

@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { COPY } from '../copy.ts';
 import type { Language } from '../language.ts';
 import { stopName } from '../stop-name.ts';
 import { ottawaNow } from '../ottawa-time.ts';
 import { useTool } from '../tools/client.ts';
+import { usePendingPush } from './pending-navigation.tsx';
 import { Problem } from './problem.tsx';
 import { RouteBadge } from './route-badge.tsx';
 import { ScheduleDateField } from './schedule-date-field.tsx';
@@ -14,16 +14,17 @@ import { ScheduleDrawer } from './schedule-drawer.tsx';
 
 export function StopDay({ language, stop, date }: { language: Language; stop: string; date: string | null }) {
   const copy = COPY[language];
-  const router = useRouter();
+  const { push, spinner } = usePendingPush();
   const day = date ?? ottawaNow().slice(0, 10);
   const schedule = useTool('stop_schedule', { stop_code: stop, date: day, language });
 
   function go(next: string) {
-    router.push(`/${language}/departures?stop=${stop}&view=day&date=${next}`);
+    push(`/${language}/departures?stop=${stop}&view=day&date=${next}`);
   }
 
   return (
     <main className="schedule-page">
+      {spinner}
       <div className="schedule-toolbar">
         <ScheduleDateField value={day} onChange={go} />
       </div>
