@@ -16,7 +16,7 @@ describe('estimateFare', () => {
     assert.equal(estimateFare([], OTTAWA), null);
   });
 
-  test('single OC Transpo ride uses 2026 PRESTO / O-Payment and cash fares', () => {
+  test('single OC Transpo ride uses PRESTO / O-Payment and cash fares', () => {
     const fare = FareEstimateSchema.parse(
       estimateFare([{ agency: 'oc-transpo', depart: '2027-03-09T08:00:00-05:00' }], OTTAWA),
     );
@@ -25,16 +25,16 @@ describe('estimateFare', () => {
     assert.equal(fare.cash_amount, 4.15);
     assert.equal(fare.agency, 'oc-transpo');
     assert.equal(fare.transfers_included, true);
-    assert.match(fare.note, /2026 adult single-ride estimate/);
+    assert.match(fare.note, /^Adult single-ride estimate from published fares/);
     assert.doesNotMatch(fare.note, /more than one transfer window/);
   });
 
-  test('single STO ride uses 2026 Multi e-wallet and cash fares', () => {
+  test('single STO ride uses 2027 Multi e-wallet and cash fares', () => {
     const fare = FareEstimateSchema.parse(
       estimateFare([{ agency: 'sto', depart: '2027-03-09T08:00:00-05:00' }], OTTAWA),
     );
     assert.equal(fare.currency, 'CAD');
-    assert.equal(fare.amount, 4);
+    assert.equal(fare.amount, 4.1);
     assert.equal(fare.cash_amount, 4.75);
     assert.equal(fare.agency, 'sto');
     assert.equal(fare.transfers_included, true);
@@ -135,15 +135,35 @@ describe('estimateFare', () => {
       ],
       OTTAWA,
     );
-    assert.equal(fare?.amount, 4);
+    assert.equal(fare?.amount, 4.1);
     assert.equal(fare?.cash_amount, 4.75);
     assert.equal(fare?.agency, 'sto');
     assert.equal(fare?.transfers_included, true);
   });
 
+  test('STO card fare changes at midnight Ottawa time on 2027-01-01', () => {
+    const card = (depart: string) => estimateFare([{ agency: 'sto', depart }], OTTAWA)?.amount;
+    assert.equal(card('2026-12-31T23:59:00-05:00'), 4);
+    assert.equal(card('2027-01-01T00:00:00-05:00'), 4.1);
+    assert.equal(card('2027-01-01T04:59:00Z'), 4);
+    assert.equal(card('2027-01-01T05:00:00Z'), 4.1);
+  });
+
+  test('a 2026 STO fare still covers a transfer boarded in 2027', () => {
+    const fare = estimateFare(
+      [
+        { agency: 'sto', depart: '2026-12-31T23:30:00-05:00' },
+        { agency: 'sto', depart: '2027-01-01T00:30:00-05:00' },
+      ],
+      OTTAWA,
+    );
+    assert.equal(fare?.amount, 4);
+    assert.equal(fare?.transfers_included, true);
+  });
+
   test('French note text when language is fr', () => {
     const single = estimateFare([{ agency: 'oc-transpo', depart: '2027-03-09T08:00:00-05:00' }], OTTAWA, 'fr');
-    assert.match(single?.note ?? '', /Estimation adulte 2026 pour un passage/);
+    assert.match(single?.note ?? '', /Estimation adulte pour un passage selon les tarifs publiés/);
     assert.doesNotMatch(single?.note ?? '', /dépasse une fenêtre/);
 
     const multi = estimateFare(
