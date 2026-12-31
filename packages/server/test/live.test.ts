@@ -251,6 +251,7 @@ describe('live_buses', () => {
     assert.deepEqual([one.total, one.buses.length], [3, 1]);
     assert.match(liveBusesText(one), /2 more not shown/);
     assert.deepEqual((await where(city, { route: '9' })).buses.map((bus) => bus.headsign), [null]);
+    assert.deepEqual((await where(city, { route: 'Route 7' })).buses.map((bus) => bus.bus_number), ['4606', '4607']);
   });
 
   test('says so when positions are not available', async () => {
