@@ -8,4 +8,4 @@ packages/web/changelog.txt
 
 # Noodle runtime state
 .noodle/
-.worktrees/
+.worktrees

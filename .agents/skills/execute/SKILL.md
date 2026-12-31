@@ -17,7 +17,7 @@ Run without asking questions.
 ## Worktree
 
 - Work in the worktree you were started in. If you are not in `.worktrees/`, run `noodle worktree create <name>`.
-- Commit on the worktree branch. Do not merge, push or open a pull request. A person reviews and merges, and a push to `main` deploys to production.
+- Commit on the worktree branch. Do not merge, push or open a pull request. A push to `main` deploys to production.
 
 ## Verify
 
@@ -41,3 +41,13 @@ Before committing, remove narrating comments, unsupported guards, dead compatibi
 - Name a package as the scope only if the commit edits no other package.
 - A change that users will see needs a plain-language note in `packages/web/src/changelog-notes.ts`. CI checks this with `npm run changelog:check` in `packages/web`.
 - For an issue, end the commit body with `Closes #<number>`.
+
+## Hold for review
+
+Noodle merges a finished worktree into `main` without asking, even in `supervised` mode. As your last step, after committing, hold it for a person:
+
+```sh
+noodle event emit stage_message --project-dir "${NOODLE_WORKTREE%/.worktrees/*}" --session "$NOODLE_SESSION_ID" --payload '{"message":"Ready for review: <what changed and what you verified>","blocking":true}'
+```
+
+Run it even when a check failed, and say which one in the message.
