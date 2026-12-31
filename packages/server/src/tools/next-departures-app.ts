@@ -173,6 +173,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     var late = minute(departure.departure_time) - minute(departure.scheduled_time);
     var unsure = departure.before_start_time ? 'notStarted' : departure.due_to_start ? 'dueToStart' : null;
     if (late === 0 && unsure) return element('span', 'quiet', [t(unsure)]);
+    if (departure.before_start_time) return element('span', 'quiet', [t(late > 0 ? 'notStartedLate' : 'notStartedEarly', { minutes: Math.abs(late) })]);
     return element('span', 'live', [late === 0 ? t('liveOnTime') : t(late > 0 ? 'liveLate' : 'liveEarly', { minutes: Math.abs(late) })]);
   }
 
@@ -370,7 +371,9 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     }));
     byId('alerts').hidden = data.service_alerts.length === 0;
     byId('notes').textContent = data.note + (data.alert_check.status === 'checked' ? '' : t('alertsUnchecked'));
-    var note = MAP_NOTE[view.map] ? t(MAP_NOTE[view.map]) : '';
+    var noBus = view.map === 'ready' && view.live === 'checked' && !view.buses.some(hasPosition)
+      && data.departures.some(function (departure) { return departure.mode === 'bus'; });
+    var note = MAP_NOTE[view.map] ? t(MAP_NOTE[view.map]) : noBus ? t('mapNoBus') : '';
     byId('map-note').textContent = note;
     byId('map-note').hidden = !note;
     var caption = captionFor(view);

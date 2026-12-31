@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#304': {
+    en: 'A late trip that has not left its first stop now reads “Not started yet, expected 8 min late” instead of “Live, 8 min late”. The Departures map now says when no bus is reporting its position.',
+    fr: 'Un voyage en retard qui n’a pas quitté son premier arrêt indique maintenant « Pas encore parti, 8 min de retard prévu » au lieu de « En temps réel, 8 min de retard ». La carte de la page Départs indique maintenant quand aucun bus ne signale sa position.',
+  },
   '#312': {
     en: 'STO trips on or after January 1, 2027 now show the new card fare of $4.10. Trips in 2026 still show $4.00.',
     fr: 'Les trajets de la STO à compter du 1er janvier 2027 affichent maintenant le nouveau tarif par carte de 4,10 $. Les trajets en 2026 affichent toujours 4,00 $.',

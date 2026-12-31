@@ -45,6 +45,7 @@ function Timing(ride: Ride) {
   if (late !== null) {
     const unsure = ride.beforeStartTime ? copy.notStarted : ride.dueToStart ? copy.dueToStart : null;
     if (late === 0 && unsure) return <span className="live-note">{unsure}</span>;
+    if (ride.beforeStartTime) return <span className="live-note">{late > 0 ? copy.notStartedLate(late) : copy.notStartedEarly(-late)}</span>;
     return <span className={late === 0 ? 'live' : 'live live-off'}>{late === 0 ? copy.onTime : late > 0 ? copy.late(late) : copy.early(-late)}</span>;
   }
   if (ride.mode === 'o-train') return <span className="live-note">{copy.oTrainScheduled}</span>;
