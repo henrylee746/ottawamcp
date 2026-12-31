@@ -28,6 +28,7 @@ import {
   writeDailyReliabilityExport,
 } from '../src/reliability/export.ts';
 import { createRecorder, createReliabilityRecorder, reliabilityConfig, reliabilityExportDir, startReliability } from '../src/reliability/recorder.ts';
+import { ToolError } from '../src/errors.ts';
 import { remoteReliabilityUrl } from '../src/reliability/remote.ts';
 import { MIN_DAYS, MIN_OBSERVATIONS, MIN_TRIPS, summariseDelays } from '../src/reliability/stats.ts';
 import type { Schedule, TripTimes } from '../src/schedule/schedule.ts';
@@ -850,6 +851,25 @@ describe('the reliability tool', () => {
     );
   });
 
+  test('writes the reply, the reason and errors in French when asked', () => {
+    const french = { route: '95', stop_code: '3009', hour: 8, language: 'fr' };
+    assert.equal(
+      reliabilityText(ask(seededHistory(), { ...french, day_type: 'weekday' }), 'fr'),
+      [
+        'Ligne 95 à l’arrêt 3009 RIDEAU, en semaine, 08:00-08:59 : 25 observations de 25 voyages sur 4 jours.',
+        'À l’heure : 64 % (de 1 min d’avance à 5 min de retard), plus de 5 min de retard : 28 %, plus de 1 min d’avance : 8 %.',
+        'Médiane : 2 min de retard, 90e centile : 10 min de retard.',
+        'L’enregistrement a commencé le 2027-03-08, il y a 1,5 jour. Les retards sont la dernière prévision du flux avant le passage de chaque bus.',
+      ].join('\n'),
+    );
+    assert.equal(
+      reliabilityText(ask(seededHistory(), { ...french, day_type: 'saturday' }), 'fr'),
+      'Ligne 95 à l’arrêt 3009 RIDEAU, le samedi, 08:00-08:59 : pas assez de données pour se prononcer (observations : 1 sur 20, voyages : 1 sur 10, jours : 1 sur 3). Historique insuffisant : 1 observation (il en faut 20), 1 voyage (il en faut 10), 1 jour (il en faut 3). Une proportion ou un centile exige que chaque seuil soit atteint. L’enregistrement a commencé le 2027-03-08, il y a 1,5 jour. Aucune estimation n’est donnée.',
+    );
+    assert.match(ask(undefined, french).reason ?? '', /^Aucun retard n’a encore été enregistré/);
+    assert.throws(() => ask(seededHistory(), { route: 'Line 1', language: 'fr' }), (error) => error instanceof ToolError && /est l’O-Train/.test(error.french ?? ''));
+  });
+
   test('2 of 10 scheduled trips cancelled returns a cancelled share of 0.2', () => {
     const history = historyAt(tempFile());
     history.recordCancellations(
@@ -1499,5 +1519,7 @@ describe('reliability edge-case regressions', () => {
     assert.equal(remoteReliabilityUrl('https://example.test/ottawa', { route: '95' }), 'https://example.test/ottawa/api/reliability?route=95');
     assert.equal(remoteReliabilityUrl('https://example.test/ottawa/', { route: '95' }), 'https://example.test/ottawa/api/reliability?route=95');
     assert.equal(remoteReliabilityUrl('https://example.test/ottawa', { agency: 'sto', route: '15' }), 'https://example.test/ottawa/api/reliability?agency=sto&route=15');
+    assert.equal(remoteReliabilityUrl('https://example.test', { route: '95', language: 'en' }), 'https://example.test/api/reliability?route=95');
+    assert.equal(remoteReliabilityUrl('https://example.test', { route: '95', language: 'fr' }), 'https://example.test/api/reliability?route=95&language=fr');
   });
 });

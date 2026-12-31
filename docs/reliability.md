@@ -70,7 +70,7 @@ At 90 days that is about 28 million observations in 740,000 rows and 430 MB, if 
 
 ## The answer
 
-`reliability` takes a `route`, and optionally `agency` (`oc-transpo` or `sto`), `stop_code` (OC Transpo 4-digit stop codes only), `hour` (or `time`, "08:15" or an ISO date-time) and `day_type`. When `agency` is omitted and both agencies operate the route number, or when `stop_code` is given, it picks OC Transpo. What is left out means all of it. It returns, for the observations that match:
+`reliability` takes a `route`, and optionally `agency` (`oc-transpo` or `sto`), `stop_code` (OC Transpo 4-digit stop codes only), `hour` (or `time`, "08:15" or an ISO date-time), `day_type` and `language` (`en` or `fr`, for the reply text and `reason`). When `agency` is omitted and both agencies operate the route number, or when `stop_code` is given, it picks OC Transpo. What is left out means all of it. It returns, for the observations that match:
 
 - `n`, the number of observations.
 - `trips`, the number of distinct trips. The same trip id on two service dates counts as two.

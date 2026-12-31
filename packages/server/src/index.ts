@@ -56,6 +56,7 @@ export {
   reliabilityGridInput,
   reliabilityGridOutput,
   type ReliabilityGridResult,
+  HISTORY_UNREADABLE,
   reliabilityInput,
   reliabilityOutput,
   type ReliabilityRoute,

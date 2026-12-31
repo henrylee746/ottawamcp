@@ -378,8 +378,8 @@ const TOOLS = [
   },
   {
     name: 'live_buses',
-    en: 'Current bus positions with nearest stop, direction, and report time, filtered by trip_id, route, or city-wide.',
-    fr: 'Positions actuelles des autobus avec arrêt le plus proche, direction et heure du relevé, par trip_id, par circuit ou dans toute la ville.',
+    en: 'Current bus positions with nearest stop, direction, and report time, filtered by trip_id, route, or city-wide, in English or French.',
+    fr: 'Positions actuelles des autobus avec arrêt le plus proche, direction et heure du relevé, par trip_id, par circuit ou dans toute la ville, en français ou en anglais.',
   },
   {
     name: 'service_status',
@@ -388,8 +388,8 @@ const TOOLS = [
   },
   {
     name: 'reliability',
-    en: 'How often a bus route has run late, from delays this server recorded: share on time, share over 5 minutes late, median and 90th percentile, by stop, hour and day type.',
-    fr: 'Fréquence des retards d’un circuit d’autobus, d’après les retards enregistrés par ce serveur : part à l’heure, part de plus de 5 minutes de retard, médiane et 90e centile, par arrêt, heure et type de jour.',
+    en: 'How often a bus route has run late, from delays this server recorded: share on time, share over 5 minutes late, median and 90th percentile, by stop, hour and day type, in English or French.',
+    fr: 'Fréquence des retards d’un circuit d’autobus, d’après les retards enregistrés par ce serveur : part à l’heure, part de plus de 5 minutes de retard, médiane et 90e centile, par arrêt, heure et type de jour, en français ou en anglais.',
   },
   {
     name: 'road_events',

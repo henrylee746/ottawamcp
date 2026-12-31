@@ -31,6 +31,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'A very large request can no longer make the site run out of memory while reading a tool call or a bug report.',
     fr: 'Une requête très volumineuse ne peut plus épuiser la mémoire du site pendant la lecture d’un appel d’outil ou d’un signalement de bogue.',
   },
+  '#316': {
+    en: 'Live bus positions and route reliability can now answer in French.',
+    fr: 'Les positions des autobus en direct et la fiabilité des lignes peuvent maintenant répondre en français.',
+  },
   '#300': {
     en: 'The reliability page now says the server checks the live feeds every 31 seconds, not 30.',
     fr: 'La page de fiabilité indique maintenant que le serveur consulte les flux en temps réel toutes les 31 secondes, et non 30.',

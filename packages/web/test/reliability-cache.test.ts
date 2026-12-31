@@ -32,6 +32,22 @@ const sampleAnswer = (route: string, agency: 'oc-transpo' | 'sto' = 'oc-transpo'
 });
 
 describe('reliability endpoint caching', () => {
+  test('passes the language on and caches each one on its own', async () => {
+    const cache = createTtlCache<ToolAnswer<'reliability'>>();
+    const asked: (string | undefined)[] = [];
+    const ask = (query: string) =>
+      handleReliability(
+        new Request(`http://localhost/api/reliability${query}`),
+        async (input) => {
+          asked.push(input.language);
+          return { ok: true as const, answer: sampleAnswer(input.route), ms: 1 };
+        },
+        { cache },
+      );
+    for (const query of ['?route=7', '?route=7&language=fr', '?route=7&language=fr', '?route=7&language=en']) assert.equal((await ask(query)).status, 200);
+    assert.deepEqual(asked, ['en', 'fr']);
+  });
+
   test('caches /api/reliability within the 5-minute window, recomputes after, and separates keys by parameter', async () => {
     const cache = createTtlCache<ToolAnswer<'reliability'>>();
     let clock = 1_000_000;

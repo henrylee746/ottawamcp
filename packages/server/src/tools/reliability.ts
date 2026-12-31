@@ -20,6 +20,7 @@ import { fromGtfsDate, toGtfsDate } from '../schedule/service-day.ts';
 import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
 import { stoCreditFor, stoUpdated } from '../sto-credit.ts';
 import { routeInput } from './find-route.ts';
+import { type DeparturesLanguage, fill } from './next-departures-copy.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { fetchRemoteReliability } from '../reliability/remote.ts';
 import { parseTime } from './time.ts';
@@ -34,6 +35,7 @@ export const reliabilityInput = z.object({
     .optional()
     .describe('Instead of hour: "08:15", or an ISO 8601 date-time such as "2026-12-21T08:15", which also sets day_type unless it is given. Only the hour counts.'),
   day_type: z.enum(DAY_TYPES).optional().describe('weekday, saturday or sunday. Leave out for all days.'),
+  language: z.enum(['en', 'fr']).default('en').describe('Language of the reply text and the reason. Use "fr" when the user writes in French.'),
 });
 
 const matchCounts = {
@@ -80,7 +82,74 @@ export const reliabilityDescription =
   `It answers insufficient_data and gives no figure unless at least ${MIN_OBSERVATIONS} observations, ${MIN_TRIPS} trips and ${MIN_DAYS} distinct days match, which is the answer for a server that began recording recently. ` +
   'These are the live feed’s last prediction before each bus passed, not measured arrivals. cancelled_share is cancelled trips the feed named, divided by scheduled trips. Trips the feed never mentions cannot be counted. The O-Train is not covered. ' +
   'It is history, not a forecast: next_departures and commute_advice use live predictions for a trip being planned. ' +
-  'A local server with no history of its own sends reliability queries (agency, route, and optional stop_code, hour, time and day_type) to https://ottawatransportmcp.xyz unless OTTAWA_RELIABILITY_URL=off turns that off; the hosted server counts only calls and errors per tool name, not what was asked or who made them.';
+  'A local server with no history of its own sends reliability queries (agency, route, and optional stop_code, hour, time, day_type and language) to https://ottawatransportmcp.xyz unless OTTAWA_RELIABILITY_URL=off turns that off; the hosted server counts only calls and errors per tool name, not what was asked or who made them.';
+
+const en = {
+  route: 'Route {route}',
+  stoRoute: 'STO Route {route}',
+  atStop: ' at stop {stop}',
+  anyDay: 'any day',
+  weekday: 'weekdays',
+  saturday: 'saturdays',
+  sunday: 'sundays',
+  allDay: 'all day',
+  cancelled: ' Cancelled {share} of scheduled trips.',
+  insufficient: '{what}: not enough data to say ({n} of {minN} observations, {trips} of {minTrips} trips, {days} of {minDays} days). {reason}{running}{cancelled} No estimate is given.',
+  counts: '{what}: {n} observations from {trips} trips over {days} days.',
+  shares: 'On time {onTime} (1 min early to 5 min late), more than 5 min late {late}, more than 1 min early {early}.',
+  spread: 'Median {median}, 90th percentile {p90}.{cancelled}',
+  lastPrediction: '{running} Delays are the feed\'s last prediction before each bus passed.',
+  beganToday: 'Recording began {since}, less than a day ago.',
+  oneDay: 'Recording has run for {days} days, since {since}.',
+  manyDays: 'Recording has run for {days} days, since {since}.',
+  percent: '{number}%',
+  late: '{minutes} min late',
+  early: '{minutes} min early',
+  nothingRecorded: 'No delays have been recorded on this server yet: recording is off or has only just started.',
+  unreachable: 'The hosted reliability history could not be reached.',
+  unreadable: 'The recorded history could not be read.',
+  notEnough: 'Not enough history: {missed}. A share or percentile needs every threshold.',
+  missed: '{count} {what} (need {need})',
+  observation: 'observation',
+  trip: 'trip',
+  day: 'day',
+};
+
+const fr: typeof en = {
+  route: 'Ligne {route}',
+  stoRoute: 'Ligne {route} de la STO',
+  atStop: ' à l’arrêt {stop}',
+  anyDay: 'tous les jours',
+  weekday: 'en semaine',
+  saturday: 'le samedi',
+  sunday: 'le dimanche',
+  allDay: 'toute la journée',
+  cancelled: ' Voyages prévus annulés : {share}.',
+  insufficient: '{what} : pas assez de données pour se prononcer (observations : {n} sur {minN}, voyages : {trips} sur {minTrips}, jours : {days} sur {minDays}). {reason}{running}{cancelled} Aucune estimation n’est donnée.',
+  counts: '{what} : {n} observations de {trips} voyages sur {days} jours.',
+  shares: 'À l’heure : {onTime} (de 1 min d’avance à 5 min de retard), plus de 5 min de retard : {late}, plus de 1 min d’avance : {early}.',
+  spread: 'Médiane : {median}, 90e centile : {p90}.{cancelled}',
+  lastPrediction: '{running} Les retards sont la dernière prévision du flux avant le passage de chaque bus.',
+  beganToday: 'L’enregistrement a commencé le {since}, il y a moins d’un jour.',
+  oneDay: 'L’enregistrement a commencé le {since}, il y a {days} jour.',
+  manyDays: 'L’enregistrement a commencé le {since}, il y a {days} jours.',
+  percent: '{number} %',
+  late: '{minutes} min de retard',
+  early: '{minutes} min d’avance',
+  nothingRecorded: 'Aucun retard n’a encore été enregistré sur ce serveur : l’enregistrement est désactivé ou vient de commencer.',
+  unreachable: 'L’historique de fiabilité hébergé n’a pas pu être joint.',
+  unreadable: 'L’historique enregistré n’a pas pu être lu.',
+  notEnough: 'Historique insuffisant : {missed}. Une proportion ou un centile exige que chaque seuil soit atteint.',
+  missed: '{count} {what} (il en faut {need})',
+  observation: 'observation',
+  trip: 'voyage',
+  day: 'jour',
+};
+
+const COPY: Record<DeparturesLanguage, typeof en> = { en, fr };
+
+/** The `reason` when the history file cannot be read. The website does not cache an answer that gives it. */
+export const HISTORY_UNREADABLE: readonly string[] = [en.unreadable, fr.unreadable];
 
 const CLOCK_TIME = /^(\d{1,2}):(\d{2})$/;
 
@@ -89,7 +158,9 @@ function readTime(time: string, schedule: Schedule, agency: Agency): { hour: num
   const clock = CLOCK_TIME.exec(time.trim());
   if (clock) {
     const hour = Number(clock[1]);
-    if (hour > 23 || Number(clock[2]) > 59) throw new ToolError('INVALID_INPUT', `"${time}" is not a time of day. Use 24-hour "08:15".`);
+    if (hour > 23 || Number(clock[2]) > 59) {
+      throw new ToolError('INVALID_INPUT', `"${time}" is not a time of day. Use 24-hour "08:15".`, `« ${time} » n’est pas une heure. Utilisez le format de 24 heures « 08:15 ».`);
+    }
     return { hour, dayType: null };
   }
   const local = parseTime(time, schedule.timezone).toZonedDateTimeISO(schedule.timezone);
@@ -102,7 +173,7 @@ type Deps = { schedule: Schedule | null; history: ReliabilityHistory | undefined
 function selectRoute(schedule: Schedule, input: { agency?: Agency | undefined; route: string; stop_code?: StopCode | undefined }) {
   const { route } = input;
   const known = schedule.routes.filter((candidate) => candidate.route.toLowerCase() === route.toLowerCase());
-  if (known.length === 0) throw new ToolError('UNKNOWN_ROUTE', `No route ${route} in the timetable. Use find_route to look one up.`);
+  if (known.length === 0) throw new ToolError('UNKNOWN_ROUTE', `No route ${route} in the timetable. Use find_route to look one up.`, `Aucune ligne ${route} à l’horaire. Utilisez find_route pour la trouver.`);
   const of = (agency: Agency) => known.filter((candidate) => candidate.agency === agency);
   const busOf = (agency: Agency) => of(agency).find((candidate) => candidate.mode === 'bus');
   const served =
@@ -111,19 +182,32 @@ function selectRoute(schedule: Schedule, input: { agency?: Agency | undefined; r
       : (busOf('oc-transpo') ?? (input.stop_code !== undefined ? of('oc-transpo')[0] : busOf('sto')) ?? known[0]);
   if (!served) {
     const label = input.agency === 'sto' ? 'STO' : 'OC Transpo';
-    throw new ToolError('UNKNOWN_ROUTE', `Route ${route} is not an ${label} route.`);
+    throw new ToolError('UNKNOWN_ROUTE', `Route ${route} is not an ${label} route.`, `La ligne ${route} n’est pas une ligne ${input.agency === 'sto' ? 'de la STO' : 'd’OC Transpo'}.`);
   }
   if (served.mode !== 'bus') {
-    throw new ToolError('UNKNOWN_ROUTE', `Route ${route} is the O-Train, which has no live predictions to record. Reliability covers OC Transpo and STO buses.`);
+    throw new ToolError(
+      'UNKNOWN_ROUTE',
+      `Route ${route} is the O-Train, which has no live predictions to record. Reliability covers OC Transpo and STO buses.`,
+      `La ligne ${route} est l’O-Train, qui n’a aucune prévision en direct à enregistrer. La fiabilité couvre les autobus d’OC Transpo et de la STO.`,
+    );
   }
   if (served.agency === 'sto' && input.stop_code !== undefined) {
-    throw new ToolError('INVALID_INPUT', 'Stop-level reliability is only available for OC Transpo 4-digit stop codes, not STO routes. Leave out stop_code for the whole STO route.');
+    throw new ToolError(
+      'INVALID_INPUT',
+      'Stop-level reliability is only available for OC Transpo 4-digit stop codes, not STO routes. Leave out stop_code for the whole STO route.',
+      'La fiabilité par arrêt n’existe que pour les codes à 4 chiffres d’OC Transpo, et non pour les lignes de la STO. Omettez stop_code pour toute la ligne.',
+    );
   }
   const stop = input.stop_code === undefined ? null : schedule.stop(input.stop_code);
   if (input.stop_code !== undefined) {
-    if (!stop) throw new ToolError('UNKNOWN_STOP', `No OC Transpo stop has code ${input.stop_code}. Use find_stop to look it up.`);
+    if (!stop) throw new ToolError('UNKNOWN_STOP', `No OC Transpo stop has code ${input.stop_code}. Use find_stop to look it up.`, `Aucun arrêt d’OC Transpo n’a le code ${input.stop_code}. Utilisez find_stop pour le trouver.`);
     if (!stop.routes.some((ref) => ref.route === served.route)) {
-      throw new ToolError('UNKNOWN_ROUTE', `Route ${served.route} is not scheduled at stop ${stop.code}. Routes there: ${stop.routes.map((ref) => ref.route).join(', ') || 'none'}.`);
+      const there = stop.routes.map((ref) => ref.route).join(', ');
+      throw new ToolError(
+        'UNKNOWN_ROUTE',
+        `Route ${served.route} is not scheduled at stop ${stop.code}. Routes there: ${there || 'none'}.`,
+        `La ligne ${served.route} n’est pas à l’horaire à l’arrêt ${stop.code}. Lignes à cet arrêt : ${there || 'aucune'}.`,
+      );
     }
   }
   return { served, stop };
@@ -187,6 +271,7 @@ export function reliability(deps: Deps, input: z.output<typeof reliabilityInput>
     ...THRESHOLDS,
   };
   const query = { agency: served.agency, route: served.route, stop: stop?.code ?? null, dayType, hour };
+  const copy = COPY[input.language];
   let sample = NO_SAMPLE;
   let cancelledShare: number | null = null;
   let since: string | null = null;
@@ -197,13 +282,13 @@ export function reliability(deps: Deps, input: z.output<typeof reliabilityInput>
     since = deps.history?.recordingSince(served.agency) ?? null;
   } catch (error) {
     console.error('ottawamcp reliability history could not be read:', error);
-    problem = 'The recorded history could not be read.';
+    problem = copy.unreadable;
   }
   const recording = recordingOf(since, deps.now);
-  const sto_credit = served.agency === 'sto' ? stoCreditFor('en', schedule) : null;
+  const sto_credit = served.agency === 'sto' ? stoCreditFor(input.language, schedule) : null;
   const summary = summaryOf(sample, cancelledShare);
   if (summary.status === 'ok') return { ...selection, ...summary, recording, reason: null, sto_credit };
-  const reason = problem ?? (since === null ? 'No delays have been recorded on this server yet: recording is off or has only just started.' : missedThresholds(sample));
+  const reason = problem ?? (since === null ? copy.nothingRecorded : missedThresholds(sample, copy));
   return {
     ...selection,
     ...summary,
@@ -253,7 +338,7 @@ export function reliabilityRoutes(deps: Deps): z.output<typeof reliabilityRoutes
     since = deps.history?.recordingSince() ?? null;
   } catch (error) {
     console.error('ottawamcp reliability history could not be read:', error);
-    problem = 'The recorded history could not be read.';
+    problem = en.unreadable;
   }
   const sto_updated = hasSto ? stoUpdated(null, schedule.importedOn(), schedule.feedEnd.toString()) : null;
   return { recording: recordingOf(since, deps.now), sto_updated, problem, routes };
@@ -300,7 +385,7 @@ export function reliabilityGrid(deps: Deps, input: z.output<typeof reliabilityGr
     }
   } catch (error) {
     console.error('ottawamcp reliability history could not be read:', error);
-    problem = 'The recorded history could not be read.';
+    problem = en.unreadable;
   }
   const { samples, shares, since } = read;
   const cells = DAY_TYPES.flatMap((day_type) =>
@@ -324,11 +409,12 @@ export function reliabilityGrid(deps: Deps, input: z.output<typeof reliabilityGr
   };
 }
 
-function missedThresholds({ delays, trips, days }: DelaySample): string {
-  const missed = ([[delays.length, 'observation', MIN_OBSERVATIONS], [trips, 'trip', MIN_TRIPS], [days, 'day', MIN_DAYS]] as const)
+function missedThresholds({ delays, trips, days }: DelaySample, copy: typeof en): string {
+  const missed = ([[delays.length, copy.observation, MIN_OBSERVATIONS], [trips, copy.trip, MIN_TRIPS], [days, copy.day, MIN_DAYS]] as const)
     .filter(([count, , need]) => count < need)
-    .map(([count, what, need]) => `${count} ${what}${count === 1 ? '' : 's'} (need ${need})`);
-  return `Not enough history: ${missed.join(', ')}. A share or percentile needs every threshold.`;
+    .map(([count, what, need]) => fill(copy.missed, { count, what: `${what}${count === 1 ? '' : 's'}`, need }))
+    .join(', ');
+  return fill(copy.notEnough, { missed });
 }
 
 /** Local history when this server has recorded, else the hosted history when `remote` is set. */
@@ -350,7 +436,7 @@ export async function reliabilityAnswer(
     console.error('ottawamcp hosted reliability history could not be reached:', error);
     return {
       ...local,
-      reason: 'The hosted reliability history could not be reached.',
+      reason: COPY[input.language].unreachable,
     };
   }
 }
@@ -434,35 +520,40 @@ function cancelledShareOf(
   return round(cancelled.length / scheduled);
 }
 
-const percent = (share: number) => `${Math.round(share * 100)}%`;
-/** "2.5 min late", "0.5 min early" or "0 min". */
-const minutes = (seconds: number) => {
+const percent = (share: number, copy: typeof en) => fill(copy.percent, { number: Math.round(share * 100) });
+/** "2.5 min late", "0.5 min early" or "0 min", with a decimal comma in French. */
+function minutes(seconds: number, language: DeparturesLanguage): string {
   const m = Math.round((Math.abs(seconds) / 60) * 10) / 10;
-  return m === 0 ? '0 min' : `${m} min ${seconds < 0 ? 'early' : 'late'}`;
-};
-
-function runningFor({ since, days }: ReliabilityResult['recording']): string {
-  const when = (since ?? '').slice(0, 10);
-  return days < 1 ? `Recording began ${when}, less than a day ago.` : `Recording has run for ${days === Math.round(days) ? days : days.toFixed(1)} days, since ${when}.`;
+  return m === 0 ? '0 min' : fill(seconds < 0 ? COPY[language].early : COPY[language].late, { minutes: m.toLocaleString(`${language}-CA`) });
 }
 
-export function reliabilityText(result: ReliabilityResult): string {
-  const day = result.day_type === null ? 'any day' : `${result.day_type}s`;
-  const hour = result.hour === null ? 'all day' : `${String(result.hour).padStart(2, '0')}:00-${String(result.hour).padStart(2, '0')}:59`;
-  const where = result.stop_code === null ? '' : ` at stop ${result.stop_code}${result.stop_name === null ? '' : ` ${result.stop_name}`}`;
-  const prefix = result.agency === 'sto' ? `STO Route ${result.route}` : `Route ${result.route}`;
-  const what = `${prefix}${where}, ${day}, ${hour}`;
-  const cancelled = result.cancelled_share !== null && result.cancelled_share > 0 ? ` Cancelled ${percent(result.cancelled_share)} of scheduled trips.` : '';
-  const credit = result.sto_credit ? `\n${result.sto_credit}` : '';
+function runningFor({ since, days }: ReliabilityResult['recording'], language: DeparturesLanguage): string {
+  const copy = COPY[language];
+  const when = (since ?? '').slice(0, 10);
+  if (days < 1) return fill(copy.beganToday, { since: when });
+  const shown = days === Math.round(days) ? String(days) : days.toLocaleString(`${language}-CA`, { minimumFractionDigits: 1 });
+  return fill(days < 2 ? copy.oneDay : copy.manyDays, { days: shown, since: when });
+}
+
+export function reliabilityText(result: ReliabilityResult, language: DeparturesLanguage = 'en'): string {
+  const copy = COPY[language];
+  const day = result.day_type === null ? copy.anyDay : copy[result.day_type];
+  const hour = result.hour === null ? copy.allDay : `${String(result.hour).padStart(2, '0')}:00-${String(result.hour).padStart(2, '0')}:59`;
+  const where = result.stop_code === null ? '' : fill(copy.atStop, { stop: [result.stop_code, result.stop_name].filter((part) => part !== null).join(' ') });
+  const what = `${fill(result.agency === 'sto' ? copy.stoRoute : copy.route, { route: result.route })}${where}, ${day}, ${hour}`;
+  const cancelled = result.cancelled_share !== null && result.cancelled_share > 0 ? fill(copy.cancelled, { share: percent(result.cancelled_share, copy) }) : '';
+  const counts = { what, n: result.n, trips: result.trips, days: result.days_covered };
   if (result.status === 'insufficient_data') {
-    const running = result.recording.since === null ? '' : ` ${runningFor(result.recording)}`;
-    return `${what}: not enough data to say (${result.n} of ${result.min_observations} observations, ${result.trips} of ${result.min_trips} trips, ${result.days_covered} of ${result.min_days} days). ${result.reason}${running}${cancelled} No estimate is given.${credit}`;
+    const running = result.recording.since === null ? '' : ` ${runningFor(result.recording, language)}`;
+    const thresholds = { minN: result.min_observations, minTrips: result.min_trips, minDays: result.min_days };
+    const said = fill(copy.insufficient, { ...counts, ...thresholds, reason: result.reason ?? '', running, cancelled });
+    return result.sto_credit ? `${said}\n${result.sto_credit}` : said;
   }
   return [
-    `${what}: ${result.n} observations from ${result.trips} trips over ${result.days_covered} days.`,
-    `On time ${percent(result.on_time_share!)} (1 min early to 5 min late), more than 5 min late ${percent(result.late_share!)}, more than 1 min early ${percent(result.early_share!)}.`,
-    `Median ${minutes(result.median_delay_seconds!)}, 90th percentile ${minutes(result.p90_delay_seconds!)}.${cancelled}`,
-    `${runningFor(result.recording)} Delays are the feed's last prediction before each bus passed.`,
+    fill(copy.counts, counts),
+    fill(copy.shares, { onTime: percent(result.on_time_share!, copy), late: percent(result.late_share!, copy), early: percent(result.early_share!, copy) }),
+    fill(copy.spread, { median: minutes(result.median_delay_seconds!, language), p90: minutes(result.p90_delay_seconds!, language), cancelled }),
+    fill(copy.lastPrediction, { running: runningFor(result.recording, language) }),
     ...(result.sto_credit ? [result.sto_credit] : []),
   ].join('\n');
 }

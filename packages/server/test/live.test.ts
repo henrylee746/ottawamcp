@@ -258,6 +258,17 @@ describe('live_buses', () => {
     const result = liveBuses({ schedule: (await line()).schedule, live: await createLiveFeed(undefined).buses() }, liveBusesInput.parse({}));
     assert.deepEqual([result.live_check.status, result.buses], ['unavailable', []]);
     assert.match(liveBusesText(result), /not available/);
+    assert.match(liveBusesText(result, 'fr'), /^La position des bus n’est pas disponible/);
+  });
+
+  test('writes the reply in French when asked', async () => {
+    const city = await line();
+    const [first, , more] = liveBusesText(await where(city, { route: '7', limit: 2 }), 'fr').split('\n');
+    assert.match(first ?? '', /^Ligne 7 vers 7 headsign, bus 4606 : près de B \(.*\) à 07:54:00/);
+    assert.equal(more, undefined);
+    const one = liveBusesText(await where(city, { limit: 1 }), 'fr');
+    assert.match(one, /Autres bus non affichés : 2\./);
+    assert.match(liveBusesText(await where(city, { route: '404' }), 'fr'), /^Aucun bus correspondant/);
   });
 });
 
