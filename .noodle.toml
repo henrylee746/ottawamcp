@@ -4,6 +4,10 @@ mode = "supervised"
 provider = "claude"
 model = "claude-sonnet-5-6"
 
+# A wrapper that makes a finished task agent exit and holds its work for review.
+[agents.claude]
+path = "adapters/noodle"
+
 [skills]
 paths = [".agents/skills"]
 

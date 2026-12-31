@@ -44,7 +44,7 @@ Before committing, remove narrating comments, unsupported guards, dead compatibi
 
 ## Hold for review
 
-Noodle merges a finished worktree into `main` without asking, even in `supervised` mode. As your last step, after committing, hold it for a person:
+Noodle merges a finished worktree into `main` without asking, even in `supervised` mode. `adapters/noodle/claude` blocks that before you start. As your last step, after committing, replace its message with yours:
 
 ```sh
 noodle event emit stage_message --project-dir "${NOODLE_WORKTREE%/.worktrees/*}" --session "$NOODLE_SESSION_ID" --payload '{"message":"Ready for review: <what changed and what you verified>","blocking":true}'
