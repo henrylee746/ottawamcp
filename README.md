@@ -52,7 +52,7 @@ For Claude Desktop, a local clone, live bus times and street-accurate walks, see
 | `route_schedule` | Every trip of a route on one day, by direction (including short turns), with route map geometry metadata |
 | `next_departures` | Live and scheduled departures at a stop, plus route, stop, and elevator alerts |
 | `stop_schedule` | A stop's whole timetable for one day, by route and destination |
-| `commute_advice` | Trips between two places, with transfers, walks or bike legs, estimated 2026 adult fares, accessibility, road events, and alerts (including station/elevator notices) |
+| `commute_advice` | Trips between two places, with transfers, walks or bike legs, estimated adult fares, accessibility, road events, and alerts (including station/elevator notices) |
 | `live_buses` | Where buses are right now |
 | `road_events` | Construction, events and incidents near a point |
 | `park_and_ride` | Park & Ride lots near a point |

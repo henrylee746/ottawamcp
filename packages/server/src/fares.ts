@@ -8,14 +8,17 @@ type AgencyFare = {
 };
 
 /**
- * Published 2026 adult single-ride fares in cents.
- * - OC Transpo (octranspo.com): PRESTO / O-Payment $4.10, cash $4.15.
- * - STO (sto.ca, Jan 1 – Dec 31, 2026): Multi e-wallet $4.00, cash / paper ticket $4.75.
+ * Published adult single-ride fares in cents.
+ * - OC Transpo (octranspo.com, 2026): PRESTO / O-Payment $4.10, cash $4.15.
+ * - STO (sto.ca): Multi e-wallet $4.00 in 2026 and $4.10 from 2027-01-01, cash / paper ticket $4.75.
  */
 const FARES: Readonly<Record<Agency, AgencyFare>> = {
   'oc-transpo': { cardCents: 410, cashCents: 415 },
   sto: { cardCents: 400, cashCents: 475 },
 };
+
+const STO_2027_FROM = '2027-01-01';
+const STO_2027_FARE: AgencyFare = { cardCents: 410, cashCents: 475 };
 
 const STO_TRANSFER_MINUTES = 120;
 
@@ -39,11 +42,16 @@ export const FareEstimateSchema = z.object({
   cash_amount: z.number().describe('Estimated adult cash total in CAD (exact change).'),
   agency: AgencySchema.describe('Agency collecting the first fare (oc-transpo or sto).'),
   transfers_included: z.boolean().describe('True when every boarding in this option fits inside one fare transfer window.'),
-  note: z.string().describe('Short note explaining the 2026 published rate basis and that discounts and passes are not applied.'),
+  note: z.string().describe('Short note saying the estimate uses published adult rates and that discounts and passes are not applied.'),
 });
 
 export type FareEstimate = z.infer<typeof FareEstimateSchema>;
 export type FareRide = { readonly agency: Agency; readonly depart: string };
+
+function fareAt(agency: Agency, departMs: number, timezone: string): AgencyFare {
+  const date = Temporal.Instant.fromEpochMilliseconds(departMs).toZonedDateTimeISO(timezone).toPlainDate().toString();
+  return agency === 'sto' && date >= STO_2027_FROM ? STO_2027_FARE : FARES[agency];
+}
 
 function transferUntilMs(agency: Agency, departMs: number, timezone: string): number {
   if (agency === 'sto') return departMs + STO_TRANSFER_MINUTES * 60_000;
@@ -69,11 +77,11 @@ function transferUntilMs(agency: Agency, departMs: number, timezone: string): nu
 function fareNote(language: Language, multipleWindows: boolean): string {
   if (language === 'fr') {
     const base =
-      'Estimation adulte 2026 pour un passage (PRESTO/O-Paiement ou porte-monnaie Multi de la STO). Les rabais jeunesse, aînés, faible revenu et les laissez-passer ne sont pas appliqués.';
+      'Estimation adulte pour un passage selon les tarifs publiés (PRESTO/O-Paiement ou porte-monnaie Multi de la STO). Les rabais jeunesse, aînés, faible revenu et les laissez-passer ne sont pas appliqués.';
     return multipleWindows ? `${base} Le trajet dépasse une fenêtre de correspondance.` : base;
   }
   const base =
-    '2026 adult single-ride estimate (PRESTO/O-Payment or STO Multi e-wallet). Youth, senior, low-income discounts, and passes are not applied.';
+    'Adult single-ride estimate from published fares (PRESTO/O-Payment or STO Multi e-wallet). Youth, senior, low-income discounts, and passes are not applied.';
   return multipleWindows ? `${base} Trip spans more than one transfer window.` : base;
 }
 
@@ -90,7 +98,7 @@ export function estimateFare(rides: readonly FareRide[], timezone: string, langu
   for (const ride of sorted) {
     const departMs = Date.parse(ride.depart);
     if (departMs > validUntilMs) {
-      const fare = FARES[ride.agency];
+      const fare = fareAt(ride.agency, departMs, timezone);
       cardCents += fare.cardCents;
       cashCents += fare.cashCents;
       payments += 1;
