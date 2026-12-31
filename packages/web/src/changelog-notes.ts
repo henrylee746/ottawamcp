@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#312': {
+    en: 'STO trips on or after January 1, 2027 now show the new card fare of $4.10. Trips in 2026 still show $4.00.',
+    fr: 'Les trajets de la STO à compter du 1er janvier 2027 affichent maintenant le nouveau tarif par carte de 4,10 $. Les trajets en 2026 affichent toujours 4,00 $.',
+  },
   '#303': {
     en: 'Opening a route number that does not exist now says so, instead of “That route does not serve this stop.”',
     fr: 'Ouvrir un numéro de ligne qui n’existe pas l’indique maintenant, au lieu d’afficher « Ce circuit ne dessert pas cet arrêt ».',
