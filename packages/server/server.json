@@ -17,13 +17,13 @@
     "url": "https://github.com/henrylee746/ottawamcp",
     "source": "github"
   },
-  "version": "0.10.6",
+  "version": "0.10.7",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@ottawamcp/server",
-      "version": "0.10.6",
+      "version": "0.10.7",
       "runtimeHint": "npx",
       "runtimeArguments": [
         {

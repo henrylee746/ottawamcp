@@ -7,6 +7,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Selecting a bus in the trip planner now shows only that bus in the panel. Closing it takes you back to your trips.',
     fr: 'Choisir un autobus dans le planificateur n’affiche plus que cet autobus dans le panneau. Le fermer vous ramène à vos trajets.',
   },
+  '#306': {
+    en: 'Tapping a tab or link now responds right away. Departures, Routes and AI tools are fetched before you tap, and pages that still need a moment show a loading spinner.',
+    fr: 'Toucher un onglet ou un lien réagit maintenant tout de suite. Départs, Lignes et Outils IA sont chargés avant que vous les touchiez, et les pages qui demandent encore un instant affichent une roue de chargement.',
+  },
   '#304': {
     en: 'A late trip that has not left its first stop now reads “Not started yet, expected 8 min late” instead of “Live, 8 min late”. The Departures map now says when no bus is reporting its position.',
     fr: 'Un voyage en retard qui n’a pas quitté son premier arrêt indique maintenant « Pas encore parti, 8 min de retard prévu » au lieu de « En temps réel, 8 min de retard ». La carte de la page Départs indique maintenant quand aucun bus ne signale sa position.',

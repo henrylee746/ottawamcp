@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
+import { DEFAULT_ROUTE, DEFAULT_STOP } from '../default-views.ts';
 import { useCopy } from './locale.tsx';
 
 const icon = (paths: ReactNode) => (
@@ -26,20 +27,21 @@ export function SiteNav() {
   const [left, setLeft] = useState(home);
   const plan = left.split('?')[0] === home ? left : home;
 
-  const tabs: { path: string; href?: string; label: string; mark: ReactNode; within?: string[] }[] = [
+  const tabs: { path: string; href?: string; label: string; mark: ReactNode; within?: string[]; readsNoData?: true }[] = [
     { path: home, href: plan, label: copy.navPlan, mark: PLAN_ICON },
-    { path: `${home}/departures`, label: copy.departuresLink, mark: DEPARTURES_ICON },
-    { path: `${home}/routes`, label: copy.routesLink, mark: ROUTES_ICON },
+    { path: `${home}/departures`, href: `${home}/departures?stop=${DEFAULT_STOP}`, label: copy.departuresLink, mark: DEPARTURES_ICON, readsNoData: true },
+    { path: `${home}/routes`, href: `${home}/routes?route=${DEFAULT_ROUTE}`, label: copy.routesLink, mark: ROUTES_ICON, readsNoData: true },
     { path: `${home}/reliability`, label: copy.reliabilityLink, mark: RELIABILITY_ICON },
-    { path: `${home}/mcp`, label: copy.navAi, mark: AI_ICON, within: [`${home}/playground`, `${home}/eval`] },
+    { path: `${home}/mcp`, label: copy.navAi, mark: AI_ICON, readsNoData: true, within: [`${home}/playground`, `${home}/eval`] },
   ];
 
   return (
     <nav className="site-nav" aria-label={copy.headerNav}>
-      {tabs.map(({ path, href = path, label, mark, within }) => (
+      {tabs.map(({ path, href = path, label, mark, within, readsNoData }) => (
         <Link
           key={path}
           href={href}
+          prefetch={readsNoData ?? null}
           aria-current={pathname === path ? 'page' : within?.includes(pathname) ? 'true' : undefined}
           onNavigate={(event) => {
             // The open page's own tab does nothing, rather than dropping the trip, stop or route on screen.

@@ -1,7 +1,7 @@
-import { Planner } from '../../src/components/planner.tsx';
-import { type Param, stopCodeParam } from '../../src/language.ts';
-import { shared } from '../../src/tools/shared.ts';
-import { EXAMPLE_TRIP } from '../../src/trip-url.ts';
+import { Planner } from '../../../src/components/planner.tsx';
+import { type Param, stopCodeParam } from '../../../src/language.ts';
+import { shared } from '../../../src/tools/shared.ts';
+import { EXAMPLE_TRIP } from '../../../src/trip-url.ts';
 
 // The page answers for the trip in its URL and for the state of the database right now.
 export const dynamic = 'force-dynamic';
