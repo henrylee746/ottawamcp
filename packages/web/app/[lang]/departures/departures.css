@@ -111,6 +111,13 @@
   font-size: 1.05rem;
 }
 
+.board-map-note {
+  margin: 0;
+  padding: 0 16px 8px;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
 .board-map .maplibregl-map,
 .board-map > div {
   height: 50dvh;

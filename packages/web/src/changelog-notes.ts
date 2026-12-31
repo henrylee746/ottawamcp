@@ -7,6 +7,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Tapping a tab or link now responds right away. Departures, Routes and AI tools are fetched before you tap, and pages that still need a moment show a loading spinner.',
     fr: 'Toucher un onglet ou un lien réagit maintenant tout de suite. Départs, Lignes et Outils IA sont chargés avant que vous les touchiez, et les pages qui demandent encore un instant affichent une roue de chargement.',
   },
+  '#304': {
+    en: 'A late trip that has not left its first stop now reads “Not started yet, expected 8 min late” instead of “Live, 8 min late”. The Departures map now says when no bus is reporting its position.',
+    fr: 'Un voyage en retard qui n’a pas quitté son premier arrêt indique maintenant « Pas encore parti, 8 min de retard prévu » au lieu de « En temps réel, 8 min de retard ». La carte de la page Départs indique maintenant quand aucun bus ne signale sa position.',
+  },
   '#312': {
     en: 'STO trips on or after January 1, 2027 now show the new card fare of $4.10. Trips in 2026 still show $4.00.',
     fr: 'Les trajets de la STO à compter du 1er janvier 2027 affichent maintenant le nouveau tarif par carte de 4,10 $. Les trajets en 2026 affichent toujours 4,00 $.',

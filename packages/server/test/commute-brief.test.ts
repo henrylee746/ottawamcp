@@ -102,7 +102,7 @@ describe('commute_advice brief', () => {
     assert.match(brief, /: Event 1\.\n/);
     assert.doesNotMatch(brief, /Message 1|detoured because of snow|octranspo\.com\/e\/1/);
     assert.match(brief, /OC Transpo alert: Snow detour: Route 7\n/);
-    assert.match(brief, /08:03 Route 7 to 7 headsign from A, off at B 08:13 \(live, 3 min late\), wheelchair: vehicle yes, boarding stop yes/);
+    assert.match(brief, /08:03 Route 7 to 7 headsign from A, off at B 08:13 \(not started yet, expected 3 min late\), wheelchair: vehicle yes, boarding stop yes/);
   });
 
   test('is on the tool the server registers, and its reply passes the output schema', async () => {
