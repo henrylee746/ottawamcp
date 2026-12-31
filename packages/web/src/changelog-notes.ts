@@ -7,9 +7,17 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Tapping a tab or link now responds right away. Departures, Routes and AI tools are fetched before you tap, and pages that still need a moment show a loading spinner.',
     fr: 'Toucher un onglet ou un lien réagit maintenant tout de suite. Départs, Lignes et Outils IA sont chargés avant que vous les touchiez, et les pages qui demandent encore un instant affichent une roue de chargement.',
   },
+  '#312': {
+    en: 'STO trips on or after January 1, 2027 now show the new card fare of $4.10. Trips in 2026 still show $4.00.',
+    fr: 'Les trajets de la STO à compter du 1er janvier 2027 affichent maintenant le nouveau tarif par carte de 4,10 $. Les trajets en 2026 affichent toujours 4,00 $.',
+  },
   '#303': {
     en: 'Opening a route number that does not exist now says so, instead of “That route does not serve this stop.”',
     fr: 'Ouvrir un numéro de ligne qui n’existe pas l’indique maintenant, au lieu d’afficher « Ce circuit ne dessert pas cet arrêt ».',
+  },
+  '#313': {
+    en: 'A very large request can no longer make the site run out of memory while reading a tool call or a bug report.',
+    fr: 'Une requête très volumineuse ne peut plus épuiser la mémoire du site pendant la lecture d’un appel d’outil ou d’un signalement de bogue.',
   },
   '#300': {
     en: 'The reliability page now says the server checks the live feeds every 31 seconds, not 30.',
