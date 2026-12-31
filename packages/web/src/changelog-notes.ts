@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#315': {
+    en: 'Asking for “Route 7” or “Line 1” now works in every tool. Live buses no longer says there are none when the route is written that way.',
+    fr: 'Demander « Route 7 » ou « Line 1 » fonctionne maintenant dans tous les outils. Les bus en direct ne disent plus qu’il n’y en a aucun quand la ligne est écrite ainsi.',
+  },
   '#305': {
     en: 'Selecting a bus in the trip planner now shows only that bus in the panel. Closing it takes you back to your trips.',
     fr: 'Choisir un autobus dans le planificateur n’affiche plus que cet autobus dans le panneau. Le fermer vous ramène à vos trajets.',

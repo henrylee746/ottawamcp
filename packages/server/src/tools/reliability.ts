@@ -19,14 +19,14 @@ import { numberOrder, type Schedule } from '../schedule/schedule.ts';
 import { fromGtfsDate, toGtfsDate } from '../schedule/service-day.ts';
 import { type StopCode, StopCodeSchema } from '../schedule/stop-code.ts';
 import { stoCreditFor, stoUpdated } from '../sto-credit.ts';
-import { NUMBER_PREFIX } from './find-route.ts';
+import { routeInput } from './find-route.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { fetchRemoteReliability } from '../reliability/remote.ts';
 import { parseTime } from './time.ts';
 
 export const reliabilityInput = z.object({
   agency: AgencySchema.optional().describe('oc-transpo or sto. Defaults to oc-transpo when both operate the route number, or when stop_code is given.'),
-  route: z.string().trim().min(1).describe('The OC Transpo or STO bus route, e.g. "7", "Route 7", or "15".'),
+  route: routeInput.describe('The OC Transpo or STO bus route, e.g. "7", "Route 7", or "15".'),
   stop_code: StopCodeSchema.optional().describe('4-digit OC Transpo stop code from find_stop, e.g. "3009". Leave out for the whole route. Not available for STO.'),
   hour: z.number().int().min(0).max(23).optional().describe('The hour of the day the bus is scheduled, 0 to 23: 8 is 8:00 to 8:59. Leave out for all day.'),
   time: z
@@ -100,7 +100,7 @@ type Deps = { schedule: Schedule | null; history: ReliabilityHistory | undefined
 
 /** The OC Transpo or STO bus route (and optional OC Transpo stop) asked about. */
 function selectRoute(schedule: Schedule, input: { agency?: Agency | undefined; route: string; stop_code?: StopCode | undefined }) {
-  const route = input.route.replace(NUMBER_PREFIX, '');
+  const { route } = input;
   const known = schedule.routes.filter((candidate) => candidate.route.toLowerCase() === route.toLowerCase());
   if (known.length === 0) throw new ToolError('UNKNOWN_ROUTE', `No route ${route} in the timetable. Use find_route to look one up.`);
   const of = (agency: Agency) => known.filter((candidate) => candidate.agency === agency);

@@ -3,16 +3,13 @@ import { ToolError } from '../errors.ts';
 import type { LiveReading } from '../live/live-feed.ts';
 import { alertsFor, type ServiceAlerts } from '../live/service-alerts.ts';
 import { numberOrder, type Schedule } from '../schedule/schedule.ts';
-import { NUMBER_PREFIX } from './find-route.ts';
+import { routeInput } from './find-route.ts';
 import { alertCheckOutput, AlertKindSchema, liveCheck } from './live-check.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime } from './time.ts';
 
 export const serviceStatusInput = z.object({
-  route: z
-    .string()
-    .trim()
-    .min(1)
+  route: routeInput
     .optional()
     .describe('Only this route, e.g. "1", "7" or "Line 1". Leave out for every active alert, grouped by route.'),
   language: z.enum(['en', 'fr']).default('en').describe('Language of OC Transpo alerts.'),
@@ -61,7 +58,7 @@ export function serviceStatus(
   input: z.output<typeof serviceStatusInput>,
 ): ServiceStatusResult {
   const schedule = requireSchedule(deps.schedule);
-  const requested = input.route === undefined ? null : input.route.replace(NUMBER_PREFIX, '');
+  const requested = input.route ?? null;
   const matched = requested === null ? null : schedule.routes.find((known) => known.route.toLowerCase() === requested.toLowerCase());
   if (requested !== null && !matched) {
     throw new ToolError('UNKNOWN_ROUTE', `No route ${requested} in the timetable. Use find_route to look one up.`);
