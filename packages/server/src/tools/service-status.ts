@@ -58,7 +58,6 @@ const en = {
   asAbove: '{id} as above',
 };
 
-/** The feed's `reason` is written in English only, so the French sentence leaves it in `alert_check`. */
 const fr: typeof en = {
   unavailable: 'Les avis de service ne sont pas disponibles : le flux d’avis d’OC Transpo n’a pas répondu ou n’est pas lu sur ce serveur.',
   none: 'Aucun avis d’OC Transpo en vigueur à {time}.',
