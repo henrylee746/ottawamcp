@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.7...server-v0.11.0) (2026-12-31)
+
+
+### Features
+
+* answer reliability and live_buses in French ([#316](https://github.com/henrylee746/ottawamcp/issues/316)) ([1c0495b](https://github.com/henrylee746/ottawamcp/commit/1c0495bc2049aba4b5a1b250f8026c7f2438c2e0))
+
+
+### Bug Fixes
+
+* read "Route 7" as route 7 in every tool ([#315](https://github.com/henrylee746/ottawamcp/issues/315)) ([d1f6c16](https://github.com/henrylee746/ottawamcp/commit/d1f6c1637440943abd6098840903f539a6b9d043))
+
 ## [0.10.7](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.6...server-v0.10.7) (2026-12-31)
 
 
