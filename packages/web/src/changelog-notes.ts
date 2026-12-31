@@ -35,6 +35,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Live bus positions and route reliability can now answer in French.',
     fr: 'Les positions des autobus en direct et la fiabilité des lignes peuvent maintenant répondre en français.',
   },
+  '#320': {
+    en: 'Sending a large upload to a page of the site no longer makes it use more memory.',
+    fr: 'L’envoi d’un fichier volumineux à une page du site ne lui fait plus utiliser davantage de mémoire.',
+  },
   '#300': {
     en: 'The reliability page now says the server checks the live feeds every 31 seconds, not 30.',
     fr: 'La page de fiabilité indique maintenant que le serveur consulte les flux en temps réel toutes les 31 secondes, et non 30.',
