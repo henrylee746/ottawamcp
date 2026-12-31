@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#313': {
+    en: 'A very large request can no longer make the site run out of memory while reading a tool call or a bug report.',
+    fr: 'Une requête très volumineuse ne peut plus épuiser la mémoire du site pendant la lecture d’un appel d’outil ou d’un signalement de bogue.',
+  },
   '#303': {
     en: 'Opening a route number that does not exist now says so, instead of “That route does not serve this stop.”',
     fr: 'Ouvrir un numéro de ligne qui n’existe pas l’indique maintenant, au lieu d’afficher « Ce circuit ne dessert pas cet arrêt ».',
