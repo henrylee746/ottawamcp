@@ -1,6 +1,7 @@
 import { buildGitHubIssueUrl, MAX_BODY_BYTES, MAX_USER_AGENT_LENGTH } from '../../../src/bug-report.ts';
 import { bugReportSchema, isBugReportTokenConfigured, submitBugReportToGitHub } from '../../../src/bug-report-submit.ts';
 import { waitSecondsForBugReport } from '../../../src/tools/rate-limit.ts';
+import { readBody } from '../../../src/tools/read-body.ts';
 
 const answer = (status: number, body: object, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { 'cache-control': 'no-store', ...headers } });
 
@@ -26,16 +27,13 @@ export async function POST(request: Request): Promise<Response> {
   const wait = waitSecondsForBugReport(request);
   if (wait > 0) return answer(429, { status: 'rate_limited', retryAfter: wait }, { 'retry-after': String(wait) });
 
-  const contentLength = Number(request.headers.get('content-length') ?? '0');
-  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) return answer(413, { status: 'invalid' });
-
-  let rawText: string;
+  let rawText: string | null;
   try {
-    rawText = await request.text();
+    rawText = await readBody(request, MAX_BODY_BYTES);
   } catch {
     return answer(400, { status: 'invalid' });
   }
-  if (rawText.length > MAX_BODY_BYTES) return answer(413, { status: 'invalid' });
+  if (rawText === null) return answer(413, { status: 'invalid' });
 
   let json: unknown;
   try {
