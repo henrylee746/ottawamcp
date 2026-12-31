@@ -3,6 +3,10 @@ import type { Commit } from './changelog.ts';
 export type ChangelogNote = { en: string; fr: string };
 
 export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
+  '#305': {
+    en: 'Selecting a bus in the trip planner now shows only that bus in the panel. Closing it takes you back to your trips.',
+    fr: 'Choisir un autobus dans le planificateur n’affiche plus que cet autobus dans le panneau. Le fermer vous ramène à vos trajets.',
+  },
   '#306': {
     en: 'Tapping a tab or link now responds right away. Departures, Routes and AI tools are fetched before you tap, and pages that still need a moment show a loading spinner.',
     fr: 'Toucher un onglet ou un lien réagit maintenant tout de suite. Départs, Lignes et Outils IA sont chargés avant que vous les touchiez, et les pages qui demandent encore un instant affichent une roue de chargement.',

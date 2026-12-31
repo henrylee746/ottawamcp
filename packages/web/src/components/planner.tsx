@@ -203,6 +203,11 @@ export function Planner({
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     answerRef.current?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
   }, [ends, plan.status]);
+  const busOpen = inspected?.kind === 'bus';
+  useEffect(() => {
+    const scrollBackToAnswer = () => answerRef.current?.scrollIntoView({ block: 'start' });
+    if (busOpen) return scrollBackToAnswer;
+  }, [busOpen]);
 
   function rememberStops(entries: readonly (readonly [string, KnownStop])[]) {
     let changed = false;
@@ -453,7 +458,7 @@ export function Planner({
           {copy.otherLanguage}
         </Link>
       </PageControls>
-      <main className="panel">
+      <main className="panel" data-only-answer={busOpen || undefined}>
         <button
           type="button"
           className="sheet-handle"
