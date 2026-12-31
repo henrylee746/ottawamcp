@@ -1,0 +1,18 @@
+#!/bin/sh
+# Noodle backlog: open GitHub issues, one JSON object per line.
+# Only issues from the owner, members and collaborators, because agents act on this text.
+set -eu
+
+done_file=.noodle/done-issues
+tab=$(printf '\t')
+issues=$(gh api 'repos/{owner}/{repo}/issues?state=open&per_page=100' --jq '
+  .[]
+  | select(.pull_request | not)
+  | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+  | "\(.number)\t\({id: (.number | tostring), title, status: "open", tags: [.labels[].name], url: .html_url} | tojson)"')
+
+printf '%s\n' "$issues" | while IFS="$tab" read -r number item; do
+  [ -n "$number" ] || continue
+  if grep -qxF "$number" "$done_file" 2>/dev/null; then continue; fi
+  printf '%s\n' "$item"
+done
