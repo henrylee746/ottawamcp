@@ -39,6 +39,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Service alerts now answer in French when asked, not only the notices themselves.',
     fr: 'Les avis de service répondent maintenant en français sur demande, et pas seulement le texte des avis.',
   },
+  '#320': {
+    en: 'Sending a large upload to a page of the site no longer makes it use more memory.',
+    fr: 'L’envoi d’un fichier volumineux à une page du site ne lui fait plus utiliser davantage de mémoire.',
+  },
   '#300': {
     en: 'The reliability page now says the server checks the live feeds every 31 seconds, not 30.',
     fr: 'La page de fiabilité indique maintenant que le serveur consulte les flux en temps réel toutes les 31 secondes, et non 30.',
