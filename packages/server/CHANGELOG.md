@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/henrylee746/ottawamcp/compare/server-v0.11.0...server-v0.11.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* answer service_status in French when asked ([#318](https://github.com/henrylee746/ottawamcp/issues/318)) ([2347ae5](https://github.com/henrylee746/ottawamcp/commit/2347ae58d907944f7a90f0a87adad80b7ed18fd2))
+
 ## [0.11.0](https://github.com/henrylee746/ottawamcp/compare/server-v0.10.7...server-v0.11.0) (2026-12-31)
 
 
