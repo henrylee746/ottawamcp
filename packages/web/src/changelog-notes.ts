@@ -35,6 +35,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Live bus positions and route reliability can now answer in French.',
     fr: 'Les positions des autobus en direct et la fiabilité des lignes peuvent maintenant répondre en français.',
   },
+  '#318': {
+    en: 'Service alerts now answer in French when asked, not only the notices themselves.',
+    fr: 'Les avis de service répondent maintenant en français sur demande, et pas seulement le texte des avis.',
+  },
   '#320': {
     en: 'Sending a large upload to a page of the site no longer makes it use more memory.',
     fr: 'L’envoi d’un fichier volumineux à une page du site ne lui fait plus utiliser davantage de mémoire.',
