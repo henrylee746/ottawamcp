@@ -117,18 +117,18 @@ test('the board lists both routes, maps the bus, and refreshes from the stored i
     deliver(page.frame, {
       jsonrpc: '2.0',
       method: 'ui/notifications/tool-result',
-      params: { structuredContent: board(TWO_DEPARTURES) },
+      params: { structuredContent: board([...TWO_DEPARTURES, departure({ route: '1', mode: 'o-train', status: 'scheduled', trip_id: 't-1' })]) },
     });
     await page.host.happyDOM.waitUntilComplete();
 
-    assert.deepEqual(routes(page.frame), ['95', '44']);
+    assert.deepEqual(routes(page.frame), ['95', '44', '1']);
     assert.equal(element(page.frame, 'empty')?.hidden, true);
     assert.equal(page.frame.document.querySelector('h2')?.textContent, 'Where the buses are');
     const find = toolCalls(page.messages, 'find_stop')[0];
     const live = toolCalls(page.messages, 'live_buses')[0];
     assert.ok(find && live);
     assert.deepEqual(argsOf(find), { query: '1234', limit: 1 });
-    assert.deepEqual(argsOf(live), { trip_ids: ['t-95', 't-44'] });
+    assert.deepEqual(argsOf(live), { trip_ids: ['t-95', 't-44', 't-1'] });
     assert.ok((find.id ?? 0) >= 2 && (live.id ?? 0) >= 2);
 
     deliver(page.frame, {
@@ -173,6 +173,7 @@ test('the board lists both routes, maps the bus, and refreshes from the stored i
     assert.ok(Number(bus?.getAttribute('cy')) < Number(stop?.getAttribute('cy')));
     assert.match(routeRow(page.frame, '44')?.textContent ?? '', /Not on the road/);
     assert.doesNotMatch(routeRow(page.frame, '95')?.textContent ?? '', /Not on the road/);
+    assert.match(routeRow(page.frame, '1')?.textContent ?? '', /Scheduled(?!.*Not on the road)/);
 
     routeRow(page.frame, '95')?.click();
     assert.equal(routeRow(page.frame, '95')?.getAttribute('aria-current'), 'true');

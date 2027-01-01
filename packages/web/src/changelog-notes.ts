@@ -39,6 +39,10 @@ export const CHANGELOG_NOTES: Record<string, ChangelogNote> = {
     en: 'Service alerts now answer in French when asked, not only the notices themselves.',
     fr: 'Les avis de service répondent maintenant en français sur demande, et pas seulement le texte des avis.',
   },
+  '#323': {
+    en: 'O-Train rows in departures no longer say “Not on the road”. Trains do not report a position, so a running train got that label too.',
+    fr: 'Les rangées de l’O-Train dans les départs n’indiquent plus « Pas sur la route ». Les trains ne transmettent pas leur position, alors un train en service recevait aussi cette mention.',
+  },
   '#320': {
     en: 'Sending a large upload to a page of the site no longer makes it use more memory.',
     fr: 'L’envoi d’un fichier volumineux à une page du site ne lui fait plus utiliser davantage de mémoire.',

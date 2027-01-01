@@ -190,7 +190,7 @@ export const nextDeparturesAppHtml = /* html */ `<!doctype html>
     var notice = departure.bus_notice;
     if (!cancelled && notice && notice.state === 'stuck') cells[3].appendChild(element('span', 'notice road', [t('busStuck', { minutes: notice.stopped_minutes })]));
     var noBus = notice && notice.state === 'no_bus_yet';
-    if (missing && !noBus && !departure.before_start_time && !departure.due_to_start) cells[3].appendChild(element('span', 'quiet road', [t('notOnRoad')]));
+    if (missing && departure.mode !== 'o-train' && !noBus && !departure.before_start_time && !departure.due_to_start) cells[3].appendChild(element('span', 'quiet road', [t('notOnRoad')]));
     if (platforms) cells.push(element('td', '', [departure.platform === null ? '' : text(departure.platform)]));
     var node = element('tr', cancelled ? 'cancelled' : '', cells);
     if (typeof departure.trip_id === 'string' && departure.trip_id) {
