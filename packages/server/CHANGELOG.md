@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.2](https://github.com/henrylee746/ottawamcp/compare/server-v0.11.1...server-v0.11.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* stop saying an O-Train trip is not on the road ([#323](https://github.com/henrylee746/ottawamcp/issues/323)) ([d56f2aa](https://github.com/henrylee746/ottawamcp/commit/d56f2aa363d85007386511fdf2d68af3d12ae9c1))
+
 ## [0.11.1](https://github.com/henrylee746/ottawamcp/compare/server-v0.11.0...server-v0.11.1) (2027-01-01)
 
 
