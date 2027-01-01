@@ -9,7 +9,7 @@ const OSM_URL = 'https://download.bbbike.org/osm/bbbike/Ottawa/Ottawa.osm.pbf';
 
 async function download(url: string): Promise<Uint8Array> {
   console.error(`Downloading ${url}`);
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(600_000) });
   if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
   return new Uint8Array(await response.arrayBuffer());
 }

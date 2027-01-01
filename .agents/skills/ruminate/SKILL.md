@@ -74,7 +74,6 @@ Apply only the changes the user approves. Follow brain writing conventions:
 
 - One topic per file, organized in directories
 - Use `[[wikilinks]]` to connect related notes
-- Update `brain/index.md` after all changes
 - Default to updating existing notes over creating new ones
 
 ### 7. Clean up

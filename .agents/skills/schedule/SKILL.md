@@ -44,4 +44,4 @@ Use only task types listed in `task_types`.
 }
 ```
 
-Take `with` and `model` from `routing.defaults` in `mise.json`. The loop rejects unknown fields, including `status`, `task_key` and `provider`, whatever the Noodle skill's references show.
+Take `with` and `model` from `routing.defaults` in `mise.json`. The loop rejects unknown fields, including `status`, `task_key` and `provider`.

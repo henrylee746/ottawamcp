@@ -37,7 +37,7 @@ Before committing, remove narrating comments, unsupported guards, dead compatibi
 
 ## Commit
 
-- Use a conventional commit. The type follows what changes for package users: `feat`, `fix`, `perf` or `revert` release, `!` marks a breaking change, other types release nothing.
+- Use a conventional commit, with its type picked as `AGENTS.md` says for a PR title.
 - Name a package as the scope only if the commit edits no other package.
 - A change that users will see needs a plain-language note in `packages/web/src/changelog-notes.ts`. CI checks this with `npm run changelog:check` in `packages/web`.
 - For an issue, end the commit body with `Closes #<number>`.

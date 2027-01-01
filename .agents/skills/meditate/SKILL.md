@@ -60,10 +60,6 @@ Apply all changes directly. The user reviews the diff.
 - **CLAUDE.md issues**: Rewrite or delete
 - **Stale memories**: Delete or rewrite
 
-### 7. Housekeep
-
-Update `brain/index.md` for any files added or removed.
-
 ## Summary
 
 ```
