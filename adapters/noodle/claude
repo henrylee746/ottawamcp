@@ -1,0 +1,21 @@
+#!/bin/sh
+# Noodle starts every Claude agent through this script (.noodle.toml). It keeps a task agent's input
+# open and counts its stage as done only when the process exits, so task agents are told to exit once
+# idle. It also merges a finished worktree into main unless the agent's last stage_message blocks
+# that, so the block is posted before the agent starts. The agent's own message replaces it.
+#
+# The scheduler runs outside .worktrees and stays open: Noodle 0.1.5 starts a new one each time one
+# exits, without end.
+set -eu
+
+case "${NOODLE_WORKTREE:-}" in
+*/.worktrees/*)
+  noodle event emit stage_message \
+    --project-dir "${NOODLE_WORKTREE%/.worktrees/*}" \
+    --session "$NOODLE_SESSION_ID" \
+    --payload '{"message":"Not marked ready: the agent stopped without saying its work was finished.","blocking":true}' >/dev/null
+  export CLAUDE_CODE_EXIT_AFTER_STOP_DELAY=10000
+  ;;
+esac
+
+exec claude "$@"
