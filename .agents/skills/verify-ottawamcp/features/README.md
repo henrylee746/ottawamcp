@@ -14,9 +14,9 @@ Keep implementation internals out of feature files. Name only user actions, ARIA
 - [Changelog](./changelog.md) covers `/en/changelog` and `/fr/changelog`, the planner footer link, the public plain-language bullets, the commit drawer, and the way back to the trip planner.
 - [Report a bug](./report-a-bug.md) covers `/en/report` and `/fr/report`, the prefilled GitHub issue link, field checks, and the attached page details.
 - [Eval results](./eval-results.md) covers `/en/eval` and `/fr/eval`, the side-by-side model comparison, per-model with-server and without-server scores, and the link back to the setup guide.
-- [Hosted site and MCP over HTTP](./hosting.md) covers `/mcp` over Streamable HTTP, `GET /api/health`, the per-visitor request limit shared across `/api/tools`, `/mcp`, `/api/status`, and `/api/reliability*`, visitor error wording, and data credits.
+- [Hosted site and MCP over HTTP](./hosting.md) covers `/mcp` over Streamable HTTP, `GET /api/health`, the per-visitor request limit shared across `/api/tools`, `/mcp`, `/api/status`, and `/api/reliability*`, request body limits, visitor error wording, and data credits.
 - [Tool playground and data freshness](./playground-and-status.md) covers `/en/playground`, `/fr/playground`, the freshness line, and `GET /api/status`.
 - [Public reliability page](./reliability-page.md) covers `/en/reliability` and `/fr/reliability`, empty history state, route picker, heatmap and table views, cell details, stop drill-down, `/api/reliability/daily` export, bilingual links, and mobile layout.
-- [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all twelve tools over stdio, `find_route` mode filtering, `next_departures` pagination, and `NO_DATABASE` vs missing-file behavior.
+- [Stdio MCP tools](./mcp-stdio-tools.md) covers `mcp list`, all twelve tools over stdio, `find_route` mode filtering, `next_departures` pagination, routes written as `Route 7`, French replies, and `NO_DATABASE` vs missing-file behavior.
 - [Stop board](./stop-board.md) covers `/en/departures` and `/fr/departures`, the default stop, stop search, the street map, the embedded departures board, and a stop's whole day.
 - [Route timetable](./route-timetable.md) covers `/en/routes` and `/fr/routes`, the default route, route search, a day's trips by direction, and the date field.
