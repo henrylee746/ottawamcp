@@ -33,9 +33,9 @@ Prompt spec:
 
 ## Reviewer
 
-**Inputs:** brain snapshot, skills snapshot (`/tmp/skills-snapshot.md`), auditor report.
+**Inputs:** brain snapshot, skills snapshot (`/tmp/skills-snapshot.md`), auditor report, `brain/principles.md`.
 
-Single agent that combines synthesis and skill review in one pass. Produces two report sections.
+Single agent that combines synthesis, distillation, and skill review in one pass. Produces three report sections.
 
 Prompt spec:
 
@@ -43,13 +43,23 @@ Prompt spec:
 
 **Section 1 — Synthesis:**
 - Propose missing `[[wikilinks]]` between notes that reference the same concepts
-- Flag notes that appear to conflict; propose how to resolve or clarify the boundary
+- Flag principles that appear to conflict; propose how to resolve or clarify the boundary
+- Propose rewording where a note's relationship to a principle is unclear
+- Do NOT propose merging principles — they are intentionally independent
 
-**Section 2 — Skill review:**
-- For each skill:
-  - Does it contradict a brain note or another skill?
+**Section 2 — Distillation:**
+- Focus on codebase notes, preferences, and gotchas
+- Look for recurring patterns that reveal unstated engineering principles
+- A valid new principle must be: (1) genuinely independent — not derivable from existing principles, (2) evidenced by 2+ separate notes, (3) actionable — changes how you'd approach future work
+- Do NOT propose restatements of existing principles applied to a new domain
+- Each proposed principle: insight, evidence (which notes), why independent, suggested path under `brain/principles/`
+
+**Section 3 — Skill review:**
+- For each skill, check against brain principles:
+  - Does it contradict any principle?
   - Does it miss a structural enforcement opportunity? (can an instruction become a lint rule, script, metadata flag, or runtime check?)
   - Does it duplicate instructions that a mechanism already handles?
+  - Is it missing a principle that would improve reliability?
 - Audit each skill's `description` frontmatter for context bloat — cut what Claude can infer. Keep only distinctive triggers and core purpose.
 - Prioritize structural enforcement over textual instructions
 
@@ -75,7 +85,11 @@ Use this format when presenting the consolidated summary:
 - T tensions identified
 - [list each with one-line summary]
 
+## Distiller Results
+- P new principles proposed
+- [list each with one-line summary and evidence count]
+
 ## Skill Review Results
 - S skills reviewed, N findings
-- [list each with: skill name, gap, proposed fix]
+- [list each with: skill name, principle gap, proposed fix]
 ```

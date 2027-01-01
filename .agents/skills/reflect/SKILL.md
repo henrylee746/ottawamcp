@@ -30,14 +30,15 @@ Not everything belongs in the brain. Route each learning to where it will have t
 
 ### Structural enforcement check
 
-Before routing a learning to `brain/`, ask: can this be a lint rule, script, metadata flag, or runtime check? If yes, encode it structurally and skip the brain note.
+Before routing a learning to `brain/`, ask: can this be a lint rule, script, metadata flag, or runtime check? If yes, encode it structurally and skip the brain note. See `brain/principles/encode-lessons-in-structure.md`.
 
 ### Brain files (`brain/`)
 
-Codebase knowledge and gotchas — anything that informs future sessions. This is the default destination. Use the `brain` skill for writing conventions.
+Codebase knowledge, principles, gotchas — anything that informs future sessions. This is the default destination. Use the `brain` skill for writing conventions.
 
 - One topic per file. File name = topic slug.
-- Group related notes in a directory.
+- Group in directories with index files using `[[wikilinks]]`.
+- No inlined content in index files.
 
 ### Skill improvements (`.agents/skills/<skill>/`)
 

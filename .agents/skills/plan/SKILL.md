@@ -8,7 +8,7 @@ description: >-
 
 # Plan
 
-Produce implementation plans. Write plans to `brain/plans/`. **Do NOT implement anything — the plan is the deliverable.**
+Produce implementation plans grounded in project principles. Write plans to `brain/plans/`. **Do NOT implement anything — the plan is the deliverable.**
 
 **Use Tasks to track progress.** Create a task for each step (TaskCreate), mark each in_progress when starting and completed when done (TaskUpdate). Check TaskList after completing each step.
 
@@ -25,7 +25,13 @@ Tell the user this task doesn't need a plan and suggest implementing directly wi
 - The task has unclear scope or cross-cutting concerns
 - The user explicitly asks for a plan
 
-## Step 1 — Define Scope and Constraints
+## Step 1 — Load Principles
+
+Read `brain/principles.md`. Follow every `[[wikilink]]` and read each linked principle file. These principles govern all plan decisions — refer back to them throughout.
+
+**Do NOT skip this. Do NOT use memorized principle content — always read fresh.**
+
+## Step 2 — Define Scope and Constraints
 
 Use `AskUserQuestion` to resolve ambiguity before exploring the codebase:
 
@@ -35,7 +41,7 @@ Use `AskUserQuestion` to resolve ambiguity before exploring the codebase:
 
 Frame questions with concrete options. If the request is already clear, confirm scope boundaries briefly and move on.
 
-## Step 2 — Explore Context with Subagents
+## Step 3 — Explore Context with Subagents
 
 **Always** delegate exploration to subagents via the `Task` tool. Never do large-scale codebase exploration in the main context.
 
@@ -47,13 +53,13 @@ Spawn exploration agents (subagent_type: `Explore`) to:
 
 Run multiple agents in parallel when investigating independent areas.
 
-## Step 3 — Gather Domain Skills
+## Step 4 — Gather Domain Skills
 
 Check installed skills (`.agents/skills/`, `.claude/skills/`) for any that match the plan's domain. **Invoke matched skills** — read their output and incorporate domain guidance into the plan.
 
 If the plan touches a domain **not covered** by installed skills, use `find-skills` to search for a relevant skill. If one is found, install it (project-local) and incorporate its guidance. Note what was installed so the user can see it. After the plan is written, delete any one-off skills that won't be needed again.
 
-## Step 4 — Write the Plan
+## Step 5 — Write the Plan
 
 Create the plan directory and files manually:
 
@@ -89,7 +95,7 @@ Must include:
 - **Context** — what problem this solves and why
 - **Scope** — what's included, what's explicitly excluded
 - **Constraints** — technical, platform, dependency, or pattern constraints
-- **Applicable skills** — domain skills from Step 3 (list by name so implementers invoke them)
+- **Applicable skills** — domain skills from Step 4 (list by name so implementers invoke them)
 - **Phases** — ordered links to phase files: `[[plans/42-mvp/phase-1-scaffold]]`
 - **Verification** — project-level verification commands
 
@@ -100,17 +106,17 @@ Each phase file must include:
 - **Goal** — what this phase accomplishes
 - **Changes** — which files are affected and what changes, described at a high level
 - **Data structures** — name the key types/schemas before logic, but a one-line sketch is enough — don't write full definitions
-- **Verification** — static and runtime checks for this phase (see Step 5)
+- **Verification** — static and runtime checks for this phase (see Step 6)
 
 **Keep plans high-level.** Describe *what* and *why*, not *how* at the code level. A phase should read like a brief to a senior engineer: goals, boundaries, key types, and verification — not code snippets or pseudocode.
 
-Order phases with infrastructure and shared types first, features after. Each phase should be independently shippable.
+Order phases per the sequencing principle: infrastructure and shared types first, features after. Each phase should be independently shippable.
 
 **Skill changes:** If a phase involves creating or updating a skill (any file in `.claude/skills/` or `.agents/skills/`), the phase must instruct the implementer to use the `skill-creator` skill during that phase.
 
 ### Redesign check
 
-For changes touching existing code, ask:
+For changes touching existing code, apply redesign-from-first-principles:
 > "If we were building this from scratch with this requirement, what would we build?"
 
 Don't bolt changes onto existing designs — redesign holistically.
@@ -119,7 +125,7 @@ Don't bolt changes onto existing designs — redesign holistically.
 
 For architectural decisions, briefly sketch 2-3 approaches in the overview's Constraints section. State which was chosen and why. This prevents premature commitment and documents the design space explored.
 
-## Step 5 — Verification Strategy
+## Step 6 — Verification Strategy
 
 Every phase **must** have a verification section with both:
 
@@ -135,13 +141,13 @@ Every phase **must** have a verification section with both:
 - Edge cases to cover
 - For UI: visual verification via screenshot
 
-"It compiles" is not verification. Every phase must describe how to **prove** the change works.
+Per prove-it-works: "it compiles" is not verification. Every phase must describe how to **prove** the change works.
 
-## Step 6 — Update Plans Index
+## Step 7 — Update Plans Index
 
 Update `brain/plans/index.md` with a wikilink to the new plan's overview.
 
-## Step 7 — Present to User
+## Step 8 — Present to User
 
 Summarize the plan: list the phases, scope boundaries, applicable skills, and verification approach. Ask the user to review the plan files in `brain/plans/`.
 

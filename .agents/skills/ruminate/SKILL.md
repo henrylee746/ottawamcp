@@ -87,6 +87,6 @@ rm -rf "$OUT_DIR"
 ## Guidelines
 
 - **Filter aggressively.** Most conversations will have low signal — automated tasks, trivial exchanges, already-captured knowledge. Only surface what's genuinely new and impactful.
-- **Prefer reduction.** If a finding is a special case of an existing note, update the existing note rather than creating a new one.
+- **Prefer reduction.** If a finding is a special case of an existing brain principle, update the existing note rather than creating a new one.
 - **Quote the user.** When a finding stems from a direct user correction, include the user's words — they carry the most signal about what matters.
 - **Shut down agents** when analysis is complete. Don't leave them idle.
