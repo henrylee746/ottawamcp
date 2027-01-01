@@ -5,6 +5,7 @@ import { alertsFor, type ServiceAlerts } from '../live/service-alerts.ts';
 import { numberOrder, type Schedule } from '../schedule/schedule.ts';
 import { routeInput } from './find-route.ts';
 import { alertCheckOutput, AlertKindSchema, liveCheck } from './live-check.ts';
+import { type DeparturesLanguage, fill } from './next-departures-copy.ts';
 import { requireSchedule } from './require-schedule.ts';
 import { isoTime } from './time.ts';
 
@@ -12,7 +13,7 @@ export const serviceStatusInput = z.object({
   route: routeInput
     .optional()
     .describe('Only this route, e.g. "1", "7" or "Line 1". Leave out for every active alert, grouped by route.'),
-  language: z.enum(['en', 'fr']).default('en').describe('Language of OC Transpo alerts.'),
+  language: z.enum(['en', 'fr']).default('en').describe('Language of the reply text and OC Transpo alerts. Use "fr" when the user writes in French.'),
 });
 
 export const serviceStatusOutput = z.object({
@@ -44,6 +45,34 @@ export const serviceStatusDescription =
 
 const SUMMARY_CHARS = 160;
 
+const en = {
+  unavailable: 'Service alerts are not available: {reason}',
+  none: 'No active OC Transpo alerts, as of {time}.',
+  noneOnRoute: 'Route {route}: no active OC Transpo alerts, as of {time}.',
+  countOne: '1 active OC Transpo alert, as of {time}:',
+  countMany: '{count} active OC Transpo alerts, as of {time}:',
+  route: 'Route {route}',
+  other: 'Other notices',
+  group: '{label}:',
+  seeAbove: '{label}: see {ids} above',
+  asAbove: '{id} as above',
+};
+
+const fr: typeof en = {
+  unavailable: 'Les avis de service ne sont pas disponibles : le flux d’avis d’OC Transpo n’a pas répondu ou n’est pas lu sur ce serveur.',
+  none: 'Aucun avis d’OC Transpo en vigueur à {time}.',
+  noneOnRoute: 'Ligne {route} : aucun avis d’OC Transpo en vigueur à {time}.',
+  countOne: 'Avis d’OC Transpo en vigueur : 1, à {time}.',
+  countMany: 'Avis d’OC Transpo en vigueur : {count}, à {time}.',
+  route: 'Ligne {route}',
+  other: 'Autres avis',
+  group: '{label} :',
+  seeAbove: '{label} : voir {ids} plus haut',
+  asAbove: '{id} déjà indiqué',
+};
+
+const COPY: Record<DeparturesLanguage, typeof en> = { en, fr };
+
 /** The first sentence, cut at a word when it is long. */
 function firstSentence(text: string): string {
   const end = /[.!?](?:\s|$)/.exec(text);
@@ -61,7 +90,11 @@ export function serviceStatus(
   const requested = input.route ?? null;
   const matched = requested === null ? null : schedule.routes.find((known) => known.route.toLowerCase() === requested.toLowerCase());
   if (requested !== null && !matched) {
-    throw new ToolError('UNKNOWN_ROUTE', `No route ${requested} in the timetable. Use find_route to look one up.`);
+    throw new ToolError(
+      'UNKNOWN_ROUTE',
+      `No route ${requested} in the timetable. Use find_route to look one up.`,
+      `Aucune ligne ${requested} à l’horaire. Utilisez find_route pour la trouver.`,
+    );
   }
   const route = matched?.route ?? null;
   const check = liveCheck(deps.alerts, schedule.timezone);
@@ -90,26 +123,27 @@ export function serviceStatus(
   };
 }
 
-export function serviceStatusText(result: ServiceStatusResult): string {
-  if (result.alert_check.status === 'unavailable') return `Service alerts are not available: ${result.alert_check.reason}`;
-  const asOf = `as of ${result.alert_check.as_of.slice(11, 16)}`;
+export function serviceStatusText(result: ServiceStatusResult, language: DeparturesLanguage = 'en'): string {
+  const copy = COPY[language];
+  if (result.alert_check.status === 'unavailable') return fill(copy.unavailable, { reason: result.alert_check.reason });
+  const time = result.alert_check.as_of.slice(11, 16);
   if (result.alerts.length === 0) {
-    return result.route === null ? `No active OC Transpo alerts, ${asOf}.` : `Route ${result.route}: no active OC Transpo alerts, ${asOf}.`;
+    return result.route === null ? fill(copy.none, { time }) : fill(copy.noneOnRoute, { route: result.route, time });
   }
   const alerts = new Map(result.alerts.map((alert) => [alert.id, alert]));
   const shown = new Set<string>();
   const lines = result.by_route.map(({ route, alert_ids }) => {
-    const label = route === null ? 'Other notices' : `Route ${route}`;
-    if (alert_ids.every((id) => shown.has(id))) return `${label}: see ${alert_ids.map((id) => `[${id}]`).join(', ')} above`;
+    const label = route === null ? copy.other : fill(copy.route, { route });
+    if (alert_ids.every((id) => shown.has(id))) return fill(copy.seeAbove, { label, ids: alert_ids.map((id) => `[${id}]`).join(', ') });
     const items = alert_ids.map((id) => {
       const alert = alerts.get(id)!;
-      if (shown.has(id)) return `[${id}] as above`;
+      if (shown.has(id)) return fill(copy.asAbove, { id: `[${id}]` });
       shown.add(id);
       const detail = result.route === null ? '' : ` ${alert.summary}`;
       return `${alert.header.replace(/[.!?]$/, '')}.${detail} ${alert.url}`;
     });
-    return `${label}:\n${items.map((item) => `- ${item}`).join('\n')}`;
+    return `${fill(copy.group, { label })}\n${items.map((item) => `- ${item}`).join('\n')}`;
   });
-  const count = `${result.alerts.length} active OC Transpo alert${result.alerts.length === 1 ? '' : 's'}`;
-  return [`${count}, ${asOf}:`, ...lines].join('\n');
+  const count = result.alerts.length;
+  return [fill(count === 1 ? copy.countOne : copy.countMany, { count: String(count), time }), ...lines].join('\n');
 }

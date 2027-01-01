@@ -112,6 +112,31 @@ describe('service_status', () => {
     }
   });
 
+  test('writes every sentence in French when asked, keeping OC Transpo’s own notice text', async () => {
+    const xml = feedOf(LINE_1, SNOW, WASHROOMS, BOTH);
+    assert.equal(
+      serviceStatusText(await status(xml), 'fr'),
+      [
+        'Avis d’OC Transpo en vigueur : 4, à 07:55.',
+        'Ligne 1 :',
+        '- Line 1: R1 buses replace trains between Tunney’s Pasture and Blair. https://www.octranspo.com/e/900001',
+        '- Detour: Routes 1 and 95 at Rideau. https://www.octranspo.com/e/900004',
+        'Ligne 95 :',
+        '- Snow detour: Route 95. https://www.octranspo.com/e/900002',
+        '- [900004] déjà indiqué',
+        'Autres avis :',
+        '- Public washrooms: Blair Station. https://www.octranspo.com/e/900003',
+      ].join('\n'),
+    );
+    assert.match(serviceStatusText(await status(feedOf(BOTH)), 'fr'), /^Ligne 95 : voir \[900004\] plus haut$/m);
+    assert.equal(serviceStatusText(await status(feedOf(SNOW), { route: '1' }), 'fr'), 'Ligne 1 : aucun avis d’OC Transpo en vigueur à 07:55.');
+    assert.equal(serviceStatusText(await status(feedOf()), 'fr'), 'Aucun avis d’OC Transpo en vigueur à 07:55.');
+    assert.equal(
+      serviceStatusText(await status(new Error('HTTP 503')), 'fr'),
+      'Les avis de service ne sont pas disponibles : le flux d’avis d’OC Transpo n’a pas répondu ou n’est pas lu sur ce serveur.',
+    );
+  });
+
   test('a route that is not in the timetable is an error, not "no alerts"', async () => {
     const reading = await read(feedOf(SNOW));
     assert.throws(
@@ -154,6 +179,10 @@ test('service_status is a read-only tool of the MCP server and answers over the 
     const unknown = await client.callTool({ name: 'service_status', arguments: { route: '4242' } });
     assert.equal(unknown.isError, true);
     assert.match(JSON.stringify(unknown.content), /UNKNOWN_ROUTE/);
+    const french = await client.callTool({ name: 'service_status', arguments: { route: 'Line 1', language: 'fr' } });
+    assert.match(JSON.stringify(french.content), /Avis d’OC Transpo en vigueur : 1, à /);
+    const unknownFrench = await client.callTool({ name: 'service_status', arguments: { route: '4242', language: 'fr' } });
+    assert.match(JSON.stringify(unknownFrench.content), /UNKNOWN_ROUTE: Aucune ligne 4242 à l’horaire\./);
   } finally {
     await client.close();
   }
