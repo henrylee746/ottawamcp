@@ -13,19 +13,13 @@ The brain is the foundation of the entire workflow — every agent, skill, and s
 
 ## Before Writing
 
-Read `brain/index.md` first. Then read the relevant entrypoint for your topic:
-
-- `brain/principles.md` for principle updates
-
-For directories without a dedicated index file yet, scan nearby files directly and edit an existing note when possible.
+Scan the notes near your topic and edit an existing one when possible.
 
 ## Structure
 
 ```
 brain/
 ├── index.md              <- root entry point, links to everything
-├── principles.md         <- index for principles/
-├── principles/           <- engineering and design principles
 ├── codebase/             <- project-specific knowledge and gotchas
 └── plans/                <- feature plans
 ```
@@ -33,9 +27,7 @@ brain/
 **Rules:**
 
 - One topic per file. `brain/codebase/deploy-gotchas.md`, not a mega-file.
-- Maintain existing index entrypoints: `brain/index.md`, `brain/principles.md`.
-- If you introduce a new top-level category, add an index-style entrypoint for it (links only, no inlined content).
-- `brain/index.md` is the root. Every brain file must be reachable from it.
+- `brain/index.md` is generated. A hook rebuilds it after an edit, and a test fails when it does not match the files.
 - File names: lowercase, hyphenated. `worktree-gotchas.md`.
 
 ## Wikilinks
@@ -47,10 +39,6 @@ Format: `[[section/file-name]]`. Resolution order: same directory, then relative
 - Bullets over prose. No preamble.
 - Plain markdown with `# Title`. No Obsidian frontmatter.
 - Keep notes under ~50 lines. Split if longer.
-
-## After Writing
-
-Update `brain/index.md` for any files you added or removed. Also update the relevant entrypoint when applicable. Keep indexes link-only and scannable.
 
 ## Durability Test
 

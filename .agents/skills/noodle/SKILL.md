@@ -2,10 +2,8 @@
 name: noodle
 description: >-
   Operate the Noodle CLI — explain commands, find flags, create/edit .noodle.toml config.
-  Also covers writing skills for Noodle: the orders pipeline, task-type schedule fields,
-  stage composition, and the orders-next.json schema. Use when running noodle commands,
-  editing .noodle.toml, writing or updating a skill's schedule field, authoring new
-  task-type skills, or asking "how to run noodle", "noodle help", "configure noodle".
+  Use when running noodle commands, editing .noodle.toml, writing or updating a skill's
+  schedule field, or asking "how to run noodle", "noodle help", "configure noodle".
 ---
 
 # Noodle
@@ -38,22 +36,11 @@ schedule: "Follow-up stage after execute. Cross-provider review preferred."
 
 Skills live in `.agents/skills/` by default. Paths in `skills.paths` are searched in order; first match wins.
 
-For the full guide on writing skills, orders, and schedule fields, see [references/skill-authoring.md](references/skill-authoring.md).
+The order format Noodle accepts is in the `schedule` skill.
 
 ## Configuration
 
-Noodle reads `.noodle.toml` at project root. Scaffolded on first `noodle start`. Most projects only need:
-
-```toml
-mode = "supervised"  # auto | supervised | manual
-
-[routing.defaults]
-provider = "claude"
-model = "claude-opus-4-6"
-
-[skills]
-paths = [".agents/skills"]
-```
+Noodle reads `.noodle.toml` at project root. `mode` is `auto`, `supervised` or `manual`.
 
 Full config reference: [references/configuration.md](references/configuration.md)
 
@@ -112,7 +99,6 @@ Full CLI reference: https://poteto.github.io/noodle/reference/cli
 
 ## References
 
-- [references/skill-authoring.md](references/skill-authoring.md) — writing skills: pipeline, orders schema, schedule fields, stage composition, full examples
 - [references/configuration.md](references/configuration.md) — full .noodle.toml config reference
 - https://poteto.github.io/noodle/concepts/adapters — adapter setup, script contracts, provider examples
 - https://poteto.github.io/noodle/concepts/scheduling — how the loop schedules and dispatches work

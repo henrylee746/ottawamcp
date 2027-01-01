@@ -23,7 +23,6 @@ Review the conversation and persist learnings — to `brain/`, to skill files, o
    - Repeated manual steps that could be automated or encoded
 3. **Skip** anything trivial or already captured in existing brain files
 4. **Route each learning** to the right destination (see Routing below)
-5. **Update `brain/index.md`** if any brain files were added or removed
 
 ## Routing
 
@@ -31,15 +30,14 @@ Not everything belongs in the brain. Route each learning to where it will have t
 
 ### Structural enforcement check
 
-Before routing a learning to `brain/`, ask: can this be a lint rule, script, metadata flag, or runtime check? If yes, encode it structurally and skip the brain note. See `brain/principles/encode-lessons-in-structure.md`.
+Before routing a learning to `brain/`, ask: can this be a lint rule, script, metadata flag, or runtime check? If yes, encode it structurally and skip the brain note.
 
 ### Brain files (`brain/`)
 
-Codebase knowledge, principles, gotchas — anything that informs future sessions. This is the default destination. Use the `brain` skill for writing conventions.
+Codebase knowledge and gotchas — anything that informs future sessions. This is the default destination. Use the `brain` skill for writing conventions.
 
 - One topic per file. File name = topic slug.
-- Group in directories with index files using `[[wikilinks]]`.
-- No inlined content in index files.
+- Group related notes in a directory.
 
 ### Skill improvements (`.agents/skills/<skill>/`)
 
